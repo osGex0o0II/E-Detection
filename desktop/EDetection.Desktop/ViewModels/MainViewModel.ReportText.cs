@@ -6,7 +6,6 @@ namespace EDetection.Desktop.ViewModels;
 
 public partial class MainViewModel
     : ObservableObject,
-        INetworkProxySettings,
         INtfyNotificationSettings,
         ILlmAssistantSettings
 {

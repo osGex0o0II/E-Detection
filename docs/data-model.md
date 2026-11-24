@@ -296,15 +296,14 @@ $env:EDETECTION_NATIVE_PARITY_TRACE = "<本地随机密钥>"
 | 运行 | `InputDirectory`、`OutputDirectory`、`ConfigPath`、`WriteReport` |
 | 窗口/托盘 | `CloseToTrayOnClose`、`StartMinimizedToTray`、`AutoStartOnSignIn`、`WindowLeft`、`WindowTop`、`WindowWidth`、`WindowHeight`、`IsWindowMaximized` |
 | 通知 | `EnableDesktopNotifications` |
-| LLM | `EnableLlmAssistant`、`LlmEndpoint`、`LlmModel`、`UseProxyForLlm` |
-| ntfy | `EnableNtfyNotifications`、`NtfyServerUrl`、`NtfyTopic`、`SelectedNtfyPriorityIndex`（0–4）、`UseProxyForNotifications` |
-| 代理 | `EnableNetworkProxy`、`ProxyAddress`、`ProxyRequiresAuthentication`、`ProxyUserName` |
-| 更新 | `EnableUpdateChecks`、`UseProxyForUpdates`、`SelectedUpdateChannelIndex`（0–1）、`UpdateFeedUrl` |
+| LLM | `EnableLlmAssistant`、`LlmEndpoint`、`LlmModel` |
+| ntfy | `EnableNtfyNotifications`、`NtfyServerUrl`、`NtfyTopic`、`SelectedNtfyPriorityIndex`（0–4） |
+| 更新 | `EnableUpdateChecks`、`SelectedUpdateChannelIndex`（0–1）、`UpdateFeedUrl` |
 | 日志/历史 | `SelectedLogRetentionIndex`（0–3）、`SelectedRecentReportLimitIndex`、`RecentReports` |
 | 外观 | `SelectedThemeIndex`（0–2）、`SelectedBackdropIndex`（0–2） |
 | 诗词状态 | `EnablePoetryStatus`、`PoetryServiceUrl`、`SelectedPoetryLanguageIndex`（0–1） |
 
-设置 JSON 仅保存非敏感值与 UI 选项索引；LLM API Key、ntfy Token、代理密码不在其中。
+设置 JSON 仅保存非敏感值与 UI 选项索引；LLM API Key 与 ntfy Token 不在其中。
 
 ```json
 {
@@ -328,7 +327,6 @@ $env:EDETECTION_NATIVE_PARITY_TRACE = "<本地随机密钥>"
 | --- | --- | --- |
 | LLM API Key | `E-Detection.Desktop.LLM.ApiKey` | `GetLlmApiKey` / `SaveLlmApiKey` / `ClearLlmApiKey` |
 | ntfy Token | `E-Detection.Desktop.Ntfy.Token` | `GetNtfyToken` / `SaveNtfyToken` / `ClearNtfyToken` |
-| 代理密码 | `E-Detection.Desktop.Proxy.Password` | `GetProxyPassword` / `SaveProxyPassword` / `ClearProxyPassword` |
 
 空字符串不保存；读取失败返回空字符串；UI 仅显示“已保存到 Windows 凭据”或“未保存”。密钥不写入 `settings.json`、日志或诊断快照。
 

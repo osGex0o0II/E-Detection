@@ -17,7 +17,6 @@ namespace EDetection.Desktop.ViewModels;
 
 public partial class MainViewModel
     : ObservableObject,
-        INetworkProxySettings,
         INtfyNotificationSettings,
         ILlmAssistantSettings
 {
@@ -163,11 +162,9 @@ public partial class MainViewModel
         IsRefreshingPoetryStatus = true;
         try
         {
-            using var handler = _networkProxy.BuildHandler(this, useProxy: true);
             var snapshot = await _poetryStatus.GetRandomAsync(
                 PoetryServiceUrl,
-                SelectedPoetryLanguageIndex,
-                handler);
+                SelectedPoetryLanguageIndex);
             PoetryStatusText = snapshot.Text;
             PoetryStatusSourceText = string.IsNullOrWhiteSpace(snapshot.Source)
                 ? "诗泉"
@@ -331,56 +328,6 @@ public partial class MainViewModel
         }
     }
 
-    [RelayCommand]
-    private void SaveProxyPassword()
-    {
-        SaveSecureSecret(PendingProxyPassword, _credentials.SaveProxyPassword, () => PendingProxyPassword = "");
-    }
-
-    [RelayCommand(CanExecute = nameof(HasProxyPassword))]
-    private void ClearProxyPassword()
-    {
-        ClearSecureSecret(_credentials.ClearProxyPassword, () => _credentials.HasProxyPassword, "代理密码已清除。");
-    }
-
-    [RelayCommand]
-    private void OpenSystemProxySettings()
-    {
-        if (!OpenUri(WindowsProxySettingsUri))
-        {
-            return;
-        }
-
-        ShowSettingsFeedback("已打开 Windows 代理设置。", InfoBarSeverity.Informational);
-        AddLog("网络代理", "已打开 Windows 代理设置。");
-    }
-
-    private bool CanTestNetworkProxy() => !IsTestingNetworkProxy;
-
-    [RelayCommand(CanExecute = nameof(CanTestNetworkProxy))]
-    private async Task TestNetworkProxyAsync()
-    {
-        IsTestingNetworkProxy = true;
-        try
-        {
-            await _networkProxy.TestProxyAsync(this);
-            ShowSettingsFeedback("代理连接测试成功。", InfoBarSeverity.Success);
-            AddLog("网络代理", "代理连接测试成功。");
-        }
-        catch (Exception ex) when (ex is HttpRequestException
-                                   or InvalidOperationException
-                                   or TaskCanceledException
-                                   or UriFormatException)
-        {
-            ShowSettingsFeedback($"代理连接测试失败: {ex.Message}", InfoBarSeverity.Warning);
-            AddLog("网络代理提醒", $"代理连接测试失败: {ex.Message}");
-        }
-        finally
-        {
-            IsTestingNetworkProxy = false;
-        }
-    }
-
     private void SaveSecureSecret(
         string value,
         Action<string> save,
@@ -431,10 +378,8 @@ public partial class MainViewModel
     {
         LlmApiKeyStatusText = _credentials.LlmApiKeyStatusText;
         NtfyTokenStatusText = _credentials.NtfyTokenStatusText;
-        ProxyPasswordStatusText = _credentials.ProxyPasswordStatusText;
         HasLlmApiKey = _credentials.HasLlmApiKey;
         HasNtfyToken = _credentials.HasNtfyToken;
-        HasProxyPassword = _credentials.HasProxyPassword;
     }
 
 }

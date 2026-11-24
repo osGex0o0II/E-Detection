@@ -453,9 +453,6 @@
                                                     </Button>
                                                 </Grid>
                                             </controls:SettingsCard>
-                                            <controls:SettingsCard x:Name="LlmProxyRow" Header="使用网络代理">
-                                                <ToggleSwitch IsOn="{Binding UseProxyForLlm, Mode=TwoWay}" AutomationProperties.Name="LLM 使用网络代理" />
-                                            </controls:SettingsCard>
                                             <controls:SettingsCard Header="连接测试">
                                                 <Button Width="320" Command="{Binding TestLlmConnectionCommand}" HorizontalAlignment="Stretch" AutomationProperties.Name="测试 LLM 连接">
                                                     <StackPanel Orientation="Horizontal" Spacing="8">
@@ -533,9 +530,6 @@
                                                     </Button>
                                                 </Grid>
                                             </controls:SettingsCard>
-                                            <controls:SettingsCard Header="使用网络代理">
-                                                <ToggleSwitch IsOn="{Binding UseProxyForNotifications, Mode=TwoWay}" AutomationProperties.Name="ntfy 使用网络代理" />
-                                            </controls:SettingsCard>
                                             <controls:SettingsCard Header="连接测试">
                                                 <Button Width="320" Command="{Binding SendTestNtfyNotificationCommand}" HorizontalAlignment="Stretch" AutomationProperties.Name="发送 ntfy 测试推送">
                                                     <StackPanel Orientation="Horizontal" Spacing="8">
@@ -591,59 +585,6 @@
                                     </controls:SettingsExpander>
                                 </StackPanel>
                             </StackPanel>
-                            <StackPanel x:Name="ProxySection" Spacing="8">
-                                <TextBlock Text="网络连接" Style="{StaticResource SectionTitleTextStyle}" />
-                                <StackPanel Spacing="2">
-                                    <controls:SettingsCard Header="启用代理">
-                                        <ToggleSwitch IsOn="{Binding EnableNetworkProxy, Mode=TwoWay}" AutomationProperties.Name="启用网络代理" />
-                                    </controls:SettingsCard>
-                                    <controls:SettingsCard Header="代理地址">
-                                        <TextBox Width="420" Text="{Binding ProxyAddress, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" IsEnabled="{Binding EnableNetworkProxy}" PlaceholderText="http://127.0.0.1:7890" AutomationProperties.Name="代理地址" AutomationProperties.HelpText="{Binding ProxyAddress}" ToolTipService.ToolTip="{Binding ProxyAddress}" />
-                                    </controls:SettingsCard>
-                                    <controls:SettingsCard Header="需要认证">
-                                        <ToggleSwitch IsOn="{Binding ProxyRequiresAuthentication, Mode=TwoWay}" IsEnabled="{Binding EnableNetworkProxy}" AutomationProperties.Name="代理需要认证" />
-                                    </controls:SettingsCard>
-                                    <controls:SettingsCard Header="用户名">
-                                        <TextBox Width="320" Text="{Binding ProxyUserName, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" IsEnabled="{Binding CanEditProxyCredentials}" AutomationProperties.Name="代理用户名" />
-                                    </controls:SettingsCard>
-                                    <controls:SettingsCard Header="密码">
-                                        <Grid Width="420" ColumnSpacing="8">
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="*" />
-                                                <ColumnDefinition Width="Auto" />
-                                                <ColumnDefinition Width="Auto" />
-                                            </Grid.ColumnDefinitions>
-                                            <PasswordBox Password="{Binding PendingProxyPassword, Mode=TwoWay}" IsEnabled="{Binding CanEditProxyCredentials}" PlaceholderText="{Binding ProxyPasswordStatusText}" AutomationProperties.Name="代理密码" />
-                                            <Button Grid.Column="1" Command="{Binding SaveProxyPasswordCommand}" IsEnabled="{Binding CanEditProxyCredentials}" Style="{StaticResource UtilityIconButtonStyle}" AutomationProperties.Name="保存代理密码" ToolTipService.ToolTip="保存到 Windows 凭据">
-                                                <FontIcon Glyph="&#xE74E;" FontSize="14" />
-                                            </Button>
-                                            <Button Grid.Column="2" Command="{Binding ClearProxyPasswordCommand}" IsEnabled="{Binding CanEditProxyCredentials}" Style="{StaticResource UtilityIconButtonStyle}" AutomationProperties.Name="清除代理密码" ToolTipService.ToolTip="清除已保存凭据">
-                                                <FontIcon Glyph="&#xE894;" FontSize="14" />
-                                            </Button>
-                                        </Grid>
-                                    </controls:SettingsCard>
-                                    <controls:SettingsCard Header="连接测试">
-                                        <Grid x:Name="ProxyActionGrid" Width="320" ColumnSpacing="8" RowSpacing="8">
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="*" />
-                                                <ColumnDefinition Width="*" />
-                                            </Grid.ColumnDefinitions>
-                                            <Button Command="{Binding TestNetworkProxyCommand}" IsEnabled="{Binding EnableNetworkProxy}" HorizontalAlignment="Stretch" AutomationProperties.Name="测试网络代理">
-                                                <StackPanel Orientation="Horizontal" Spacing="8">
-                                                    <FontIcon Glyph="&#xE968;" FontSize="14" />
-                                                    <TextBlock Text="测试代理" />
-                                                </StackPanel>
-                                            </Button>
-                                            <Button Grid.Column="1" Command="{Binding OpenSystemProxySettingsCommand}" HorizontalAlignment="Stretch" AutomationProperties.Name="打开 Windows 代理设置">
-                                                <StackPanel Orientation="Horizontal" Spacing="8">
-                                                    <FontIcon Glyph="&#xE713;" FontSize="14" />
-                                                    <TextBlock Text="系统设置" />
-                                                </StackPanel>
-                                            </Button>
-                                        </Grid>
-                                    </controls:SettingsCard>
-                                </StackPanel>
-                            </StackPanel>
                             <StackPanel x:Name="UpdatesSection" Spacing="8">
                                 <TextBlock Text="应用更新" Style="{StaticResource SectionTitleTextStyle}" />
                                 <StackPanel Spacing="2">
@@ -685,9 +626,6 @@
                                     </controls:SettingsCard>
                                     <controls:SettingsExpander x:Name="AdvancedUpdateExpander" Header="高级更新选项">
                                         <controls:SettingsExpander.Items>
-                                            <controls:SettingsCard x:Name="UpdateProxyRow" Header="使用网络代理">
-                                                <ToggleSwitch IsOn="{Binding UseProxyForUpdates, Mode=TwoWay}" IsEnabled="{Binding EnableNetworkProxy}" AutomationProperties.Name="更新使用网络代理" />
-                                            </controls:SettingsCard>
                                             <controls:SettingsCard x:Name="UpdateFeedRow" Header="更新源">
                                                 <TextBox Width="420" Text="{Binding UpdateFeedUrl, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" AutomationProperties.Name="更新源" AutomationProperties.HelpText="{Binding UpdateFeedUrl}" ToolTipService.ToolTip="{Binding UpdateFeedUrl}" />
                                             </controls:SettingsCard>

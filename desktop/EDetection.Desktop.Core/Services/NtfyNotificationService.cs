@@ -5,12 +5,9 @@ using EDetection.Desktop.Models;
 
 namespace EDetection.Desktop.Services;
 
-public sealed class NtfyNotificationService(
-    IAppCredentialStore credentials,
-    NetworkProxyService? networkProxy = null)
+public sealed class NtfyNotificationService(IAppCredentialStore credentials)
 {
     private static readonly TimeSpan SendTimeout = TimeSpan.FromSeconds(8);
-    private readonly NetworkProxyService _networkProxy = networkProxy ?? new NetworkProxyService(credentials);
 
     public async Task<bool> TrySendAsync(
         DesktopNotificationRequest request,
@@ -26,8 +23,7 @@ public sealed class NtfyNotificationService(
 
         var endpoint = BuildTopicEndpoint(settings.NtfyServerUrl, settings.NtfyTopic);
         EndpointSecurity.RequireHttpsOrLocal(endpoint, "ntfy 服务地址");
-        using var handler = _networkProxy.BuildHandler(settings, settings.UseProxyForNotifications);
-        using var client = new HttpClient(handler)
+        using var client = new HttpClient
         {
             Timeout = SendTimeout,
         };

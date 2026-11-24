@@ -13,7 +13,7 @@ public sealed partial class SettingsView
         {
             if (!await ConfirmActionAsync(
                     "重置设置？",
-                    "将恢复检测阈值、目录、窗口和网络偏好。已保存的 API Key、Token 与代理密码不会删除。",
+                    "将恢复检测阈值、目录、窗口和通知偏好。已保存的 API Key 和 Token 不会删除。",
                     "重置设置"))
             {
                 return;

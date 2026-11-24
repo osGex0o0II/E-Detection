@@ -230,7 +230,6 @@ public sealed partial class SettingsView
         LlmSection,
         NotificationsSection,
         AdvancedSection,
-        ProxySection,
         UpdatesSection,
         AppearanceSection,
     ];
@@ -241,7 +240,6 @@ public sealed partial class SettingsView
             "ThresholdsSection" or "DetectionRulesSection" => "DefaultsSection",
             "LogsSection" => "ReportsSection",
             "AppearanceSection" => "WindowSection",
-            "ProxySection" => "LlmSection",
             "AdvancedSection" => "UpdatesSection",
             _ => sectionName,
         };

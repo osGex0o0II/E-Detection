@@ -5,8 +5,6 @@ namespace EDetection.Tests;
 
 internal sealed class FakeCredentialStore : IAppCredentialStore
 {
-    public string GetProxyPassword() => string.Empty;
-
     public string GetNtfyToken() => string.Empty;
 
     public string GetLlmApiKey() => string.Empty;

@@ -17,7 +17,6 @@ namespace EDetection.Desktop.ViewModels;
 
 public partial class MainViewModel
     : ObservableObject,
-        INetworkProxySettings,
         INtfyNotificationSettings,
         ILlmAssistantSettings
 {
@@ -26,7 +25,6 @@ public partial class MainViewModel
     public const int DefaultWindowWidthDip = 1240;
     public const int DefaultWindowHeightDip = 760;
     private const string WindowsNotificationSettingsUri = "ms-settings:notifications";
-    private const string WindowsProxySettingsUri = "ms-settings:network-proxy";
     private const string WindowsStartupAppsSettingsUri = "ms-settings:startupapps";
     private const string OfficialReleaseBaseUrl = "https://github.com/osGex0o0II/E-Detection/releases/";
 
@@ -40,7 +38,6 @@ public partial class MainViewModel
     private readonly SecureCredentialService _credentials;
     private readonly NtfyNotificationService _ntfyNotifications;
     private readonly LlmAssistantService _llmAssistant;
-    private readonly NetworkProxyService _networkProxy;
     private readonly UpdateCheckService _updateCheck;
     private readonly PoetryStatusService _poetryStatus;
     private readonly ReportSummaryComposer _reportSummaryComposer;
@@ -70,7 +67,6 @@ public partial class MainViewModel
         SecureCredentialService? credentials = null,
         NtfyNotificationService? ntfyNotifications = null,
         LlmAssistantService? llmAssistant = null,
-        NetworkProxyService? networkProxy = null,
         UpdateCheckService? updateCheck = null,
         PoetryStatusService? poetryStatus = null,
         DesktopHealthService? desktopHealth = null,
@@ -86,7 +82,6 @@ public partial class MainViewModel
         _credentials = credentials ?? new SecureCredentialService();
         _ntfyNotifications = ntfyNotifications ?? new NtfyNotificationService(_credentials);
         _llmAssistant = llmAssistant ?? new LlmAssistantService(_credentials);
-        _networkProxy = networkProxy ?? new NetworkProxyService(_credentials);
         _updateCheck = updateCheck ?? new UpdateCheckService();
         _poetryStatus = poetryStatus ?? new PoetryStatusService();
         _reportSummaryComposer = reportSummaryComposer ?? new ReportSummaryComposer();
@@ -112,17 +107,10 @@ public partial class MainViewModel
         EnableLlmAssistant = saved.EnableLlmAssistant;
         LlmEndpoint = saved.LlmEndpoint;
         LlmModel = saved.LlmModel;
-        UseProxyForLlm = saved.UseProxyForLlm;
         EnableNtfyNotifications = saved.EnableNtfyNotifications;
         NtfyServerUrl = saved.NtfyServerUrl;
         NtfyTopic = saved.NtfyTopic;
         SelectedNtfyPriorityIndex = Math.Clamp(saved.SelectedNtfyPriorityIndex, 0, 4);
-        UseProxyForNotifications = saved.UseProxyForNotifications;
-        EnableNetworkProxy = saved.EnableNetworkProxy;
-        ProxyAddress = saved.ProxyAddress;
-        ProxyRequiresAuthentication = saved.ProxyRequiresAuthentication;
-        ProxyUserName = saved.ProxyUserName;
-        UseProxyForUpdates = saved.UseProxyForUpdates;
         // Older settings stored "自动检查更新" as a separate switch that could
         // contradict the check-mode dropdown.  Honour the stricter of the two.
         SelectedUpdateChannelIndex = saved.EnableUpdateChecks

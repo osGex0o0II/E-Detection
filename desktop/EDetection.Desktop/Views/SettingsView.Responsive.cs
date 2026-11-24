@@ -61,7 +61,6 @@ public sealed partial class SettingsView
         DetectionParametersActionGrid,
         DesktopNotificationActionGrid,
         StartupActionGrid,
-        ProxyActionGrid,
         UpdateActionGrid,
     ];
 

@@ -84,6 +84,9 @@ static void RunMigration(string settingsRoot)
     Environment.SetEnvironmentVariable("EDETECTION_DESKTOP_SETTINGS_DIR", settingsRoot);
     Directory.CreateDirectory(settingsRoot);
     var settingsPath = Path.Combine(settingsRoot, "settings.json");
+    // v7 settings from before the network proxy feature was removed.  The proxy
+    // members no longer exist on AppSettings; loading must ignore them instead
+    // of throwing, and the next save must drop them.
     File.WriteAllText(
         settingsPath,
         """
@@ -91,7 +94,14 @@ static void RunMigration(string settingsRoot)
           "SettingsVersion": 7,
           "EnablePoetryStatus": false,
           "PoetryServiceUrl": "",
-          "SelectedPoetryLanguageIndex": 0
+          "SelectedPoetryLanguageIndex": 0,
+          "EnableNetworkProxy": true,
+          "ProxyAddress": "http://127.0.0.1:7890",
+          "ProxyRequiresAuthentication": false,
+          "ProxyUserName": "",
+          "UseProxyForLlm": true,
+          "UseProxyForNotifications": true,
+          "UseProxyForUpdates": true
         }
         """);
 
@@ -102,6 +112,12 @@ static void RunMigration(string settingsRoot)
     Assert(
         !persisted.RootElement.GetProperty("EnablePoetryStatus").GetBoolean(),
         "The migrated settings file must persist poetry as disabled.");
+    foreach (var removed in new[] { "EnableNetworkProxy", "ProxyAddress", "ProxyRequiresAuthentication", "ProxyUserName", "UseProxyForLlm", "UseProxyForNotifications", "UseProxyForUpdates" })
+    {
+        Assert(
+            !persisted.RootElement.TryGetProperty(removed, out _),
+            $"The migrated settings file must drop the removed proxy setting '{removed}'.");
+    }
 }
 
 static async Task RunPoetryAsync()
@@ -178,19 +194,6 @@ Set-Content -LiteralPath (Join-Path $harnessRoot 'Program.cs') -Value $programTe
 & dotnet run --project (Join-Path $harnessRoot 'SettingsSmoke.csproj') -c Debug -- $CaseName $settingsRoot
 if ($LASTEXITCODE -ne 0) {
     throw "Settings migration smoke failed with exit code $LASTEXITCODE."
-}
-
-if ($CaseName -in @('All', 'Poetry')) {
-    $viewModelDirectory = Join-Path $repoRoot 'desktop\EDetection.Desktop\ViewModels'
-    $viewModelText = (Get-ChildItem -LiteralPath $viewModelDirectory -Filter 'MainViewModel*.cs' -File |
-        Sort-Object Name |
-        ForEach-Object { Get-Content -LiteralPath $_.FullName -Raw }) -join [Environment]::NewLine
-    if (-not $viewModelText.Contains('_networkProxy.BuildHandler(this, useProxy: true)', [System.StringComparison]::Ordinal)) {
-        throw 'Poetry refresh must build a handler through the shared proxy service after opt-in.'
-    }
-    if ($viewModelText -notmatch 'GetRandomAsync\(\s*PoetryServiceUrl,\s*SelectedPoetryLanguageIndex,\s*handler') {
-        throw 'Poetry refresh must pass the shared proxy handler to PoetryStatusService.'
-    }
 }
 
 Write-Host "Desktop settings and optional-network smoke passed: $CaseName"

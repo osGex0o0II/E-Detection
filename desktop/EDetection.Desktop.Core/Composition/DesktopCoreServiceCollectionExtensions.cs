@@ -22,7 +22,6 @@ public static class DesktopCoreServiceCollectionExtensions
         services.AddSingleton<ReportDetailPreviewService>();
         services.AddSingleton<ReportSummaryComposer>();
         services.AddSingleton<RunStateService>();
-        services.AddSingleton<NetworkProxyService>();
         services.AddSingleton<NtfyNotificationService>();
         services.AddSingleton<LlmAssistantService>();
         services.AddSingleton<UpdateCheckService>();

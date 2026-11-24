@@ -5,12 +5,9 @@ using System.Text.Json;
 
 namespace EDetection.Desktop.Services;
 
-public sealed class LlmAssistantService(
-    IAppCredentialStore credentials,
-    NetworkProxyService? networkProxy = null)
+public sealed class LlmAssistantService(IAppCredentialStore credentials)
 {
     private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(15);
-    private readonly NetworkProxyService _networkProxy = networkProxy ?? new NetworkProxyService(credentials);
 
     public async Task<string> TestConnectionAsync(
         ILlmAssistantSettings settings,
@@ -82,8 +79,7 @@ public sealed class LlmAssistantService(
             throw new InvalidOperationException("请先保存 LLM API Key。");
         }
 
-        using var handler = _networkProxy.BuildHandler(settings, settings.UseProxyForLlm);
-        using var client = new HttpClient(handler)
+        using var client = new HttpClient
         {
             Timeout = RequestTimeout,
         };

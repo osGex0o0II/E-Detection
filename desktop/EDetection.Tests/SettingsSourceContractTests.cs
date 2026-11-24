@@ -20,7 +20,6 @@ public sealed class SettingsSourceContractTests
             ["AppearanceSection"] = "常规",
             ["NotificationsSection"] = "通知",
             ["LlmSection"] = "连接与集成",
-            ["ProxySection"] = "连接与集成",
             ["UpdatesSection"] = "更新与维护",
             ["AdvancedSection"] = "更新与维护",
         };

@@ -17,7 +17,6 @@ namespace EDetection.Desktop.ViewModels;
 
 public partial class MainViewModel
     : ObservableObject,
-        INetworkProxySettings,
         INtfyNotificationSettings,
         ILlmAssistantSettings
 {
@@ -101,9 +100,6 @@ public partial class MainViewModel
     public partial string LlmModel { get; set; } = "";
 
     [ObservableProperty]
-    public partial bool UseProxyForLlm { get; set; }
-
-    [ObservableProperty]
     public partial string PendingLlmApiKey { get; set; } = "";
 
     [ObservableProperty]
@@ -131,9 +127,6 @@ public partial class MainViewModel
     public partial int SelectedNtfyPriorityIndex { get; set; } = 2;
 
     [ObservableProperty]
-    public partial bool UseProxyForNotifications { get; set; }
-
-    [ObservableProperty]
     public partial string PendingNtfyToken { get; set; } = "";
 
     [ObservableProperty]
@@ -147,40 +140,6 @@ public partial class MainViewModel
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(SendTestNtfyNotificationCommand))]
     public partial bool IsSendingTestNtfyNotification { get; set; }
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CanEditProxyCredentials))]
-    public partial bool EnableNetworkProxy { get; set; }
-
-    [ObservableProperty]
-    public partial string ProxyAddress { get; set; } = "";
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CanEditProxyCredentials))]
-    public partial bool ProxyRequiresAuthentication { get; set; }
-
-    public bool CanEditProxyCredentials => EnableNetworkProxy && ProxyRequiresAuthentication;
-
-    [ObservableProperty]
-    public partial string ProxyUserName { get; set; } = "";
-
-    [ObservableProperty]
-    public partial string PendingProxyPassword { get; set; } = "";
-
-    [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(ClearProxyPasswordCommand))]
-    public partial string ProxyPasswordStatusText { get; set; } = "";
-
-    [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(ClearProxyPasswordCommand))]
-    public partial bool HasProxyPassword { get; set; }
-
-    [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(TestNetworkProxyCommand))]
-    public partial bool IsTestingNetworkProxy { get; set; }
-
-    [ObservableProperty]
-    public partial bool UseProxyForUpdates { get; set; }
 
     // One observable drives the startup check.  A separate "自动检查更新"
     // switch duplicated this dropdown and could contradict it.
@@ -664,8 +623,6 @@ public partial class MainViewModel
 
     partial void OnLlmModelChanged(string value) => SavePreferenceSettings();
 
-    partial void OnUseProxyForLlmChanged(bool value) => SavePreferenceSettings();
-
     partial void OnEnableNtfyNotificationsChanged(bool value) => SavePreferenceSettings();
 
     partial void OnNtfyServerUrlChanged(string value) => SavePreferenceSettings();
@@ -683,18 +640,6 @@ public partial class MainViewModel
 
         SavePreferenceSettings();
     }
-
-    partial void OnUseProxyForNotificationsChanged(bool value) => SavePreferenceSettings();
-
-    partial void OnEnableNetworkProxyChanged(bool value) => SavePreferenceSettings();
-
-    partial void OnProxyAddressChanged(string value) => SavePreferenceSettings();
-
-    partial void OnProxyRequiresAuthenticationChanged(bool value) => SavePreferenceSettings();
-
-    partial void OnProxyUserNameChanged(string value) => SavePreferenceSettings();
-
-    partial void OnUseProxyForUpdatesChanged(bool value) => SavePreferenceSettings();
 
     partial void OnSelectedUpdateChannelIndexChanged(int value)
     {

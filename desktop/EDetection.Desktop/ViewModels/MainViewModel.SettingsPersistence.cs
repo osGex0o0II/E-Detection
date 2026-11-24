@@ -17,7 +17,6 @@ namespace EDetection.Desktop.ViewModels;
 
 public partial class MainViewModel
     : ObservableObject,
-        INetworkProxySettings,
         INtfyNotificationSettings,
         ILlmAssistantSettings
 {
@@ -91,17 +90,10 @@ public partial class MainViewModel
                 EnableLlmAssistant = EnableLlmAssistant,
                 LlmEndpoint = LlmEndpoint,
                 LlmModel = LlmModel,
-                UseProxyForLlm = UseProxyForLlm,
                 EnableNtfyNotifications = EnableNtfyNotifications,
                 NtfyServerUrl = NtfyServerUrl,
                 NtfyTopic = NtfyTopic,
                 SelectedNtfyPriorityIndex = SelectedNtfyPriorityIndex,
-                UseProxyForNotifications = UseProxyForNotifications,
-                EnableNetworkProxy = EnableNetworkProxy,
-                ProxyAddress = ProxyAddress,
-                ProxyRequiresAuthentication = ProxyRequiresAuthentication,
-                ProxyUserName = ProxyUserName,
-                UseProxyForUpdates = UseProxyForUpdates,
                 SelectedUpdateChannelIndex = SelectedUpdateChannelIndex,
                 UpdateFeedUrl = UpdateFeedUrl,
                 SelectedLogRetentionIndex = SelectedLogRetentionIndex,
@@ -147,17 +139,10 @@ public partial class MainViewModel
         EnableLlmAssistant = defaults.EnableLlmAssistant;
         LlmEndpoint = defaults.LlmEndpoint;
         LlmModel = defaults.LlmModel;
-        UseProxyForLlm = defaults.UseProxyForLlm;
         EnableNtfyNotifications = defaults.EnableNtfyNotifications;
         NtfyServerUrl = defaults.NtfyServerUrl;
         NtfyTopic = defaults.NtfyTopic;
         SelectedNtfyPriorityIndex = defaults.SelectedNtfyPriorityIndex;
-        UseProxyForNotifications = defaults.UseProxyForNotifications;
-        EnableNetworkProxy = defaults.EnableNetworkProxy;
-        ProxyAddress = defaults.ProxyAddress;
-        ProxyRequiresAuthentication = defaults.ProxyRequiresAuthentication;
-        ProxyUserName = defaults.ProxyUserName;
-        UseProxyForUpdates = defaults.UseProxyForUpdates;
         SelectedUpdateChannelIndex = defaults.SelectedUpdateChannelIndex;
         UpdateFeedUrl = defaults.UpdateFeedUrl;
         RuntimeLogs.SelectedRetentionIndex = defaults.SelectedLogRetentionIndex;

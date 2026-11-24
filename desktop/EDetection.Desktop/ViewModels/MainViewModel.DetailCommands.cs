@@ -17,7 +17,6 @@ namespace EDetection.Desktop.ViewModels;
 
 public partial class MainViewModel
     : ObservableObject,
-        INetworkProxySettings,
         INtfyNotificationSettings,
         ILlmAssistantSettings
 {
@@ -239,8 +238,7 @@ public partial class MainViewModel
         try
         {
             var currentVersion = new AppInfoService().GetInfo(typeof(MainViewModel).Assembly).Version;
-            using var handler = _networkProxy.BuildHandler(this, UseProxyForUpdates);
-            var result = await _updateCheck.CheckLatestAsync(UpdateFeedUrl, currentVersion, handler);
+            var result = await _updateCheck.CheckLatestAsync(UpdateFeedUrl, currentVersion);
             LatestReleaseUrl = result.ReleaseUrl;
             LatestInstallerName = result.InstallerName;
             LatestInstallerDownloadUrl = result.InstallerDownloadUrl;
@@ -395,8 +393,7 @@ public partial class MainViewModel
             File.Delete(partialPath);
         }
 
-        using var handler = _networkProxy.BuildHandler(this, UseProxyForUpdates);
-        using var client = new HttpClient(handler)
+        using var client = new HttpClient
         {
             Timeout = TimeSpan.FromMinutes(10),
         };

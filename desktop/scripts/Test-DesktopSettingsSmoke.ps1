@@ -732,18 +732,11 @@ try {
         EnableLlmAssistant = $true
         LlmEndpoint = "https://api.example.test/v1/chat/completions"
         LlmModel = "example-model"
-        UseProxyForLlm = $true
         EnableNtfyNotifications = $true
         NtfyServerUrl = "https://ntfy.sh"
         NtfyTopic = "edetection-smoke"
         SelectedNtfyPriorityIndex = 2
-        UseProxyForNotifications = $true
-        EnableNetworkProxy = $true
-        ProxyAddress = "http://127.0.0.1:7890"
-        ProxyRequiresAuthentication = $false
-        ProxyUserName = ""
         EnableUpdateChecks = $true
-        UseProxyForUpdates = $true
         SelectedUpdateChannelIndex = 1
         UpdateFeedUrl = "https://github.com/osGex0o0II/E-Detection/releases/latest"
         SelectedLogRetentionIndex = 2
@@ -1025,7 +1018,6 @@ try {
     $ntfySettingsExpander = Expand-AutomationElement $mainWindow.Handle "推送服务配置（启用后生效）" $WaitSeconds
     Start-Sleep -Milliseconds 300
     $ntfyServerControl = Wait-ForAutomationName $mainWindow.Handle "ntfy 服务地址" $WaitSeconds
-    $ntfyProxyToggle = Wait-ForAutomationName $mainWindow.Handle "ntfy 使用网络代理" $WaitSeconds
     $ntfyTestButton = Wait-ForAutomationName $mainWindow.Handle "发送 ntfy 测试推送" $WaitSeconds
     $settingsScreenshots["Notifications"] = (Save-WindowScreenshot $mainWindow.Handle $outputFull "settings-notifications" $screenshotTimestamp).Path
 
@@ -1058,12 +1050,7 @@ try {
     $llmConnectionExpander = Expand-AutomationElement $mainWindow.Handle "连接与凭据（启用后生效）" $WaitSeconds
     Start-Sleep -Milliseconds 300
     $llmEndpointControl = Wait-ForAutomationName $mainWindow.Handle "LLM 服务地址" $WaitSeconds
-    $llmProxyToggle = Wait-ForAutomationName $mainWindow.Handle "LLM 使用网络代理" $WaitSeconds
     $llmTestButton = Wait-ForAutomationName $mainWindow.Handle "测试 LLM 连接" $WaitSeconds
-    $proxySection = Wait-ForAutomationName $mainWindow.Handle "网络连接" $WaitSeconds
-    $proxyAddressControl = Wait-ForAutomationName $mainWindow.Handle "代理地址" $WaitSeconds
-    $proxyTestButton = Wait-ForAutomationName $mainWindow.Handle "测试网络代理" $WaitSeconds
-    $openWindowsProxySettingsButton = Wait-ForAutomationName $mainWindow.Handle "打开 Windows 代理设置" $WaitSeconds
     $settingsScreenshots["Integrations"] = (Save-WindowScreenshot $mainWindow.Handle $outputFull "settings-integrations" $screenshotTimestamp).Path
 
     Select-SettingsCategory $mainWindow.Handle "更新与维护"
@@ -1124,7 +1111,6 @@ try {
     $openUpdatePageButton = Wait-ForAutomationName $mainWindow.Handle "获取更新" $WaitSeconds
     $advancedUpdateExpander = Expand-AutomationElement $mainWindow.Handle "高级更新选项" $WaitSeconds
     Start-Sleep -Milliseconds 300
-    $updateProxyToggle = Wait-ForAutomationName $mainWindow.Handle "更新使用网络代理" $WaitSeconds
     $updateFeedControl = Wait-ForAutomationName $mainWindow.Handle "更新源" $WaitSeconds
     $desktopHealthSection = Wait-ForAutomationName $mainWindow.Handle "应用状态" $WaitSeconds
     $settingsScreenshots["Maintenance"] = (Save-WindowScreenshot $mainWindow.Handle $outputFull "settings-maintenance" $screenshotTimestamp).Path
@@ -1289,10 +1275,6 @@ try {
         }
     }
 
-    if ($settingsJson.UseProxyForUpdates -ne $true) {
-        throw "Settings smoke failed: UseProxyForUpdates was '$($settingsJson.UseProxyForUpdates)', expected 'True'."
-    }
-
     $resultPath = Join-Path $outputFull "settings-smoke-$timestamp.json"
     [pscustomobject]@{
         AppPath = $appFull
@@ -1347,26 +1329,19 @@ try {
         LlmSection = $llmSection
         LlmConnectionExpander = $llmConnectionExpander
         LlmEndpointControl = $llmEndpointControl
-        LlmProxyToggle = $llmProxyToggle
         LlmTestButton = $llmTestButton
         NtfySection = $ntfySection
         NtfySettingsExpander = $ntfySettingsExpander
         NtfyServerControl = $ntfyServerControl
-        NtfyProxyToggle = $ntfyProxyToggle
         NtfyTestButton = $ntfyTestButton
         DiagnosticsSection = $diagnosticsSection
         DiagnosticsExpander = $diagnosticsExpander
-        ProxySection = $proxySection
-        ProxyAddressControl = $proxyAddressControl
-        ProxyTestButton = $proxyTestButton
-        OpenWindowsProxySettingsButton = $openWindowsProxySettingsButton
         UpdatesSection = $updatesSection
         AdvancedUpdateExpander = $advancedUpdateExpander
         UpdateStatusText = $updateStatusText
         UpdateStatusVisibleText = $updateStatusVisibleText
         UpdateFullVersionHash = $fullVersionHash
         UpdateShortVersionHash = $shortVersionHash
-        UpdateProxyToggle = $updateProxyToggle
         CheckUpdatesButton = $checkUpdatesButton
         OpenUpdatePageButton = $openUpdatePageButton
         UpdateFeedControl = $updateFeedControl

@@ -7,13 +7,13 @@ public sealed record ShellStatusSnapshot(
     double TaskbarProgressPercent)
 {
     public static ShellStatusSnapshot Idle { get; } = new(
-        "就绪",
+        RunStatusText.Ready,
         IsRunning: false,
         TaskbarProgressKind.None,
         TaskbarProgressPercent: 0);
 
     public string NormalizedStatusText =>
-        string.IsNullOrWhiteSpace(StatusText) ? "就绪" : StatusText;
+        string.IsNullOrWhiteSpace(StatusText) ? RunStatusText.Ready : StatusText;
 
     public string TrayTooltip =>
         $"{(IsRunning ? "E-Detection - 运行中" : "E-Detection")}: {NormalizedStatusText}";

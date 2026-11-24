@@ -26,8 +26,6 @@ public sealed class AppSettings
 
     public string LlmModel { get; set; } = "";
 
-    public bool UseProxyForLlm { get; set; }
-
     public bool EnableNtfyNotifications { get; set; }
 
     public string NtfyServerUrl { get; set; } = "https://ntfy.sh";
@@ -36,22 +34,10 @@ public sealed class AppSettings
 
     public int SelectedNtfyPriorityIndex { get; set; } = 2;
 
-    public bool UseProxyForNotifications { get; set; }
-
-    public bool EnableNetworkProxy { get; set; }
-
-    public string ProxyAddress { get; set; } = "";
-
-    public bool ProxyRequiresAuthentication { get; set; }
-
-    public string ProxyUserName { get; set; } = "";
-
     // Legacy flag from the era of two competing update controls.  It is only
     // read once, to fold the old "自动检查更新" switch into
     // SelectedUpdateChannelIndex; nothing writes it any more.
     public bool EnableUpdateChecks { get; set; } = true;
-
-    public bool UseProxyForUpdates { get; set; }
 
     public int SelectedUpdateChannelIndex { get; set; }
 

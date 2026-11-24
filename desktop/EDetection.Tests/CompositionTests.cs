@@ -24,7 +24,6 @@ public sealed class CompositionTests
         });
 
         Assert.NotNull(provider.GetRequiredService<SettingsService>());
-        Assert.NotNull(provider.GetRequiredService<NetworkProxyService>());
         Assert.NotNull(provider.GetRequiredService<NtfyNotificationService>());
         Assert.NotNull(provider.GetRequiredService<LlmAssistantService>());
         Assert.NotNull(provider.GetRequiredService<ReportSummaryComposer>());

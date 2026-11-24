@@ -7,7 +7,6 @@ public sealed class SecureCredentialService : IAppCredentialStore
     private const string ResourcePrefix = "E-Detection.Desktop";
     private const string LlmApiKeyResource = $"{ResourcePrefix}.LLM.ApiKey";
     private const string NtfyTokenResource = $"{ResourcePrefix}.Ntfy.Token";
-    private const string ProxyPasswordResource = $"{ResourcePrefix}.Proxy.Password";
     private const string DefaultUserName = "default";
 
     private readonly PasswordVault _vault = new();
@@ -16,31 +15,21 @@ public sealed class SecureCredentialService : IAppCredentialStore
 
     public string NtfyTokenStatusText => BuildStatusText(NtfyTokenResource, "ntfy Token");
 
-    public string ProxyPasswordStatusText => BuildStatusText(ProxyPasswordResource, "代理密码");
-
     public bool HasLlmApiKey => HasSecret(LlmApiKeyResource);
 
     public bool HasNtfyToken => HasSecret(NtfyTokenResource);
-
-    public bool HasProxyPassword => HasSecret(ProxyPasswordResource);
 
     public void SaveLlmApiKey(string secret) => SaveSecret(LlmApiKeyResource, secret);
 
     public void SaveNtfyToken(string secret) => SaveSecret(NtfyTokenResource, secret);
 
-    public void SaveProxyPassword(string secret) => SaveSecret(ProxyPasswordResource, secret);
-
     public void ClearLlmApiKey() => ClearSecret(LlmApiKeyResource);
 
     public void ClearNtfyToken() => ClearSecret(NtfyTokenResource);
 
-    public void ClearProxyPassword() => ClearSecret(ProxyPasswordResource);
-
     public string GetLlmApiKey() => GetSecret(LlmApiKeyResource);
 
     public string GetNtfyToken() => GetSecret(NtfyTokenResource);
-
-    public string GetProxyPassword() => GetSecret(ProxyPasswordResource);
 
     private string BuildStatusText(string resource, string label) =>
         HasSecret(resource)
