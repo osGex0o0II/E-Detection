@@ -4,7 +4,7 @@
 
 ## 概览
 
-E-Detection 是 Windows 桌面工作台，输入 SCADA/电力监控 CSV 日报，输出电气异常 Excel 报告。UI 使用 WinUI 3 + Windows App SDK 2.6.5，自包含发布，不依赖预装 Windows App Runtime；`native` 是唯一运行后端，不存在 Python 运行时、wheelhouse 或双后端分支。
+E-Detection 是 Windows 桌面工作台，输入 SCADA/电力监控 CSV 日报，输出电气异常 Excel 报告。UI 使用 WinUI 3 + Windows App SDK 2.7.0，自包含发布，不依赖预装 Windows App Runtime；`native` 是唯一运行后端，不存在 Python 运行时、wheelhouse 或双后端分支。
 
 `EDetection.Domain` 目前仅为标记程序集，业务模型主要位于 `EDetection.NativeCore` 与 `EDetection.Desktop.Core`。
 
@@ -29,7 +29,7 @@ Desktop
 | `EDetection.NativeCore` | `net11.0` | — | 纯检测核心；不得引用 WinUI、Windows App SDK 或 `Desktop.Core`；`Detection/` 规则管线不依赖后端服务或文件 IO。 |
 | `EDetection.Infrastructure` | `net11.0` | `Domain`、`NativeCore` | 只做 DI 适配，不承载规则。 |
 | `EDetection.Desktop.Core` | `net11.0` | `Domain`、`NativeCore` | WinUI-free；不得引用 `Infrastructure`。 |
-| `EDetection.Desktop` | `net11.0-windows10.0.19041.0` | `Desktop.Core`、`Infrastructure`、`NativeCore` | 唯一 WinUI 壳；不承载规则。 |
+| `EDetection.Desktop` | `net11.0-windows10.0.26100.0` | `Desktop.Core`、`Infrastructure`、`NativeCore` | 唯一 WinUI 壳；不承载规则。 |
 | `EDetection.Tests` | `net11.0` | `Desktop.Core`、`Domain`、`Infrastructure` | xUnit v3，组合根与架构测试。 |
 | `EDetection.Desktop.Tests` | `net11.0` | `Desktop.Core`、`NativeCore` | 无界面控制台冒烟；启动时断言未加载 UI 运行时。 |
 
