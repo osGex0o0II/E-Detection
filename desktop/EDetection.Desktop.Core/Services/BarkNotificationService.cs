@@ -1,14 +1,28 @@
-using System.Text;
+using System.Net.Http.Headers;
 using System.Text.Json;
 using EDetection.Desktop.Models;
 
 namespace EDetection.Desktop.Services;
 
-public sealed class BarkNotificationService(
-    IAppCredentialStore credentials,
-    HttpMessageHandler? handler = null)
+public sealed class BarkNotificationService : IDisposable
 {
     private static readonly TimeSpan SendTimeout = TimeSpan.FromSeconds(8);
+
+    private readonly IAppCredentialStore _credentials;
+    private readonly HttpClient _client;
+
+    public BarkNotificationService(
+        IAppCredentialStore credentials,
+        HttpMessageHandler? handler = null)
+    {
+        _credentials = credentials;
+        // One client for the service lifetime keeps the connection pool and DNS
+        // cache warm; the service is a singleton, so this is one pool per app.
+        _client = handler is null
+            ? new HttpClient()
+            : new HttpClient(handler, disposeHandler: false);
+        _client.Timeout = SendTimeout;
+    }
 
     public async Task<bool> TrySendAsync(
         DesktopNotificationRequest request,
@@ -21,7 +35,7 @@ public sealed class BarkNotificationService(
             return false;
         }
 
-        var deviceKey = credentials.GetBarkDeviceKey();
+        var deviceKey = _credentials.GetBarkDeviceKey();
         if (string.IsNullOrWhiteSpace(deviceKey))
         {
             return false;
@@ -46,21 +60,23 @@ public sealed class BarkNotificationService(
             payload["url"] = request.ActionUrl;
         }
 
-        using var client = handler is null
-            ? new HttpClient { Timeout = SendTimeout }
-            : new HttpClient(handler, disposeHandler: false) { Timeout = SendTimeout };
-        using var message = new HttpRequestMessage(HttpMethod.Post, endpoint)
+        using var content = new ByteArrayContent(JsonSerializer.SerializeToUtf8Bytes(payload));
+        content.Headers.ContentType = new MediaTypeHeaderValue("application/json")
         {
-            Content = new StringContent(
-                JsonSerializer.Serialize(payload),
-                Encoding.UTF8,
-                "application/json"),
+            CharSet = "utf-8",
         };
 
-        using var response = await client.SendAsync(message, cancellationToken).ConfigureAwait(false);
+        using var message = new HttpRequestMessage(HttpMethod.Post, endpoint)
+        {
+            Content = content,
+        };
+
+        using var response = await _client.SendAsync(message, cancellationToken).ConfigureAwait(false);
         response.EnsureSuccessStatusCode();
         return true;
     }
+
+    public void Dispose() => _client.Dispose();
 
     private static string BuildRemoteNotificationBody(DesktopNotificationRequest request)
     {
@@ -80,9 +96,27 @@ public sealed class BarkNotificationService(
 
     private static Uri BuildPushEndpoint(string serverUrl)
     {
-        var trimmed = serverUrl.Trim().TrimEnd('/');
-        return trimmed.EndsWith("/push", StringComparison.OrdinalIgnoreCase)
-            ? new Uri(trimmed, UriKind.Absolute)
-            : new Uri($"{trimmed}/push", UriKind.Absolute);
+        Uri uri;
+        try
+        {
+            uri = new Uri(serverUrl.Trim(), UriKind.Absolute);
+        }
+        catch (UriFormatException)
+        {
+            throw new InvalidOperationException("请填写有效的 Bark 服务地址。");
+        }
+
+        var path = uri.AbsolutePath.TrimEnd('/');
+        if (!path.EndsWith("/push", StringComparison.OrdinalIgnoreCase))
+        {
+            path += "/push";
+        }
+
+        return new UriBuilder(uri)
+        {
+            Path = path,
+            Query = "",
+            Fragment = "",
+        }.Uri;
     }
 }

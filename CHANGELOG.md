@@ -9,9 +9,11 @@
 - 移除应用内置的网络代理功能（设置页“网络连接”分区、代理地址/认证/密码、LLM/ntfy/更新代理开关与相关服务）；旧 `settings.json` 中的代理字段会在下次保存时丢弃，不影响加载。Windows 系统代理设置不受影响。
 - 升级桌面构建依赖：Windows App SDK 2.6.5 → 2.7.0、CommunityToolkit WinUI SettingsControls 8.2 → 8.3、Windows SDK BuildTools 10.0.28000.3231、xunit.v3 4.0.4；`EDetection.Desktop` 目标框架改为 `net11.0-windows10.0.26100.0`，`TargetPlatformMinVersion` 保持 `10.0.17763.0`。
 - 新增 Bark 推送（服务地址、分组、测试推送；设备 Key 保存在 Windows 凭据）；顶部设置按钮只保留齿轮图标；界面中的“Native/后端/包完整性/安装形态”等工程术语改为用户语言。
+- ntfy 与 Bark 改为并行发送并复用 HTTP 连接；两路都超时时的最坏等待从约 16 秒降至约 8 秒。
 
 ### 修复
 
+- 补齐维护详情、运行日志与设置搜索中残留的“包完整性/安装形态/Native 检测核心”等工程术语；Bark 自建地址会正确拼接 `/push`，并忽略地址中的查询串和片段。
 - 修复 960 至 1000 DIP 紧凑布局下工作台不可达的问题；设置区与工作台可独立滚动。
 - 为设置分类补充 UI Automation 名称，返回按钮移至左上角，支持 Esc 关闭设置并恢复焦点。
 - 对齐开关状态文本、紧凑报告筛选和标题栏设置按钮，补充路径字段的完整值提示。

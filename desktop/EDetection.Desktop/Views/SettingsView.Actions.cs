@@ -127,7 +127,7 @@ public sealed partial class SettingsView
                 SuggestedFileName = "detection-config",
                 DefaultFileExtension = ".json",
             };
-            picker.FileTypeChoices.Add("JSON 配置", [".json"]);
+            picker.FileTypeChoices.Add("配置文件", [".json"]);
             if (App.CurrentWindow is not null)
             {
                 InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(App.CurrentWindow));

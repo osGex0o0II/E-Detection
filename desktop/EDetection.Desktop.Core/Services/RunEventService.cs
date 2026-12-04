@@ -168,7 +168,7 @@ public sealed class RunEventService
         DetectionBackendEvent evt,
         RunEventState state)
     {
-        var failure = evt.Message ?? evt.ErrorType ?? "原生检测核心返回错误。";
+        var failure = evt.Message ?? evt.ErrorType ?? "检测功能返回错误。";
         return new RunEventAction
         {
             StatusText = RunStatusText.Failed,

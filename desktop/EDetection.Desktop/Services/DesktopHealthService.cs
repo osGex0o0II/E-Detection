@@ -128,8 +128,8 @@ public sealed class DesktopHealthService
             .Where(file => !File.Exists(Path.Combine(packageRoot, file)))
             .ToArray();
         return missing.Length == 0
-            ? $"包完整性可用 · {requiredPackageFiles.Length}/{requiredPackageFiles.Length}"
-            : $"包完整性缺失 {missing.Length} 项 · {string.Join(", ", missing.Take(3))}";
+            ? $"程序文件可用 · {requiredPackageFiles.Length}/{requiredPackageFiles.Length}"
+            : $"程序文件缺失 {missing.Length} 项 · {string.Join(", ", missing.Take(3))}";
     }
 
     private static string BuildInstallText()
@@ -141,15 +141,15 @@ public sealed class DesktopHealthService
         if (!string.IsNullOrWhiteSpace(registeredPath)
             && string.Equals(registeredPath, processPath, StringComparison.OrdinalIgnoreCase))
         {
-            return "安装形态: 当前用户安装版";
+            return "安装方式: 当前用户安装版";
         }
 
         if (!string.IsNullOrWhiteSpace(registeredPath))
         {
-            return "安装形态: 便携/开发版 · App Paths 指向其他位置";
+            return "安装方式: 便携/开发版 · App Paths 指向其他位置";
         }
 
-        return "安装形态: 便携/开发版";
+        return "安装方式: 便携/开发版";
     }
 
 }

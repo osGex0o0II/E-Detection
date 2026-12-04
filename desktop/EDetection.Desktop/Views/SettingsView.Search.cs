@@ -169,7 +169,7 @@ public sealed partial class SettingsView
         new("软件更新", "更新与维护", "更新 版本 检查 通道 更新源 release", "UpdatesSection"),
         new("更新检查方式", "更新与维护", "更新 自动检查 手动检查", "UpdatesSection", TargetName: "UpdateChannelRow"),
         new("更新源", "更新与维护", "更新源 feed release github", "UpdatesSection", TargetName: "UpdateFeedRow", ExpanderName: "AdvancedUpdateExpander"),
-        new("维护", "更新与维护", "维护 应用状态 检测核心 设置存储", "AdvancedSection"),
+        new("维护", "更新与维护", "维护 应用状态 检测功能 设置文件", "AdvancedSection"),
     ];
 
     private sealed record SettingsSearchEntry(

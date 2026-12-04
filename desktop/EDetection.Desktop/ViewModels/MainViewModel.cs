@@ -118,8 +118,8 @@ public partial class MainViewModel
         EnableBarkNotifications = saved.EnableBarkNotifications;
         BarkServerUrl = string.IsNullOrWhiteSpace(saved.BarkServerUrl)
             ? "https://api.day.app"
-            : saved.BarkServerUrl;
-        BarkGroup = saved.BarkGroup;
+            : saved.BarkServerUrl.Trim();
+        BarkGroup = saved.BarkGroup ?? "E-Detection";
         // Older settings stored "自动检查更新" as a separate switch that could
         // contradict the check-mode dropdown.  Honour the stricter of the two.
         SelectedUpdateChannelIndex = saved.EnableUpdateChecks

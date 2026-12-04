@@ -5,9 +5,25 @@ using EDetection.Desktop.Models;
 
 namespace EDetection.Desktop.Services;
 
-public sealed class NtfyNotificationService(IAppCredentialStore credentials)
+public sealed class NtfyNotificationService : IDisposable
 {
     private static readonly TimeSpan SendTimeout = TimeSpan.FromSeconds(8);
+
+    private readonly IAppCredentialStore _credentials;
+    private readonly HttpClient _client;
+
+    public NtfyNotificationService(
+        IAppCredentialStore credentials,
+        HttpMessageHandler? handler = null)
+    {
+        _credentials = credentials;
+        // One client for the service lifetime keeps the connection pool and DNS
+        // cache warm; the service is a singleton, so this is one pool per app.
+        _client = handler is null
+            ? new HttpClient()
+            : new HttpClient(handler, disposeHandler: false);
+        _client.Timeout = SendTimeout;
+    }
 
     public async Task<bool> TrySendAsync(
         DesktopNotificationRequest request,
@@ -23,10 +39,6 @@ public sealed class NtfyNotificationService(IAppCredentialStore credentials)
 
         var endpoint = BuildTopicEndpoint(settings.NtfyServerUrl, settings.NtfyTopic);
         EndpointSecurity.RequireHttpsOrLocal(endpoint, "ntfy 服务地址");
-        using var client = new HttpClient
-        {
-            Timeout = SendTimeout,
-        };
         var body = BuildRemoteNotificationBody(request, settings);
         using var message = new HttpRequestMessage(HttpMethod.Post, endpoint)
         {
@@ -41,16 +53,18 @@ public sealed class NtfyNotificationService(IAppCredentialStore credentials)
             message.Headers.TryAddWithoutValidation("Click", request.ActionUrl);
         }
 
-        var token = credentials.GetNtfyToken();
+        var token = _credentials.GetNtfyToken();
         if (!string.IsNullOrWhiteSpace(token))
         {
             message.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         }
 
-        using var response = await client.SendAsync(message, cancellationToken).ConfigureAwait(false);
+        using var response = await _client.SendAsync(message, cancellationToken).ConfigureAwait(false);
         response.EnsureSuccessStatusCode();
         return true;
     }
+
+    public void Dispose() => _client.Dispose();
 
     private static string BuildRemoteNotificationBody(
         DesktopNotificationRequest request,

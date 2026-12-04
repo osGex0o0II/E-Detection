@@ -59,6 +59,27 @@ public sealed class SettingsCompatibilityTests
         Assert.Contains("JsonSerializer.Deserialize<AppSettings>(json)", source, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void BarkPreferences_RoundTripWithoutPersistingTheDeviceKey()
+    {
+        var original = new AppSettings
+        {
+            EnableBarkNotifications = true,
+            BarkServerUrl = "https://bark.example.test/bark",
+            BarkGroup = "Ops",
+        };
+
+        var json = JsonSerializer.Serialize(original);
+        var restored = JsonSerializer.Deserialize<AppSettings>(json);
+
+        Assert.NotNull(restored);
+        Assert.True(restored.EnableBarkNotifications);
+        Assert.Equal("https://bark.example.test/bark", restored.BarkServerUrl);
+        Assert.Equal("Ops", restored.BarkGroup);
+        Assert.DoesNotContain("device_key", json, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("DeviceKey", json, StringComparison.OrdinalIgnoreCase);
+    }
+
     private static string ReadSource(string relativePath)
     {
         for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)

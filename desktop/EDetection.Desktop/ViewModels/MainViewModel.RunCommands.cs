@@ -83,7 +83,7 @@ public partial class MainViewModel
             {
                 RunTelemetry.ApplyCurrentFile(RunStatusText.Failed);
                 StopRunTelemetry();
-                LastFailureText = $"检测组件退出码: {exitCode}";
+                LastFailureText = $"检测功能退出码: {exitCode}";
                 AddLog("错误", LastFailureText);
                 StatusText = RunStatusText.Failed;
                 SetTaskbarProgress(TaskbarProgressKind.Error, Math.Max(ProgressPercent, 100));

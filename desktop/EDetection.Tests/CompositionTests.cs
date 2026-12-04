@@ -26,6 +26,7 @@ public sealed class CompositionTests
         Assert.NotNull(provider.GetRequiredService<SettingsService>());
         Assert.NotNull(provider.GetRequiredService<NtfyNotificationService>());
         Assert.NotNull(provider.GetRequiredService<BarkNotificationService>());
+        Assert.NotNull(provider.GetRequiredService<RemoteNotificationDispatcher>());
         Assert.NotNull(provider.GetRequiredService<LlmAssistantService>());
         Assert.NotNull(provider.GetRequiredService<ReportSummaryComposer>());
         Assert.NotNull(provider.GetRequiredService<StartupService>());

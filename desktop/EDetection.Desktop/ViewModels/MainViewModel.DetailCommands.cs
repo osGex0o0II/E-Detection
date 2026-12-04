@@ -104,7 +104,7 @@ public partial class MainViewModel
         }
 
         LastFailureText = "暂无失败";
-        AddLog("状态检查", "Native .NET 检测核心已就绪。");
+        AddLog("状态检查", "检测功能已就绪。");
         return Task.FromResult(true);
     }
 
@@ -112,7 +112,7 @@ public partial class MainViewModel
     private void RefreshDiagnostics()
     {
         RefreshLocalDiagnostics();
-        AddLog("状态检查", "Native .NET 检测核心已就绪。");
+        AddLog("状态检查", "检测功能已就绪。");
     }
 
     [RelayCommand]
