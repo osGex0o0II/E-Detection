@@ -20,7 +20,7 @@ public sealed class NtfyNotificationService : IDisposable
         // One client for the service lifetime keeps the connection pool and DNS
         // cache warm; the service is a singleton, so this is one pool per app.
         _client = handler is null
-            ? new HttpClient()
+            ? new HttpClient(NotificationHttpClientFactory.CreateHandler(), disposeHandler: true)
             : new HttpClient(handler, disposeHandler: false);
         _client.Timeout = SendTimeout;
     }
