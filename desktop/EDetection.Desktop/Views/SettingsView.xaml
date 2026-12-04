@@ -203,7 +203,7 @@
                                             <ColumnDefinition Width="Auto" />
                                             <ColumnDefinition Width="Auto" />
                                         </Grid.ColumnDefinitions>
-                                        <TextBox Text="{Binding PendingConfigPath, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" IsEnabled="{Binding CanEditRunConfiguration}" PlaceholderText="选择要加载或保存的 JSON 文件" AutomationProperties.Name="阈值文件路径" AutomationProperties.HelpText="{Binding PendingConfigPath}" ToolTipService.ToolTip="{Binding PendingConfigPath}" />
+                                        <TextBox Text="{Binding PendingConfigPath, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" IsEnabled="{Binding CanEditRunConfiguration}" PlaceholderText="选择要加载或保存的配置文件" AutomationProperties.Name="阈值文件路径" AutomationProperties.HelpText="{Binding PendingConfigPath}" ToolTipService.ToolTip="{Binding PendingConfigPath}" />
                                         <Button Grid.Column="1" Click="BrowseConfigPath_Click" IsEnabled="{Binding CanEditRunConfiguration}" Style="{StaticResource UtilityIconButtonStyle}" AutomationProperties.Name="选择阈值文件" ToolTipService.ToolTip="选择阈值文件">
                                             <FontIcon Glyph="&#xE8A5;" FontSize="14" />
                                         </Button>
@@ -540,6 +540,43 @@
                                             </controls:SettingsCard>
                                         </controls:SettingsExpander.Items>
                                     </controls:SettingsExpander>
+                                    <controls:SettingsCard Header="启用 Bark 推送">
+                                        <ToggleSwitch IsOn="{Binding EnableBarkNotifications, Mode=TwoWay}" AutomationProperties.Name="启用 Bark 推送" />
+                                    </controls:SettingsCard>
+                                    <controls:SettingsExpander x:Name="BarkSettingsExpander" Header="Bark 推送配置（启用后生效）">
+                                        <controls:SettingsExpander.Items>
+                                            <controls:SettingsCard x:Name="BarkServerRow" Header="Bark 服务地址">
+                                                <TextBox Width="420" Text="{Binding BarkServerUrl, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" PlaceholderText="https://api.day.app" AutomationProperties.Name="Bark 服务地址" AutomationProperties.HelpText="{Binding BarkServerUrl}" ToolTipService.ToolTip="{Binding BarkServerUrl}" />
+                                            </controls:SettingsCard>
+                                            <controls:SettingsCard x:Name="BarkDeviceKeyRow" Header="设备 Key">
+                                                <Grid Width="420" ColumnSpacing="8">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <PasswordBox Password="{Binding PendingBarkDeviceKey, Mode=TwoWay}" PlaceholderText="{Binding BarkDeviceKeyStatusText}" AutomationProperties.Name="Bark 设备 Key" />
+                                                    <Button Grid.Column="1" Command="{Binding SaveBarkDeviceKeyCommand}" Style="{StaticResource UtilityIconButtonStyle}" AutomationProperties.Name="保存 Bark 设备 Key" ToolTipService.ToolTip="保存到 Windows 凭据">
+                                                        <FontIcon Glyph="&#xE74E;" FontSize="14" />
+                                                    </Button>
+                                                    <Button Grid.Column="2" Command="{Binding ClearBarkDeviceKeyCommand}" Style="{StaticResource UtilityIconButtonStyle}" AutomationProperties.Name="清除 Bark 设备 Key" ToolTipService.ToolTip="清除已保存凭据">
+                                                        <FontIcon Glyph="&#xE894;" FontSize="14" />
+                                                    </Button>
+                                                </Grid>
+                                            </controls:SettingsCard>
+                                            <controls:SettingsCard Header="分组">
+                                                <TextBox Width="320" Text="{Binding BarkGroup, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" PlaceholderText="E-Detection" AutomationProperties.Name="Bark 分组" AutomationProperties.HelpText="{Binding BarkGroup}" ToolTipService.ToolTip="{Binding BarkGroup}" />
+                                            </controls:SettingsCard>
+                                            <controls:SettingsCard Header="连接测试">
+                                                <Button Width="320" Command="{Binding SendTestBarkNotificationCommand}" HorizontalAlignment="Stretch" AutomationProperties.Name="发送 Bark 测试推送">
+                                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                                        <FontIcon Glyph="&#xE724;" FontSize="14" />
+                                                        <TextBlock Text="发送测试推送" />
+                                                    </StackPanel>
+                                                </Button>
+                                            </controls:SettingsCard>
+                                        </controls:SettingsExpander.Items>
+                                    </controls:SettingsExpander>
                                 </StackPanel>
                             </StackPanel>
                             <StackPanel x:Name="AdvancedSection" Spacing="8">
@@ -558,11 +595,11 @@
                                     </controls:SettingsCard>
                                     <controls:SettingsExpander x:Name="DiagnosticsDetailsExpander" Header="维护详情">
                                         <controls:SettingsExpander.Items>
-                                            <controls:SettingsCard Header="检测组件">
+                                            <controls:SettingsCard Header="检测功能">
                                                 <TextBlock Text="{Binding DesktopHealth.BackendText, Mode=OneWay}" TextTrimming="CharacterEllipsis" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
                                             </controls:SettingsCard>
-                                            <controls:SettingsCard Header="设置存储">
-                                                <TextBlock Text="{Binding DesktopHealth.SettingsText, Mode=OneWay}" TextTrimming="CharacterEllipsis" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" AutomationProperties.Name="设置存储路径" AutomationProperties.HelpText="{Binding DesktopHealth.SettingsText, Mode=OneWay}" ToolTipService.ToolTip="{Binding DesktopHealth.SettingsText, Mode=OneWay}" />
+                                            <controls:SettingsCard Header="设置文件">
+                                                <TextBlock Text="{Binding DesktopHealth.SettingsText, Mode=OneWay}" TextTrimming="CharacterEllipsis" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" AutomationProperties.Name="设置文件路径" AutomationProperties.HelpText="{Binding DesktopHealth.SettingsText, Mode=OneWay}" ToolTipService.ToolTip="{Binding DesktopHealth.SettingsText, Mode=OneWay}" />
                                             </controls:SettingsCard>
                                             <!--
                                                 The summary names the failing checks, so each
@@ -575,10 +612,10 @@
                                             <controls:SettingsCard Header="登录自启动">
                                                 <TextBlock Text="{Binding DesktopHealth.StartupText, Mode=OneWay}" TextTrimming="CharacterEllipsis" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" ToolTipService.ToolTip="{Binding DesktopHealth.StartupText, Mode=OneWay}" />
                                             </controls:SettingsCard>
-                                            <controls:SettingsCard Header="包完整性">
+                                            <controls:SettingsCard Header="程序文件">
                                                 <TextBlock Text="{Binding DesktopHealth.PackageText, Mode=OneWay}" TextTrimming="CharacterEllipsis" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" ToolTipService.ToolTip="{Binding DesktopHealth.PackageText, Mode=OneWay}" />
                                             </controls:SettingsCard>
-                                            <controls:SettingsCard Header="安装形态">
+                                            <controls:SettingsCard Header="安装方式">
                                                 <TextBlock Text="{Binding DesktopHealth.InstallText, Mode=OneWay}" TextTrimming="CharacterEllipsis" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" ToolTipService.ToolTip="{Binding DesktopHealth.InstallText, Mode=OneWay}" />
                                             </controls:SettingsCard>
                                         </controls:SettingsExpander.Items>
@@ -704,7 +741,7 @@
                     <Button x:Name="SaveAsDetectionConfigButton" Click="SaveDetectionConfigAs_Click"
                             IsEnabled="{Binding CanEditRunConfiguration}"
                             AutomationProperties.Name="另存为阈值文件"
-                            ToolTipService.ToolTip="将当前检测阈值另存为新 JSON 文件">
+                            ToolTipService.ToolTip="将当前检测阈值另存为新的配置文件">
                         <TextBlock Text="另存为阈值文件" />
                     </Button>
                     <Button x:Name="SaveDetectionSettingsButton" IsEnabled="{Binding CanEditRunConfiguration}" Command="{Binding SaveSettingsFromPageCommand}" Style="{StaticResource AccentButtonStyle}" MinWidth="120" AutomationProperties.Name="保存检测阈值" ToolTipService.ToolTip="校验并保存检测阈值；其他偏好自动保存。">

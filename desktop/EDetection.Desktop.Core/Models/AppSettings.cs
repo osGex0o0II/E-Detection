@@ -34,6 +34,12 @@ public sealed class AppSettings
 
     public int SelectedNtfyPriorityIndex { get; set; } = 2;
 
+    public bool EnableBarkNotifications { get; set; }
+
+    public string BarkServerUrl { get; set; } = "https://api.day.app";
+
+    public string BarkGroup { get; set; } = "E-Detection";
+
     // Legacy flag from the era of two competing update controls.  It is only
     // read once, to fold the old "自动检查更新" switch into
     // SelectedUpdateChannelIndex; nothing writes it any more.

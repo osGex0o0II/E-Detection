@@ -7,6 +7,7 @@ public sealed class SecureCredentialService : IAppCredentialStore
     private const string ResourcePrefix = "E-Detection.Desktop";
     private const string LlmApiKeyResource = $"{ResourcePrefix}.LLM.ApiKey";
     private const string NtfyTokenResource = $"{ResourcePrefix}.Ntfy.Token";
+    private const string BarkDeviceKeyResource = $"{ResourcePrefix}.Bark.DeviceKey";
     private const string DefaultUserName = "default";
 
     private readonly PasswordVault _vault = new();
@@ -15,21 +16,31 @@ public sealed class SecureCredentialService : IAppCredentialStore
 
     public string NtfyTokenStatusText => BuildStatusText(NtfyTokenResource, "ntfy Token");
 
+    public string BarkDeviceKeyStatusText => BuildStatusText(BarkDeviceKeyResource, "Bark 设备 Key");
+
     public bool HasLlmApiKey => HasSecret(LlmApiKeyResource);
 
     public bool HasNtfyToken => HasSecret(NtfyTokenResource);
+
+    public bool HasBarkDeviceKey => HasSecret(BarkDeviceKeyResource);
 
     public void SaveLlmApiKey(string secret) => SaveSecret(LlmApiKeyResource, secret);
 
     public void SaveNtfyToken(string secret) => SaveSecret(NtfyTokenResource, secret);
 
+    public void SaveBarkDeviceKey(string secret) => SaveSecret(BarkDeviceKeyResource, secret);
+
     public void ClearLlmApiKey() => ClearSecret(LlmApiKeyResource);
 
     public void ClearNtfyToken() => ClearSecret(NtfyTokenResource);
 
+    public void ClearBarkDeviceKey() => ClearSecret(BarkDeviceKeyResource);
+
     public string GetLlmApiKey() => GetSecret(LlmApiKeyResource);
 
     public string GetNtfyToken() => GetSecret(NtfyTokenResource);
+
+    public string GetBarkDeviceKey() => GetSecret(BarkDeviceKeyResource);
 
     private string BuildStatusText(string resource, string label) =>
         HasSecret(resource)

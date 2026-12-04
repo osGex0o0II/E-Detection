@@ -22,8 +22,8 @@ public sealed class DesktopDiagnosticsService
                 ? "将写入输入目录"
                 : Directory.Exists(request.OutputDirectory) ? $"可用 · {request.OutputDirectory}" : request.WriteReport ? $"将自动创建 · {request.OutputDirectory}" : $"未使用 · {request.OutputDirectory}",
             configReady ? $"可用 · {resolvedConfig}" : configIssue ?? $"未找到 · {resolvedConfig}",
-            "Native .NET 检测核心可用",
-            inputReady && configReady ? "输入、配置和原生检测核心均已就绪" : "输入或配置需要处理");
+            "检测功能可用",
+            inputReady && configReady ? "输入、配置和检测功能均已就绪" : "输入或配置需要处理");
     }
 
     public IReadOnlyList<string> ValidateRunInputs(DesktopDiagnosticsRequest request, bool prepareOutputDirectory)

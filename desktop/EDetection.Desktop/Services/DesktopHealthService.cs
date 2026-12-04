@@ -48,15 +48,15 @@ public sealed class DesktopHealthService
         var startupText = startupStatus.StatusText;
         var settingsText = BuildSettingsText(settings);
         var packageText = BuildPackageText();
-        const string backendText = "Native .NET 检测核心";
+        const string backendText = "检测功能";
         var installText = BuildInstallText();
         var attentionItems = CollectAttention(
             ("系统通知", notificationText),
             ("登录自启动", startupText),
-            ("设置存储", settingsText),
-            ("包完整性", packageText),
-            ("检测核心", backendText),
-            ("安装形态", installText));
+            ("设置文件", settingsText),
+            ("程序文件", packageText),
+            ("检测功能", backendText),
+            ("安装方式", installText));
 
         return new DesktopHealthSnapshot(
             BuildSummaryText(attentionItems),

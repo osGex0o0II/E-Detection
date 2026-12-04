@@ -63,6 +63,8 @@
             </views:AppTitleBar.LeftHeader>
             <views:AppTitleBar.RightHeader>
                 <Button x:Name="SettingsTitleBarButton"
+                        Width="46"
+                        Padding="0"
                         Style="{StaticResource TitleBarActionButtonStyle}"
                         Click="SettingsButton_Click"
                         AutomationProperties.AutomationId="SettingsTitleBarButton"
@@ -70,17 +72,9 @@
                         AutomationProperties.HelpText="打开设置页面（Ctrl+,）"
                         AutomationProperties.AcceleratorKey="Ctrl+,"
                         ToolTipService.ToolTip="设置（Ctrl+,）">
-                    <StackPanel Orientation="Horizontal" Spacing="6">
-                        <FontIcon Glyph="&#xE713;"
-                                  FontSize="14"
-                                  AutomationProperties.AccessibilityView="Raw" />
-                        <TextBlock x:Name="SettingsTitleBarLabel"
-                                   Text="设置"
-                                   FontSize="12"
-                                   VerticalAlignment="Center"
-                                   Visibility="Collapsed"
-                                   AutomationProperties.AccessibilityView="Raw" />
-                    </StackPanel>
+                    <FontIcon Glyph="&#xE713;"
+                              FontSize="14"
+                              AutomationProperties.AccessibilityView="Raw" />
                 </Button>
             </views:AppTitleBar.RightHeader>
         </views:AppTitleBar>

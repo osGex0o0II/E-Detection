@@ -736,6 +736,9 @@ try {
         NtfyServerUrl = "https://ntfy.sh"
         NtfyTopic = "edetection-smoke"
         SelectedNtfyPriorityIndex = 2
+        EnableBarkNotifications = $true
+        BarkServerUrl = "https://api.day.app"
+        BarkGroup = "E-Detection"
         EnableUpdateChecks = $true
         SelectedUpdateChannelIndex = 1
         UpdateFeedUrl = "https://github.com/osGex0o0II/E-Detection/releases/latest"
@@ -1019,6 +1022,10 @@ try {
     Start-Sleep -Milliseconds 300
     $ntfyServerControl = Wait-ForAutomationName $mainWindow.Handle "ntfy 服务地址" $WaitSeconds
     $ntfyTestButton = Wait-ForAutomationName $mainWindow.Handle "发送 ntfy 测试推送" $WaitSeconds
+    $barkSettingsExpander = Expand-AutomationElement $mainWindow.Handle "Bark 推送配置（启用后生效）" $WaitSeconds
+    $barkServerControl = Wait-ForAutomationName $mainWindow.Handle "Bark 服务地址" $WaitSeconds
+    $barkDeviceKeyControl = Wait-ForAutomationName $mainWindow.Handle "Bark 设备 Key" $WaitSeconds
+    $barkTestButton = Wait-ForAutomationName $mainWindow.Handle "发送 Bark 测试推送" $WaitSeconds
     $settingsScreenshots["Notifications"] = (Save-WindowScreenshot $mainWindow.Handle $outputFull "settings-notifications" $screenshotTimestamp).Path
 
     # Category navigation must dismiss feedback raised by an action in the
@@ -1334,6 +1341,10 @@ try {
         NtfySettingsExpander = $ntfySettingsExpander
         NtfyServerControl = $ntfyServerControl
         NtfyTestButton = $ntfyTestButton
+        BarkSettingsExpander = $barkSettingsExpander
+        BarkServerControl = $barkServerControl
+        BarkDeviceKeyControl = $barkDeviceKeyControl
+        BarkTestButton = $barkTestButton
         DiagnosticsSection = $diagnosticsSection
         DiagnosticsExpander = $diagnosticsExpander
         UpdatesSection = $updatesSection

@@ -45,5 +45,7 @@ internal static partial class RegressionSuite
         public string GetNtfyToken() => "ntfy-token";
 
         public string GetLlmApiKey() => "llm-key";
+
+        public string GetBarkDeviceKey() => "";
     }
 }

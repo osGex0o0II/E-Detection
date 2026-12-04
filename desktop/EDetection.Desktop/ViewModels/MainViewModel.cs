@@ -18,6 +18,7 @@ namespace EDetection.Desktop.ViewModels;
 public partial class MainViewModel
     : ObservableObject,
         INtfyNotificationSettings,
+        IBarkNotificationSettings,
         ILlmAssistantSettings
 {
     public const int MinWindowWidthDip = 960;
@@ -37,6 +38,7 @@ public partial class MainViewModel
     private readonly StartupService _startup;
     private readonly SecureCredentialService _credentials;
     private readonly NtfyNotificationService _ntfyNotifications;
+    private readonly BarkNotificationService _barkNotifications;
     private readonly LlmAssistantService _llmAssistant;
     private readonly UpdateCheckService _updateCheck;
     private readonly PoetryStatusService _poetryStatus;
@@ -66,6 +68,7 @@ public partial class MainViewModel
         StartupService startup,
         SecureCredentialService? credentials = null,
         NtfyNotificationService? ntfyNotifications = null,
+        BarkNotificationService? barkNotifications = null,
         LlmAssistantService? llmAssistant = null,
         UpdateCheckService? updateCheck = null,
         PoetryStatusService? poetryStatus = null,
@@ -81,6 +84,7 @@ public partial class MainViewModel
         _startup = startup;
         _credentials = credentials ?? new SecureCredentialService();
         _ntfyNotifications = ntfyNotifications ?? new NtfyNotificationService(_credentials);
+        _barkNotifications = barkNotifications ?? new BarkNotificationService(_credentials);
         _llmAssistant = llmAssistant ?? new LlmAssistantService(_credentials);
         _updateCheck = updateCheck ?? new UpdateCheckService();
         _poetryStatus = poetryStatus ?? new PoetryStatusService();
@@ -111,6 +115,11 @@ public partial class MainViewModel
         NtfyServerUrl = saved.NtfyServerUrl;
         NtfyTopic = saved.NtfyTopic;
         SelectedNtfyPriorityIndex = Math.Clamp(saved.SelectedNtfyPriorityIndex, 0, 4);
+        EnableBarkNotifications = saved.EnableBarkNotifications;
+        BarkServerUrl = string.IsNullOrWhiteSpace(saved.BarkServerUrl)
+            ? "https://api.day.app"
+            : saved.BarkServerUrl;
+        BarkGroup = saved.BarkGroup;
         // Older settings stored "自动检查更新" as a separate switch that could
         // contradict the check-mode dropdown.  Honour the stricter of the two.
         SelectedUpdateChannelIndex = saved.EnableUpdateChecks

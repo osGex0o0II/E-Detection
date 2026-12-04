@@ -21,7 +21,7 @@ public sealed class SettingsService
 
     public string StorePath => SettingsPath;
 
-    public string StoreStatusText => $"设置存储 v{CurrentSettingsVersion} · {SettingsPath}";
+    public string StoreStatusText => $"设置文件 · {SettingsPath}";
 
     public AppSettings Load()
     {

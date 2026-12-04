@@ -298,12 +298,13 @@ $env:EDETECTION_NATIVE_PARITY_TRACE = "<本地随机密钥>"
 | 通知 | `EnableDesktopNotifications` |
 | LLM | `EnableLlmAssistant`、`LlmEndpoint`、`LlmModel` |
 | ntfy | `EnableNtfyNotifications`、`NtfyServerUrl`、`NtfyTopic`、`SelectedNtfyPriorityIndex`（0–4） |
+| Bark | `EnableBarkNotifications`、`BarkServerUrl`、`BarkGroup` |
 | 更新 | `EnableUpdateChecks`、`SelectedUpdateChannelIndex`（0–1）、`UpdateFeedUrl` |
 | 日志/历史 | `SelectedLogRetentionIndex`（0–3）、`SelectedRecentReportLimitIndex`、`RecentReports` |
 | 外观 | `SelectedThemeIndex`（0–2）、`SelectedBackdropIndex`（0–2） |
 | 诗词状态 | `EnablePoetryStatus`、`PoetryServiceUrl`、`SelectedPoetryLanguageIndex`（0–1） |
 
-设置 JSON 仅保存非敏感值与 UI 选项索引；LLM API Key 与 ntfy Token 不在其中。
+设置 JSON 仅保存非敏感值与 UI 选项索引；LLM API Key、ntfy Token 与 Bark 设备 Key 不在其中。
 
 ```json
 {
@@ -327,6 +328,7 @@ $env:EDETECTION_NATIVE_PARITY_TRACE = "<本地随机密钥>"
 | --- | --- | --- |
 | LLM API Key | `E-Detection.Desktop.LLM.ApiKey` | `GetLlmApiKey` / `SaveLlmApiKey` / `ClearLlmApiKey` |
 | ntfy Token | `E-Detection.Desktop.Ntfy.Token` | `GetNtfyToken` / `SaveNtfyToken` / `ClearNtfyToken` |
+| Bark 设备 Key | `E-Detection.Desktop.Bark.DeviceKey` | `GetBarkDeviceKey` / `SaveBarkDeviceKey` / `ClearBarkDeviceKey` |
 
 空字符串不保存；读取失败返回空字符串；UI 仅显示“已保存到 Windows 凭据”或“未保存”。密钥不写入 `settings.json`、日志或诊断快照。
 

@@ -192,7 +192,7 @@
                                                        TextWrapping="WrapWholeWords"
                                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                                             <TextBlock Grid.Row="2"
-                                                       Text="检测组件"
+                                                       Text="检测功能"
                                                        Style="{StaticResource TableHeaderTextStyle}" />
                                             <TextBlock Grid.Row="2"
                                                        Grid.Column="1"

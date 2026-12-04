@@ -582,13 +582,8 @@ try {
         -and $settingsCaptionGapDip -le 6 `
         -and [Math]::Abs($settingsCaptionTopOffsetDip) -le 2
     $settingsButtonWidthDip = $settingsBounds.Width / $scale
-    $settingsLabelExpected = $actualClientWidthDip -ge 1080
-    $settingsLabelVisibleByWidth = if ($settingsLabelExpected) {
-        $settingsButtonWidthDip -ge 60
-    }
-    else {
-        $settingsButtonWidthDip -le 52
-    }
+    $settingsLabelExpected = $false
+    $settingsLabelVisibleByWidth = $settingsButtonWidthDip -le 52
 
     $rootAutomationElement = [System.Windows.Automation.AutomationElement]::FromHandle($handle)
     $logoNameCondition = New-Object System.Windows.Automation.PropertyCondition(
@@ -913,7 +908,7 @@ try {
     }
 
     if (!$settingsLabelVisibleByWidth) {
-        throw "Visual smoke failed: the title-bar Settings label width ($([Math]::Round($settingsButtonWidthDip, 1)) DIP) does not match the expected $($settingsLabelExpected ? 'visible' : 'compact') layout."
+        throw "Visual smoke failed: the title-bar Settings button width ($([Math]::Round($settingsButtonWidthDip, 1)) DIP) does not match the icon-only layout (expected <= 52 DIP)."
     }
 
     if ($logoGroupCount -ne 0 -or $logoTextCount -lt 1) {

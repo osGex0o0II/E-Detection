@@ -17,6 +17,15 @@ public interface INtfyNotificationSettings
     int SelectedNtfyPriorityIndex { get; }
 }
 
+public interface IBarkNotificationSettings
+{
+    bool EnableBarkNotifications { get; }
+
+    string BarkServerUrl { get; }
+
+    string BarkGroup { get; }
+}
+
 public interface ILlmAssistantSettings
 {
     bool EnableLlmAssistant { get; }
@@ -31,6 +40,8 @@ public interface ILlmAssistantSettings
 public interface IAppCredentialStore
 {
     string GetNtfyToken();
+
+    string GetBarkDeviceKey();
 
     string GetLlmApiKey();
 }

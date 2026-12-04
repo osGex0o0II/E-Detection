@@ -7,7 +7,7 @@ namespace EDetection.Desktop.ViewModels;
 public sealed partial class DiagnosticsViewModel : ObservableObject
 {
     [ObservableProperty] public partial string SummaryText { get; set; } = "尚未检查运行环境";
-    [ObservableProperty] public partial string BackendText { get; set; } = "Native .NET 检测核心";
+    [ObservableProperty] public partial string BackendText { get; set; } = "检测功能";
     [ObservableProperty] public partial string ConfigText { get; set; } = "待检查";
     [ObservableProperty] public partial string InputText { get; set; } = "待检查";
     [ObservableProperty] public partial string OutputText { get; set; } = "待检查";
@@ -38,7 +38,7 @@ public sealed partial class DiagnosticsViewModel : ObservableObject
         "诊断信息: 已脱敏本机路径和凭据",
         $"状态摘要: {SummaryText}",
         $"检查时间: {CheckedAtText}",
-        $"检测核心: {BackendText}",
+        $"检测功能: {BackendText}",
         $"配置: {ConfigText}",
         $"输入: {InputText}",
         $"输出: {OutputText}",

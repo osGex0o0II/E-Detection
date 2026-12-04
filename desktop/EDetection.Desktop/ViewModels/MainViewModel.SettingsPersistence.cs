@@ -94,6 +94,9 @@ public partial class MainViewModel
                 NtfyServerUrl = NtfyServerUrl,
                 NtfyTopic = NtfyTopic,
                 SelectedNtfyPriorityIndex = SelectedNtfyPriorityIndex,
+                EnableBarkNotifications = EnableBarkNotifications,
+                BarkServerUrl = BarkServerUrl,
+                BarkGroup = BarkGroup,
                 SelectedUpdateChannelIndex = SelectedUpdateChannelIndex,
                 UpdateFeedUrl = UpdateFeedUrl,
                 SelectedLogRetentionIndex = SelectedLogRetentionIndex,
@@ -143,6 +146,9 @@ public partial class MainViewModel
         NtfyServerUrl = defaults.NtfyServerUrl;
         NtfyTopic = defaults.NtfyTopic;
         SelectedNtfyPriorityIndex = defaults.SelectedNtfyPriorityIndex;
+        EnableBarkNotifications = defaults.EnableBarkNotifications;
+        BarkServerUrl = defaults.BarkServerUrl;
+        BarkGroup = defaults.BarkGroup;
         SelectedUpdateChannelIndex = defaults.SelectedUpdateChannelIndex;
         UpdateFeedUrl = defaults.UpdateFeedUrl;
         RuntimeLogs.SelectedRetentionIndex = defaults.SelectedLogRetentionIndex;

@@ -19,16 +19,16 @@ public sealed partial class DesktopHealthViewModel(
     public partial string StartupText { get; set; } = "启动集成待检查";
 
     [ObservableProperty]
-    public partial string SettingsText { get; set; } = "设置存储待检查";
+    public partial string SettingsText { get; set; } = "设置文件待检查";
 
     [ObservableProperty]
-    public partial string PackageText { get; set; } = "包完整性待检查";
+    public partial string PackageText { get; set; } = "程序文件待检查";
 
     [ObservableProperty]
-    public partial string BackendText { get; set; } = "检测核心待检查";
+    public partial string BackendText { get; set; } = "检测功能待检查";
 
     [ObservableProperty]
-    public partial string InstallText { get; set; } = "安装形态待检查";
+    public partial string InstallText { get; set; } = "安装方式待检查";
 
     public void Refresh()
     {

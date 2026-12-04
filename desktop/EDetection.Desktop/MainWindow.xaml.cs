@@ -25,6 +25,7 @@ public sealed partial class MainWindow : Window
     private readonly AppInfoService _appInfo = new();
     private readonly DesktopNotificationService _desktopNotifications = new();
     private readonly NtfyNotificationService _ntfyNotifications;
+    private readonly BarkNotificationService _barkNotifications;
     private readonly ShellResourceService _shellResources = new();
     private readonly TrayIconService _trayIcon;
     private readonly WindowMessageMonitor _windowMessageMonitor;
@@ -50,10 +51,14 @@ public sealed partial class MainWindow : Window
 
     public MainViewModel ViewModel { get; }
 
-    public MainWindow(MainViewModel viewModel, NtfyNotificationService ntfyNotifications)
+    public MainWindow(
+        MainViewModel viewModel,
+        NtfyNotificationService ntfyNotifications,
+        BarkNotificationService barkNotifications)
     {
         ViewModel = viewModel;
         _ntfyNotifications = ntfyNotifications;
+        _barkNotifications = barkNotifications;
         InitializeComponent();
         Shell.DataContext = ViewModel;
         _windowHandle = WindowNative.GetWindowHandle(this);
@@ -366,6 +371,18 @@ public sealed partial class MainWindow : Window
         catch (Exception ex)
         {
             ViewModel.AddRuntimeLog("推送提醒", $"ntfy 推送失败: {ex.Message}");
+        }
+
+        try
+        {
+            if (await _barkNotifications.TrySendAsync(e, ViewModel))
+            {
+                ViewModel.AddRuntimeLog("消息推送", "已发送 Bark 推送。");
+            }
+        }
+        catch (Exception ex)
+        {
+            ViewModel.AddRuntimeLog("推送提醒", $"Bark 推送失败: {ex.Message}");
         }
     }
 

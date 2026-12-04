@@ -23,6 +23,7 @@ public static class DesktopCoreServiceCollectionExtensions
         services.AddSingleton<ReportSummaryComposer>();
         services.AddSingleton<RunStateService>();
         services.AddSingleton<NtfyNotificationService>();
+        services.AddSingleton<BarkNotificationService>();
         services.AddSingleton<LlmAssistantService>();
         services.AddSingleton<UpdateCheckService>();
         services.AddSingleton<PoetryStatusService>();

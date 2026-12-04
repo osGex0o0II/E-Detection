@@ -41,6 +41,9 @@ public sealed class SettingsCompatibilityTests
         Assert.True(settings.EnableNtfyNotifications);
         Assert.Equal("edetection-smoke", settings.NtfyTopic);
         Assert.Equal(1, settings.SelectedUpdateChannelIndex);
+        Assert.False(settings.EnableBarkNotifications);
+        Assert.Equal("https://api.day.app", settings.BarkServerUrl);
+        Assert.Equal("E-Detection", settings.BarkGroup);
     }
 
     // The test above depends on the loader keeping System.Text.Json's default

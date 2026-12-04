@@ -141,6 +141,30 @@ public partial class MainViewModel
     [NotifyCanExecuteChangedFor(nameof(SendTestNtfyNotificationCommand))]
     public partial bool IsSendingTestNtfyNotification { get; set; }
 
+    [ObservableProperty]
+    public partial bool EnableBarkNotifications { get; set; }
+
+    [ObservableProperty]
+    public partial string BarkServerUrl { get; set; } = "https://api.day.app";
+
+    [ObservableProperty]
+    public partial string BarkGroup { get; set; } = "E-Detection";
+
+    [ObservableProperty]
+    public partial string PendingBarkDeviceKey { get; set; } = "";
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ClearBarkDeviceKeyCommand))]
+    public partial string BarkDeviceKeyStatusText { get; set; } = "";
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ClearBarkDeviceKeyCommand))]
+    public partial bool HasBarkDeviceKey { get; set; }
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(SendTestBarkNotificationCommand))]
+    public partial bool IsSendingTestBarkNotification { get; set; }
+
     // One observable drives the startup check.  A separate "自动检查更新"
     // switch duplicated this dropdown and could contradict it.
     [ObservableProperty]
@@ -628,6 +652,12 @@ public partial class MainViewModel
     partial void OnNtfyServerUrlChanged(string value) => SavePreferenceSettings();
 
     partial void OnNtfyTopicChanged(string value) => SavePreferenceSettings();
+
+    partial void OnEnableBarkNotificationsChanged(bool value) => SavePreferenceSettings();
+
+    partial void OnBarkServerUrlChanged(string value) => SavePreferenceSettings();
+
+    partial void OnBarkGroupChanged(string value) => SavePreferenceSettings();
 
     partial void OnSelectedNtfyPriorityIndexChanged(int value)
     {

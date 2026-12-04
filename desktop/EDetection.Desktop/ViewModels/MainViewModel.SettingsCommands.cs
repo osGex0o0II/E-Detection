@@ -217,6 +217,18 @@ public partial class MainViewModel
     }
 
     [RelayCommand]
+    private void SaveBarkDeviceKey()
+    {
+        SaveSecureSecret(PendingBarkDeviceKey, _credentials.SaveBarkDeviceKey, () => PendingBarkDeviceKey = "");
+    }
+
+    [RelayCommand(CanExecute = nameof(HasBarkDeviceKey))]
+    private void ClearBarkDeviceKey()
+    {
+        ClearSecureSecret(_credentials.ClearBarkDeviceKey, () => _credentials.HasBarkDeviceKey, "Bark 设备 Key 已清除。");
+    }
+
+    [RelayCommand]
     private void TestDesktopNotification()
     {
         if (!EnableDesktopNotifications)
@@ -328,6 +340,54 @@ public partial class MainViewModel
         }
     }
 
+    private bool CanSendTestBarkNotification() => !IsSendingTestBarkNotification;
+
+    [RelayCommand(CanExecute = nameof(CanSendTestBarkNotification))]
+    private async Task SendTestBarkNotificationAsync()
+    {
+        if (!EnableBarkNotifications)
+        {
+            ShowSettingsFeedback("请先启用 Bark 推送。", InfoBarSeverity.Warning);
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(BarkServerUrl) || !HasBarkDeviceKey)
+        {
+            ShowSettingsFeedback("请填写 Bark 服务地址并保存设备 Key。", InfoBarSeverity.Warning);
+            return;
+        }
+
+        IsSendingTestBarkNotification = true;
+        try
+        {
+            var request = new DesktopNotificationRequest(
+                DesktopNotificationKind.Success,
+                "E-Detection 测试推送",
+                $"这是一条测试消息 · {DateTimeOffset.Now:yyyy-MM-dd HH:mm}");
+
+            if (await _barkNotifications.TrySendAsync(request, this))
+            {
+                ShowSettingsFeedback("测试推送已发送。", InfoBarSeverity.Success);
+                AddLog("消息推送", "已发送 Bark 测试推送。");
+                return;
+            }
+
+            ShowSettingsFeedback("Bark 推送未启用或配置不完整。", InfoBarSeverity.Warning);
+        }
+        catch (Exception ex) when (ex is HttpRequestException
+                                   or InvalidOperationException
+                                   or TaskCanceledException
+                                   or UriFormatException)
+        {
+            ShowSettingsFeedback($"测试推送失败: {ex.Message}", InfoBarSeverity.Warning);
+            AddLog("推送提醒", $"Bark 测试推送失败: {ex.Message}");
+        }
+        finally
+        {
+            IsSendingTestBarkNotification = false;
+        }
+    }
+
     private void SaveSecureSecret(
         string value,
         Action<string> save,
@@ -378,8 +438,10 @@ public partial class MainViewModel
     {
         LlmApiKeyStatusText = _credentials.LlmApiKeyStatusText;
         NtfyTokenStatusText = _credentials.NtfyTokenStatusText;
+        BarkDeviceKeyStatusText = _credentials.BarkDeviceKeyStatusText;
         HasLlmApiKey = _credentials.HasLlmApiKey;
         HasNtfyToken = _credentials.HasNtfyToken;
+        HasBarkDeviceKey = _credentials.HasBarkDeviceKey;
     }
 
 }

@@ -117,7 +117,7 @@ WinUI-free 应用服务，供 WinUI 壳与无界面测试引用：
 - `RuntimeLogService`、`RunTelemetryService`、`RunEventService`、`RunStateService`：运行日志、遥测、事件映射与状态快照。
 - `ReportDetailPreviewService`：异常明细的搜索、等级/类型筛选、排序。
 - `ReportSummaryComposer`：生成可复制的检测汇报文本。
-- `NtfyNotificationService`、`LlmAssistantService`、`UpdateCheckService`、`PoetryStatusService`：可选网络能力。
+- `BarkNotificationService`、`NtfyNotificationService`、`LlmAssistantService`、`UpdateCheckService`、`PoetryStatusService`：可选网络能力。
 - `StartupService`、`StartupDiagnostics`：登录启动与启动诊断。
 
 ### `EDetection.Desktop`
