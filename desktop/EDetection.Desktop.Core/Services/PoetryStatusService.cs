@@ -10,10 +10,11 @@ public sealed class PoetryStatusService : IDisposable
     private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(8);
 
     // Every status fetch shares one client so the app cannot exhaust sockets
-    // when activation, tray and settings triggers arrive close together.
+    // when activation, tray and settings triggers arrive close together.  The
+    // poem payload carries no credentials, so redirects keep their previous
+    // behavior for custom service URLs.
     private static readonly HttpClient SharedClient = new(new SocketsHttpHandler
     {
-        AllowAutoRedirect = false,
         PooledConnectionLifetime = TimeSpan.FromMinutes(5),
     })
     {
