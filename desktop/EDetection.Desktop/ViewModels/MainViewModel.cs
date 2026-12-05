@@ -140,6 +140,7 @@ public partial class MainViewModel
             ? "https://poetry.palemoky.com/"
             : saved.PoetryServiceUrl;
         SelectedPoetryLanguageIndex = Math.Clamp(saved.SelectedPoetryLanguageIndex, 0, 1);
+        SelectedPoetryGenre = PoetryGenreCatalog.Normalize(saved.SelectedPoetryGenre);
         WindowLeft = saved.WindowLeft;
         WindowTop = saved.WindowTop;
         WindowWidth = saved.WindowWidth;

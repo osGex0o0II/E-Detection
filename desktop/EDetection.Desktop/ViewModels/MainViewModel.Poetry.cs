@@ -77,9 +77,7 @@ public sealed partial class MainViewModel
         var requestCacheKey = "";
         try
         {
-            var cacheKey = PoetryRefreshPolicy.BuildCacheKey(
-                PoetryServiceUrl,
-                SelectedPoetryLanguageIndex);
+            var cacheKey = BuildPoetryCacheKey();
             _poetryPolicy.Configure(cacheKey);
             requestCacheKey = cacheKey;
 
@@ -92,6 +90,7 @@ public sealed partial class MainViewModel
             var outcome = await _poetryStatus.GetRandomOutcomeAsync(
                 PoetryServiceUrl,
                 SelectedPoetryLanguageIndex,
+                SelectedPoetryGenre,
                 cancellationToken: _poetryCts.Token);
             if (_isPoetryRefreshShutdown)
             {
@@ -99,13 +98,11 @@ public sealed partial class MainViewModel
                 return;
             }
 
-            // A language/URL change while the request was in flight must not
-            // publish a poem fetched for the previous endpoint.
+            // A language/URL/genre change while the request was in flight must
+            // not publish a poem fetched for the previous identity.
             if (!string.Equals(
                     requestCacheKey,
-                    PoetryRefreshPolicy.BuildCacheKey(
-                        PoetryServiceUrl,
-                        SelectedPoetryLanguageIndex),
+                    BuildPoetryCacheKey(),
                     StringComparison.Ordinal))
             {
                 // The queued replay fetches the new identity; this old
@@ -220,6 +217,43 @@ public sealed partial class MainViewModel
         SaveAppearanceSettings();
         RequestPoetryConfigurationRefresh();
     }
+
+    partial void OnSelectedPoetryGenreChanged(string value)
+    {
+        var normalized = PoetryGenreCatalog.Normalize(value);
+        if (!string.Equals(normalized, value, StringComparison.Ordinal))
+        {
+            SelectedPoetryGenre = normalized;
+            return;
+        }
+
+        var index = PoetryGenreCatalog.IndexOf(normalized);
+        if (SelectedPoetryGenreIndex != index)
+        {
+            SelectedPoetryGenreIndex = index;
+        }
+
+        SaveAppearanceSettings();
+        RequestPoetryConfigurationRefresh();
+    }
+
+    partial void OnSelectedPoetryGenreIndexChanged(int value)
+    {
+        var normalized = Math.Clamp(value, 0, PoetryGenreCatalog.Genres.Count);
+        if (normalized != value)
+        {
+            SelectedPoetryGenreIndex = normalized;
+            return;
+        }
+
+        SelectedPoetryGenre = PoetryGenreCatalog.GenreAt(normalized);
+    }
+
+    private string BuildPoetryCacheKey() =>
+        PoetryRefreshPolicy.BuildCacheKey(
+            PoetryServiceUrl,
+            SelectedPoetryLanguageIndex,
+            SelectedPoetryGenre);
 
     private void RequestPoetryConfigurationRefresh()
     {

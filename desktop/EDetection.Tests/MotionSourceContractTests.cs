@@ -1,3 +1,5 @@
+using EDetection.Desktop.Services;
+
 namespace EDetection.Tests;
 
 public sealed class MotionSourceContractTests
@@ -290,6 +292,32 @@ public sealed class MotionSourceContractTests
         Assert.Contains("x:Name=\"SettingsContentStack\"", settingsXaml);
         Assert.Contains("MaxWidth=\"520\"", settingsXaml);
         Assert.Contains("MaxWidth=\"420\"", settingsXaml);
+    }
+
+    [Fact]
+    public void PoetryGenreSelection_IsWiredToTheSettingsAndRequest()
+    {
+        var settingsXaml = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.xaml");
+        var search = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.Search.cs");
+        var poetry = ReadSource("desktop/EDetection.Desktop/ViewModels/MainViewModel.Poetry.cs");
+        var persistence = ReadSource("desktop/EDetection.Desktop/ViewModels/MainViewModel.SettingsPersistence.cs");
+
+        foreach (var genre in PoetryGenreCatalog.Genres)
+        {
+            Assert.Contains(genre, PoetryGenreCatalog.DisplayOptions);
+        }
+
+        Assert.Contains("ItemsSource=\"{Binding PoetryGenreOptions}\"", settingsXaml);
+        Assert.Contains("SelectedIndex=\"{Binding SelectedPoetryGenreIndex, Mode=TwoWay}\"", settingsXaml);
+        Assert.Contains("AutomationProperties.AutomationId=\"PoetryGenreComboBox\"", settingsXaml);
+        Assert.Contains("AutomationProperties.Name=\"诗词体裁\"", settingsXaml);
+        Assert.Contains("new(\"诗词体裁\"", search);
+        Assert.Contains("SelectedPoetryGenre", poetry);
+        Assert.Contains("SelectedPoetryGenre);", poetry);
+        Assert.Contains("SelectedPoetryGenre = SelectedPoetryGenre", persistence);
+        Assert.DoesNotContain("励志", string.Join('\n', PoetryGenreCatalog.DisplayOptions));
+        Assert.DoesNotContain("遗憾", string.Join('\n', PoetryGenreCatalog.DisplayOptions));
+        Assert.DoesNotContain("经典", string.Join('\n', PoetryGenreCatalog.DisplayOptions));
     }
 
     private static int CountOccurrences(string source, string value)

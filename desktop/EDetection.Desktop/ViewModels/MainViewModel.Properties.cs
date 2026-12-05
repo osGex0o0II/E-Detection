@@ -523,6 +523,18 @@ public partial class MainViewModel
     [ObservableProperty]
     public partial int SelectedPoetryLanguageIndex { get; set; }
 
+    // Empty means "random"; the stored value is one of the exact names from
+    // the service's /api/types response.
+    [ObservableProperty]
+    public partial string SelectedPoetryGenre { get; set; } = "";
+
+    // The ComboBox works on list indices so the first item can be a friendly
+    // "random" label while the persisted value stays an empty string.
+    [ObservableProperty]
+    public partial int SelectedPoetryGenreIndex { get; set; }
+
+    public IReadOnlyList<string> PoetryGenreOptions => PoetryGenreCatalog.DisplayOptions;
+
     [ObservableProperty]
     public partial string PoetryStatusText { get; set; } = "山重水复疑无路，柳暗花明又一村。";
 

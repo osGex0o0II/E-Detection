@@ -44,6 +44,9 @@ if ($motionXaml -match 'RepositionThemeTransition') {
 if ($settingsXaml -match 'Opacity="0"' -or $settingsXaml -match 'CompositeTransform') {
     throw "Settings smoke: the settings page must not start collapsed or use CompositeTransform."
 }
+if ($settingsXaml -match '<ComboBoxItem Content="(励志|遗憾|经典)"') {
+    throw "Settings smoke: poetry genres must come from /api/types, not thematic pseudo genres."
+}
 if ($shellCode -match 'EnableDependentAnimation' -or $shellCode -match 'Storyboard') {
     throw "Settings smoke: page transitions must not use Storyboard or dependent animations."
 }
@@ -1040,6 +1043,23 @@ try {
     Start-Sleep -Milliseconds 300
     $poetryServiceControl = Wait-ForAutomationName $mainWindow.Handle "顶部诗词来源" $WaitSeconds
     $poetryLanguageControl = Wait-ForAutomationName $mainWindow.Handle "诗词语言" $WaitSeconds
+    $poetryGenreControl = Get-AutomationElementByNameAndControlType $mainWindow.Handle "诗词体裁" "ControlType.ComboBox" $WaitSeconds
+    $poetryGenreById = Get-AutomationElementById $mainWindow.Handle "PoetryGenreComboBox" $WaitSeconds
+    if ($poetryGenreById.Current.Name -ne "诗词体裁") {
+        throw "Settings smoke: poetry genre combo is named '$($poetryGenreById.Current.Name)'."
+    }
+    $poetryGenreSelectionPattern = [System.Windows.Automation.SelectionPattern]$poetryGenreControl.GetCurrentPattern(
+        [System.Windows.Automation.SelectionPattern]::Pattern)
+    $poetryGenreSelection = $poetryGenreSelectionPattern.Current.GetSelection()
+    $poetryGenreSelectedName = if ($poetryGenreSelection.Count -gt 0) {
+        $poetryGenreSelection[0].Current.Name
+    }
+    else {
+        ""
+    }
+    if ($poetryGenreSelectedName -ne "全部体裁（随机）") {
+        throw "Settings smoke: poetry genre default is '$poetryGenreSelectedName', expected the random option."
+    }
     $settingsScreenshots["General"] = (Save-WindowScreenshot $mainWindow.Handle $outputFull "settings-general" $screenshotTimestamp).Path
 
     $startupTrayToggle = Wait-ForAutomationName $mainWindow.Handle "启动时隐藏到托盘" $WaitSeconds
@@ -1439,6 +1459,8 @@ try {
         PoetryOptionsExpander = $poetryOptionsExpander
         PoetryServiceControl = $poetryServiceControl
         PoetryLanguageControl = $poetryLanguageControl
+        PoetryGenreControl = $poetryGenreControl
+        PoetryGenreSelectedName = $poetryGenreSelectedName
         DefaultsSection = $defaultsSection
         OpenThresholdSettingsButton = $openThresholdSettingsButton
         OpenDetectionRulesButton = $openDetectionRulesButton

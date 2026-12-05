@@ -65,6 +65,11 @@ public sealed class AppSettings
 
     public int SelectedPoetryLanguageIndex { get; set; }
 
+    // Empty = random.  Non-empty values are exact genre names from the
+    // service's /api/types response.  Missing in older settings files, so the
+    // property default keeps them compatible without changing SettingsVersion.
+    public string SelectedPoetryGenre { get; set; } = "";
+
     public int WindowLeft { get; set; } = -1;
 
     public int WindowTop { get; set; } = -1;

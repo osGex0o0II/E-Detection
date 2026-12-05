@@ -302,7 +302,7 @@ $env:EDETECTION_NATIVE_PARITY_TRACE = "<本地随机密钥>"
 | 更新 | `EnableUpdateChecks`、`SelectedUpdateChannelIndex`（0–1）、`UpdateFeedUrl` |
 | 日志/历史 | `SelectedLogRetentionIndex`（0–3）、`SelectedRecentReportLimitIndex`、`RecentReports` |
 | 外观 | `SelectedThemeIndex`（0–2）、`SelectedBackdropIndex`（0–2） |
-| 诗词状态 | `EnablePoetryStatus`、`PoetryServiceUrl`、`SelectedPoetryLanguageIndex`（0–1） |
+| 诗词状态 | `EnablePoetryStatus`、`PoetryServiceUrl`、`SelectedPoetryLanguageIndex`（0–1）、`SelectedPoetryGenre`（空=随机，非空为 `/api/types` 体裁名） |
 
 设置 JSON 仅保存非敏感值与 UI 选项索引；LLM API Key、ntfy Token 与 Bark 设备 Key 不在其中。
 

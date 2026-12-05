@@ -162,6 +162,7 @@ public sealed partial class SettingsView
         new("应用主题", "常规", "外观 主题 深色 浅色 跟随系统", "AppearanceSection"),
         new("窗口背景", "常规", "外观 背景 mica acrylic", "AppearanceSection"),
         new("顶部诗词", "常规", "诗词 poetry palemoky 顶部 信息栏 来源", "AppearanceSection", TargetName: "PoetryOptionsExpander", ExpanderName: "PoetryOptionsExpander"),
+        new("诗词体裁", "常规", "诗词 体裁 类型 唐诗 宋词 五代词 元曲 诗经 论语 楚辞 四书五经 genre poetry type", "AppearanceSection", TargetName: "PoetryGenreRow", ExpanderName: "PoetryOptionsExpander"),
         new("检测参数", "检测", "检测 参数 阈值 设置 规则", "DefaultsSection"),
         new("阈值设置", "检测", "阈值 电压 电流 功率 温度 数据不变化 不平衡", "ThresholdsSection"),
         new("检测设置文件", "检测", "阈值 配置 文件 json config 路径", "ThresholdsSection", TargetName: "ThresholdConfigPathRow"),

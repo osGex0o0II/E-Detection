@@ -19,8 +19,8 @@ public sealed class PoetryStatusServiceTests
         var outcome = await service.GetRandomOutcomeAsync(
             "https://poetry.example/",
             0,
-            handler,
-            TestContext.Current.CancellationToken);
+            handler: handler,
+            cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.True(outcome.Succeeded);
         Assert.Null(outcome.StatusCode);
@@ -41,8 +41,8 @@ public sealed class PoetryStatusServiceTests
         var outcome = await service.GetRandomOutcomeAsync(
             "https://poetry.example/",
             0,
-            handler,
-            TestContext.Current.CancellationToken);
+            handler: handler,
+            cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.False(outcome.Succeeded);
         Assert.Equal(statusCode, outcome.StatusCode);
@@ -59,8 +59,8 @@ public sealed class PoetryStatusServiceTests
         var snapshot = await service.GetRandomAsync(
             "https://poetry.example/",
             0,
-            handler,
-            TestContext.Current.CancellationToken);
+            handler: handler,
+            cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.True(snapshot.IsFallback);
         Assert.Equal(PoetryStatusSnapshot.Fallback.Text, snapshot.Text);
@@ -80,8 +80,8 @@ public sealed class PoetryStatusServiceTests
         var outcome = await service.GetRandomOutcomeAsync(
             "http://example.com/",
             0,
-            handler,
-            TestContext.Current.CancellationToken);
+            handler: handler,
+            cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.False(outcome.Succeeded);
         Assert.Equal(0, requests);
@@ -117,8 +117,8 @@ public sealed class PoetryStatusServiceTests
             .Select(_ => service.GetRandomOutcomeAsync(
                 "https://poetry.example/",
                 0,
-                handler,
-                TestContext.Current.CancellationToken))
+                handler: handler,
+                cancellationToken: TestContext.Current.CancellationToken))
             .ToArray();
         var outcomes = await Task.WhenAll(requests);
 
@@ -142,8 +142,8 @@ public sealed class PoetryStatusServiceTests
         var outcome = await service.GetRandomOutcomeAsync(
                 "https://poetry.example/",
                 0,
-                handler,
-                TestContext.Current.CancellationToken)
+                handler: handler,
+                cancellationToken: TestContext.Current.CancellationToken)
             .WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
         stopwatch.Stop();
 
@@ -174,8 +174,8 @@ public sealed class PoetryStatusServiceTests
         var outcome = await service.GetRandomOutcomeAsync(
             "https://poetry.example/",
             0,
-            handler,
-            TestContext.Current.CancellationToken);
+            handler: handler,
+            cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.False(outcome.Succeeded);
         Assert.Equal(PoetryStatusSnapshot.Fallback.Text, outcome.Snapshot.Text);
@@ -195,14 +195,194 @@ public sealed class PoetryStatusServiceTests
         var request = service.GetRandomOutcomeAsync(
             "https://poetry.example/",
             0,
-            handler,
-            CancellationToken.None);
+            handler: handler,
+            cancellationToken: CancellationToken.None);
         await started.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
 
         service.Dispose();
         var outcome = await request.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
 
         Assert.False(outcome.Succeeded);
+    }
+
+    [Fact]
+    public async Task GetRandomOutcomeAsync_FallsBackToV1AfterLegacy404()
+    {
+        var requests = new List<Uri>();
+        using var handler = new StubHandler((request, _) =>
+        {
+            requests.Add(request.RequestUri!);
+            return Task.FromResult(request.RequestUri!.AbsolutePath.EndsWith(
+                "/api/poems/random",
+                StringComparison.Ordinal)
+                ? new HttpResponseMessage(HttpStatusCode.NotFound)
+                : JsonResponse("""{"data":{"content":["V1 line"]}}"""));
+        });
+        using var service = new PoetryStatusService();
+
+        var outcome = await service.GetRandomOutcomeAsync(
+            "https://poetry.example/",
+            0,
+            handler: handler,
+            cancellationToken: TestContext.Current.CancellationToken);
+
+        Assert.True(outcome.Succeeded);
+        Assert.Equal("V1 line", outcome.Snapshot.Text);
+        Assert.Equal(2, requests.Count);
+        Assert.EndsWith("/api/poems/random", requests[0].AbsolutePath, StringComparison.Ordinal);
+        Assert.EndsWith("/api/v1/poems/random", requests[1].AbsolutePath, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task GetRandomOutcomeAsync_TriesEachEndpointOnlyOnceWhenBothFail()
+    {
+        var requests = 0;
+        using var handler = new StubHandler((_, _) =>
+        {
+            Interlocked.Increment(ref requests);
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound));
+        });
+        using var service = new PoetryStatusService();
+
+        var outcome = await service.GetRandomOutcomeAsync(
+            "https://poetry.example/",
+            0,
+            handler: handler,
+            cancellationToken: TestContext.Current.CancellationToken);
+
+        Assert.False(outcome.Succeeded);
+        Assert.Equal(HttpStatusCode.NotFound, outcome.StatusCode);
+        Assert.Equal(2, requests);
+    }
+
+    [Fact]
+    public async Task GetRandomOutcomeAsync_CachesTheV1EndpointPerBaseUrl()
+    {
+        var requests = new List<Uri>();
+        using var handler = new StubHandler((request, _) =>
+        {
+            requests.Add(request.RequestUri!);
+            return Task.FromResult(request.RequestUri!.AbsolutePath.EndsWith(
+                "/api/poems/random",
+                StringComparison.Ordinal)
+                ? new HttpResponseMessage(HttpStatusCode.NotFound)
+                : JsonResponse("""{"data":{"content":["V1 line"]}}"""));
+        });
+        using var service = new PoetryStatusService();
+
+        var first = await service.GetRandomOutcomeAsync(
+            "https://poetry.example/",
+            0,
+            handler: handler,
+            cancellationToken: TestContext.Current.CancellationToken);
+        var second = await service.GetRandomOutcomeAsync(
+            "https://poetry.example/",
+            1,
+            handler: handler,
+            cancellationToken: TestContext.Current.CancellationToken);
+
+        Assert.True(first.Succeeded);
+        Assert.True(second.Succeeded);
+        Assert.Equal(3, requests.Count);
+        Assert.EndsWith("/api/v1/poems/random", requests[2].AbsolutePath, StringComparison.Ordinal);
+        Assert.Contains("lang=zh-Hant", requests[2].Query, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task GetRandomOutcomeAsync_DoesNotFallbackOnNon404Failure()
+    {
+        var requests = 0;
+        using var handler = new StubHandler((_, _) =>
+        {
+            Interlocked.Increment(ref requests);
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.InternalServerError));
+        });
+        using var service = new PoetryStatusService();
+
+        var outcome = await service.GetRandomOutcomeAsync(
+            "https://poetry.example/",
+            0,
+            handler: handler,
+            cancellationToken: TestContext.Current.CancellationToken);
+
+        Assert.False(outcome.Succeeded);
+        Assert.Equal(HttpStatusCode.InternalServerError, outcome.StatusCode);
+        Assert.Equal(1, requests);
+    }
+
+    [Fact]
+    public async Task GetRandomOutcomeAsync_EscapesThePoetryType()
+    {
+        Uri? requested = null;
+        using var handler = new StubHandler((request, _) =>
+        {
+            requested = request.RequestUri;
+            return Task.FromResult(JsonResponse("""{"data":{"content":["Line"]}}"""));
+        });
+        using var service = new PoetryStatusService();
+
+        var outcome = await service.GetRandomOutcomeAsync(
+            "https://poetry.example/",
+            0,
+            "宋词",
+            handler,
+            TestContext.Current.CancellationToken);
+
+        Assert.True(outcome.Succeeded);
+        Assert.NotNull(requested);
+        Assert.Contains("type=%E5%AE%8B%E8%AF%8D", requested.Query, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public async Task GetRandomOutcomeAsync_OmitsAnEmptyPoetryType(string? type)
+    {
+        Uri? requested = null;
+        using var handler = new StubHandler((request, _) =>
+        {
+            requested = request.RequestUri;
+            return Task.FromResult(JsonResponse("""{"data":{"content":["Line"]}}"""));
+        });
+        using var service = new PoetryStatusService();
+
+        var outcome = await service.GetRandomOutcomeAsync(
+            "https://poetry.example/",
+            0,
+            type,
+            handler,
+            TestContext.Current.CancellationToken);
+
+        Assert.True(outcome.Succeeded);
+        Assert.NotNull(requested);
+        Assert.DoesNotContain("type=", requested.Query, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task GetRandomOutcomeAsync_ExpandsTheTangCategoryToConcreteForms()
+    {
+        Uri? requested = null;
+        using var handler = new StubHandler((request, _) =>
+        {
+            requested = request.RequestUri;
+            return Task.FromResult(JsonResponse("""{"data":{"content":["Line"]}}"""));
+        });
+        using var service = new PoetryStatusService();
+
+        var outcome = await service.GetRandomOutcomeAsync(
+            "https://poetry.example/",
+            0,
+            "唐诗",
+            handler,
+            TestContext.Current.CancellationToken);
+
+        Assert.True(outcome.Succeeded);
+        Assert.NotNull(requested);
+        Assert.Equal(
+            PoetryGenreCatalog.ExpandForRequest("唐诗").Count,
+            requested.Query.Split("type=", StringSplitOptions.None).Length - 1);
+        Assert.Contains("type=%E4%B9%90%E5%BA%9C%E8%AF%97", requested.Query, StringComparison.Ordinal);
     }
 
     private static HttpResponseMessage JsonResponse(string json) => new(HttpStatusCode.OK)

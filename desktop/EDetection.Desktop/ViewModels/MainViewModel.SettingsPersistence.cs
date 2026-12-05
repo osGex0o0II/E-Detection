@@ -107,6 +107,7 @@ public partial class MainViewModel
                 EnablePoetryStatus = EnablePoetryStatus,
                 PoetryServiceUrl = PoetryServiceUrl,
                 SelectedPoetryLanguageIndex = SelectedPoetryLanguageIndex,
+                SelectedPoetryGenre = SelectedPoetryGenre,
                 WindowLeft = WindowLeft,
                 WindowTop = WindowTop,
                 WindowWidth = WindowWidth,
@@ -158,6 +159,7 @@ public partial class MainViewModel
         EnablePoetryStatus = defaults.EnablePoetryStatus;
         PoetryServiceUrl = defaults.PoetryServiceUrl;
         SelectedPoetryLanguageIndex = defaults.SelectedPoetryLanguageIndex;
+        SelectedPoetryGenre = PoetryGenreCatalog.Normalize(defaults.SelectedPoetryGenre);
 
         try
         {

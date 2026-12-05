@@ -769,6 +769,18 @@
                                                     <ComboBoxItem Content="繁体中文" />
                                                 </ComboBox>
                                             </controls:SettingsCard>
+                                            <controls:SettingsCard x:Name="PoetryGenreRow"
+                                                                   Header="诗词体裁"
+                                                                   Description="留空时随机推荐；选择后只推荐该体裁。">
+                                                <ComboBox x:Name="PoetryGenreComboBox"
+                                                          ItemsSource="{Binding PoetryGenreOptions}"
+                                                          SelectedIndex="{Binding SelectedPoetryGenreIndex, Mode=TwoWay}"
+                                                          HorizontalAlignment="Stretch"
+                                                          AutomationProperties.AutomationId="PoetryGenreComboBox"
+                                                          AutomationProperties.Name="诗词体裁"
+                                                          AutomationProperties.HelpText="选择顶部诗词的体裁；留空时随机推荐。"
+                                                          ToolTipService.ToolTip="选择顶部诗词的体裁；留空时随机推荐。" />
+                                            </controls:SettingsCard>
                                         </controls:SettingsExpander.Items>
                                     </controls:SettingsExpander>
                                 </StackPanel>

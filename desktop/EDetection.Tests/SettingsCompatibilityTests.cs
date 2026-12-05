@@ -1,5 +1,6 @@
 using System.Text.Json;
 using EDetection.Desktop.Models;
+using EDetection.Desktop.Services;
 
 namespace EDetection.Tests;
 
@@ -44,6 +45,24 @@ public sealed class SettingsCompatibilityTests
         Assert.False(settings.EnableBarkNotifications);
         Assert.Equal("https://api.day.app", settings.BarkServerUrl);
         Assert.Equal("E-Detection", settings.BarkGroup);
+        Assert.Equal("", settings.SelectedPoetryGenre);
+    }
+
+    [Fact]
+    public void SelectedPoetryGenre_RoundTripsWithoutChangingSettingsVersion()
+    {
+        var original = new AppSettings
+        {
+            SelectedPoetryGenre = "宋词",
+        };
+
+        var json = JsonSerializer.Serialize(original);
+        var restored = JsonSerializer.Deserialize<AppSettings>(json);
+
+        Assert.NotNull(restored);
+        Assert.Equal("宋词", restored.SelectedPoetryGenre);
+        Assert.Equal(10, SettingsService.CurrentSettingsVersion);
+        Assert.Contains("\"SelectedPoetryGenre\"", json, StringComparison.Ordinal);
     }
 
     // The test above depends on the loader keeping System.Text.Json's default

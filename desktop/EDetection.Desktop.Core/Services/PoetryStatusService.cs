@@ -25,6 +25,10 @@ public sealed class PoetryStatusService : IDisposable
 
     private readonly SemaphoreSlim _requestGate = new(1, 1);
     private readonly CancellationTokenSource _lifetime = new();
+    // A service that was upgraded to the v1 route keeps using it for every
+    // language/genre on that base URL.  Entries are written only after a
+    // successful, parsed response so a 404 probe cannot poison the cache.
+    private readonly HashSet<string> _v1BaseUrls = new(StringComparer.Ordinal);
     private readonly TimeSpan _requestTimeout;
     private bool _disposed;
 
@@ -46,6 +50,7 @@ public sealed class PoetryStatusService : IDisposable
     public async Task<PoetryFetchOutcome> GetRandomOutcomeAsync(
         string serviceUrl,
         int languageIndex,
+        string? type = null,
         HttpMessageHandler? handler = null,
         CancellationToken cancellationToken = default)
     {
@@ -56,15 +61,13 @@ public sealed class PoetryStatusService : IDisposable
 
         try
         {
-            var endpoint = BuildEndpoint(serviceUrl, languageIndex);
-            EndpointSecurity.RequireHttpsOrLocal(endpoint, "诗词服务地址");
-            using var linked = CancellationTokenSource.CreateLinkedTokenSource(
+            var baseUrl = NormalizeBaseUrl(serviceUrl);
+            using var gateCancellation = CancellationTokenSource.CreateLinkedTokenSource(
                 cancellationToken,
                 _lifetime.Token);
-            await _requestGate.WaitAsync(linked.Token).ConfigureAwait(false);
+            await _requestGate.WaitAsync(gateCancellation.Token).ConfigureAwait(false);
             try
             {
-                linked.CancelAfter(_requestTimeout);
                 var client = handler is null
                     ? SharedClient
                     : new HttpClient(handler, disposeHandler: false)
@@ -73,29 +76,34 @@ public sealed class PoetryStatusService : IDisposable
                     };
                 try
                 {
-                    using var response = await client.GetAsync(
-                        endpoint,
-                        HttpCompletionOption.ResponseHeadersRead,
-                        linked.Token).ConfigureAwait(false);
-                    if (response.RequestMessage?.RequestUri is { } finalUri)
+                    var cachedV1 = _v1BaseUrls.Contains(baseUrl);
+                    var outcome = await FetchAsync(
+                        client,
+                        baseUrl,
+                        useV1: cachedV1,
+                        languageIndex,
+                        type,
+                        cancellationToken).ConfigureAwait(false);
+
+                    // The legacy route is probed first.  Only a 404 means the
+                    // service moved to /api/v1; a 403/429/5xx must not trigger
+                    // a second request because the backoff owns those states.
+                    if (!cachedV1 && outcome.StatusCode == HttpStatusCode.NotFound)
                     {
-                        // Redirects are allowed for custom service URLs, but
-                        // the final hop must still be HTTPS or localhost.
-                        EndpointSecurity.RequireHttpsOrLocal(finalUri, "诗词服务地址");
+                        outcome = await FetchAsync(
+                            client,
+                            baseUrl,
+                            useV1: true,
+                            languageIndex,
+                            type,
+                            cancellationToken).ConfigureAwait(false);
+                        if (outcome.Succeeded)
+                        {
+                            _v1BaseUrls.Add(baseUrl);
+                        }
                     }
 
-                    if (!response.IsSuccessStatusCode)
-                    {
-                        return PoetryFetchOutcome.Failure(response.StatusCode);
-                    }
-
-                    var payload = await response.Content
-                        .ReadFromJsonAsync<PoetryResponse>(linked.Token)
-                        .ConfigureAwait(false);
-                    var snapshot = ToSnapshot(payload);
-                    return snapshot is null
-                        ? PoetryFetchOutcome.Failure(null)
-                        : PoetryFetchOutcome.Success(snapshot);
+                    return outcome;
                 }
                 finally
                 {
@@ -123,16 +131,67 @@ public sealed class PoetryStatusService : IDisposable
         }
     }
 
+    private async Task<PoetryFetchOutcome> FetchAsync(
+        HttpClient client,
+        string baseUrl,
+        bool useV1,
+        int languageIndex,
+        string? type,
+        CancellationToken cancellationToken)
+    {
+        // Each attempt owns a fresh 8s budget so a fast 404 on the legacy
+        // route does not consume the time available to the v1 retry.
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(
+            cancellationToken,
+            _lifetime.Token);
+        linked.CancelAfter(_requestTimeout);
+
+        var endpoint = BuildEndpoint(baseUrl, useV1, languageIndex, type);
+        EndpointSecurity.RequireHttpsOrLocal(endpoint, "诗词服务地址");
+        using var response = await client.GetAsync(
+            endpoint,
+            HttpCompletionOption.ResponseHeadersRead,
+            linked.Token).ConfigureAwait(false);
+        if (response.RequestMessage?.RequestUri is { } finalUri)
+        {
+            // Redirects are allowed for custom service URLs, but the final hop
+            // must still be HTTPS or localhost.
+            EndpointSecurity.RequireHttpsOrLocal(finalUri, "诗词服务地址");
+        }
+
+        if (!response.IsSuccessStatusCode)
+        {
+            return PoetryFetchOutcome.Failure(response.StatusCode);
+        }
+
+        var payload = await response.Content
+            .ReadFromJsonAsync<PoetryResponse>(linked.Token)
+            .ConfigureAwait(false);
+        var snapshot = ToSnapshot(payload);
+        return snapshot is null
+            ? PoetryFetchOutcome.Failure(null)
+            : PoetryFetchOutcome.Success(snapshot);
+    }
+
     // Kept for callers and tooling that only need the displayed snapshot.
+    public Task<PoetryStatusSnapshot> GetRandomAsync(
+        string serviceUrl,
+        int languageIndex,
+        HttpMessageHandler? handler,
+        CancellationToken cancellationToken = default) =>
+        GetRandomAsync(serviceUrl, languageIndex, type: null, handler, cancellationToken);
+
     public async Task<PoetryStatusSnapshot> GetRandomAsync(
         string serviceUrl,
         int languageIndex,
+        string? type = null,
         HttpMessageHandler? handler = null,
         CancellationToken cancellationToken = default)
     {
         var outcome = await GetRandomOutcomeAsync(
             serviceUrl,
             languageIndex,
+            type,
             handler,
             cancellationToken).ConfigureAwait(false);
         return outcome.Snapshot;
@@ -175,18 +234,31 @@ public sealed class PoetryStatusService : IDisposable
             false);
     }
 
-    private static Uri BuildEndpoint(string serviceUrl, int languageIndex)
+    private static Uri BuildEndpoint(
+        string baseUrl,
+        bool useV1,
+        int languageIndex,
+        string? type)
+    {
+        var language = languageIndex == 1 ? "zh-Hant" : "zh-Hans";
+        var query = $"lang={Uri.EscapeDataString(language)}";
+        foreach (var genre in PoetryGenreCatalog.ExpandForRequest(type))
+        {
+            query += $"&type={Uri.EscapeDataString(genre)}";
+        }
+
+        var path = useV1 ? "api/v1/poems/random" : "api/poems/random";
+        return new Uri(new Uri(baseUrl), $"{path}?{query}");
+    }
+
+    private static string NormalizeBaseUrl(string serviceUrl)
     {
         var baseUrl = string.IsNullOrWhiteSpace(serviceUrl)
             ? "https://poetry.palemoky.com/"
             : serviceUrl.Trim();
-        if (!baseUrl.EndsWith('/'))
-        {
-            baseUrl += "/";
-        }
-
-        var language = languageIndex == 1 ? "zh-Hant" : "zh-Hans";
-        return new Uri(new Uri(baseUrl), $"api/poems/random?lang={language}");
+        return baseUrl.EndsWith('/')
+            ? baseUrl
+            : baseUrl + "/";
     }
 
     private static string TrimLine(string value)
