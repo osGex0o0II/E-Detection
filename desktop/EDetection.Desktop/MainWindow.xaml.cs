@@ -504,6 +504,11 @@ public sealed partial class MainWindow : Window
         {
             Text = $"版本: {AppInfoService.FormatProductVersion(info.Version)}",
         });
+        content.Children.Add(new TextBlock
+        {
+            Text = "检测设置需手动保存，其他设置自动保存。",
+            TextWrapping = TextWrapping.WrapWholeWords,
+        });
 
         var technicalDetails = new StackPanel
         {
@@ -913,7 +918,7 @@ public sealed partial class MainWindow : Window
         var height = DipToPixels(MainViewModel.MinWindowHeightDip);
         return new SizeInt32(
             Math.Min(width, Math.Max(800, workArea.Width)),
-            Math.Min(height, Math.Max(560, workArea.Height)));
+            Math.Min(height, Math.Max(520, workArea.Height)));
     }
 
     private int DipToPixels(double value) =>

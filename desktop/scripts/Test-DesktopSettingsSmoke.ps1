@@ -372,7 +372,10 @@ function Test-BitmapIsUseful([System.Drawing.Bitmap]$Bitmap) {
     [pscustomobject]@{
         Samples = $samples
         UniqueColors = $unique.Count
-        IsUseful = $Bitmap.Width -ge 900 -and $Bitmap.Height -ge 620 -and $unique.Count -gt 12
+        # 960x520 DIP is 962x521 physical pixels at 100% DPI.  The sanity
+        # threshold must stay below that real minimum; it guards against a
+        # blank or collapsed capture, not against a legitimate small window.
+        IsUseful = $Bitmap.Width -ge 900 -and $Bitmap.Height -ge 500 -and $unique.Count -gt 12
     }
 }
 
@@ -1031,6 +1034,8 @@ try {
     $themeControl = Wait-ForAutomationName $mainWindow.Handle "应用主题" $WaitSeconds
     $backdropControl = Wait-ForAutomationName $mainWindow.Handle "窗口背景" $WaitSeconds
     $poetryToggle = Wait-ForAutomationName $mainWindow.Handle "顶部诗词" $WaitSeconds
+    Bring-AutomationElementIntoView $mainWindow.Handle "诗词显示选项（可选）" $WaitSeconds | Out-Null
+    Start-Sleep -Milliseconds 200
     $poetryOptionsExpander = Expand-AutomationElement $mainWindow.Handle "诗词显示选项（可选）" $WaitSeconds
     Start-Sleep -Milliseconds 300
     $poetryServiceControl = Wait-ForAutomationName $mainWindow.Handle "顶部诗词来源" $WaitSeconds
@@ -1048,6 +1053,8 @@ try {
     $desktopNotificationTestElement = Get-AutomationElementByName $mainWindow.Handle "测试桌面通知" $WaitSeconds
     $openWindowsNotificationSettingsButton = Wait-ForAutomationName $mainWindow.Handle "打开 Windows 通知设置" $WaitSeconds
     $ntfySection = Wait-ForAutomationName $mainWindow.Handle "外部消息推送" $WaitSeconds
+    Bring-AutomationElementIntoView $mainWindow.Handle "推送服务设置（启用后生效）" $WaitSeconds | Out-Null
+    Start-Sleep -Milliseconds 200
     $ntfySettingsExpander = Expand-AutomationElement $mainWindow.Handle "推送服务设置（启用后生效）" $WaitSeconds
     Start-Sleep -Milliseconds 300
     $ntfyServerControl = Wait-ForAutomationName $mainWindow.Handle "ntfy 服务地址" $WaitSeconds
@@ -1057,7 +1064,10 @@ try {
         throw "Settings smoke: ntfy status row is named '$($ntfyStatusElement.Current.Name)'."
     }
     $ntfyStatusName = $ntfyStatusElement.Current.Name
+    Bring-AutomationElementIntoView $mainWindow.Handle "Bark 推送设置（启用后生效）" $WaitSeconds | Out-Null
+    Start-Sleep -Milliseconds 200
     $barkSettingsExpander = Expand-AutomationElement $mainWindow.Handle "Bark 推送设置（启用后生效）" $WaitSeconds
+    Start-Sleep -Milliseconds 300
     $barkServerControl = Wait-ForAutomationName $mainWindow.Handle "Bark 服务地址" $WaitSeconds
     $barkDeviceKeyControl = Wait-ForAutomationName $mainWindow.Handle "Bark 设备密钥" $WaitSeconds
     $barkTestButton = Wait-ForAutomationName $mainWindow.Handle "发送 Bark 测试推送" $WaitSeconds
@@ -1094,6 +1104,8 @@ try {
 
     Select-SettingsCategory $mainWindow.Handle "连接与集成"
     $llmSection = Wait-ForAutomationName $mainWindow.Handle "智能助手集成" $WaitSeconds
+    Bring-AutomationElementIntoView $mainWindow.Handle "连接设置（启用后生效）" $WaitSeconds | Out-Null
+    Start-Sleep -Milliseconds 200
     $llmConnectionExpander = Expand-AutomationElement $mainWindow.Handle "连接设置（启用后生效）" $WaitSeconds
     Start-Sleep -Milliseconds 300
     $llmEndpointControl = Wait-ForAutomationName $mainWindow.Handle "LLM 服务地址" $WaitSeconds
@@ -1107,6 +1119,8 @@ try {
 
     Select-SettingsCategory $mainWindow.Handle "更新与维护"
     $diagnosticsSection = Wait-ForAutomationName $mainWindow.Handle "维护" $WaitSeconds
+    Bring-AutomationElementIntoView $mainWindow.Handle "维护详情" $WaitSeconds | Out-Null
+    Start-Sleep -Milliseconds 200
     $diagnosticsExpander = Expand-AutomationElement $mainWindow.Handle "维护详情" $WaitSeconds
     Start-Sleep -Milliseconds 300
     $updatesSection = Wait-ForAutomationName $mainWindow.Handle "应用更新" $WaitSeconds
@@ -1209,6 +1223,8 @@ try {
 
     $updateCheckStatusName = $updateCheckStatusElement.Current.Name
     $updateDownloadStatusName = $updateDownloadStatusElement.Current.Name
+    Bring-AutomationElementIntoView $mainWindow.Handle "高级更新选项" $WaitSeconds | Out-Null
+    Start-Sleep -Milliseconds 200
     $advancedUpdateExpander = Expand-AutomationElement $mainWindow.Handle "高级更新选项" $WaitSeconds
     Start-Sleep -Milliseconds 300
     $updateFeedControl = Wait-ForAutomationName $mainWindow.Handle "更新通道地址" $WaitSeconds

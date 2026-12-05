@@ -21,7 +21,8 @@
                           VerticalScrollBarVisibility="Auto"
                           HorizontalScrollBarVisibility="Disabled"
                           HorizontalScrollMode="Disabled">
-            <StackPanel Spacing="12"
+            <StackPanel x:Name="SetupContentStack"
+                        Spacing="12"
                         Margin="0,0,20,0">
                 <StackPanel Spacing="4">
                     <TextBlock Text="检测输入"
@@ -266,7 +267,8 @@
                     </Grid>
 
                     <Grid>
-                        <ListView ItemsSource="{Binding ReportHistory.FilteredRecentReports}"
+                        <ListView x:Name="ReportHistoryList"
+                                  ItemsSource="{Binding ReportHistory.FilteredRecentReports}"
                                   SelectedItem="{Binding ReportHistory.SelectedReport, Mode=TwoWay}"
                                   Height="160"
                                   Visibility="{Binding ReportHistory.ListVisibility}"

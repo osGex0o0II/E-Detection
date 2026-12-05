@@ -16,6 +16,7 @@ public sealed partial class RunSetupView : UserControl
     private const double CompactSetupPaneWidth = 320;
 
     private bool? _lastCompactLayout;
+    private bool? _lastCompactHeight;
 
     public RunSetupView()
     {
@@ -23,6 +24,24 @@ public sealed partial class RunSetupView : UserControl
     }
 
     private MainViewModel? ViewModel => DataContext as MainViewModel;
+
+    /// <summary>
+    /// The setup pane is one half of a 520 DIP workbench.  Shrinking the
+    /// report history list keeps its surrounding controls and the scrollable
+    /// footer reachable without a nested fixed-height wall.
+    /// </summary>
+    public void SetCompactHeight(bool compact)
+    {
+        if (_lastCompactHeight == compact)
+        {
+            return;
+        }
+
+        _lastCompactHeight = compact;
+        RunSetupRoot.RowSpacing = compact ? 8 : 12;
+        SetupContentStack.Spacing = compact ? 8 : 12;
+        ReportHistoryList.Height = compact ? 120 : 160;
+    }
 
     private void RunSetupRoot_SizeChanged(object sender, SizeChangedEventArgs e)
     {

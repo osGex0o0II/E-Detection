@@ -1,10 +1,52 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
 
 namespace EDetection.Desktop.Views;
 
 public sealed partial class SettingsView
 {
+    private const double CompactSettingsTitleFontSize = 24;
+    private const double CompactSectionTitleFontSize = 14;
+    private bool? _compactHeight;
+
+    /// <summary>
+    /// The shell owns the compact-height decision because it also sizes the
+    /// title bar and status band.  At 520 DIP the settings page drops its
+    /// outer spacing, shrinks over-large card padding and turns the four
+    /// primary footer actions into a 2x2 grid so the save path stays visible.
+    /// </summary>
+    public void SetCompactHeight(bool compact)
+    {
+        if (_compactHeight == compact)
+        {
+            return;
+        }
+
+        _compactHeight = compact;
+        SettingsHeaderBand.Padding = compact
+            ? new Thickness(16, 12, 16, 12)
+            : new Thickness(24, 18, 24, 18);
+        SettingsPageTitle.FontSize = compact ? CompactSettingsTitleFontSize : 28;
+        SettingsNavigation.Margin = compact
+            ? new Thickness(12, 8, 12, 0)
+            : new Thickness(20, 16, 20, 0);
+        SettingsCompactSearchHost.Margin = compact
+            ? new Thickness(12, 0, 12, 6)
+            : new Thickness(20, 0, 20, 10);
+        SettingsContentStack.Spacing = compact ? 10 : 14;
+        SettingsContentStack.Padding = compact
+            ? new Thickness(0, 0, 12, 12)
+            : new Thickness(0, 0, 16, 20);
+        SettingsFooterHint.Visibility = compact
+            ? Visibility.Collapsed
+            : Visibility.Visible;
+        ApplyFooterButtonLayout(compact);
+        ApplySectionTitleFontSize(compact);
+        ApplySettingsCardPadding(compact);
+        UpdateResponsiveLayout();
+    }
+
     private void UpdateResponsiveLayout()
     {
         var availableWidth = SettingsRoot.ActualWidth;
@@ -13,7 +55,8 @@ public sealed partial class SettingsView
             return;
         }
 
-        UpdateFooterLayout(availableWidth < StackedFooterBreakpoint);
+        var compactHeight = _compactHeight == true;
+        UpdateFooterLayout(availableWidth < StackedFooterBreakpoint || compactHeight);
 
         var contentWidth = SettingsScroll.ActualWidth;
         if (contentWidth <= 0)
@@ -32,13 +75,25 @@ public sealed partial class SettingsView
         var stackThresholds = contentWidth < StackedThresholdBreakpoint;
         ApplyThresholdGridLayout(PrimaryThresholdGrid, stackThresholds);
         ApplyThresholdGridLayout(MoreThresholdGrid, stackThresholds);
+
+        // Expanders materialize their SettingsCards only when opened, so
+        // refresh the compact card padding and title sizing after each
+        // responsive pass rather than only when the height state changes.
+        if (compactHeight)
+        {
+            ApplySectionTitleFontSize(compact: true);
+            ApplySettingsCardPadding(compact: true);
+        }
     }
 
     private void UpdateFooterLayout(bool stack)
     {
-        SettingsFooter.Padding = stack
-            ? new Thickness(18, 10, 18, 10)
-            : new Thickness(24, 12, 24, 12);
+        var compactHeight = _compactHeight == true;
+        SettingsFooter.Padding = compactHeight
+            ? new Thickness(12, 8, 12, 8)
+            : stack
+                ? new Thickness(18, 10, 18, 10)
+                : new Thickness(24, 12, 24, 12);
 
         Grid.SetColumn(SettingsFeedbackBar, 0);
         Grid.SetRow(SettingsFeedbackBar, 0);
@@ -50,10 +105,138 @@ public sealed partial class SettingsView
         SettingsFooterActions.HorizontalAlignment = HorizontalAlignment.Right;
 
         SettingsFooterLayout.ColumnSpacing = stack ? 0 : 16;
-        SettingsFooterLayout.RowSpacing = stack ? 10 : 0;
+        SettingsFooterLayout.RowSpacing = stack ? (compactHeight ? 8 : 10) : 0;
         SettingsFooterLayout.ColumnDefinitions[1].Width = stack
             ? new GridLength(0)
             : GridLength.Auto;
+    }
+
+    private void ApplyFooterButtonLayout(bool compact)
+    {
+        var columns = SettingsFooterButtonGrid.ColumnDefinitions;
+        var rows = SettingsFooterButtonGrid.RowDefinitions;
+        SettingsFooterButtonGrid.RowSpacing = compact ? 8 : 0;
+        SettingsFooterButtonGrid.ColumnSpacing = 8;
+
+        if (compact)
+        {
+            columns[0].Width = GridLength.Auto;
+            columns[1].Width = GridLength.Auto;
+            columns[2].Width = new GridLength(0);
+            columns[3].Width = new GridLength(0);
+            rows[0].Height = GridLength.Auto;
+            rows[1].Height = GridLength.Auto;
+
+            PlaceFooterButton(SettingsAboutButton, 0, 0);
+            PlaceFooterButton(SettingsResetButton, 0, 1);
+            PlaceFooterButton(SaveAsDetectionConfigButton, 1, 0);
+            PlaceFooterButton(SaveDetectionSettingsButton, 1, 1);
+            SettingsAboutButton.MinWidth = 120;
+            SettingsResetButton.MinWidth = 120;
+            SaveAsDetectionConfigButton.MinWidth = 120;
+            SaveDetectionSettingsButton.MinWidth = 120;
+            return;
+        }
+
+        columns[0].Width = GridLength.Auto;
+        columns[1].Width = GridLength.Auto;
+        columns[2].Width = GridLength.Auto;
+        columns[3].Width = GridLength.Auto;
+        rows[0].Height = GridLength.Auto;
+        rows[1].Height = new GridLength(0);
+
+        PlaceFooterButton(SettingsAboutButton, 0, 0);
+        PlaceFooterButton(SettingsResetButton, 0, 1);
+        PlaceFooterButton(SaveAsDetectionConfigButton, 0, 2);
+        PlaceFooterButton(SaveDetectionSettingsButton, 0, 3);
+        SettingsAboutButton.MinWidth = 0;
+        SettingsResetButton.MinWidth = 120;
+        SaveAsDetectionConfigButton.MinWidth = 0;
+        SaveDetectionSettingsButton.MinWidth = 120;
+    }
+
+    private static void PlaceFooterButton(FrameworkElement button, int row, int column)
+    {
+        Grid.SetRow(button, row);
+        Grid.SetColumn(button, column);
+        Grid.SetColumnSpan(button, 1);
+    }
+
+    private void ApplySectionTitleFontSize(bool compact)
+    {
+        if (SettingsContentStack is null)
+        {
+            return;
+        }
+
+        var sectionTitleStyle = Application.Current.Resources["SectionTitleTextStyle"] as Style;
+        if (sectionTitleStyle is null)
+        {
+            return;
+        }
+
+        foreach (var text in FindDescendants<TextBlock>(SettingsContentStack))
+        {
+            if (!ReferenceEquals(text.Style, sectionTitleStyle))
+            {
+                continue;
+            }
+
+            if (compact)
+            {
+                if (Math.Abs(text.FontSize - CompactSectionTitleFontSize) > 0.1)
+                {
+                    text.FontSize = CompactSectionTitleFontSize;
+                }
+            }
+            else if (!double.IsNaN(text.FontSize))
+            {
+                text.ClearValue(TextBlock.FontSizeProperty);
+            }
+        }
+    }
+
+    private void ApplySettingsCardPadding(bool compact)
+    {
+        if (SettingsContentStack is null)
+        {
+            return;
+        }
+
+        var padding = new Thickness(12);
+        foreach (var card in FindDescendants<CommunityToolkit.WinUI.Controls.SettingsCard>(SettingsContentStack))
+        {
+            if (compact)
+            {
+                if (!card.Padding.Equals(padding))
+                {
+                    card.Padding = padding;
+                }
+            }
+            else
+            {
+                card.ClearValue(Control.PaddingProperty);
+            }
+        }
+    }
+
+    private static IEnumerable<T> FindDescendants<T>(DependencyObject root)
+        where T : DependencyObject
+    {
+        var childCount = VisualTreeHelper.GetChildrenCount(root);
+        for (var index = 0; index < childCount; index++)
+        {
+            var child = VisualTreeHelper.GetChild(root, index);
+            if (child is T match)
+            {
+                yield return match;
+            }
+
+            foreach (var nested in FindDescendants<T>(child))
+            {
+                yield return nested;
+            }
+        }
     }
 
     private Grid[] GetResponsiveActionGrids() =>

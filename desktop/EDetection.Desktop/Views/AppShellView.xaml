@@ -102,7 +102,6 @@
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
-                    <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition x:Name="StatusTextColumn" Width="*" />
@@ -180,17 +179,29 @@
                               FontSize="14"
                               Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                               VerticalAlignment="Center" />
-                    <StackPanel Grid.Column="1" Spacing="1">
+                    <Grid x:Name="PoetryTextLayout"
+                          Grid.Column="1"
+                          RowSpacing="1">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition x:Name="PoetrySourceRow" Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition x:Name="PoetrySourceColumn" Width="0" />
+                        </Grid.ColumnDefinitions>
                         <TextBlock Text="{Binding PoetryStatusText}"
                                    FontWeight="SemiBold"
                                    TextTrimming="CharacterEllipsis"
                                    ToolTipService.ToolTip="{Binding PoetryStatusText}" />
-                        <TextBlock Text="{Binding PoetryStatusSourceText}"
+                        <TextBlock x:Name="PoetrySourceText"
+                                   Grid.Row="1"
+                                   Text="{Binding PoetryStatusSourceText}"
                                    FontSize="12"
                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                    TextTrimming="CharacterEllipsis"
                                    ToolTipService.ToolTip="{Binding PoetryStatusSourceText}" />
-                    </StackPanel>
+                    </Grid>
                 </Grid>
             </Grid>
         </Border>

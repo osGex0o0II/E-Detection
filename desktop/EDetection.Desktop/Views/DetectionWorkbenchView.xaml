@@ -126,7 +126,8 @@
             </Border>
         </Grid>
 
-        <Border Grid.Row="1"
+        <Border x:Name="ActivityCard"
+                Grid.Row="1"
                 Style="{StaticResource MetricCardStyle}"
                 Visibility="{Binding WorkbenchActivityVisibility}">
             <StackPanel Spacing="10">
@@ -358,7 +359,7 @@
             </StackPanel>
         </Border>
 
-        <Border Grid.Row="2" Style="{StaticResource MetricCardStyle}">
+        <Border x:Name="RiskCard" Grid.Row="2" Style="{StaticResource MetricCardStyle}">
             <Grid x:Name="RiskLayout"
                   ColumnSpacing="18"
                   RowSpacing="14">
@@ -456,7 +457,7 @@
             </Grid>
         </Border>
 
-        <Border Grid.Row="3" Style="{StaticResource MetricCardStyle}">
+        <Border x:Name="DetailCard" Grid.Row="3" Style="{StaticResource MetricCardStyle}">
             <TabView x:Name="WorkbenchTabs"
                      IsAddTabButtonVisible="False"
                      CanDragTabs="False"

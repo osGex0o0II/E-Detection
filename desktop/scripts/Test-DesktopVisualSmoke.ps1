@@ -341,7 +341,10 @@ function Test-BitmapIsUseful([System.Drawing.Bitmap]$Bitmap) {
     [pscustomobject]@{
         Samples = $samples
         UniqueColors = $unique.Count
-        IsUseful = $Bitmap.Width -ge 900 -and $Bitmap.Height -ge 620 -and $unique.Count -gt 12
+        # 960x520 DIP is 962x521 physical pixels at 100% DPI.  The sanity
+        # threshold must stay below that real minimum; it guards against a
+        # blank or collapsed capture, not against a legitimate small window.
+        IsUseful = $Bitmap.Width -ge 900 -and $Bitmap.Height -ge 500 -and $unique.Count -gt 12
     }
 }
 
@@ -709,6 +712,16 @@ try {
         [System.Windows.Automation.TreeScope]::Descendants,
         $detailEmptyCondition)
     $detailEmptyExpected = $noDetailElement -ne $null
+    if ($detailEmptyExpected -and $detailEmptyElement -ne $null `
+        -and !(Test-ElementOnScreen $detailEmptyElement $clientScreenRect)) {
+        # At 200% text scaling the empty state sits below the filters even
+        # after the detail search is in view.  Scroll the workbench pane to
+        # the tab content before asserting it instead of requiring every live
+        # region to fit in one 520 DIP fold.
+        [void](Set-AutomationScrollPercent $workbenchScrollElement 100)
+        Start-Sleep -Milliseconds 400
+    }
+
     $detailEmptyVisible = $detailEmptyElement -ne $null `
         -and (Test-ElementOnScreen $detailEmptyElement $clientScreenRect)
     $detailEmptyStateOk = -not $detailEmptyExpected -or $detailEmptyVisible

@@ -22,7 +22,7 @@ public partial class MainViewModel
         ILlmAssistantSettings
 {
     public const int MinWindowWidthDip = 960;
-    public const int MinWindowHeightDip = 700;
+    public const int MinWindowHeightDip = 520;
     public const int DefaultWindowWidthDip = 1240;
     public const int DefaultWindowHeightDip = 760;
     private const string WindowsNotificationSettingsUri = "ms-settings:notifications";

@@ -19,6 +19,7 @@ public sealed partial class AppShellView : UserControl
     private readonly DispatcherQueueTimer _settingsExitTimer;
     private readonly DispatcherQueueTimer _workbenchExitTimer;
     private DispatcherQueueTimer? _poetryFadeTimer;
+    private DispatcherQueueTimer? _compactScrollResetTimer;
     private MainViewModel? _observedViewModel;
     private bool? _lastCompactLayout;
     private bool _isSettingsPageVisible;
@@ -26,8 +27,11 @@ public sealed partial class AppShellView : UserControl
     private const double StackedStatusWidth = 1008;
     private const double CompactShellWidth = 1080;
     private const double ComfortableShellWidth = 1100;
-    private const double CompactSetupRowWeight = 0.42;
-    private const double CompactWorkbenchRowWeight = 0.58;
+    private const double CompactHeightThreshold = 620;
+    private const double CompactContentHeightThreshold = 560;
+    private const double FallbackTitleBarHeight = 48;
+    private const double CompactSetupRowWeight = 0.45;
+    private const double CompactWorkbenchRowWeight = 0.55;
     private const double StatusPanelEntranceOffset = 6;
 
     public AppShellView()
@@ -110,6 +114,8 @@ public sealed partial class AppShellView : UserControl
     {
         _settingsExitTimer.Stop();
         _workbenchExitTimer.Stop();
+        _compactScrollResetTimer?.Stop();
+        _compactScrollResetTimer = null;
         CancelPoetryFade(restoreOpacity: true);
         if (_observedViewModel is not null)
         {
@@ -206,7 +212,7 @@ public sealed partial class AppShellView : UserControl
     private MainViewModel? ViewModel => DataContext as MainViewModel;
 
     private void Root_SizeChanged(object sender, SizeChangedEventArgs e) =>
-        ApplyResponsiveLayout(e.NewSize.Width);
+        ApplyResponsiveLayout(e.NewSize.Width, e.NewSize.Height);
 
     private void AppShellView_DataContextChanged(FrameworkElement sender, DataContextChangedEventArgs args)
     {
@@ -225,14 +231,14 @@ public sealed partial class AppShellView : UserControl
             _observedViewModel = newViewModel;
         }
 
-        ApplyResponsiveLayout(Root.ActualWidth);
+        ApplyResponsiveLayout(Root.ActualWidth, Root.ActualHeight);
     }
 
     private void ViewModel_PropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName is nameof(MainViewModel.IsRunning))
         {
-            ApplyResponsiveLayout(Root.ActualWidth);
+            ApplyResponsiveLayout(Root.ActualWidth, Root.ActualHeight);
         }
     }
 
@@ -257,6 +263,7 @@ public sealed partial class AppShellView : UserControl
         // Build the incoming page off-screen, then cross-fade it over the still
         // visible workbench.  Collapsing the workbench first produced an empty
         // frame for the whole entrance animation.
+        ShellSettings.SetCompactHeight(IsCompactHeight(Root.ActualHeight));
         var animationsEnabled = _motionSettings.AnimationsEnabled;
         ShellSettings.PrepareEntranceAnimation(animationsEnabled);
         ShellSettings.Visibility = Visibility.Visible;
@@ -320,7 +327,7 @@ public sealed partial class AppShellView : UserControl
         WorkbenchLayout.Visibility = Visibility.Visible;
         ViewModel?.SetPoetryPanelVisibility(true);
         SettingsTitleBarButton.Visibility = Visibility.Visible;
-        ApplyResponsiveLayout(Root.ActualWidth);
+        ApplyResponsiveLayout(Root.ActualWidth, Root.ActualHeight);
         SettingsTitleBarButton.Focus(FocusState.Programmatic);
     }
 
@@ -443,14 +450,40 @@ public sealed partial class AppShellView : UserControl
     private void AppShellView_Loaded(object sender, RoutedEventArgs e)
     {
         QueueTitleBarInsetCorrection();
+        ApplyResponsiveLayout(Root.ActualWidth, Root.ActualHeight);
         if (Root.ActualWidth < CompactShellWidth)
         {
             QueueCompactScrollReset();
         }
     }
 
-    private void ApplyResponsiveLayout(double width)
+    /// <summary>
+    /// The work area on a 1920x1080 display at 200% DPI leaves roughly 520
+    /// DIP of height.  Below 620 DIP the regular status band and workbench
+    /// paddings no longer fit, so a dedicated compact-height state tightens
+    /// them instead of clipping the bottom of either scroll viewport.
+    /// </summary>
+    private bool IsCompactHeight(double height)
     {
+        if (height <= 0)
+        {
+            return false;
+        }
+
+        var titleBarHeight = AppTitleBar.ActualHeight > 0
+            ? AppTitleBar.ActualHeight
+            : FallbackTitleBarHeight;
+        return height < CompactHeightThreshold
+            || height - titleBarHeight < CompactContentHeightThreshold;
+    }
+
+    private void ApplyResponsiveLayout(double width, double height)
+    {
+        var compactHeight = IsCompactHeight(height);
+        ShellSettings.SetCompactHeight(compactHeight);
+        RunSetup.SetCompactHeight(compactHeight);
+        DetectionWorkbench.SetCompactHeight(compactHeight);
+
         if (_isSettingsPageVisible)
         {
             return;
@@ -461,40 +494,60 @@ public sealed partial class AppShellView : UserControl
         var reduced = width < ComfortableShellWidth;
         var showProgress = ViewModel?.IsRunning == true;
         var stackedStatus = compact && width < StackedStatusWidth;
+        // Keep the compact status band to one row.  At 520 DIP the extra
+        // progress row pushed both workbench scroll viewers below the fold.
+        var stackProgress = stackedStatus && !compactHeight;
         var layoutModeChanged = _lastCompactLayout != compact;
         _lastCompactLayout = compact;
 
-        StatusLayout.RowDefinitions[1].Height = stackedStatus ? GridLength.Auto : new GridLength(0);
-        StatusLayout.RowDefinitions[2].Height = compact ? GridLength.Auto : new GridLength(0);
-        StatusLayout.ColumnSpacing = stackedStatus ? 0 : compact ? 12 : 18;
-        StatusLayout.RowSpacing = stackedStatus ? 6 : 8;
-        StatusBand.Padding = compact
-            ? new Thickness(16, 8, 16, 8)
-            : new Thickness(24, 8, 24, 8);
-        WorkbenchLayout.Padding = compact
-            ? new Thickness(16)
-            : new Thickness(24);
-        WorkbenchLayout.ColumnSpacing = reduced ? 16 : 20;
-        WorkbenchLayout.RowSpacing = compact ? 16 : 0;
+        StatusLayout.RowDefinitions[1].Height = stackProgress
+            ? GridLength.Auto
+            : new GridLength(0);
+        StatusLayout.ColumnSpacing = compactHeight ? 8 : stackedStatus ? 0 : compact ? 12 : 18;
+        StatusLayout.RowSpacing = compactHeight ? 4 : stackedStatus ? 6 : 8;
+        StatusBand.Padding = compactHeight
+            ? new Thickness(12, 4, 12, 4)
+            : compact
+                ? new Thickness(16, 8, 16, 8)
+                : new Thickness(24, 8, 24, 8);
+        WorkbenchLayout.Padding = compactHeight
+            ? new Thickness(12)
+            : compact
+                ? new Thickness(16)
+                : new Thickness(24);
+        WorkbenchLayout.ColumnSpacing = compactHeight ? 12 : reduced ? 16 : 20;
+        WorkbenchLayout.RowSpacing = compact ? (compactHeight ? 8 : 16) : 0;
+
+        // The source label is a second line at normal heights; at 520 DIP it
+        // moves beside the poem so the band stays one text row tall.
+        PoetryTextLayout.ColumnSpacing = compactHeight ? 8 : 0;
+        PoetrySourceRow.Height = compactHeight ? new GridLength(0) : GridLength.Auto;
+        PoetrySourceColumn.Width = compactHeight
+            ? GridLength.Auto
+            : new GridLength(0);
+        Grid.SetRow(PoetrySourceText, compactHeight ? 0 : 1);
+        Grid.SetColumn(PoetrySourceText, compactHeight ? 1 : 0);
 
         if (compact)
         {
             StatusTextColumn.Width = new GridLength(1, GridUnitType.Star);
             StatusProgressColumn.Width = showProgress
-                ? new GridLength(1, GridUnitType.Star)
+                ? compactHeight
+                    ? new GridLength(168)
+                    : new GridLength(1, GridUnitType.Star)
                 : new GridLength(0);
             StatusPoetryColumn.Width = !showProgress
-                ? new GridLength(1.4, GridUnitType.Star)
-                : stackedStatus
-                ? new GridLength(0)
-                : new GridLength(1, GridUnitType.Star);
+                ? new GridLength(compactHeight ? 1.2 : 1.4, GridUnitType.Star)
+                : stackProgress
+                    ? new GridLength(0)
+                    : new GridLength(1, GridUnitType.Star);
 
             Grid.SetRow(StatusTextPanel, 0);
             Grid.SetColumn(StatusTextPanel, 0);
-            Grid.SetColumnSpan(StatusTextPanel, stackedStatus ? 3 : 1);
-            Grid.SetRow(ProgressPanel, stackedStatus ? 1 : 0);
-            Grid.SetColumn(ProgressPanel, stackedStatus ? 0 : 1);
-            Grid.SetColumnSpan(ProgressPanel, stackedStatus ? 3 : 1);
+            Grid.SetColumnSpan(StatusTextPanel, stackProgress ? 3 : 1);
+            Grid.SetRow(ProgressPanel, stackProgress ? 1 : 0);
+            Grid.SetColumn(ProgressPanel, stackProgress ? 0 : 1);
+            Grid.SetColumnSpan(ProgressPanel, stackProgress ? 3 : 1);
             Grid.SetRow(PoetryPanel, 0);
             Grid.SetColumn(PoetryPanel, showProgress ? 2 : 1);
             Grid.SetColumnSpan(PoetryPanel, showProgress ? 1 : 2);
@@ -503,7 +556,7 @@ public sealed partial class AppShellView : UserControl
             WorkbenchColumn.Width = new GridLength(1, GridUnitType.Star);
             WorkbenchLayout.RowDefinitions[0].Height = new GridLength(CompactSetupRowWeight, GridUnitType.Star);
             // Both compact rows host their own ScrollViewer.  A fixed minimum
-            // made their sum exceed a high-DPI work area clamped below 700 DIP,
+            // made their sum exceed a high-DPI work area clamped below 520 DIP,
             // leaving the bottom of the inner scroll viewports outside the
             // window; proportional star rows keep every pane reachable.
             WorkbenchLayout.RowDefinitions[0].MinHeight = 0;
@@ -565,14 +618,36 @@ public sealed partial class AppShellView : UserControl
         }
     }
 
+    /// <summary>
+    /// The responsive pass that switches rows to star sizing and shrinks card
+    /// padding runs a second measure after the first reset.  That measure can
+    /// leave the workbench scrolled by a few dozen DIP, enough to hide the
+    /// metric labels at 520 DIP.  Reset once more after the layout settles;
+    /// the second pass is a one-shot correction for the layout transition, so
+    /// it must not be skipped when the transient offset is larger under text
+    /// scaling.
+    /// </summary>
     private void QueueCompactScrollReset()
     {
-        DispatcherQueue.TryEnqueue(() =>
+        ResetCompactScroll();
+        _compactScrollResetTimer?.Stop();
+        var timer = DispatcherQueue.CreateTimer();
+        timer.Interval = TimeSpan.FromMilliseconds(250);
+        timer.IsRepeating = false;
+        timer.Tick += (_, _) =>
         {
-            WorkbenchScroll.UpdateLayout();
-            WorkbenchScroll.ChangeView(null, 0, null, disableAnimation: true);
-            RunSetup.ResetScroll();
-        });
+            _compactScrollResetTimer = null;
+            ResetCompactScroll();
+        };
+        _compactScrollResetTimer = timer;
+        timer.Start();
+    }
+
+    private void ResetCompactScroll()
+    {
+        WorkbenchScroll.UpdateLayout();
+        WorkbenchScroll.ChangeView(null, 0, null, disableAnimation: true);
+        RunSetup.ResetScroll();
     }
 
     private void QueueTitleBarInsetCorrection()

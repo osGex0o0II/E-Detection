@@ -13,6 +13,7 @@ public sealed partial class DetectionWorkbenchView : UserControl
 
     private readonly MotionSettings _motionSettings = new();
     private int _tabContentFadeGeneration;
+    private bool? _lastCompactHeight;
     // The workbench is sized by its own pane, not by the shell.  These
     // thresholds keep each dense region readable independently: metrics fit
     // four-across much earlier than the two risk panels or the filter row.
@@ -191,6 +192,42 @@ public sealed partial class DetectionWorkbenchView : UserControl
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// The workbench lives inside the shell's scroll viewer, so its own
+    /// ActualHeight is the full content height rather than the visible
+    /// viewport.  The shell passes the compact-height decision down instead.
+    /// </summary>
+    public void SetCompactHeight(bool compact)
+    {
+        if (_lastCompactHeight == compact)
+        {
+            return;
+        }
+
+        _lastCompactHeight = compact;
+        var cardPadding = new Thickness(compact ? 12 : 16);
+        foreach (var card in new[]
+                 {
+                     ProcessedMetricCard,
+                     AnomalyFilesMetricCard,
+                     AnomalyRecordsMetricCard,
+                     SkippedMetricCard,
+                     ActivityCard,
+                     RiskCard,
+                     DetailCard,
+                 })
+        {
+            card.Padding = cardPadding;
+        }
+
+        Root.RowSpacing = compact ? 8 : 12;
+        MetricGrid.ColumnSpacing = compact ? 8 : 12;
+        MetricGrid.RowSpacing = compact ? 8 : 12;
+        RiskLayout.ColumnSpacing = compact ? 12 : 18;
+        RiskLayout.RowSpacing = compact ? 8 : 14;
+        DetailTable.MaxHeight = compact ? 280 : 420;
     }
 
     private void Root_SizeChanged(object sender, SizeChangedEventArgs e) =>

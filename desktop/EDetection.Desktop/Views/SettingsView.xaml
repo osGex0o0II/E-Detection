@@ -7,7 +7,10 @@
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
-        <Border BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="0,1,0,1" Padding="24,18">
+        <Border x:Name="SettingsHeaderBand"
+                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                BorderThickness="0,1,0,1"
+                Padding="24,18">
             <Grid ColumnSpacing="12">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
@@ -38,7 +41,8 @@
                         <TextBlock Text="返回" />
                     </StackPanel>
                 </Button>
-                <TextBlock Grid.Column="1"
+                <TextBlock x:Name="SettingsPageTitle"
+                           Grid.Column="1"
                            Text="设置"
                            FontSize="28"
                            FontWeight="SemiBold"
@@ -181,7 +185,11 @@
                                 <TextBlock Text="检测" Style="{StaticResource SectionTitleTextStyle}" />
                                 <StackPanel Spacing="2">
                                     <controls:SettingsCard Header="检测参数">
-                                        <Grid x:Name="DetectionParametersActionGrid" Width="320" ColumnSpacing="8" RowSpacing="8">
+                                        <Grid x:Name="DetectionParametersActionGrid"
+                                              MaxWidth="420"
+                                              HorizontalAlignment="Stretch"
+                                              ColumnSpacing="8"
+                                              RowSpacing="8">
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="*" />
                                                 <ColumnDefinition Width="*" />
@@ -205,7 +213,9 @@
                             <StackPanel x:Name="ThresholdsSection" Spacing="8">
                                 <TextBlock Text="检测阈值" Style="{StaticResource SectionTitleTextStyle}" />
                                 <controls:SettingsCard x:Name="ThresholdConfigPathRow" Header="检测设置文件">
-                                    <Grid Width="520" ColumnSpacing="8">
+                                    <Grid MaxWidth="520"
+                                          HorizontalAlignment="Stretch"
+                                          ColumnSpacing="8">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="*" />
                                             <ColumnDefinition Width="Auto" />
@@ -398,7 +408,9 @@
                                         <ToggleSwitch IsOn="{Binding StartMinimizedToTray, Mode=TwoWay}" AutomationProperties.Name="启动时隐藏到托盘" />
                                     </controls:SettingsCard>
                                     <controls:SettingsCard Header="登录后自动启动" Description="开启后会注册当前用户的 Windows 启动项。">
-                                        <StackPanel Width="320" Spacing="4">
+                                        <StackPanel MaxWidth="420"
+                                                    HorizontalAlignment="Stretch"
+                                                    Spacing="4">
                                             <Grid x:Name="StartupActionGrid" ColumnSpacing="8" RowSpacing="8">
                                                 <Grid.ColumnDefinitions>
                                                     <ColumnDefinition Width="*" />
@@ -440,13 +452,13 @@
                                     <controls:SettingsExpander x:Name="LlmConnectionExpander" Header="连接设置（启用后生效）">
                                         <controls:SettingsExpander.Items>
                                             <controls:SettingsCard x:Name="LlmEndpointRow" Header="服务地址">
-                                                <TextBox Width="420" Text="{Binding LlmEndpoint, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" PlaceholderText="https://api.example.com/v1/chat/completions" AutomationProperties.Name="LLM 服务地址" AutomationProperties.HelpText="{Binding LlmEndpoint}" ToolTipService.ToolTip="{Binding LlmEndpoint}" />
+                                                <TextBox MaxWidth="420" HorizontalAlignment="Stretch" Text="{Binding LlmEndpoint, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" PlaceholderText="https://api.example.com/v1/chat/completions" AutomationProperties.Name="LLM 服务地址" AutomationProperties.HelpText="{Binding LlmEndpoint}" ToolTipService.ToolTip="{Binding LlmEndpoint}" />
                                             </controls:SettingsCard>
                                             <controls:SettingsCard x:Name="LlmModelRow" Header="模型">
-                                                <TextBox Width="320" Text="{Binding LlmModel, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" PlaceholderText="模型名称" AutomationProperties.Name="LLM 模型" />
+                                                <TextBox MaxWidth="320" HorizontalAlignment="Stretch" Text="{Binding LlmModel, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" PlaceholderText="模型名称" AutomationProperties.Name="LLM 模型" />
                                             </controls:SettingsCard>
                                             <controls:SettingsCard x:Name="LlmApiKeyRow" Header="访问密钥">
-                                                <Grid Width="420" ColumnSpacing="8">
+                                                <Grid MaxWidth="420" HorizontalAlignment="Stretch" ColumnSpacing="8">
                                                     <Grid.ColumnDefinitions>
                                                         <ColumnDefinition Width="*" />
                                                         <ColumnDefinition Width="Auto" />
@@ -462,7 +474,7 @@
                                                 </Grid>
                                             </controls:SettingsCard>
                                             <controls:SettingsCard Header="连接测试">
-                                                <StackPanel Width="320" Spacing="2">
+                                                <StackPanel MaxWidth="320" HorizontalAlignment="Stretch" Spacing="2">
                                                     <Button Command="{Binding TestLlmConnectionCommand}" HorizontalAlignment="Stretch" AutomationProperties.Name="测试 LLM 连接">
                                                         <StackPanel Orientation="Horizontal" Spacing="8">
                                                             <FontIcon Glyph="&#xE768;" FontSize="14" />
@@ -487,7 +499,11 @@
                                         <ToggleSwitch IsOn="{Binding EnableDesktopNotifications, Mode=TwoWay}" AutomationProperties.Name="桌面通知" />
                                     </controls:SettingsCard>
                                     <controls:SettingsCard Header="桌面通知测试">
-                                        <Grid x:Name="DesktopNotificationActionGrid" Width="320" ColumnSpacing="8" RowSpacing="8">
+                                        <Grid x:Name="DesktopNotificationActionGrid"
+                                              MaxWidth="420"
+                                              HorizontalAlignment="Stretch"
+                                              ColumnSpacing="8"
+                                              RowSpacing="8">
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="*" />
                                                 <ColumnDefinition Width="*" />
@@ -515,13 +531,13 @@
                                     <controls:SettingsExpander x:Name="NtfySettingsExpander" Header="推送服务设置（启用后生效）">
                                         <controls:SettingsExpander.Items>
                                             <controls:SettingsCard x:Name="NtfyServerRow" Header="ntfy 服务地址">
-                                                <TextBox Width="420" Text="{Binding NtfyServerUrl, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" PlaceholderText="https://ntfy.sh" AutomationProperties.Name="ntfy 服务地址" AutomationProperties.HelpText="{Binding NtfyServerUrl}" ToolTipService.ToolTip="{Binding NtfyServerUrl}" />
+                                                <TextBox MaxWidth="420" HorizontalAlignment="Stretch" Text="{Binding NtfyServerUrl, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" PlaceholderText="https://ntfy.sh" AutomationProperties.Name="ntfy 服务地址" AutomationProperties.HelpText="{Binding NtfyServerUrl}" ToolTipService.ToolTip="{Binding NtfyServerUrl}" />
                                             </controls:SettingsCard>
                                             <controls:SettingsCard Header="主题">
-                                                <TextBox Width="320" Text="{Binding NtfyTopic, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" PlaceholderText="topic" AutomationProperties.Name="ntfy 主题" AutomationProperties.HelpText="{Binding NtfyTopic}" ToolTipService.ToolTip="{Binding NtfyTopic}" />
+                                                <TextBox MaxWidth="320" HorizontalAlignment="Stretch" Text="{Binding NtfyTopic, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" PlaceholderText="topic" AutomationProperties.Name="ntfy 主题" AutomationProperties.HelpText="{Binding NtfyTopic}" ToolTipService.ToolTip="{Binding NtfyTopic}" />
                                             </controls:SettingsCard>
                                             <controls:SettingsCard Header="优先级">
-                                                <ComboBox Width="320" SelectedIndex="{Binding SelectedNtfyPriorityIndex, Mode=TwoWay}" HorizontalAlignment="Stretch" AutomationProperties.Name="ntfy 优先级">
+                                                <ComboBox MaxWidth="320" HorizontalAlignment="Stretch" SelectedIndex="{Binding SelectedNtfyPriorityIndex, Mode=TwoWay}" AutomationProperties.Name="ntfy 优先级">
                                                     <ComboBoxItem Content="最低" />
                                                     <ComboBoxItem Content="低" />
                                                     <ComboBoxItem Content="默认" />
@@ -530,7 +546,7 @@
                                                 </ComboBox>
                                             </controls:SettingsCard>
                                             <controls:SettingsCard x:Name="NtfyTokenRow" Header="访问密钥">
-                                                <Grid Width="420" ColumnSpacing="8">
+                                                <Grid MaxWidth="420" HorizontalAlignment="Stretch" ColumnSpacing="8">
                                                     <Grid.ColumnDefinitions>
                                                         <ColumnDefinition Width="*" />
                                                         <ColumnDefinition Width="Auto" />
@@ -546,7 +562,7 @@
                                                 </Grid>
                                             </controls:SettingsCard>
                                             <controls:SettingsCard Header="连接测试">
-                                                <StackPanel Width="320" Spacing="2">
+                                                <StackPanel MaxWidth="320" HorizontalAlignment="Stretch" Spacing="2">
                                                     <Button Command="{Binding SendTestNtfyNotificationCommand}" HorizontalAlignment="Stretch" AutomationProperties.Name="发送 ntfy 测试推送">
                                                         <StackPanel Orientation="Horizontal" Spacing="8">
                                                             <FontIcon Glyph="&#xE724;" FontSize="14" />
@@ -568,10 +584,10 @@
                                     <controls:SettingsExpander x:Name="BarkSettingsExpander" Header="Bark 推送设置（启用后生效）">
                                         <controls:SettingsExpander.Items>
                                             <controls:SettingsCard x:Name="BarkServerRow" Header="Bark 服务地址">
-                                                <TextBox Width="420" Text="{Binding BarkServerUrl, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" PlaceholderText="https://api.day.app" AutomationProperties.Name="Bark 服务地址" AutomationProperties.HelpText="{Binding BarkServerUrl}" ToolTipService.ToolTip="{Binding BarkServerUrl}" />
+                                                <TextBox MaxWidth="420" HorizontalAlignment="Stretch" Text="{Binding BarkServerUrl, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" PlaceholderText="https://api.day.app" AutomationProperties.Name="Bark 服务地址" AutomationProperties.HelpText="{Binding BarkServerUrl}" ToolTipService.ToolTip="{Binding BarkServerUrl}" />
                                             </controls:SettingsCard>
                                             <controls:SettingsCard x:Name="BarkDeviceKeyRow" Header="设备密钥">
-                                                <Grid Width="420" ColumnSpacing="8">
+                                                <Grid MaxWidth="420" HorizontalAlignment="Stretch" ColumnSpacing="8">
                                                     <Grid.ColumnDefinitions>
                                                         <ColumnDefinition Width="*" />
                                                         <ColumnDefinition Width="Auto" />
@@ -587,10 +603,10 @@
                                                 </Grid>
                                             </controls:SettingsCard>
                                             <controls:SettingsCard Header="分组">
-                                                <TextBox Width="320" Text="{Binding BarkGroup, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" PlaceholderText="E-Detection" AutomationProperties.Name="Bark 分组" AutomationProperties.HelpText="{Binding BarkGroup}" ToolTipService.ToolTip="{Binding BarkGroup}" />
+                                                <TextBox MaxWidth="320" HorizontalAlignment="Stretch" Text="{Binding BarkGroup, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" PlaceholderText="E-Detection" AutomationProperties.Name="Bark 分组" AutomationProperties.HelpText="{Binding BarkGroup}" ToolTipService.ToolTip="{Binding BarkGroup}" />
                                             </controls:SettingsCard>
                                             <controls:SettingsCard Header="连接测试">
-                                                <StackPanel Width="320" Spacing="2">
+                                                <StackPanel MaxWidth="320" HorizontalAlignment="Stretch" Spacing="2">
                                                     <Button Command="{Binding SendTestBarkNotificationCommand}" HorizontalAlignment="Stretch" AutomationProperties.Name="发送 Bark 测试推送">
                                                         <StackPanel Orientation="Horizontal" Spacing="8">
                                                             <FontIcon Glyph="&#xE724;" FontSize="14" />
@@ -662,7 +678,7 @@
                                         contradict each other.
                                     -->
                                     <controls:SettingsCard x:Name="UpdateChannelRow" Header="检查方式" Description="自动检查在启动时进行；仅手动检查时仍可使用“检查更新”。">
-                                        <ComboBox Width="320" SelectedIndex="{Binding SelectedUpdateChannelIndex, Mode=TwoWay}" HorizontalAlignment="Stretch" AutomationProperties.Name="更新检查方式" AutomationProperties.HelpText="自动检查在启动时进行，选择仅手动检查后仍可随时手动检查更新。">
+                                        <ComboBox MaxWidth="320" HorizontalAlignment="Stretch" SelectedIndex="{Binding SelectedUpdateChannelIndex, Mode=TwoWay}" AutomationProperties.Name="更新检查方式" AutomationProperties.HelpText="自动检查在启动时进行，选择仅手动检查后仍可随时手动检查更新。">
                                             <ComboBoxItem Content="自动检查" />
                                             <ComboBoxItem Content="仅手动检查" />
                                         </ComboBox>
@@ -671,7 +687,11 @@
                                         <TextBlock MaxWidth="420" Text="{Binding UpdateStatusText}" TextWrapping="WrapWholeWords" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" AutomationProperties.Name="{Binding UpdateStatusToolTipText}" ToolTipService.ToolTip="{Binding UpdateStatusToolTipText}" />
                                     </controls:SettingsCard>
                                     <controls:SettingsCard Header="更新操作">
-                                        <Grid x:Name="UpdateActionGrid" Width="320" ColumnSpacing="8" RowSpacing="8">
+                                        <Grid x:Name="UpdateActionGrid"
+                                              MaxWidth="420"
+                                              HorizontalAlignment="Stretch"
+                                              ColumnSpacing="8"
+                                              RowSpacing="8">
                                             <Grid.RowDefinitions>
                                                 <RowDefinition Height="Auto" />
                                                 <RowDefinition Height="Auto" />
@@ -712,7 +732,7 @@
                                     <controls:SettingsExpander x:Name="AdvancedUpdateExpander" Header="高级更新选项">
                                         <controls:SettingsExpander.Items>
                                             <controls:SettingsCard x:Name="UpdateFeedRow" Header="更新通道地址（高级）">
-                                                <TextBox Width="420" Text="{Binding UpdateFeedUrl, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" AutomationProperties.Name="更新通道地址" AutomationProperties.HelpText="{Binding UpdateFeedUrl}" ToolTipService.ToolTip="{Binding UpdateFeedUrl}" />
+                                                <TextBox MaxWidth="420" HorizontalAlignment="Stretch" Text="{Binding UpdateFeedUrl, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" AutomationProperties.Name="更新通道地址" AutomationProperties.HelpText="{Binding UpdateFeedUrl}" ToolTipService.ToolTip="{Binding UpdateFeedUrl}" />
                                             </controls:SettingsCard>
                                         </controls:SettingsExpander.Items>
                                     </controls:SettingsExpander>
@@ -770,34 +790,68 @@
                 </Grid.ColumnDefinitions>
                 <InfoBar x:Name="SettingsFeedbackBar" IsOpen="{Binding IsSettingsFeedbackOpen, Mode=TwoWay}" Message="{Binding SettingsFeedbackText}" Severity="{Binding SettingsFeedbackSeverity}" IsIconVisible="True" IsClosable="True" MaxWidth="520" HorizontalAlignment="Left" VerticalAlignment="Center" AutomationProperties.AutomationId="SettingsFeedbackBar" AutomationProperties.LiveSetting="Polite" />
                 <StackPanel x:Name="SettingsFooterActions" Grid.Column="1" HorizontalAlignment="Right" Orientation="Horizontal" Spacing="10">
-                    <TextBlock Text="检测设置需手动保存，其他设置自动保存"
+                    <TextBlock x:Name="SettingsFooterHint"
+                               Text="检测设置需手动保存，其他设置自动保存"
                                FontSize="12"
                                VerticalAlignment="Center"
                                Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                    <Button Click="AboutButton_Click" AutomationProperties.Name="关于" ToolTipService.ToolTip="版本与软件信息">
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <FontIcon Glyph="&#xE946;" FontSize="14" />
-                            <TextBlock Text="关于" />
-                        </StackPanel>
-                    </Button>
-                    <Button Click="ResetSettings_Click" IsEnabled="{Binding CanEditRunConfiguration}" MinWidth="120" AutomationProperties.Name="重置设置" ToolTipService.ToolTip="恢复默认值，不会删除已保存的密钥。">
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <FontIcon Glyph="&#xE777;" FontSize="14" />
-                            <TextBlock Text="重置设置" />
-                        </StackPanel>
-                    </Button>
-                    <Button x:Name="SaveAsDetectionConfigButton" Click="SaveDetectionConfigAs_Click"
-                            IsEnabled="{Binding CanEditRunConfiguration}"
-                            AutomationProperties.Name="导出检测设置"
-                            ToolTipService.ToolTip="将当前检测设置导出为新文件">
-                        <TextBlock Text="导出检测设置" />
-                    </Button>
-                    <Button x:Name="SaveDetectionSettingsButton" IsEnabled="{Binding CanEditRunConfiguration}" Command="{Binding SaveSettingsFromPageCommand}" Style="{StaticResource AccentButtonStyle}" MinWidth="120" AutomationProperties.Name="保存检测设置" ToolTipService.ToolTip="校验并保存检测设置；其他设置自动保存。">
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <FontIcon Glyph="&#xE74E;" FontSize="14" />
-                            <TextBlock Text="保存检测阈值" />
-                        </StackPanel>
-                    </Button>
+                    <Grid x:Name="SettingsFooterButtonGrid"
+                          ColumnSpacing="8"
+                          RowSpacing="8"
+                          VerticalAlignment="Center">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="0" />
+                        </Grid.RowDefinitions>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <Button x:Name="SettingsAboutButton"
+                                Click="AboutButton_Click"
+                                AutomationProperties.Name="关于"
+                                ToolTipService.ToolTip="版本与软件信息；检测设置需手动保存，其他设置自动保存。">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <FontIcon Glyph="&#xE946;" FontSize="14" />
+                                <TextBlock Text="关于" />
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="SettingsResetButton"
+                                Grid.Column="1"
+                                Click="ResetSettings_Click"
+                                IsEnabled="{Binding CanEditRunConfiguration}"
+                                MinWidth="120"
+                                AutomationProperties.Name="重置设置"
+                                ToolTipService.ToolTip="恢复默认值，不会删除已保存的密钥。">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <FontIcon Glyph="&#xE777;" FontSize="14" />
+                                <TextBlock Text="重置设置" />
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="SaveAsDetectionConfigButton"
+                                Grid.Column="2"
+                                Click="SaveDetectionConfigAs_Click"
+                                IsEnabled="{Binding CanEditRunConfiguration}"
+                                AutomationProperties.Name="导出检测设置"
+                                ToolTipService.ToolTip="将当前检测设置导出为新文件">
+                            <TextBlock Text="导出检测设置" />
+                        </Button>
+                        <Button x:Name="SaveDetectionSettingsButton"
+                                Grid.Column="3"
+                                IsEnabled="{Binding CanEditRunConfiguration}"
+                                Command="{Binding SaveSettingsFromPageCommand}"
+                                Style="{StaticResource AccentButtonStyle}"
+                                MinWidth="120"
+                                AutomationProperties.Name="保存检测设置"
+                                ToolTipService.ToolTip="校验并保存检测设置；其他设置自动保存。">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <FontIcon Glyph="&#xE74E;" FontSize="14" />
+                                <TextBlock Text="保存检测阈值" />
+                            </StackPanel>
+                        </Button>
+                    </Grid>
                 </StackPanel>
             </Grid>
         </Border>

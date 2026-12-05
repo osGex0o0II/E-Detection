@@ -227,7 +227,7 @@ public sealed class MotionSourceContractTests
         var mainWindow = ReadSource("desktop/EDetection.Desktop/MainWindow.xaml.cs");
 
         // A 1920x1080 display at 200% leaves ~516 DIP of work area, so the
-        // 700 DIP minimum is clamped to the work area.  Fixed row minimums made
+        // 520 DIP minimum is clamped to the work area.  Fixed row minimums made
         // the compact workbench exceed that clamp and put the bottom of both
         // inner scroll viewports outside the window.
         Assert.Contains("WorkbenchLayout.RowDefinitions[0].MinHeight = 0;", shell);
@@ -235,9 +235,55 @@ public sealed class MotionSourceContractTests
         Assert.DoesNotContain("CompactSetupRowMinHeight", shell);
         Assert.DoesNotContain("CompactWorkbenchRowMinHeight", shell);
 
-        // The window manager still advertises the 700 DIP preference, but never
-        // larger than the actual work area, so the window stays creatable.
-        Assert.Contains("Math.Min(height, Math.Max(560, workArea.Height))", mainWindow);
+        // The window manager advertises the 520 DIP minimum, but never larger
+        // than the actual work area, so the window stays creatable.
+        Assert.Contains("Math.Min(height, Math.Max(520, workArea.Height))", mainWindow);
+    }
+
+    [Fact]
+    public void CompactHeightLayout_KeepsTheMinimumWorkAreaScrollable()
+    {
+        var shell = ReadSource("desktop/EDetection.Desktop/Views/AppShellView.xaml.cs");
+        var settingsXaml = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.xaml");
+        var settingsResponsive = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.Responsive.cs");
+        var workbench = ReadSource("desktop/EDetection.Desktop/Views/DetectionWorkbenchView.xaml.cs");
+        var setup = ReadSource("desktop/EDetection.Desktop/Views/RunSetupView.xaml.cs");
+        var viewModel = ReadSource("desktop/EDetection.Desktop/ViewModels/MainViewModel.cs");
+
+        // 960x520 DIP must remain a usable client area; the old 700 DIP
+        // minimum made the requested minimum reachable only by clamping.
+        Assert.Contains("MinWindowHeightDip = 520", viewModel);
+        Assert.Contains("CompactHeightThreshold = 620", shell);
+        Assert.Contains("CompactContentHeightThreshold = 560", shell);
+        Assert.Contains("CompactSetupRowWeight = 0.45", shell);
+        Assert.Contains("CompactWorkbenchRowWeight = 0.55", shell);
+
+        // The workbench and setup rows keep scrolling, never a global scale.
+        Assert.Contains("ReportHistoryList.Height = compact ? 120 : 160", setup);
+        Assert.Contains("DetailTable.MaxHeight = compact ? 280 : 420", workbench);
+        Assert.Contains("HorizontalScrollBarVisibility=\"Disabled\"", settingsXaml);
+
+        // The status band loses its unused third row and folds the poetry
+        // source beside the poem instead of stacking another line.
+        Assert.DoesNotContain("StatusLayout.RowDefinitions[2]", shell);
+        Assert.Contains("PoetrySourceRow.Height = compactHeight", shell);
+        Assert.Contains("PoetrySourceColumn.Width = compactHeight", shell);
+
+        // The footer hint moves to the About tooltip/dialog and the four
+        // primary actions form a 2x2 grid at compact height.
+        Assert.Contains("SettingsFooterHint.Visibility = compact", settingsResponsive);
+        Assert.Contains("ApplyFooterButtonLayout(compact)", settingsResponsive);
+        Assert.Contains("x:Name=\"SettingsFooterButtonGrid\"", settingsXaml);
+
+        // Fixed content widths cannot squeeze the primary controls.
+        foreach (var fixedWidth in new[] { " Width=\"520\"", " Width=\"420\"", " Width=\"320\"" })
+        {
+            Assert.DoesNotContain(fixedWidth, settingsXaml);
+        }
+
+        Assert.Contains("x:Name=\"SettingsContentStack\"", settingsXaml);
+        Assert.Contains("MaxWidth=\"520\"", settingsXaml);
+        Assert.Contains("MaxWidth=\"420\"", settingsXaml);
     }
 
     private static int CountOccurrences(string source, string value)
