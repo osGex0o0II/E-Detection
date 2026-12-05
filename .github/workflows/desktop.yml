@@ -639,20 +639,23 @@ jobs:
               if ($LASTEXITCODE -ne 0) {
                   throw "Failed to read release assets for $tag."
               }
+              $labelPayloadPath = Join-Path $env:RUNNER_TEMP "release-asset-label.json"
               foreach ($asset in $releaseAssets) {
                   $assetName = [string]$asset.name
                   if (!$assetLabels.ContainsKey($assetName)) {
                       continue
                   }
                   $assetLabel = $assetLabels[$assetName]
+                  @{ label = $assetLabel } | ConvertTo-Json -Compress | Set-Content -LiteralPath $labelPayloadPath -Encoding UTF8
                   $labeled = $false
-                  for ($attempt = 1; $attempt -le 10; $attempt++) {
-                      & gh api --method PATCH "repos/$env:GITHUB_REPOSITORY/releases/assets/$($asset.id)" -f "label=$assetLabel" | Out-Null
+                  for ($attempt = 1; $attempt -le 60; $attempt++) {
+                      $labelOutput = & gh api --method PATCH "repos/$env:GITHUB_REPOSITORY/releases/assets/$($asset.id)" --input $labelPayloadPath 2>&1
                       if ($LASTEXITCODE -eq 0) {
                           $labeled = $true
                           break
                       }
-                      if ($attempt -lt 10) {
+                      Write-Host "Label attempt $attempt for $assetName failed: $($labelOutput -join ' ')"
+                      if ($attempt -lt 60) {
                           Start-Sleep -Seconds 5
                       }
                   }
