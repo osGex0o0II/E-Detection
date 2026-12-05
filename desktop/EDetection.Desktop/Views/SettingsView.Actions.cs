@@ -13,7 +13,7 @@ public sealed partial class SettingsView
         {
             if (!await ConfirmActionAsync(
                     "重置设置？",
-                    "将恢复检测阈值、目录、窗口和通知偏好。已保存的 API Key 和 Token 不会删除。",
+                    "将恢复检测设置、目录、窗口和通知设置。已保存的密钥不会删除。",
                     "重置设置"))
             {
                 return;
@@ -79,7 +79,7 @@ public sealed partial class SettingsView
         }
         catch (Exception ex)
         {
-            PickerFailureFeedback.ReportInSettings(ViewModel, "无法打开阈值文件选择器", ex);
+            PickerFailureFeedback.ReportInSettings(ViewModel, "无法打开检测设置文件选择器", ex);
             return;
         }
 
@@ -102,9 +102,9 @@ public sealed partial class SettingsView
 
         if (ViewModel.IsDetectionConfigDirty
             && !await ConfirmActionAsync(
-                "放弃未保存的检测阈值？",
-                "加载另一份配置会替换当前尚未保存的阈值；原文件不会因此被覆盖。",
-                "放弃修改并加载"))
+                "放弃未保存的检测设置？",
+                "载入另一份检测设置会替换当前尚未保存的内容；原文件不会因此被覆盖。",
+                "放弃修改并载入"))
         {
             return;
         }
@@ -127,7 +127,7 @@ public sealed partial class SettingsView
                 SuggestedFileName = "detection-config",
                 DefaultFileExtension = ".json",
             };
-            picker.FileTypeChoices.Add("配置文件", [".json"]);
+            picker.FileTypeChoices.Add("检测设置文件", [".json"]);
             if (App.CurrentWindow is not null)
             {
                 InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(App.CurrentWindow));
@@ -142,7 +142,7 @@ public sealed partial class SettingsView
         }
         catch (Exception ex)
         {
-            PickerFailureFeedback.ReportInSettings(ViewModel, "无法打开阈值文件保存对话框", ex);
+            PickerFailureFeedback.ReportInSettings(ViewModel, "无法打开检测设置保存对话框", ex);
             return;
         }
 

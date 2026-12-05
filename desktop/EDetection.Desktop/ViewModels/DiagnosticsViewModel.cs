@@ -23,7 +23,7 @@ public sealed partial class DiagnosticsViewModel : ObservableObject
         SummaryText = snapshot.SummaryMessage;
         ActionText = snapshot.IsInputReady && snapshot.IsConfigReady
             ? "可以开始检测。"
-            : "请处理输入目录或阈值配置后重试。";
+            : "请处理输入目录或检测设置后重试。";
         CheckedAtText = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss");
     }
 
@@ -39,7 +39,7 @@ public sealed partial class DiagnosticsViewModel : ObservableObject
         $"状态摘要: {SummaryText}",
         $"检查时间: {CheckedAtText}",
         $"检测功能: {BackendText}",
-        $"配置: {ConfigText}",
+        $"检测设置: {ConfigText}",
         $"输入: {InputText}",
         $"输出: {OutputText}",
         $"建议: {ActionText}",

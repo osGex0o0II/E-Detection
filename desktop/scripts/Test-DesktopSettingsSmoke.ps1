@@ -1048,7 +1048,7 @@ try {
     $desktopNotificationTestElement = Get-AutomationElementByName $mainWindow.Handle "测试桌面通知" $WaitSeconds
     $openWindowsNotificationSettingsButton = Wait-ForAutomationName $mainWindow.Handle "打开 Windows 通知设置" $WaitSeconds
     $ntfySection = Wait-ForAutomationName $mainWindow.Handle "外部消息推送" $WaitSeconds
-    $ntfySettingsExpander = Expand-AutomationElement $mainWindow.Handle "推送服务配置（启用后生效）" $WaitSeconds
+    $ntfySettingsExpander = Expand-AutomationElement $mainWindow.Handle "推送服务设置（启用后生效）" $WaitSeconds
     Start-Sleep -Milliseconds 300
     $ntfyServerControl = Wait-ForAutomationName $mainWindow.Handle "ntfy 服务地址" $WaitSeconds
     $ntfyTestButton = Wait-ForAutomationName $mainWindow.Handle "发送 ntfy 测试推送" $WaitSeconds
@@ -1057,7 +1057,7 @@ try {
         throw "Settings smoke: ntfy status row is named '$($ntfyStatusElement.Current.Name)'."
     }
     $ntfyStatusName = $ntfyStatusElement.Current.Name
-    $barkSettingsExpander = Expand-AutomationElement $mainWindow.Handle "Bark 推送配置（启用后生效）" $WaitSeconds
+    $barkSettingsExpander = Expand-AutomationElement $mainWindow.Handle "Bark 推送设置（启用后生效）" $WaitSeconds
     $barkServerControl = Wait-ForAutomationName $mainWindow.Handle "Bark 服务地址" $WaitSeconds
     $barkDeviceKeyControl = Wait-ForAutomationName $mainWindow.Handle "Bark 设备 Key" $WaitSeconds
     $barkTestButton = Wait-ForAutomationName $mainWindow.Handle "发送 Bark 测试推送" $WaitSeconds
@@ -1094,7 +1094,7 @@ try {
 
     Select-SettingsCategory $mainWindow.Handle "连接与集成"
     $llmSection = Wait-ForAutomationName $mainWindow.Handle "智能助手集成" $WaitSeconds
-    $llmConnectionExpander = Expand-AutomationElement $mainWindow.Handle "连接与凭据（启用后生效）" $WaitSeconds
+    $llmConnectionExpander = Expand-AutomationElement $mainWindow.Handle "连接设置（启用后生效）" $WaitSeconds
     Start-Sleep -Milliseconds 300
     $llmEndpointControl = Wait-ForAutomationName $mainWindow.Handle "LLM 服务地址" $WaitSeconds
     $llmTestButton = Wait-ForAutomationName $mainWindow.Handle "测试 LLM 连接" $WaitSeconds

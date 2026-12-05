@@ -100,7 +100,7 @@ public sealed class DesktopNotificationService
             if (!string.IsNullOrWhiteSpace(request.ActionUrl))
             {
                 var actionText = request.Kind is DesktopNotificationKind.Update
-                    ? "下载安装向导"
+                    ? "打开下载页面"
                     : "打开详情";
                 builder.AddArgument(ActionUrlKey, request.ActionUrl)
                     .AddButton(new AppNotificationButton(actionText)

@@ -147,7 +147,7 @@ Assert-NotContains $rootReadme '正式 GitHub Release 必须通过 Authenticode 
 Assert-NotContains $desktopReadme '正式发布必须满足 GitHub 工作流的签名' "desktop README must not claim that this release requires signing."
 Assert-NotContains $migrationDocument '正式 GitHub Release 仍须通过 Authenticode 签名' "migration notes must not claim that this release requires signing."
 Assert-Contains $mainViewModel 'SHA-256 仅验证文件完整性，不能验证发布者身份' "updater success copy must state the checksum trust boundary."
-Assert-Contains $mainViewModel '如安装包未签名' "updater success copy must distinguish optional release signing."
+Assert-Contains $mainViewModel '如更新程序未签名' "updater success copy must distinguish optional release signing."
 Assert-Contains $workflow '$forceUnsigned = $tag -eq "v2.0.2"' "the v2.0.2 workflow must force unsigned release assets even if signing secrets exist."
 
 [pscustomobject]@{

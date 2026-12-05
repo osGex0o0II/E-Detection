@@ -15,7 +15,7 @@ public sealed class UpdateCheckService
     {
         if (string.IsNullOrWhiteSpace(feedUrl))
         {
-            throw new ArgumentException("更新源不能为空。", nameof(feedUrl));
+            throw new ArgumentException("更新通道地址不能为空。", nameof(feedUrl));
         }
 
         using var client = handler is null
@@ -34,7 +34,7 @@ public sealed class UpdateCheckService
         var tagName = GetString(root, "tag_name");
         if (string.IsNullOrWhiteSpace(tagName))
         {
-            throw new InvalidOperationException("更新源未返回版本号。");
+            throw new InvalidOperationException("更新通道未返回版本号。");
         }
 
         var releaseUrl = GetString(root, "html_url");
@@ -62,12 +62,12 @@ public sealed class UpdateCheckService
         // settings field is user-editable, so name the field and the fix.
         if (!Uri.TryCreate(feedUrl.Trim(), UriKind.Absolute, out var uri))
         {
-            throw new InvalidOperationException("更新源不是有效地址。请填写完整地址，例如 https://github.com/owner/repo/releases/latest");
+            throw new InvalidOperationException("更新通道地址不是有效地址。请填写完整地址，例如 https://github.com/owner/repo/releases/latest");
         }
 
         if (uri.Scheme != Uri.UriSchemeHttps)
         {
-            throw new InvalidOperationException("更新源必须使用 HTTPS。");
+            throw new InvalidOperationException("更新通道地址必须使用 HTTPS。");
         }
 
         if (uri.Host.Equals("github.com", StringComparison.OrdinalIgnoreCase))

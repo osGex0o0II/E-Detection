@@ -193,12 +193,12 @@ public partial class MainViewModel
             if (!configLoaded)
             {
                 loadedConfig = _detectionConfig.CreateDefault();
-                configError = $"无法安全加载阈值文件：{originalPath}；默认配置也不可用：{fallbackError}";
+                configError = $"无法安全载入检测设置：{FormatPathLeaf(originalPath, "检测设置文件")}；默认设置也不可用：{fallbackError}";
             }
             else
             {
                 configError = requiresConfirmation
-                    ? $"原阈值文件不可用：{originalPath}。已展示默认阈值，但必须重新加载有效文件后才能开始检测。"
+                    ? $"原检测设置不可用：{FormatPathLeaf(originalPath, "检测设置文件")}。已展示默认阈值，但必须重新载入有效文件后才能开始检测。"
                     : null;
             }
         }
@@ -305,7 +305,7 @@ public partial class MainViewModel
                     _activeDetectionConfigPath,
                     StringComparison.OrdinalIgnoreCase))
             {
-                throw new InvalidOperationException("当前配置文件尚未安全加载，请先加载有效文件或选择另存为。");
+                throw new InvalidOperationException("当前检测设置尚未安全载入，请先载入有效文件或选择另存为。");
             }
 
             _detectionConfig.Save(_activeDetectionConfigPath, CaptureDetectionConfig());
@@ -314,7 +314,7 @@ public partial class MainViewModel
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException or InvalidOperationException)
         {
-            var message = $"检测阈值保存失败: {ex.Message}";
+            var message = $"检测设置保存失败: {ex.Message}";
             ShowSettingsFeedback(message, InfoBarSeverity.Warning);
             AddLog("设置警告", message);
             return false;

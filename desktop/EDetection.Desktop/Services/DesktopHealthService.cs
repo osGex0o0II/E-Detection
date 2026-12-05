@@ -53,10 +53,10 @@ public sealed class DesktopHealthService
         var attentionItems = CollectAttention(
             ("系统通知", notificationText),
             ("登录自启动", startupText),
-            ("设置文件", settingsText),
-            ("程序文件", packageText),
+            ("设置保存位置", settingsText),
+            ("应用文件", packageText),
             ("检测功能", backendText),
-            ("安装方式", installText));
+            ("安装状态", installText));
 
         return new DesktopHealthSnapshot(
             BuildSummaryText(attentionItems),
@@ -71,7 +71,7 @@ public sealed class DesktopHealthService
     private static string BuildSummaryText(IReadOnlyList<string> attentionItems) =>
         attentionItems.Count == 0
             ? "应用状态正常"
-            : $"应用状态有 {attentionItems.Count} 项需要关注：{string.Join("、", attentionItems)}";
+            : $"有 {attentionItems.Count} 项需要检查，请打开维护详情";
 
     private static IReadOnlyList<string> CollectAttention(
         params (string Label, string Value)[] values) =>
@@ -82,10 +82,11 @@ public sealed class DesktopHealthService
 
     private static bool NeedsAttention(string value) =>
         value.Contains("不可用", StringComparison.OrdinalIgnoreCase)
+        || value.Contains("不支持", StringComparison.OrdinalIgnoreCase)
         || value.Contains("关闭", StringComparison.OrdinalIgnoreCase)
         || value.Contains("失败", StringComparison.OrdinalIgnoreCase)
-        || value.Contains("缺失", StringComparison.OrdinalIgnoreCase)
-        || value.Contains("其他位置", StringComparison.OrdinalIgnoreCase);
+        || value.Contains("不完整", StringComparison.OrdinalIgnoreCase)
+        || value.Contains("缺失", StringComparison.OrdinalIgnoreCase);
 
     private static string BuildNotificationText()
     {
@@ -93,7 +94,7 @@ public sealed class DesktopHealthService
         {
             if (!AppNotificationManager.IsSupported())
             {
-                return "系统通知不可用 · 当前 Windows/App SDK 环境不支持";
+                return "当前系统不支持桌面通知";
             }
 
             return AppNotificationManager.Default.Setting switch
@@ -112,13 +113,8 @@ public sealed class DesktopHealthService
         }
     }
 
-    private static string BuildSettingsText(SettingsService settings)
-    {
-        var exists = File.Exists(settings.StorePath);
-        return exists
-            ? $"{settings.StoreStatusText} · 已创建"
-            : $"{settings.StoreStatusText} · 首次保存时创建";
-    }
+    private static string BuildSettingsText(SettingsService settings) =>
+        settings.StoreStatusText;
 
     public static string BuildPackageText(string? baseDirectory = null)
     {
@@ -128,8 +124,8 @@ public sealed class DesktopHealthService
             .Where(file => !File.Exists(Path.Combine(packageRoot, file)))
             .ToArray();
         return missing.Length == 0
-            ? $"程序文件可用 · {requiredPackageFiles.Length}/{requiredPackageFiles.Length}"
-            : $"程序文件缺失 {missing.Length} 项 · {string.Join(", ", missing.Take(3))}";
+            ? "应用文件完整"
+            : "应用文件不完整，请重新安装";
     }
 
     private static string BuildInstallText()
@@ -141,15 +137,10 @@ public sealed class DesktopHealthService
         if (!string.IsNullOrWhiteSpace(registeredPath)
             && string.Equals(registeredPath, processPath, StringComparison.OrdinalIgnoreCase))
         {
-            return "安装方式: 当前用户安装版";
+            return "已安装";
         }
 
-        if (!string.IsNullOrWhiteSpace(registeredPath))
-        {
-            return "安装方式: 便携/开发版 · App Paths 指向其他位置";
-        }
-
-        return "安装方式: 便携/开发版";
+        return "便携版";
     }
 
 }

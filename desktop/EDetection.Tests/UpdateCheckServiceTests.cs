@@ -18,7 +18,7 @@ public sealed class UpdateCheckServiceTests
                 "2.0.3",
                 cancellationToken: TestContext.Current.CancellationToken));
 
-        Assert.Contains("更新源", exception.Message, StringComparison.Ordinal);
+        Assert.Contains("更新通道地址", exception.Message, StringComparison.Ordinal);
         Assert.Contains("https://", exception.Message, StringComparison.Ordinal);
     }
 
@@ -43,6 +43,6 @@ public sealed class UpdateCheckServiceTests
                 "2.0.3",
                 cancellationToken: TestContext.Current.CancellationToken));
 
-        Assert.Contains("更新源", exception.Message, StringComparison.Ordinal);
+        Assert.Contains("更新通道地址", exception.Message, StringComparison.Ordinal);
     }
 }

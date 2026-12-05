@@ -21,9 +21,9 @@ public sealed class DesktopDiagnosticsService
             string.IsNullOrWhiteSpace(request.OutputDirectory)
                 ? "将写入输入目录"
                 : Directory.Exists(request.OutputDirectory) ? $"可用 · {request.OutputDirectory}" : request.WriteReport ? $"将自动创建 · {request.OutputDirectory}" : $"未使用 · {request.OutputDirectory}",
-            configReady ? $"可用 · {resolvedConfig}" : configIssue ?? $"未找到 · {resolvedConfig}",
+            configReady ? $"可用 · {GetLeaf(resolvedConfig)}" : configIssue ?? $"未找到 · {GetLeaf(resolvedConfig)}",
             "检测功能可用",
-            inputReady && configReady ? "输入、配置和检测功能均已就绪" : "输入或配置需要处理");
+            inputReady && configReady ? "输入、检测设置和检测功能均已就绪" : "输入或检测设置需要处理");
     }
 
     public IReadOnlyList<string> ValidateRunInputs(DesktopDiagnosticsRequest request, bool prepareOutputDirectory)
@@ -41,8 +41,9 @@ public sealed class DesktopDiagnosticsService
     public static string BuildBlockStartAction(IReadOnlyList<string> issues) =>
         issues.Any(issue => issue.Contains("CSV", StringComparison.OrdinalIgnoreCase) || issue.Contains("输入", StringComparison.OrdinalIgnoreCase))
             ? "请选择包含 CSV 文件的输入目录。"
-            : issues.Any(issue => issue.Contains("配置", StringComparison.OrdinalIgnoreCase))
-                ? "请在设置中选择有效的阈值配置文件，或留空使用默认阈值配置。"
+            : issues.Any(issue => issue.Contains("检测设置", StringComparison.OrdinalIgnoreCase)
+                                  || issue.Contains("配置文件", StringComparison.OrdinalIgnoreCase))
+                ? "请在设置中选择有效的检测设置文件，或留空使用默认检测设置。"
                 : "请选择可写的报告目录，或留空写入输入目录。";
 
     public static bool IsInputReady(string inputDirectory) => ValidateInputDirectory(inputDirectory) is null;
@@ -50,7 +51,7 @@ public sealed class DesktopDiagnosticsService
     private static string? ValidateInputDirectory(string inputDirectory)
     {
         if (string.IsNullOrWhiteSpace(inputDirectory)) return "未选择输入目录";
-        if (!Directory.Exists(inputDirectory)) return $"输入目录不存在: {inputDirectory}";
+        if (!Directory.Exists(inputDirectory)) return $"输入目录不存在: {GetLeaf(inputDirectory)}";
         try
         {
             return Directory.EnumerateFiles(inputDirectory, "*.csv", new EnumerationOptions
@@ -60,7 +61,7 @@ public sealed class DesktopDiagnosticsService
                 MatchCasing = MatchCasing.CaseInsensitive,
                 AttributesToSkip = FileAttributes.ReparsePoint,
             }).Any()
-                ? null : $"输入目录中未找到 CSV 文件: {inputDirectory}";
+                ? null : $"输入目录中未找到 CSV 文件: {GetLeaf(inputDirectory)}";
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
@@ -73,5 +74,19 @@ public sealed class DesktopDiagnosticsService
         if (!writeReport || string.IsNullOrWhiteSpace(outputDirectory) || Directory.Exists(outputDirectory) || !prepareOutputDirectory) return null;
         try { Directory.CreateDirectory(outputDirectory); return null; }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) { return $"报告目录不可创建: {ex.Message}"; }
+    }
+
+    private static string GetLeaf(string path)
+    {
+        var trimmed = path.Trim().TrimEnd(
+            Path.DirectorySeparatorChar,
+            Path.AltDirectorySeparatorChar);
+        if (string.IsNullOrWhiteSpace(trimmed))
+        {
+            return path;
+        }
+
+        var name = Path.GetFileName(trimmed);
+        return string.IsNullOrWhiteSpace(name) ? trimmed : name;
     }
 }

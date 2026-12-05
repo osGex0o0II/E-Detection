@@ -35,8 +35,8 @@ public partial class MainViewModel
 
         if (IsDetectionConfigDirty)
         {
-            LastFailureText = "检测阈值存在未保存修改。请先在设置中保存检测阈值。";
-            StatusText = "检测阈值尚未保存";
+            LastFailureText = "检测设置存在未保存的修改。请先在设置中保存检测设置。";
+            StatusText = "检测设置尚未保存";
             ShowSettingsFeedback(LastFailureText, InfoBarSeverity.Warning);
             AddLog("设置提醒", LastFailureText);
             return;
@@ -44,7 +44,7 @@ public partial class MainViewModel
 
         if (string.IsNullOrWhiteSpace(_activeDetectionConfigPath))
         {
-            LastFailureText = "当前阈值文件未通过校验。请先加载有效配置或另存为新文件。";
+            LastFailureText = "当前检测设置尚未通过校验。请先载入有效设置或另存为新文件。";
             StatusText = RunStatusText.Blocked;
             ShowSettingsFeedback(LastFailureText, InfoBarSeverity.Warning);
             return;
@@ -563,6 +563,7 @@ public partial class MainViewModel
         OnPropertyChanged(nameof(WorkbenchSkippedFiles));
         OnPropertyChanged(nameof(WorkbenchReportPath));
         OnPropertyChanged(nameof(WorkbenchReportPathText));
+        OnPropertyChanged(nameof(WorkbenchReportPathToolTip));
         OnPropertyChanged(nameof(WorkbenchReportButtonText));
         OnPropertyChanged(nameof(WorkbenchReportFolderButtonText));
         OnPropertyChanged(nameof(WorkbenchContextText));

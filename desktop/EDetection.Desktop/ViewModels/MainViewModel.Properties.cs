@@ -50,7 +50,53 @@ public partial class MainViewModel
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasPendingConfigPathChange))]
     [NotifyPropertyChangedFor(nameof(DetectionConfigStatusText))]
+    [NotifyPropertyChangedFor(nameof(PendingConfigPathDisplay))]
     public partial string PendingConfigPath { get; set; } = "config.json";
+
+    // The editable field shows only the file name; the full path stays in the
+    // tooltip so a directory wall never dominates the settings page.
+    public string PendingConfigPathDisplay
+    {
+        get => FormatPathLeaf(PendingConfigPath, "");
+        set
+        {
+            var trimmed = value?.Trim() ?? "";
+            if (string.IsNullOrWhiteSpace(trimmed))
+            {
+                PendingConfigPath = "";
+                return;
+            }
+
+            try
+            {
+                if (!Path.IsPathRooted(trimmed)
+                    && !trimmed.Contains(Path.DirectorySeparatorChar)
+                    && !trimmed.Contains(Path.AltDirectorySeparatorChar))
+                {
+                    var directory = Path.GetDirectoryName(_activeDetectionConfigPath);
+                    if (string.IsNullOrWhiteSpace(directory))
+                    {
+                        directory = Path.GetDirectoryName(PendingConfigPath);
+                    }
+
+                    if (!string.IsNullOrWhiteSpace(directory))
+                    {
+                        PendingConfigPath = Path.Combine(directory, trimmed);
+                        return;
+                    }
+                }
+            }
+            catch (Exception ex) when (ex is ArgumentException
+                                       or NotSupportedException
+                                       or PathTooLongException)
+            {
+                // Keep what the user typed; validation reports the bad path
+                // instead of the binding setter throwing.
+            }
+
+            PendingConfigPath = trimmed;
+        }
+    }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(DetectionConfigStatusText))]
@@ -64,12 +110,12 @@ public partial class MainViewModel
 
     public string DetectionConfigStatusText =>
         string.IsNullOrWhiteSpace(_activeDetectionConfigPath)
-            ? $"阈值配置尚未确认，请加载有效文件或另存为。待选择：{PendingConfigPath}"
+            ? $"检测设置尚未载入，请载入有效文件或另存为。待选择：{FormatPathLeaf(PendingConfigPath, "未选择")}"
             : IsDetectionConfigDirty
-            ? $"阈值有未保存的修改。当前文件：{ConfigPath}"
+            ? $"检测设置有未保存的修改。当前文件：{FormatPathLeaf(ConfigPath, "检测设置文件")}"
             : HasPendingConfigPathChange
-                ? $"待加载文件尚未生效。当前文件：{ConfigPath}"
-                : $"当前生效文件：{ConfigPath}";
+                ? $"待载入文件尚未生效。当前文件：{FormatPathLeaf(ConfigPath, "检测设置文件")}"
+                : $"当前生效文件：{FormatPathLeaf(ConfigPath, "检测设置文件")}";
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(StartCommand))]
@@ -288,6 +334,7 @@ public partial class MainViewModel
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(WorkbenchReportPath))]
     [NotifyPropertyChangedFor(nameof(WorkbenchReportPathText))]
+    [NotifyPropertyChangedFor(nameof(WorkbenchReportPathToolTip))]
     [NotifyPropertyChangedFor(nameof(ReportActionsVisibility))]
     [NotifyPropertyChangedFor(nameof(WorkbenchActivityVisibility))]
     [NotifyPropertyChangedFor(nameof(WorkbenchActivityTitleText))]
@@ -321,6 +368,7 @@ public partial class MainViewModel
     [NotifyPropertyChangedFor(nameof(WorkbenchSkippedFiles))]
     [NotifyPropertyChangedFor(nameof(WorkbenchReportPath))]
     [NotifyPropertyChangedFor(nameof(WorkbenchReportPathText))]
+    [NotifyPropertyChangedFor(nameof(WorkbenchReportPathToolTip))]
     [NotifyPropertyChangedFor(nameof(ReportActionsVisibility))]
     [NotifyPropertyChangedFor(nameof(WorkbenchActivityVisibility))]
     [NotifyPropertyChangedFor(nameof(WorkbenchActivityTitleText))]

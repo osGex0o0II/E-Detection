@@ -163,7 +163,7 @@ public partial class MainViewModel
     {
         if (string.IsNullOrWhiteSpace(UpdateFeedUrl))
         {
-            ShowSettingsFeedback("请先填写更新源。", InfoBarSeverity.Warning);
+            ShowSettingsFeedback("请先填写更新通道地址。", InfoBarSeverity.Warning);
             return;
         }
 
@@ -183,7 +183,7 @@ public partial class MainViewModel
 
         if (result is { IsUpdateAvailable: true } && !IsOfficialReleaseUrl(result.ReleaseUrl))
         {
-            ShowSettingsFeedback("检测到非官方更新源返回新版本。为安全起见，请手动确认发布页面。", InfoBarSeverity.Warning);
+            ShowSettingsFeedback("检测到非官方更新通道返回新版本。为安全起见，请手动确认下载页面。", InfoBarSeverity.Warning);
         }
 
         var targetUrl = result?.PreferredActionUrl;
@@ -200,7 +200,7 @@ public partial class MainViewModel
 
         if (!IsOfficialReleaseUrl(targetUrl))
         {
-            ShowSettingsFeedback("非官方更新地址不会自动打开，请确认更新源后手动访问。", InfoBarSeverity.Warning);
+            ShowSettingsFeedback("非官方更新地址不会自动打开，请确认更新通道地址后手动访问。", InfoBarSeverity.Warning);
             AddLog("更新提醒", $"已阻止自动打开非官方更新地址: {targetUrl}");
             return;
         }
@@ -247,17 +247,17 @@ public partial class MainViewModel
                 ? $" · {publishedAt:yyyy-MM-dd}"
                 : "";
             var installerText = result.HasInstallerDownload
-                ? " · 可下载安装向导"
-                : " · 打开发布页面获取安装包";
+                ? " · 可下载更新程序"
+                : " · 打开下载页面获取更新程序";
             UpdateStatusText = result.IsUpdateAvailable
                 ? $"发现新版本 {result.LatestVersion}{publishedText}{installerText}"
-                : $"已是最新版本 {AppInfoService.FormatDisplayVersion(currentVersion)}";
+                : $"已是最新版本 {AppInfoService.FormatProductVersion(currentVersion)}";
             UpdateCheckStatus.Succeed(result.IsUpdateAvailable
                 ? $"发现新版本 {result.LatestVersion}"
                 : "已是最新版本");
             AddLog("更新", result.IsUpdateAvailable
                 ? BuildUpdateAvailableLogText(result)
-                : $"已是最新版本 {AppInfoService.FormatDisplayVersion(currentVersion)}");
+                : $"已是最新版本 {AppInfoService.FormatProductVersion(currentVersion)}");
             return result;
         }
         catch (Exception ex) when (ex is HttpRequestException
@@ -299,7 +299,7 @@ public partial class MainViewModel
 
         if (!IsOfficialReleaseUrl(result.ReleaseUrl))
         {
-            AddLog("更新提醒", $"非官方更新源发现版本 {result.LatestVersion}，已跳过桌面通知跳转。");
+            AddLog("更新提醒", $"非官方更新通道发现版本 {result.LatestVersion}，已跳过桌面通知跳转。");
             return;
         }
 
@@ -307,9 +307,7 @@ public partial class MainViewModel
         var targetUrl = string.IsNullOrWhiteSpace(result.ReleaseUrl)
             ? UpdateFeedUrl
             : result.ReleaseUrl;
-        var message = result.HasInstallerDownload
-            ? $"可更新到 {result.LatestVersion} · 打开发布页面获取安装向导"
-            : $"可更新到 {result.LatestVersion} · 打开发布页面获取安装包";
+        var message = $"可更新到 {result.LatestVersion} · 打开下载页面获取更新程序";
         DesktopNotificationRequested?.Invoke(
             this,
             new DesktopNotificationRequest(
@@ -337,18 +335,19 @@ public partial class MainViewModel
     private async Task DownloadAndRevealUpdateInstallerAsync(UpdateCheckResult result)
     {
         IsDownloadingUpdateInstaller = true;
-        UpdateDownloadStatus.Run("正在下载安装向导…");
-        UpdateStatusText = $"正在下载安装向导 {result.LatestVersion}...";
+        UpdateDownloadStatus.Run("正在下载更新程序…");
+        UpdateStatusText = $"正在下载更新程序 {result.LatestVersion}...";
         try
         {
             var installerPath = await DownloadUpdateInstallerAsync(result);
-            UpdateDownloadStatus.Succeed("安装向导已下载");
-            UpdateStatusText = $"安装向导已下载 {result.LatestVersion}";
-            AddLog("更新", $"已下载更新安装向导: {installerPath}");
+            UpdateDownloadStatus.Succeed("更新程序已下载");
+            UpdateStatusText = $"更新程序已下载 {result.LatestVersion}";
+            AddLog("更新", $"已下载更新程序: {installerPath}");
+            AddLog(
+                "更新安全",
+                "完整性校验通过。SHA-256 仅验证文件完整性，不能验证发布者身份；如更新程序未签名，Windows 可能显示“未知发布者”。请从官方下载页面核对后再运行。");
             OpenContainingFolder(installerPath);
-            ShowSettingsFeedback(
-                "安装向导已下载。SHA-256 仅验证文件完整性，不能验证发布者身份；如安装包未签名，Windows 可能显示“未知发布者”。请核对 Release 说明，再手动运行安装向导完成更新。",
-                InfoBarSeverity.Success);
+            ShowSettingsFeedback("更新已下载，请核对后运行。", InfoBarSeverity.Success);
         }
         catch (Exception ex) when (ex is HttpRequestException
                                    or IOException
@@ -359,8 +358,8 @@ public partial class MainViewModel
                                    or TaskCanceledException
                                    or Win32Exception)
         {
-            UpdateDownloadStatus.Fail("下载安装向导失败");
-            UpdateStatusText = $"下载安装向导失败: {ex.Message}";
+            UpdateDownloadStatus.Fail("下载更新程序失败");
+            UpdateStatusText = $"下载更新程序失败: {ex.Message}";
             AddLog("更新提醒", UpdateStatusText);
             var fallbackUrl = string.IsNullOrWhiteSpace(result.ReleaseUrl)
                 ? UpdateFeedUrl
@@ -380,7 +379,7 @@ public partial class MainViewModel
     {
         if (string.IsNullOrWhiteSpace(result.InstallerDownloadUrl))
         {
-            throw new InvalidOperationException("更新源未提供安装向导下载地址。");
+            throw new InvalidOperationException("更新通道未提供更新程序下载地址。");
         }
 
         EnsureTrustedUpdateInstallerSource(result);
@@ -421,7 +420,7 @@ public partial class MainViewModel
         var downloadedFile = new FileInfo(partialPath);
         if (!downloadedFile.Exists || downloadedFile.Length == 0)
         {
-            throw new InvalidOperationException("安装向导下载为空。");
+            throw new InvalidOperationException("更新程序下载为空。");
         }
 
         await VerifyUpdateInstallerDigestAsync(partialPath, result, client);
@@ -442,7 +441,7 @@ public partial class MainViewModel
             || releaseUri.Scheme != Uri.UriSchemeHttps
             || installerUri.Scheme != Uri.UriSchemeHttps)
         {
-            throw new InvalidOperationException("更新安装向导必须来自 HTTPS 官方发布页。");
+            throw new InvalidOperationException("更新程序必须来自 HTTPS 官方下载页面。");
         }
 
         var releaseUrl = releaseUri.ToString();
@@ -451,7 +450,7 @@ public partial class MainViewModel
             || !installerUrl.StartsWith(OfficialReleaseBaseUrl, StringComparison.OrdinalIgnoreCase)
             || !installerUri.AbsolutePath.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
         {
-            throw new InvalidOperationException("为安全起见，只会下载官方 GitHub Release 中的安装向导。");
+            throw new InvalidOperationException("为安全起见，只会下载官方下载页面中的更新程序。");
         }
 
         if (!string.IsNullOrWhiteSpace(result.ChecksumDownloadUrl))
@@ -461,7 +460,7 @@ public partial class MainViewModel
                 || !checksumUri.ToString().StartsWith(OfficialReleaseBaseUrl, StringComparison.OrdinalIgnoreCase)
                 || !checksumUri.AbsolutePath.EndsWith(".sha256.txt", StringComparison.OrdinalIgnoreCase))
             {
-                throw new InvalidOperationException("更新校验文件必须来自官方 GitHub Release。");
+                throw new InvalidOperationException("更新校验文件必须来自官方下载页面。");
             }
         }
     }
@@ -485,14 +484,14 @@ public partial class MainViewModel
 
         if (string.IsNullOrWhiteSpace(expected))
         {
-            throw new InvalidOperationException("更新源未提供安装包 SHA-256 摘要，已改为打开发布页面。");
+            throw new InvalidOperationException("更新通道未提供更新程序的完整性信息，已改为打开下载页面。");
         }
 
         using var stream = File.OpenRead(installerPath);
         var actual = Convert.ToHexString(SHA256.HashData(stream)).ToLowerInvariant();
         if (!string.Equals(actual, expected.ToLowerInvariant(), StringComparison.Ordinal))
         {
-            throw new InvalidOperationException("安装向导摘要校验失败，已阻止启动该更新。");
+            throw new InvalidOperationException("更新程序完整性校验失败，已阻止启动该更新。");
         }
     }
 
@@ -543,7 +542,7 @@ public partial class MainViewModel
             }
         }
 
-        throw new InvalidOperationException("更新校验文件中未找到安装向导的 SHA-256 摘要。");
+        throw new InvalidOperationException("更新校验文件中未找到更新程序的完整性信息。");
     }
 
     private static bool IsSha256Hex(string value) =>
@@ -571,8 +570,8 @@ public partial class MainViewModel
     private static string BuildUpdateAvailableLogText(UpdateCheckResult result)
     {
         var installerText = result.HasInstallerDownload
-            ? $"，安装向导: {result.InstallerName}"
-            : "，未在发布产物中找到安装向导";
+            ? $"，更新程序: {result.InstallerName}"
+            : "，未在发布产物中找到更新程序";
         return $"发现新版本 {result.LatestVersion}: {result.ReleaseName}{installerText}";
     }
 
@@ -683,7 +682,7 @@ public partial class MainViewModel
         }
 
         CopyTextToClipboard(path);
-        AddLog("复制", "已复制源文件路径。");
+        AddLog("复制", "已复制源文件位置。");
     }
 
     private string ResolveSelectedDetailSourcePath()

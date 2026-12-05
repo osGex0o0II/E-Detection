@@ -27,6 +27,19 @@ public sealed class AppInfoService
         return $"{version[..(metadataIndex + 1)]}{metadata[..shortLength]}";
     }
 
+    // Normal UI shows the product version alone.  Build metadata stays in the
+    // About dialog's technical section and in diagnostics.
+    public static string FormatProductVersion(string version)
+    {
+        if (string.IsNullOrWhiteSpace(version))
+        {
+            return version;
+        }
+
+        var metadataIndex = version.IndexOf('+', StringComparison.Ordinal);
+        return metadataIndex < 0 ? version : version[..metadataIndex];
+    }
+
     public AppInfo GetInfo(Assembly? hostAssembly = null)
     {
         var assembly = hostAssembly ?? Assembly.GetEntryAssembly() ?? Assembly.GetExecutingAssembly();
@@ -42,7 +55,7 @@ public sealed class AppInfoService
                 : versionInfo.ProductName,
             version,
             string.IsNullOrWhiteSpace(versionInfo.FileDescription)
-                ? "Windows native workbench for electrical anomaly analysis."
+                ? "E-Detection 电气异常分析桌面应用。"
                 : versionInfo.FileDescription,
             RuntimeInformation.FrameworkDescription,
             RuntimeInformation.ProcessArchitecture.ToString());

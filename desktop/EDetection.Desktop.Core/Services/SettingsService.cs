@@ -21,7 +21,9 @@ public sealed class SettingsService
 
     public string StorePath => SettingsPath;
 
-    public string StoreStatusText => $"设置文件 · {SettingsPath}";
+    public string StoreStatusText => File.Exists(SettingsPath)
+        ? "设置已保存"
+        : "首次保存时创建";
 
     public AppSettings Load()
     {

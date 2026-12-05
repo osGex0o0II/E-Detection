@@ -24,19 +24,19 @@ public partial class MainViewModel
     {
         if (IsRunning)
         {
-            ShowSettingsFeedback("检测运行中不可切换阈值文件。", InfoBarSeverity.Warning);
+            ShowSettingsFeedback("检测运行中不可切换检测设置。", InfoBarSeverity.Warning);
             return false;
         }
 
         if (IsDetectionConfigDirty && !discardUnsavedChanges)
         {
-            ShowSettingsFeedback("当前阈值尚未保存，请先保存或确认丢弃。", InfoBarSeverity.Warning);
+            ShowSettingsFeedback("当前检测设置尚未保存，请先保存或确认丢弃。", InfoBarSeverity.Warning);
             return false;
         }
 
         if (!_detectionConfig.TryLoadValidated(PendingConfigPath, out var config, out var error))
         {
-            ShowSettingsFeedback(error ?? "阈值文件无法加载。", InfoBarSeverity.Warning);
+            ShowSettingsFeedback(error ?? "检测设置无法载入。", InfoBarSeverity.Warning);
             return false;
         }
 
@@ -48,7 +48,7 @@ public partial class MainViewModel
         SaveSettings();
         NotifyDetectionConfigSessionChanged();
         RefreshLocalDiagnostics();
-        ShowSettingsFeedback("已加载阈值文件。", InfoBarSeverity.Success);
+        ShowSettingsFeedback("检测设置已载入。", InfoBarSeverity.Success);
         return true;
     }
 
@@ -56,7 +56,7 @@ public partial class MainViewModel
     {
         if (IsRunning)
         {
-            ShowSettingsFeedback("检测运行中不可保存阈值文件。", InfoBarSeverity.Warning);
+            ShowSettingsFeedback("检测运行中不可保存检测设置。", InfoBarSeverity.Warning);
             return false;
         }
 
@@ -64,7 +64,7 @@ public partial class MainViewModel
         {
             if (!string.Equals(Path.GetExtension(path), ".json", StringComparison.OrdinalIgnoreCase))
             {
-                throw new ArgumentException("阈值文件必须为 .json 格式。", nameof(path));
+                throw new ArgumentException("请选择支持的检测设置文件。", nameof(path));
             }
 
             var target = Path.GetFullPath(DetectionConfigService.ResolveConfigPath(path));
@@ -74,7 +74,7 @@ public partial class MainViewModel
             AcceptDetectionConfigAsSaved();
             SaveSettings();
             NotifyDetectionConfigSessionChanged();
-            ShowSettingsFeedback("已将检测阈值另存为新文件。", InfoBarSeverity.Success);
+            ShowSettingsFeedback("检测设置已导出。", InfoBarSeverity.Success);
             return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
@@ -98,7 +98,7 @@ public partial class MainViewModel
         if (thresholdsSaved)
         {
             SaveSettings();
-            ShowSettingsFeedback("已保存至当前生效阈值文件。", InfoBarSeverity.Success);
+            ShowSettingsFeedback("检测设置已保存。", InfoBarSeverity.Success);
             AddLog("设置", "设置已保存。");
         }
     }
@@ -144,7 +144,7 @@ public partial class MainViewModel
     [RelayCommand(CanExecute = nameof(HasLlmApiKey))]
     private void ClearLlmApiKey()
     {
-        ClearSecureSecret(_credentials.ClearLlmApiKey, () => _credentials.HasLlmApiKey, "LLM API Key 已清除。");
+        ClearSecureSecret(_credentials.ClearLlmApiKey, () => _credentials.HasLlmApiKey, "访问密钥已清除。");
     }
 
     private bool CanTestLlmConnection() => !IsTestingLlmConnection;
@@ -189,7 +189,7 @@ public partial class MainViewModel
     [RelayCommand(CanExecute = nameof(HasNtfyToken))]
     private void ClearNtfyToken()
     {
-        ClearSecureSecret(_credentials.ClearNtfyToken, () => _credentials.HasNtfyToken, "ntfy Token 已清除。");
+        ClearSecureSecret(_credentials.ClearNtfyToken, () => _credentials.HasNtfyToken, "ntfy 访问密钥已清除。");
     }
 
     [RelayCommand]
@@ -201,7 +201,7 @@ public partial class MainViewModel
     [RelayCommand(CanExecute = nameof(HasBarkDeviceKey))]
     private void ClearBarkDeviceKey()
     {
-        ClearSecureSecret(_credentials.ClearBarkDeviceKey, () => _credentials.HasBarkDeviceKey, "Bark 设备 Key 已清除。");
+        ClearSecureSecret(_credentials.ClearBarkDeviceKey, () => _credentials.HasBarkDeviceKey, "Bark 设备密钥已清除。");
     }
 
     [RelayCommand]
@@ -282,7 +282,7 @@ public partial class MainViewModel
 
         if (string.IsNullOrWhiteSpace(NtfyServerUrl) || string.IsNullOrWhiteSpace(NtfyTopic))
         {
-            NtfyTestStatus.Fail("ntfy 配置不完整");
+            NtfyTestStatus.Fail("ntfy 设置不完整");
             ShowSettingsFeedback("请填写 ntfy 服务地址和主题。", InfoBarSeverity.Warning);
             return;
         }
@@ -304,8 +304,8 @@ public partial class MainViewModel
                 return;
             }
 
-            NtfyTestStatus.Fail("ntfy 推送未启用或配置不完整");
-            ShowSettingsFeedback("ntfy 推送未启用或配置不完整。", InfoBarSeverity.Warning);
+            NtfyTestStatus.Fail("ntfy 推送未启用或设置不完整");
+            ShowSettingsFeedback("ntfy 推送未启用或设置不完整。", InfoBarSeverity.Warning);
         }
         catch (Exception ex) when (ex is HttpRequestException
                                    or InvalidOperationException
@@ -336,8 +336,8 @@ public partial class MainViewModel
 
         if (string.IsNullOrWhiteSpace(BarkServerUrl) || !HasBarkDeviceKey)
         {
-            BarkTestStatus.Fail("Bark 配置不完整");
-            ShowSettingsFeedback("请填写 Bark 服务地址并保存设备 Key。", InfoBarSeverity.Warning);
+            BarkTestStatus.Fail("Bark 设置不完整");
+            ShowSettingsFeedback("请填写 Bark 服务地址并保存设备密钥。", InfoBarSeverity.Warning);
             return;
         }
 
@@ -358,8 +358,8 @@ public partial class MainViewModel
                 return;
             }
 
-            BarkTestStatus.Fail("Bark 推送未启用或配置不完整");
-            ShowSettingsFeedback("Bark 推送未启用或配置不完整。", InfoBarSeverity.Warning);
+            BarkTestStatus.Fail("Bark 推送未启用或设置不完整");
+            ShowSettingsFeedback("Bark 推送未启用或设置不完整。", InfoBarSeverity.Warning);
         }
         catch (Exception ex) when (ex is HttpRequestException
                                    or InvalidOperationException
@@ -383,7 +383,7 @@ public partial class MainViewModel
     {
         if (string.IsNullOrWhiteSpace(value))
         {
-            ShowSettingsFeedback("请输入要保存的凭据。", InfoBarSeverity.Warning);
+            ShowSettingsFeedback("请输入要保存的密钥。", InfoBarSeverity.Warning);
             return;
         }
 
@@ -392,11 +392,11 @@ public partial class MainViewModel
             save(value);
             clearInput();
             RefreshSecureCredentialStatus();
-            ShowSettingsFeedback("凭据已保存到 Windows 凭据。", InfoBarSeverity.Success);
+            ShowSettingsFeedback("密钥已保存到本机安全存储。", InfoBarSeverity.Success);
         }
         catch (Exception ex)
         {
-            ShowSettingsFeedback($"保存凭据失败: {ex.Message}", InfoBarSeverity.Warning);
+            ShowSettingsFeedback($"保存密钥失败: {ex.Message}", InfoBarSeverity.Warning);
         }
     }
 
@@ -410,7 +410,7 @@ public partial class MainViewModel
             // path instead of trusting the call and claiming success.
             if (stillHasSecret())
             {
-                ShowSettingsFeedback("未能清除凭据，请稍后重试或在 Windows 凭据管理器中手动删除。", InfoBarSeverity.Warning);
+                ShowSettingsFeedback("未能清除密钥，请稍后重试。", InfoBarSeverity.Warning);
                 return;
             }
 
@@ -418,7 +418,7 @@ public partial class MainViewModel
         }
         catch (Exception ex)
         {
-            ShowSettingsFeedback($"清除凭据失败: {ex.Message}", InfoBarSeverity.Warning);
+            ShowSettingsFeedback($"清除密钥失败: {ex.Message}", InfoBarSeverity.Warning);
         }
     }
 

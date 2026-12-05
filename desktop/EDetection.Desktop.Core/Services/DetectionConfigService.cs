@@ -150,13 +150,13 @@ public sealed class DetectionConfigService
             var resolvedPath = ResolveConfigPath(path);
             if (!File.Exists(resolvedPath))
             {
-                return $"阈值配置文件不存在: {resolvedPath}";
+                return $"检测设置文件不存在: {Path.GetFileName(resolvedPath)}";
             }
 
             using var document = JsonDocument.Parse(File.ReadAllText(resolvedPath));
             if (document.RootElement.ValueKind != JsonValueKind.Object)
             {
-                return "阈值配置文件必须是 JSON 对象。";
+                return "检测设置文件格式不受支持。";
             }
 
             var root = document.RootElement;
@@ -169,7 +169,7 @@ public sealed class DetectionConfigService
                     recognizedFields++;
                     if (!seenKeys.Add(item.Name))
                     {
-                        return $"阈值配置字段重复: {item.Name}";
+                        return $"检测设置中的字段重复: {item.Name}";
                     }
 
                     if (!TryReadNumeric(item.Value, out var value)
@@ -178,7 +178,7 @@ public sealed class DetectionConfigService
                         || value > bounds.Max
                         || (item.NameEquals(FreezeCountThresholdKey) && value != Math.Truncate(value)))
                     {
-                        return $"阈值配置字段无效或超出范围: {item.Name}";
+                        return $"检测设置中的字段无效或超出范围: {item.Name}";
                     }
                 }
                 else if (BooleanKeys.Contains(item.Name))
@@ -187,14 +187,14 @@ public sealed class DetectionConfigService
                     if (!seenKeys.Add(item.Name)
                         || item.Value.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
                     {
-                        return $"阈值配置布尔字段无效或重复: {item.Name}";
+                        return $"检测设置中的开关字段无效或重复: {item.Name}";
                     }
                 }
             }
 
             if (recognizedFields == 0)
             {
-                return "阈值配置文件没有可识别的检测参数。";
+                return "检测设置文件没有可识别的检测参数。";
             }
 
             var parsed = ParseSettings(root);
@@ -209,7 +209,7 @@ public sealed class DetectionConfigService
         }
         catch (JsonException ex)
         {
-            return $"阈值配置文件无法解析: {ex.Message}";
+            return $"检测设置文件无法读取: {ex.Message}";
         }
         catch (Exception ex) when (ex is IOException
                                    or UnauthorizedAccessException
@@ -217,7 +217,7 @@ public sealed class DetectionConfigService
                                    or NotSupportedException
                                    or PathTooLongException)
         {
-            return $"阈值配置文件不可读取或路径无效: {ex.Message}";
+            return $"检测设置文件无法读取: {ex.Message}";
         }
     }
 

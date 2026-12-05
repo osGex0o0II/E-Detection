@@ -212,7 +212,7 @@
                            Visibility="{Binding ReportActionsVisibility}"
                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                            TextTrimming="CharacterEllipsis"
-                           ToolTipService.ToolTip="{Binding WorkbenchReportPathText}" />
+                           ToolTipService.ToolTip="{Binding WorkbenchReportPathToolTip}" />
                 <Border Visibility="{Binding CancelConfirmationVisibility}"
                         BorderBrush="{ThemeResource SystemFillColorCautionBrush}"
                         BorderThickness="0,1,0,0"
@@ -302,7 +302,7 @@
                     </Button>
                     <Button Command="{Binding CopyCurrentReportPathCommand}"
                             Style="{StaticResource UtilityIconButtonStyle}"
-                            AutomationProperties.Name="复制报告路径" ToolTipService.ToolTip="复制报告路径">
+                            AutomationProperties.Name="复制报告位置" ToolTipService.ToolTip="复制报告位置">
                         <FontIcon Glyph="&#xE8C8;" FontSize="14" />
                     </Button>
                     <Button Command="{Binding ShowCurrentRunCommand}"
@@ -553,7 +553,7 @@
                                     <Button.Flyout>
                                         <MenuFlyout Opening="DetailActionsFlyout_Opening">
                                             <MenuFlyoutItem x:Name="CopyDetailPathMenuItem"
-                                                            Text="复制源文件路径"
+                                                            Text="复制源文件位置"
                                                             Click="CopyDetailPathMenuItem_Click"
                                                             ToolTipService.ToolTip="需要先在下方列表选中一条异常记录" />
                                             <MenuFlyoutItem x:Name="CopyFilteredDetailsMenuItem"

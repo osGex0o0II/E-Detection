@@ -79,7 +79,7 @@ public partial class MainViewModel
     private void CopyCurrentReportPath()
     {
         CopyTextToClipboard(WorkbenchReportPath);
-        AddLog("复制", "已复制报告路径。");
+        AddLog("复制", "已复制报告位置。");
     }
 
     private bool CanOpenSelectedReport() =>
@@ -120,7 +120,7 @@ public partial class MainViewModel
             OutputDirectory = SelectedReport.OutputDirectory;
         }
 
-        StatusText = $"已复用路径: {SelectedReport.FileName}";
+        StatusText = $"已复用目录: {SelectedReport.FileName}";
         SaveSettings();
     }
 

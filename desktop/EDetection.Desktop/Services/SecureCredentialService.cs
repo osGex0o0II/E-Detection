@@ -12,11 +12,11 @@ public sealed class SecureCredentialService : IAppCredentialStore
 
     private readonly PasswordVault _vault = new();
 
-    public string LlmApiKeyStatusText => BuildStatusText(LlmApiKeyResource, "LLM API Key");
+    public string LlmApiKeyStatusText => BuildStatusText(LlmApiKeyResource, "访问密钥");
 
-    public string NtfyTokenStatusText => BuildStatusText(NtfyTokenResource, "ntfy Token");
+    public string NtfyTokenStatusText => BuildStatusText(NtfyTokenResource, "ntfy 访问密钥");
 
-    public string BarkDeviceKeyStatusText => BuildStatusText(BarkDeviceKeyResource, "Bark 设备 Key");
+    public string BarkDeviceKeyStatusText => BuildStatusText(BarkDeviceKeyResource, "Bark 设备密钥");
 
     public bool HasLlmApiKey => HasSecret(LlmApiKeyResource);
 
@@ -44,7 +44,7 @@ public sealed class SecureCredentialService : IAppCredentialStore
 
     private string BuildStatusText(string resource, string label) =>
         HasSecret(resource)
-            ? $"{label} 已保存到 Windows 凭据"
+            ? $"{label} 已保存到本机安全存储"
             : $"{label} 未保存";
 
     private bool HasSecret(string resource)

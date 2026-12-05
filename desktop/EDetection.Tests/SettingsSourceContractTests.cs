@@ -41,7 +41,8 @@ public sealed class SettingsSourceContractTests
     public void SettingsBindings_DoNotEditActivePathOrKeepStaleAccessibilityNames()
     {
         var xaml = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.xaml");
-        Assert.Contains("Text=\"{Binding PendingConfigPath, Mode=TwoWay", xaml);
+        Assert.Contains("Text=\"{Binding PendingConfigPathDisplay, Mode=TwoWay", xaml);
+        Assert.Contains("ToolTipService.ToolTip=\"{Binding PendingConfigPath}\"", xaml);
         Assert.DoesNotContain("Text=\"{Binding ConfigPath, Mode=TwoWay", xaml);
         Assert.Contains("AutomationProperties.Name=\"报告历史上限\"", xaml);
         Assert.Contains("AutomationProperties.Name=\"运行记录上限\"", xaml);

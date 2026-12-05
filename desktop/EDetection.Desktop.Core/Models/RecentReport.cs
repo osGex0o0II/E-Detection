@@ -74,12 +74,12 @@ public sealed class RecentReport : INotifyPropertyChanged
     [JsonIgnore]
     public string SourceText => string.IsNullOrWhiteSpace(InputDirectory)
         ? "输入目录未记录"
-        : InputDirectory;
+        : GetFolderLeaf(InputDirectory);
 
     [JsonIgnore]
     public string OutputText => string.IsNullOrWhiteSpace(OutputDirectory)
         ? "输出目录未记录"
-        : OutputDirectory;
+        : GetFolderLeaf(OutputDirectory);
 
     [JsonIgnore]
     public string Summary => TotalFiles > 0
@@ -111,6 +111,20 @@ public sealed class RecentReport : INotifyPropertyChanged
             var status = File.Exists(Path) ? "可打开" : "报告缺失";
             return IsLatest ? $"最新 · {status}" : status;
         }
+    }
+
+    private static string GetFolderLeaf(string path)
+    {
+        var trimmed = path.Trim().TrimEnd(
+            System.IO.Path.DirectorySeparatorChar,
+            System.IO.Path.AltDirectorySeparatorChar);
+        if (string.IsNullOrWhiteSpace(trimmed))
+        {
+            return path;
+        }
+
+        var name = System.IO.Path.GetFileName(trimmed);
+        return string.IsNullOrWhiteSpace(name) ? trimmed : name;
     }
 
     public bool Matches(string query, int filterIndex)

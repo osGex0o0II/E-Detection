@@ -128,9 +128,9 @@ public partial class MainViewModel
             ? Math.Clamp(saved.SelectedUpdateChannelIndex, 0, 1)
             : 1;
         UpdateFeedUrl = saved.UpdateFeedUrl;
-        var fullVersion = new AppInfoService().GetInfo(typeof(MainViewModel).Assembly).Version;
-        UpdateStatusText = $"当前版本 {AppInfoService.FormatDisplayVersion(fullVersion)}";
-        UpdateStatusToolTipText = $"当前版本 {fullVersion}";
+        var version = new AppInfoService().GetInfo(typeof(MainViewModel).Assembly).Version;
+        UpdateStatusText = $"当前版本 {AppInfoService.FormatProductVersion(version)}";
+        UpdateStatusToolTipText = UpdateStatusText;
         RefreshSecureCredentialStatus();
         RuntimeLogs.SelectedRetentionIndex = Math.Clamp(saved.SelectedLogRetentionIndex, 0, 3);
         SelectedThemeIndex = Math.Clamp(saved.SelectedThemeIndex, 0, 2);
@@ -291,6 +291,10 @@ public partial class MainViewModel
 
     public string WorkbenchReportPathText => string.IsNullOrWhiteSpace(WorkbenchReportPath)
         ? "尚未生成报告"
+        : FormatPathLeaf(WorkbenchReportPath, "报告");
+
+    public string WorkbenchReportPathToolTip => string.IsNullOrWhiteSpace(WorkbenchReportPath)
+        ? "尚未生成报告"
         : WorkbenchReportPath;
 
     public string WorkbenchReportButtonText => IsShowingReportSnapshot ? "打开选中报告" : "打开最新报告";
@@ -355,12 +359,12 @@ public partial class MainViewModel
 
             if (IsDetectionConfigDirty)
             {
-                return "检测阈值等待保存";
+                return "检测设置等待保存";
             }
 
             if (string.IsNullOrWhiteSpace(_activeDetectionConfigPath))
             {
-                return "需要加载有效阈值文件";
+                return "需要确认检测设置";
             }
 
             if (StatusText == RunStatusText.Blocked)
@@ -385,7 +389,7 @@ public partial class MainViewModel
 
             if (!IsConfigReady())
             {
-                return "确认阈值设置";
+                return "确认检测设置";
             }
 
             return "准备开始检测";
@@ -405,12 +409,12 @@ public partial class MainViewModel
 
             if (IsDetectionConfigDirty)
             {
-                return "请先在设置中保存修改后的检测阈值，再开始检测。";
+                return "请先在设置中保存修改后的检测设置，再开始检测。";
             }
 
             if (string.IsNullOrWhiteSpace(_activeDetectionConfigPath))
             {
-                return "当前阈值文件尚未通过校验，请在设置中加载或另存为有效文件。";
+                return "当前检测设置尚未通过校验，请在设置中载入或另存为有效文件。";
             }
 
             if (RunStatusText.IsFailure(StatusText))
@@ -432,7 +436,7 @@ public partial class MainViewModel
 
             if (!IsConfigReady())
             {
-                return "请在设置中确认阈值设置和检测规则。";
+                return "请在设置中确认检测设置和检测规则。";
             }
 
             return "选择完成后可直接开始，必要检查会自动执行。";

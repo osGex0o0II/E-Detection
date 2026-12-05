@@ -502,18 +502,37 @@ public sealed partial class MainWindow : Window
         });
         content.Children.Add(new TextBlock
         {
-            // The assembly informational version carries a full 40-char commit
-            // hash.  The update row already shows the short form, so the About
-            // dialog shows the same short build identity instead of a hash wall.
-            Text = $"版本: {AppInfoService.FormatDisplayVersion(info.Version)}",
+            Text = $"版本: {AppInfoService.FormatProductVersion(info.Version)}",
         });
-        content.Children.Add(new TextBlock
+
+        var technicalDetails = new StackPanel
+        {
+            Spacing = 4,
+        };
+        technicalDetails.Children.Add(new TextBlock
+        {
+            Text = $"构建: {info.Version}",
+            TextWrapping = TextWrapping.WrapWholeWords,
+            IsTextSelectionEnabled = true,
+        });
+        technicalDetails.Children.Add(new TextBlock
         {
             Text = $"运行时: {info.Runtime}",
+            TextWrapping = TextWrapping.WrapWholeWords,
+            IsTextSelectionEnabled = true,
         });
-        content.Children.Add(new TextBlock
+        technicalDetails.Children.Add(new TextBlock
         {
             Text = $"架构: {info.ProcessArchitecture}",
+            IsTextSelectionEnabled = true,
+        });
+        content.Children.Add(new Expander
+        {
+            Header = "技术信息",
+            IsExpanded = false,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            Content = technicalDetails,
         });
 
         var dialog = new ContentDialog
