@@ -7,7 +7,7 @@
 | [开发指南](../desktop/README.md) | 运行、测试、打包及排障 |
 | [架构](architecture.md) | 分层、依赖、执行流程 |
 | [数据模型](data-model.md) | CSV、规则、事件、报告格式 |
-| [状态](状态.md) | 验证结果与已知限制 |
-| [维护说明](交接.md) | 维护约束与注意事项 |
+| [状态](status.md) | 验证结果与已知限制 |
+| [维护说明](maintenance.md) | 维护约束与注意事项 |
 | [视觉规范](visual-guidelines.md) | Logo、颜色与截图 |
 | [迁移记录](../desktop/NATIVE_BACKEND_MIGRATION.md) | 旧 Python 后端迁移历史 |

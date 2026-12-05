@@ -33,6 +33,6 @@ E-Detection 已从 Python 进程桥接迁移至进程内 C# + .NET 11 后端。`
 
 - [架构](../docs/architecture.md)
 - [数据模型](../docs/data-model.md)
-- [项目状态](../docs/状态.md)
-- [维护说明](../docs/交接.md)
+- [项目状态](../docs/status.md)
+- [维护说明](../docs/maintenance.md)
 - [桌面开发指南](README.md)

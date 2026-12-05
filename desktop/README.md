@@ -66,4 +66,4 @@ pwsh -File .\desktop\scripts\Test-DesktopInstallerSmoke.ps1 -InstallerPath .\art
 | 发布包缺少 WinAppSDK DLL | 同时检查 `WindowsAppSDKSelfContained=true` 与 `WindowsPackageType=None`，重新发布 |
 | 安装文件清单不一致 | 重新发布后构建安装器，不要手工修改 `install-files.txt` |
 
-技术参考：[架构](../docs/architecture.md) · [数据模型](../docs/data-model.md) · [维护说明](../docs/交接.md)。
+技术参考：[架构](../docs/architecture.md) · [数据模型](../docs/data-model.md) · [维护说明](../docs/maintenance.md)。
