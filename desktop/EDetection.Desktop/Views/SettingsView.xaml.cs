@@ -3,6 +3,7 @@ using EDetection.Desktop.ViewModels;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media.Animation;
 using System.Numerics;
 
 namespace EDetection.Desktop.Views;
@@ -16,7 +17,6 @@ public sealed partial class SettingsView : UserControl
     private const double StackedThresholdBreakpoint = 640;
     private static readonly TimeSpan PageEnterDuration = TimeSpan.FromMilliseconds(250);
     private static readonly TimeSpan PageExitDuration = TimeSpan.FromMilliseconds(167);
-    private static readonly TimeSpan CategoryFadeDuration = TimeSpan.FromMilliseconds(167);
     private static readonly TimeSpan SearchHostFadeDuration = TimeSpan.FromMilliseconds(167);
     private const float PageTranslationDistance = 24;
 
@@ -24,12 +24,13 @@ public sealed partial class SettingsView : UserControl
     private string _lastCategorySectionName = "DefaultsSection";
     private readonly IReadOnlyList<SettingsSearchEntry> _searchEntries;
     private readonly MotionSettings _motionSettings = new();
-    private int _categoryFadeGeneration;
+    private readonly TransitionCollection? _categoryTransitions;
     private int _searchHostFadeGeneration;
 
     public SettingsView()
     {
         InitializeComponent();
+        _categoryTransitions = SettingsCategoryHost.ContentTransitions;
         _searchEntries = BuildSearchEntries();
         _settingsSearchTimer = DispatcherQueue.CreateTimer();
         _settingsSearchTimer.Interval = TimeSpan.FromMilliseconds(SettingsSearchDebounceMilliseconds);
@@ -172,50 +173,19 @@ public sealed partial class SettingsView : UserControl
     {
         if (_motionSettings.AnimationsEnabled)
         {
+            // Restore the platform transition so the next switch animates
+            // again.  Assigning transitions never animates by itself.
+            SettingsCategoryHost.ContentTransitions = _categoryTransitions;
             return;
         }
 
-        // A preference change can arrive in the middle of a fade.  Cancel the
-        // queued completion and show the final state immediately.
-        _categoryFadeGeneration++;
+        // The theme transition cannot be cancelled once it has started, but
+        // removing it before the next content swap guarantees an immediate
+        // final state.  Also drop the queued search-host fade, if any.
+        SettingsCategoryHost.ContentTransitions = null;
         _searchHostFadeGeneration++;
-        foreach (var section in GetSettingSections())
-        {
-            section.OpacityTransition = null;
-            section.Opacity = 1;
-        }
-
         SettingsSearchPanel.OpacityTransition = null;
         SettingsSearchPanel.Opacity = 1;
-    }
-
-    /// <summary>
-    /// Fades the sections of a newly selected category in place.  The sections
-    /// stay the same instances, so search targeting, scroll offsets, UIA
-    /// automation ids and expander state all keep working; only the compositor
-    /// opacity is animated.
-    /// </summary>
-    private void BeginCategoryFadeIn(FrameworkElement section)
-    {
-        section.OpacityTransition = new ScalarTransition { Duration = CategoryFadeDuration };
-        section.Opacity = 0;
-    }
-
-    private void PlayCategoryFadeIn(IReadOnlyList<FrameworkElement> sections)
-    {
-        var generation = ++_categoryFadeGeneration;
-        DispatcherQueue.TryEnqueue(() =>
-        {
-            if (generation != _categoryFadeGeneration)
-            {
-                return;
-            }
-
-            foreach (var section in sections)
-            {
-                section.Opacity = 1;
-            }
-        });
     }
 
     /// <summary>

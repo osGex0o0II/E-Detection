@@ -180,24 +180,29 @@ public sealed class MotionSourceContractTests
     }
 
     [Fact]
-    public void SecondaryMotion_UsesOpacityAndEntranceTransitionsOnly()
+    public void SecondaryMotion_UsesThemeTransitionsAndOpacityOnly()
     {
         var settingsView = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.xaml.cs");
         var settingsNavigation = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.Navigation.cs");
+        var settingsXaml = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.xaml");
         var workbenchView = ReadSource("desktop/EDetection.Desktop/Views/DetectionWorkbenchView.xaml.cs");
         var workbenchXaml = ReadSource("desktop/EDetection.Desktop/Views/DetectionWorkbenchView.xaml");
         var shell = ReadSource("desktop/EDetection.Desktop/Views/AppShellView.xaml.cs");
 
-        // Category switching keeps the persistent section instances and only
-        // fades their compositor opacity; search, scroll and UIA state survive.
-        Assert.Contains("CategoryFadeDuration", settingsView);
-        Assert.Contains("OpacityTransition = new ScalarTransition", settingsView);
-        Assert.Contains("BeginCategoryFadeIn", settingsNavigation);
-        Assert.Contains("PlayCategoryFadeIn", settingsNavigation);
-        Assert.Contains("SearchHostFadeDuration", settingsView);
-        Assert.Contains("MotionSettings", settingsView);
-        Assert.Contains("_motionSettings.AnimationsEnabled", settingsView);
-        Assert.Contains("x:Name=\"SettingsContentStack\"", ReadSource("desktop/EDetection.Desktop/Views/SettingsView.xaml"));
+        // Category switching swaps a cached panel into one ContentControl.  The
+        // platform ContentThemeTransition supplies the motion; there is no
+        // hand-rolled opacity fade and no per-section Visibility toggle.
+        Assert.Contains("x:Name=\"SettingsCategoryHost\"", settingsXaml);
+        Assert.Equal(1, CountOccurrences(settingsXaml, "<ContentThemeTransition"));
+        Assert.Contains("SettingsCategoryHost.Content = panel", settingsNavigation);
+        Assert.Contains("SettingsCategoryHost.ContentTransitions = categoryChanged", settingsNavigation);
+        Assert.Contains("&& _motionSettings.AnimationsEnabled", settingsNavigation);
+        Assert.Contains("SettingsCategoryHost.ContentTransitions = _categoryTransitions;", settingsView);
+        Assert.Contains("SettingsCategoryHost.ContentTransitions = null;", settingsView);
+        Assert.DoesNotContain("CategoryFadeDuration", settingsView + settingsNavigation);
+        Assert.DoesNotContain("BeginCategoryFadeIn", settingsView + settingsNavigation);
+        Assert.DoesNotContain("PlayCategoryFadeIn", settingsView + settingsNavigation);
+        Assert.DoesNotContain("section.Visibility", settingsView + settingsNavigation);
 
         Assert.Contains("x:Name=\"WorkbenchTabs\"", workbenchXaml);
         Assert.Contains("WorkbenchTabs_SelectionChanged", workbenchXaml);
@@ -219,6 +224,56 @@ public sealed class MotionSourceContractTests
         })
         {
             Assert.DoesNotContain(forbidden, combined, StringComparison.OrdinalIgnoreCase);
+        }
+
+        // Frame/Page navigation and connected animations are explicitly out of
+        // scope for the settings category spike.
+        Assert.DoesNotContain("<Frame", settingsXaml);
+        Assert.DoesNotContain("<Page", settingsXaml);
+    }
+
+    [Fact]
+    public void SettingsCategories_UseSixCachedPanelsWithAllElevenSections()
+    {
+        var settingsXaml = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.xaml");
+        var settingsNavigation = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.Navigation.cs");
+
+        Assert.Contains("x:Name=\"SettingsCategoryPanelCache\"", settingsXaml);
+        Assert.Contains("SettingsCategoryPanelCache.Children.Remove(panel)", settingsNavigation);
+        Assert.Contains("GetCategoryPanel(categorySectionName)", settingsNavigation);
+        Assert.Contains("SettingsCategoryHost.Content = panel", settingsNavigation);
+
+        foreach (var panel in new[]
+        {
+            "DetectionCategoryPanel",
+            "ReportsCategoryPanel",
+            "GeneralCategoryPanel",
+            "NotificationsCategoryPanel",
+            "IntegrationsCategoryPanel",
+            "MaintenanceCategoryPanel",
+        })
+        {
+            Assert.Equal(1, CountOccurrences(settingsXaml, $"x:Name=\"{panel}\""));
+        }
+
+        // Every section stays one persistent instance; only its category panel
+        // moves between the cache and the host.
+        foreach (var section in new[]
+        {
+            "DefaultsSection",
+            "ThresholdsSection",
+            "DetectionRulesSection",
+            "ReportsSection",
+            "LogsSection",
+            "WindowSection",
+            "LlmSection",
+            "NotificationsSection",
+            "AdvancedSection",
+            "UpdatesSection",
+            "AppearanceSection",
+        })
+        {
+            Assert.Equal(1, CountOccurrences(settingsXaml, $"x:Name=\"{section}\""));
         }
     }
 

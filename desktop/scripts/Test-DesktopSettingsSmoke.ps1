@@ -31,8 +31,10 @@ $workbenchXamlPath = Join-Path $repoRoot "desktop\EDetection.Desktop\Views\Detec
 $runSetupXamlPath = Join-Path $repoRoot "desktop\EDetection.Desktop\Views\RunSetupView.xaml"
 $settingsXamlPath = Join-Path $repoRoot "desktop\EDetection.Desktop\Views\SettingsView.xaml"
 $shellCodePath = Join-Path $repoRoot "desktop\EDetection.Desktop\Views\AppShellView.xaml.cs"
+$settingsNavigationPath = Join-Path $repoRoot "desktop\EDetection.Desktop\Views\SettingsView.Navigation.cs"
 $motionXaml = (Get-Content -LiteralPath $workbenchXamlPath -Raw) + (Get-Content -LiteralPath $runSetupXamlPath -Raw)
 $settingsXaml = Get-Content -LiteralPath $settingsXamlPath -Raw
+$settingsNavigation = Get-Content -LiteralPath $settingsNavigationPath -Raw
 $shellCode = Get-Content -LiteralPath $shellCodePath -Raw
 $listTransitionCount = ([regex]::Matches($motionXaml, '<ListView\.ItemContainerTransitions>')).Count
 if ($listTransitionCount -lt 3) {
@@ -52,6 +54,42 @@ if ($shellCode -match 'EnableDependentAnimation' -or $shellCode -match 'Storyboa
 }
 if ($shellCode -notmatch 'OpacityTransition' -or $shellCode -notmatch 'PrepareWorkbenchExitAnimation') {
     throw "Settings smoke: the settings page must cross-fade while the workbench is still visible."
+}
+
+# Category switching must keep one persistent section instance per category
+# panel and use the platform ContentThemeTransition, not a hand-rolled fade.
+if ($settingsXaml -notmatch 'x:Name="SettingsCategoryHost"') {
+    throw "Settings smoke: the category ContentControl host is missing."
+}
+if (([regex]::Matches($settingsXaml, '<ContentThemeTransition')).Count -ne 1) {
+    throw "Settings smoke: expected exactly one ContentThemeTransition on the category host."
+}
+if ($settingsXaml -notmatch 'x:Name="SettingsCategoryPanelCache"') {
+    throw "Settings smoke: the cached category panel host is missing."
+}
+foreach ($panel in @(
+    'DetectionCategoryPanel',
+    'ReportsCategoryPanel',
+    'GeneralCategoryPanel',
+    'NotificationsCategoryPanel',
+    'IntegrationsCategoryPanel',
+    'MaintenanceCategoryPanel'
+)) {
+    $panelPattern = 'x:Name="' + [regex]::Escape($panel) + '"'
+    if (([regex]::Matches($settingsXaml, $panelPattern)).Count -ne 1) {
+        throw "Settings smoke: category panel '$panel' must be declared exactly once."
+    }
+}
+if ($settingsXaml -match 'CategoryFadeDuration' -or $settingsNavigation -match 'BeginCategoryFadeIn') {
+    throw "Settings smoke: the manual section opacity fade must not be reintroduced."
+}
+if ($settingsNavigation -notmatch 'SettingsCategoryHost\.ContentTransitions = categoryChanged' -or
+    $settingsNavigation -notmatch '_motionSettings\.AnimationsEnabled') {
+    throw "Settings smoke: category transitions must be removed when reduced motion is requested."
+}
+if ($settingsNavigation -notmatch 'SettingsCategoryPanelCache\.Children\.Remove\(panel\)' -or
+    $settingsNavigation -notmatch 'SettingsCategoryHost\.Content = panel') {
+    throw "Settings smoke: the cached panel must be moved into the ContentControl host."
 }
 
 if (![string]::IsNullOrWhiteSpace($PackagePath) -and [string]::IsNullOrWhiteSpace($AppPath)) {
@@ -1428,6 +1466,46 @@ try {
     if ($stuckEscAfterAllEscape) {
         throw "Settings smoke: a stray 'Esc' accelerator popup remained after closing Settings."
     }
+
+    # Ten consecutive category switches must each land on the expected
+    # category.  The section instances are cached and re-parented, so a stale
+    # panel would leave the previous content on screen.
+    Open-SettingsFromGear $mainWindow.Handle
+    $categorySwitchTitles = [ordered]@{
+        "检测" = "检测"
+        "报告与数据" = "报告"
+        "常规" = "窗口与启动"
+        "通知" = "桌面通知"
+        "连接与集成" = "智能助手集成"
+        "更新与维护" = "维护"
+    }
+    $categorySwitchSequence = @(
+        "检测",
+        "报告与数据",
+        "常规",
+        "通知",
+        "连接与集成",
+        "更新与维护",
+        "检测",
+        "报告与数据",
+        "常规",
+        "通知"
+    )
+    $categorySwitchResults = @()
+    foreach ($category in $categorySwitchSequence) {
+        Select-SettingsCategory $mainWindow.Handle $category
+        Start-Sleep -Milliseconds 350
+        $expectedTitle = $categorySwitchTitles[$category]
+        $titleElement = Get-AutomationElementByName $mainWindow.Handle $expectedTitle $WaitSeconds
+        if (!(Test-ElementOnScreen $titleElement $clientScreenRect)) {
+            throw "Settings smoke: category '$category' did not show '$expectedTitle' after switching."
+        }
+        $categorySwitchResults += [pscustomobject]@{
+            Category = $category
+            SectionTitle = $expectedTitle
+        }
+    }
+
     $settingsJson = Get-Content -Path $settingsPath -Raw | ConvertFrom-Json
     if ($settingsJson.SettingsVersion -ne 10) {
         throw "Settings smoke failed: SettingsVersion was '$($settingsJson.SettingsVersion)', expected '10'."
@@ -1567,6 +1645,8 @@ try {
         SettingsClosedAfterDialogEscape = $settingsClosedAfterDialogEscape
         FocusRestoredAfterDialogEscape = $focusRestoredAfterDialogEscape
         StuckEscapePopupAfterAllEscape = $stuckEscAfterAllEscape
+        CategorySwitchResults = @($categorySwitchResults)
+        CategorySwitchCount = @($categorySwitchResults).Count
         Screenshots = $settingsScreenshots
         Dpi = $dpi
         RequestedDipWidth = $Width

@@ -57,39 +57,30 @@ public sealed partial class SettingsView
         // it open while navigating makes the new category look like it failed.
         SettingsFeedbackBar.IsOpen = false;
 
-        var fadeSections = new List<FrameworkElement>();
-        var animateCategory = categoryChanged && _motionSettings.AnimationsEnabled;
-        foreach (var section in GetSettingSections())
+        var panel = GetCategoryPanel(categorySectionName);
+        if (!ReferenceEquals(SettingsCategoryHost.Content, panel))
         {
-            var shouldShow = GetCategorySectionName(section.Name) == categorySectionName;
-            if (shouldShow && animateCategory)
-            {
-                // Keep the persistent section instance: only its compositor
-                // opacity changes, so search BringIntoView, scroll position,
-                // expander state and UIA peers survive the category switch.
-                BeginCategoryFadeIn(section);
-                fadeSections.Add(section);
-            }
-            else if (shouldShow)
-            {
-                section.OpacityTransition = null;
-                section.Opacity = 1;
-            }
+            // The platform transition is fixed-duration and cannot be styled.
+            // Remove it entirely when the user prefers reduced motion so the
+            // swap is immediate and never flashes a fade.
+            SettingsCategoryHost.ContentTransitions = categoryChanged
+                && _motionSettings.AnimationsEnabled
+                ? _categoryTransitions
+                : null;
 
-            section.Visibility = shouldShow
-                ? Visibility.Visible
-                : Visibility.Collapsed;
-        }
-
-        if (fadeSections.Count > 0)
-        {
-            PlayCategoryFadeIn(fadeSections);
+            // A panel lives either in the collapsed cache or in the host, never
+            // in both.  Sections inside it are the same instances in either
+            // place, so expander state, automation peers and search targets
+            // survive the re-parenting.
+            SettingsCategoryPanelCache.Children.Remove(panel);
+            SettingsCategoryHost.Content = panel;
         }
 
         var showDetectionActions = categorySectionName == "DefaultsSection";
         SaveDetectionSettingsButton.Visibility = showDetectionActions ? Visibility.Visible : Visibility.Collapsed;
         SaveAsDetectionConfigButton.Visibility = showDetectionActions ? Visibility.Visible : Visibility.Collapsed;
         SettingsScroll.ChangeView(null, 0, null, disableAnimation: true);
+        UpdateResponsiveLayout();
     }
 
     private void FocusSearchTarget(string elementName)
@@ -247,21 +238,6 @@ public sealed partial class SettingsView
         });
     }
 
-    private FrameworkElement[] GetSettingSections() =>
-    [
-        DefaultsSection,
-        ThresholdsSection,
-        DetectionRulesSection,
-        ReportsSection,
-        LogsSection,
-        WindowSection,
-        LlmSection,
-        NotificationsSection,
-        AdvancedSection,
-        UpdatesSection,
-        AppearanceSection,
-    ];
-
     private static string GetCategorySectionName(string sectionName) =>
         sectionName switch
         {
@@ -270,5 +246,16 @@ public sealed partial class SettingsView
             "AppearanceSection" => "WindowSection",
             "AdvancedSection" => "UpdatesSection",
             _ => sectionName,
+        };
+
+    private StackPanel GetCategoryPanel(string categorySectionName) =>
+        categorySectionName switch
+        {
+            "ReportsSection" => ReportsCategoryPanel,
+            "WindowSection" => GeneralCategoryPanel,
+            "NotificationsSection" => NotificationsCategoryPanel,
+            "LlmSection" => IntegrationsCategoryPanel,
+            "UpdatesSection" => MaintenanceCategoryPanel,
+            _ => DetectionCategoryPanel,
         };
 }

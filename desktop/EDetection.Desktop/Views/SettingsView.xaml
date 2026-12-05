@@ -181,6 +181,25 @@
                                      Visibility="{Binding SettingsRunningBannerVisibility}"
                                      Message="检测正在运行：阈值与报告相关设置暂时锁定，检测结束后可编辑。"
                                      AutomationProperties.AutomationId="SettingsRunningBanner" />
+                            <!--
+                                Category switches replace this host's content with
+                                one of the cached panels below.  Keeping the same
+                                section instances preserves search targets, expander
+                                state and automation peers across the switch; the
+                                ContentThemeTransition supplies the platform motion.
+                            -->
+                            <ContentControl x:Name="SettingsCategoryHost"
+                                            HorizontalAlignment="Stretch"
+                                            HorizontalContentAlignment="Stretch">
+                                <ContentControl.ContentTransitions>
+                                    <TransitionCollection>
+                                        <ContentThemeTransition />
+                                    </TransitionCollection>
+                                </ContentControl.ContentTransitions>
+                            </ContentControl>
+                            <!-- Panels leave this cache for the host on first show. -->
+                            <Grid x:Name="SettingsCategoryPanelCache" Visibility="Collapsed">
+                                <StackPanel x:Name="DetectionCategoryPanel" Spacing="14">
                             <StackPanel x:Name="DefaultsSection" Spacing="8">
                                 <TextBlock Text="检测" Style="{StaticResource SectionTitleTextStyle}" />
                                 <StackPanel Spacing="2">
@@ -336,6 +355,8 @@
                                 </Border>
                             </StackPanel>
                             <settings:DetectionRulesSettingsSection x:Name="DetectionRulesSection" />
+                                </StackPanel>
+                                <StackPanel x:Name="ReportsCategoryPanel" Spacing="14">
                             <StackPanel x:Name="ReportsSection" Spacing="8">
                                 <TextBlock Text="报告" Style="{StaticResource SectionTitleTextStyle}" />
                                 <StackPanel Spacing="2">
@@ -398,6 +419,8 @@
                                     </controls:SettingsCard>
                                 </StackPanel>
                             </StackPanel>
+                                </StackPanel>
+                                <StackPanel x:Name="GeneralCategoryPanel" Spacing="14">
                             <StackPanel x:Name="WindowSection" Spacing="8">
                                 <TextBlock Text="窗口与启动" Style="{StaticResource SectionTitleTextStyle}" />
                                 <StackPanel Spacing="2">
@@ -443,6 +466,55 @@
                                     </controls:SettingsCard>
                                 </StackPanel>
                             </StackPanel>
+                            <StackPanel x:Name="AppearanceSection" Spacing="8">
+                                <TextBlock Text="外观" Style="{StaticResource SectionTitleTextStyle}" />
+                                <StackPanel Spacing="2">
+                                    <controls:SettingsCard Header="应用主题">
+                                        <ComboBox SelectedIndex="{Binding SelectedThemeIndex, Mode=TwoWay}" HorizontalAlignment="Stretch" AutomationProperties.Name="应用主题">
+                                            <ComboBoxItem Content="跟随系统" />
+                                            <ComboBoxItem Content="浅色" />
+                                            <ComboBoxItem Content="深色" />
+                                        </ComboBox>
+                                    </controls:SettingsCard>
+                                    <controls:SettingsCard Header="窗口背景">
+                                        <ComboBox SelectedIndex="{Binding SelectedBackdropIndex, Mode=TwoWay}" HorizontalAlignment="Stretch" AutomationProperties.Name="窗口背景">
+                                            <ComboBoxItem Content="云母（推荐）" />
+                                            <ComboBoxItem Content="亚克力" />
+                                            <ComboBoxItem Content="纯色" />
+                                        </ComboBox>
+                                    </controls:SettingsCard>
+                                    <controls:SettingsCard Header="顶部诗词">
+                                        <ToggleSwitch Style="{StaticResource DefaultToggleSwitchStyle}" IsOn="{Binding EnablePoetryStatus, Mode=TwoWay}" AutomationProperties.Name="顶部诗词" />
+                                    </controls:SettingsCard>
+                                    <controls:SettingsExpander x:Name="PoetryOptionsExpander" Header="诗词显示选项（可选）" IsEnabled="{Binding EnablePoetryStatus, Mode=OneWay}">
+                                        <controls:SettingsExpander.Items>
+                                            <controls:SettingsCard Header="诗词来源">
+                                                <TextBox Text="{Binding PoetryServiceUrl, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" PlaceholderText="https://poetry.palemoky.com/" AutomationProperties.Name="顶部诗词来源" />
+                                            </controls:SettingsCard>
+                                            <controls:SettingsCard Header="诗词语言">
+                                                <ComboBox SelectedIndex="{Binding SelectedPoetryLanguageIndex, Mode=TwoWay}" HorizontalAlignment="Stretch" AutomationProperties.Name="诗词语言">
+                                                    <ComboBoxItem Content="简体中文" />
+                                                    <ComboBoxItem Content="繁体中文" />
+                                                </ComboBox>
+                                            </controls:SettingsCard>
+                                            <controls:SettingsCard x:Name="PoetryGenreRow"
+                                                                   Header="诗词体裁"
+                                                                   Description="留空时随机推荐；选择后只推荐该体裁。">
+                                                <ComboBox x:Name="PoetryGenreComboBox"
+                                                          ItemsSource="{Binding PoetryGenreOptions}"
+                                                          SelectedIndex="{Binding SelectedPoetryGenreIndex, Mode=TwoWay}"
+                                                          HorizontalAlignment="Stretch"
+                                                          AutomationProperties.AutomationId="PoetryGenreComboBox"
+                                                          AutomationProperties.Name="诗词体裁"
+                                                          AutomationProperties.HelpText="选择顶部诗词的体裁；留空时随机推荐。"
+                                                          ToolTipService.ToolTip="选择顶部诗词的体裁；留空时随机推荐。" />
+                                            </controls:SettingsCard>
+                                        </controls:SettingsExpander.Items>
+                                    </controls:SettingsExpander>
+                                </StackPanel>
+                            </StackPanel>
+                                </StackPanel>
+                                <StackPanel x:Name="IntegrationsCategoryPanel" Spacing="14">
                             <StackPanel x:Name="LlmSection" Spacing="8">
                                 <TextBlock Text="智能助手集成" Style="{StaticResource SectionTitleTextStyle}" />
                                 <StackPanel Spacing="2">
@@ -492,6 +564,8 @@
                                     </controls:SettingsExpander>
                                 </StackPanel>
                             </StackPanel>
+                                </StackPanel>
+                                <StackPanel x:Name="NotificationsCategoryPanel" Spacing="14">
                             <StackPanel x:Name="NotificationsSection" Spacing="8">
                                 <TextBlock Text="桌面通知" Style="{StaticResource SectionTitleTextStyle}" />
                                 <StackPanel Spacing="2">
@@ -624,6 +698,8 @@
                                     </controls:SettingsExpander>
                                 </StackPanel>
                             </StackPanel>
+                                </StackPanel>
+                                <StackPanel x:Name="MaintenanceCategoryPanel" Spacing="14">
                             <StackPanel x:Name="AdvancedSection" Spacing="8">
                                 <TextBlock Text="维护" Style="{StaticResource SectionTitleTextStyle}" />
                                 <StackPanel Spacing="2">
@@ -738,53 +814,8 @@
                                     </controls:SettingsExpander>
                                 </StackPanel>
                             </StackPanel>
-                            <StackPanel x:Name="AppearanceSection" Spacing="8">
-                                <TextBlock Text="外观" Style="{StaticResource SectionTitleTextStyle}" />
-                                <StackPanel Spacing="2">
-                                    <controls:SettingsCard Header="应用主题">
-                                        <ComboBox SelectedIndex="{Binding SelectedThemeIndex, Mode=TwoWay}" HorizontalAlignment="Stretch" AutomationProperties.Name="应用主题">
-                                            <ComboBoxItem Content="跟随系统" />
-                                            <ComboBoxItem Content="浅色" />
-                                            <ComboBoxItem Content="深色" />
-                                        </ComboBox>
-                                    </controls:SettingsCard>
-                                    <controls:SettingsCard Header="窗口背景">
-                                        <ComboBox SelectedIndex="{Binding SelectedBackdropIndex, Mode=TwoWay}" HorizontalAlignment="Stretch" AutomationProperties.Name="窗口背景">
-                                            <ComboBoxItem Content="云母（推荐）" />
-                                            <ComboBoxItem Content="亚克力" />
-                                            <ComboBoxItem Content="纯色" />
-                                        </ComboBox>
-                                    </controls:SettingsCard>
-                                    <controls:SettingsCard Header="顶部诗词">
-                                        <ToggleSwitch Style="{StaticResource DefaultToggleSwitchStyle}" IsOn="{Binding EnablePoetryStatus, Mode=TwoWay}" AutomationProperties.Name="顶部诗词" />
-                                    </controls:SettingsCard>
-                                    <controls:SettingsExpander x:Name="PoetryOptionsExpander" Header="诗词显示选项（可选）" IsEnabled="{Binding EnablePoetryStatus, Mode=OneWay}">
-                                        <controls:SettingsExpander.Items>
-                                            <controls:SettingsCard Header="诗词来源">
-                                                <TextBox Text="{Binding PoetryServiceUrl, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" PlaceholderText="https://poetry.palemoky.com/" AutomationProperties.Name="顶部诗词来源" />
-                                            </controls:SettingsCard>
-                                            <controls:SettingsCard Header="诗词语言">
-                                                <ComboBox SelectedIndex="{Binding SelectedPoetryLanguageIndex, Mode=TwoWay}" HorizontalAlignment="Stretch" AutomationProperties.Name="诗词语言">
-                                                    <ComboBoxItem Content="简体中文" />
-                                                    <ComboBoxItem Content="繁体中文" />
-                                                </ComboBox>
-                                            </controls:SettingsCard>
-                                            <controls:SettingsCard x:Name="PoetryGenreRow"
-                                                                   Header="诗词体裁"
-                                                                   Description="留空时随机推荐；选择后只推荐该体裁。">
-                                                <ComboBox x:Name="PoetryGenreComboBox"
-                                                          ItemsSource="{Binding PoetryGenreOptions}"
-                                                          SelectedIndex="{Binding SelectedPoetryGenreIndex, Mode=TwoWay}"
-                                                          HorizontalAlignment="Stretch"
-                                                          AutomationProperties.AutomationId="PoetryGenreComboBox"
-                                                          AutomationProperties.Name="诗词体裁"
-                                                          AutomationProperties.HelpText="选择顶部诗词的体裁；留空时随机推荐。"
-                                                          ToolTipService.ToolTip="选择顶部诗词的体裁；留空时随机推荐。" />
-                                            </controls:SettingsCard>
-                                        </controls:SettingsExpander.Items>
-                                    </controls:SettingsExpander>
                                 </StackPanel>
-                            </StackPanel>
+                            </Grid>
                         </StackPanel>
                     </ScrollViewer>
                 </Grid>
