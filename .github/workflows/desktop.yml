@@ -624,44 +624,11 @@ jobs:
               throw "Release $tag already exists. Published release assets are immutable for desktop updates; create a new patch tag instead."
           }
           else {
-              # Create the release as a draft so assets can be labeled before publication.
+              # Create the release as a draft so all assets are attached before publication.
               # Once published, immutable releases lock their assets and tag.
               gh release create $tag $setupPath.FullName $zipPath.FullName --repo $env:GITHUB_REPOSITORY --verify-tag --draft --title "E-Detection $tag" --notes-file $notesPath
               if ($LASTEXITCODE -ne 0) {
                   throw "Failed to create release $tag."
-              }
-
-              $assetLabels = @{
-                  "EDetection-Setup-win-x64.exe" = "EDetection Windows Installer (Recommended)"
-                  "EDetection-win-x64.zip" = "EDetection Portable ZIP"
-              }
-              $releaseAssets = (& gh release view $tag --repo $env:GITHUB_REPOSITORY --json assets | ConvertFrom-Json).assets
-              if ($LASTEXITCODE -ne 0) {
-                  throw "Failed to read release assets for $tag."
-              }
-              $labelPayloadPath = Join-Path $env:RUNNER_TEMP "release-asset-label.json"
-              foreach ($asset in $releaseAssets) {
-                  $assetName = [string]$asset.name
-                  if (!$assetLabels.ContainsKey($assetName)) {
-                      continue
-                  }
-                  $assetLabel = $assetLabels[$assetName]
-                  @{ label = $assetLabel } | ConvertTo-Json -Compress | Set-Content -LiteralPath $labelPayloadPath -Encoding UTF8
-                  $labeled = $false
-                  for ($attempt = 1; $attempt -le 60; $attempt++) {
-                      $labelOutput = & gh api --method PATCH "repos/$env:GITHUB_REPOSITORY/releases/assets/$($asset.id)" --input $labelPayloadPath 2>&1
-                      if ($LASTEXITCODE -eq 0) {
-                          $labeled = $true
-                          break
-                      }
-                      Write-Host "Label attempt $attempt for $assetName failed: $($labelOutput -join ' ')"
-                      if ($attempt -lt 60) {
-                          Start-Sleep -Seconds 5
-                      }
-                  }
-                  if (!$labeled) {
-                      throw "Failed to set the label for release asset $assetName."
-                  }
               }
 
               gh release edit $tag --repo $env:GITHUB_REPOSITORY --draft=false
