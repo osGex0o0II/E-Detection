@@ -14,7 +14,11 @@ param(
     [string]$RootReadmePath = "",
     [string]$DesktopReadmePath = "",
     [string]$MigrationDocumentPath = "",
-    [string]$MainViewModelPath = ""
+    [string]$MainViewModelPath = "",
+    [string]$ChangelogPath = "",
+    [string]$PackageHealthScriptPath = "",
+    [string]$InstallerScriptPath = "",
+    [string]$Version = ""
 )
 
 $ErrorActionPreference = "Stop"
@@ -36,6 +40,9 @@ if ([string]::IsNullOrWhiteSpace($RootReadmePath)) { $RootReadmePath = Join-Path
 if ([string]::IsNullOrWhiteSpace($DesktopReadmePath)) { $DesktopReadmePath = Join-Path $repoRoot "desktop\README.md" }
 if ([string]::IsNullOrWhiteSpace($MigrationDocumentPath)) { $MigrationDocumentPath = Join-Path $repoRoot "desktop\NATIVE_BACKEND_MIGRATION.md" }
 if ([string]::IsNullOrWhiteSpace($MainViewModelPath)) { $MainViewModelPath = Join-Path $repoRoot "desktop\EDetection.Desktop\ViewModels\MainViewModel.cs" }
+if ([string]::IsNullOrWhiteSpace($ChangelogPath)) { $ChangelogPath = Join-Path $repoRoot "CHANGELOG.md" }
+if ([string]::IsNullOrWhiteSpace($PackageHealthScriptPath)) { $PackageHealthScriptPath = Join-Path $scriptDir "Test-DesktopPackageHealth.ps1" }
+if ([string]::IsNullOrWhiteSpace($InstallerScriptPath)) { $InstallerScriptPath = Join-Path $repoRoot "desktop\installer\E-Detection.Desktop.iss" }
 
 function Get-Text([string]$Path) {
     return Get-Content -LiteralPath ([System.IO.Path]::GetFullPath((Resolve-Path $Path).Path)) -Raw
@@ -53,6 +60,78 @@ function Assert-NotContains([string]$Text, [string]$Unexpected, [string]$Message
     }
 }
 
+function Get-WorkflowStepBody([string]$Workflow, [string]$StepName) {
+    $lines = $Workflow -split "\r?\n"
+    $start = -1
+    $indent = 0
+    for ($i = 0; $i -lt $lines.Count; $i++) {
+        $pattern = '^(?<indent>\s*)- name:\s*' + [regex]::Escape($StepName) + '\s*$'
+        if ($lines[$i] -match $pattern) {
+            $start = $i
+            $indent = $Matches['indent'].Length
+            break
+        }
+    }
+
+    if ($start -lt 0) {
+        return $null
+    }
+
+    $body = [System.Collections.Generic.List[string]]::new()
+    for ($i = $start + 1; $i -lt $lines.Count; $i++) {
+        $line = $lines[$i]
+        if ([string]::IsNullOrWhiteSpace($line)) {
+            $body.Add($line)
+            continue
+        }
+
+        $lineIndent = $line.Length - $line.TrimStart().Length
+        if ($lineIndent -le $indent -and $line.TrimStart().StartsWith('- ')) {
+            break
+        }
+        if ($lineIndent -le $indent -and $line.TrimStart() -match '^[A-Za-z][^:]*:') {
+            break
+        }
+        $body.Add($line)
+    }
+
+    return ($body -join "`n")
+}
+
+function Assert-StepContains([string]$Workflow, [string]$StepName, [string]$Expected, [string]$Message) {
+    $stepBody = Get-WorkflowStepBody $Workflow $StepName
+    if ($null -eq $stepBody) {
+        throw "Release posture check failed: workflow step '$StepName' was not found."
+    }
+    Assert-Contains $stepBody $Expected $Message
+}
+
+function Get-WorkflowJobBody([string]$Workflow, [string]$JobName) {
+    $lines = $Workflow -split "\r?\n"
+    $start = -1
+    for ($i = 0; $i -lt $lines.Count; $i++) {
+        if ($lines[$i] -match ('^  ' + [regex]::Escape($JobName) + ':\s*$')) {
+            $start = $i
+            break
+        }
+    }
+
+    if ($start -lt 0) {
+        return $null
+    }
+
+    $body = [System.Collections.Generic.List[string]]::new()
+    for ($i = $start + 1; $i -lt $lines.Count; $i++) {
+        $line = $lines[$i]
+        if ($line -match '^  [A-Za-z][^:]*:\s*$') {
+            break
+        }
+        $body.Add($line)
+    }
+
+    return ($body -join "`n")
+}
+
 $workflow = Get-Text $WorkflowPath
 $publish = Get-Text $PublishScriptPath
 $buildInstaller = Get-Text $BuildInstallerScriptPath
@@ -67,23 +146,47 @@ $desktopProject = Get-Text $DesktopProjectPath
 $rootReadme = Get-Text $RootReadmePath
 $desktopReadme = Get-Text $DesktopReadmePath
 $migrationDocument = Get-Text $MigrationDocumentPath
+$changelog = Get-Text $ChangelogPath
+$packageHealth = Get-Text $PackageHealthScriptPath
+$installerScript = Get-Text $InstallerScriptPath
 $mainViewModelFile = (Resolve-Path $MainViewModelPath).Path
 $mainViewModelDirectory = Split-Path -Parent $mainViewModelFile
 $mainViewModel = (Get-ChildItem -LiteralPath $mainViewModelDirectory -Filter 'MainViewModel*.cs' -File |
     Sort-Object Name |
     ForEach-Object { Get-Content -LiteralPath $_.FullName -Raw }) -join [Environment]::NewLine
 
-Assert-Contains $workflow "run: ./desktop/scripts/Publish-Desktop.ps1 -RuntimeIdentifier win-x64" "workflow must publish the native package."
-Assert-Contains $workflow "run: ./desktop/scripts/Test-DesktopSettingsMigrationSmoke.ps1" "workflow must run settings migration and optional-network regressions."
-Assert-Contains $workflow "run: ./desktop/scripts/Test-DesktopScriptSafetySmoke.ps1" "workflow must run destructive path and startup ownership regressions."
-Assert-Contains $workflow "run: dotnet format desktop/EDetection.Desktop.slnx --verify-no-changes --no-restore" "workflow must enforce repository formatting."
-Assert-Contains $workflow "run: ./artifacts/desktop/win-x64/publish/Test-DesktopPackageHealth.ps1 -PackagePath ./artifacts/desktop/win-x64/publish" "workflow must validate the published package."
-Assert-Contains $workflow "run: ./artifacts/desktop/win-x64/publish/Test-DesktopInstallSmoke.ps1 -PackagePath ./artifacts/desktop/win-x64/publish" "workflow must validate portable installation."
-Assert-Contains $workflow "run: ./desktop/scripts/Build-DesktopInstaller.ps1 -RuntimeIdentifier win-x64" "workflow must build the native installer."
-Assert-Contains $workflow "run: ./desktop/scripts/Test-DesktopInstallerSmoke.ps1 -InstallerPath ./artifacts/desktop/win-x64/installer/EDetection-Setup-win-x64.exe" "workflow must validate installer upgrade behavior."
-Assert-Contains $workflow 'if ($portableBackend -ne "native")' "release job must reject a non-native portable package."
-Assert-Contains $workflow '& $portableHealthScript -PackagePath $portablePackageRoot' "release job must re-run package health after download."
-Assert-Contains $workflow 'needs: winui-build' "release job must depend on the native build."
+$desktopProjectXml = [xml]$desktopProject
+if ([string]::IsNullOrWhiteSpace($Version)) {
+    $Version = [string]($desktopProjectXml.Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1)
+}
+$Version = $Version.Trim()
+if ($Version -notmatch '^(?<numericVersion>\d+\.\d+\.\d+)(?:[-+].+)?$') {
+    throw "Release posture check failed: desktop package version '$Version' must look like 1.2.3."
+}
+$numericVersion = $Matches['numericVersion']
+$expectedAssemblyVersion = "$numericVersion.0"
+$expectedFileVersion = "$numericVersion.0"
+
+$assemblyVersion = [string]($desktopProjectXml.Project.PropertyGroup.AssemblyVersion | Where-Object { $_ } | Select-Object -First 1)
+$fileVersion = [string]($desktopProjectXml.Project.PropertyGroup.FileVersion | Where-Object { $_ } | Select-Object -First 1)
+if ($assemblyVersion -ne $expectedAssemblyVersion) {
+    throw "Release posture check failed: AssemblyVersion must be $expectedAssemblyVersion for package version $Version."
+}
+if ($fileVersion -ne $expectedFileVersion) {
+    throw "Release posture check failed: FileVersion must be $expectedFileVersion for package version $Version."
+}
+
+Assert-StepContains $workflow "Publish" "run: ./desktop/scripts/Publish-Desktop.ps1 -RuntimeIdentifier win-x64" "workflow must publish the native package."
+Assert-StepContains $workflow "Settings migration and optional network smoke" "run: ./desktop/scripts/Test-DesktopSettingsMigrationSmoke.ps1" "workflow must run settings migration and optional-network regressions."
+Assert-StepContains $workflow "Delivery script safety smoke" "run: ./desktop/scripts/Test-DesktopScriptSafetySmoke.ps1" "workflow must run destructive path and startup ownership regressions."
+Assert-StepContains $workflow "Verify formatting" "run: dotnet format desktop/EDetection.Desktop.slnx --verify-no-changes --no-restore" "workflow must enforce repository formatting."
+Assert-StepContains $workflow "Package health" "run: ./artifacts/desktop/win-x64/publish/Test-DesktopPackageHealth.ps1 -PackagePath ./artifacts/desktop/win-x64/publish" "workflow must validate the published package."
+Assert-StepContains $workflow "Install smoke" "run: ./artifacts/desktop/win-x64/publish/Test-DesktopInstallSmoke.ps1 -PackagePath ./artifacts/desktop/win-x64/publish" "workflow must validate portable installation."
+Assert-StepContains $workflow "Build setup installer" "run: ./desktop/scripts/Build-DesktopInstaller.ps1 -RuntimeIdentifier win-x64" "workflow must build the native installer."
+Assert-StepContains $workflow "Installer smoke" "run: ./desktop/scripts/Test-DesktopInstallerSmoke.ps1 -InstallerPath ./artifacts/desktop/win-x64/installer/EDetection-Setup-win-x64.exe" "workflow must validate installer upgrade behavior."
+Assert-StepContains $workflow "Publish GitHub release" 'if ($portableBackend -ne "native")' "release job must reject a non-native portable package."
+Assert-StepContains $workflow "Publish GitHub release" '& $portableHealthScript -PackagePath $portablePackageRoot' "release job must re-run package health after download."
+Assert-Contains (Get-WorkflowJobBody $workflow "release") "needs: winui-build" "release job must depend on the native build."
 
 foreach ($removedWorkflowToken in @("actions/setup-python", "pip install", "pyproject.toml", "requirements-runtime.lock", "PackageProfile")) {
     Assert-NotContains $workflow $removedWorkflowToken "workflow must not retain removed implementation dependency '$removedWorkflowToken'."
@@ -122,9 +225,9 @@ Assert-Contains $uninstall "SelectSingleNode(`"//*[local-name()='Exec']/*[local-
 Assert-NotContains $uninstall '$startupValue.IndexOf($installFull' "startup cleanup must not use substring path matching."
 Assert-NotContains $uninstall '$xml.IndexOf($installFull' "scheduled-task cleanup must not search raw XML for the install path."
 
-Assert-Contains $desktopProject '<Version>2.0.3</Version>' "desktop package version must be 2.0.3."
-Assert-Contains $desktopProject '<AssemblyVersion>2.0.3.0</AssemblyVersion>' "assembly version must be 2.0.3.0."
-Assert-Contains $desktopProject '<FileVersion>2.0.3.0</FileVersion>' "file version must be 2.0.3.0."
+Assert-Contains $desktopProject "<Version>$Version</Version>" "desktop package version must be $Version."
+Assert-Contains $desktopProject "<AssemblyVersion>$expectedAssemblyVersion</AssemblyVersion>" "assembly version must be $expectedAssemblyVersion."
+Assert-Contains $desktopProject "<FileVersion>$expectedFileVersion</FileVersion>" "file version must be $expectedFileVersion."
 Assert-Contains $workflow '安装包有意未签名' "release workflow must explicitly identify unsigned assets in Chinese."
 Assert-Contains $workflow '## 校验（推荐）' "release workflow must provide a recommended verification section."
 Assert-Contains $workflow '校验值只验证文件完整性，不能验证发布者身份' "release workflow must distinguish integrity from publisher identity in Chinese."
@@ -148,7 +251,16 @@ Assert-NotContains $desktopReadme '正式发布必须满足 GitHub 工作流的�
 Assert-NotContains $migrationDocument '正式 GitHub Release 仍须通过 Authenticode 签名' "migration notes must not claim that this release requires signing."
 Assert-Contains $mainViewModel 'SHA-256 仅验证文件完整性，不能验证发布者身份' "updater success copy must state the checksum trust boundary."
 Assert-Contains $mainViewModel '如更新程序未签名' "updater success copy must distinguish optional release signing."
-Assert-Contains $workflow '$forceUnsigned = $tag -eq "v2.0.2"' "the v2.0.2 workflow must force unsigned release assets even if signing secrets exist."
+Assert-StepContains $workflow "Publish GitHub release" 'CHANGELOG.md' "release notes must be generated from CHANGELOG.md."
+Assert-StepContains $workflow "Publish GitHub release" 'changelogSectionPattern' "release notes must extract the matching CHANGELOG section."
+Assert-NotContains $workflow '$forceUnsigned' "workflow must not special-case unsigned tags."
+Assert-NotContains $workflow 'v2.0.2' "workflow must not hardcode v2.0.2."
+Assert-NotContains $workflow 'if ($tag -eq "v2.0.3")' "workflow must not hardcode v2.0.3 release notes."
+Assert-Contains $publish '"LICENSE"' "publish must copy LICENSE into the package."
+Assert-Contains $publish '"THIRD-PARTY-NOTICES.md"' "publish must copy THIRD-PARTY-NOTICES.md into the package."
+Assert-Contains $packageHealth '"LICENSE"' "package health must require LICENSE."
+Assert-Contains $packageHealth '"THIRD-PARTY-NOTICES.md"' "package health must require THIRD-PARTY-NOTICES.md."
+Assert-Contains $installerScript 'LicenseFile={#SourceDir}\LICENSE' "installer must display the bundled MIT license."
 
 [pscustomobject]@{
     WorkflowPath = [System.IO.Path]::GetFullPath((Resolve-Path $WorkflowPath).Path)

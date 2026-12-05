@@ -21,6 +21,11 @@ on:
       - "NuGet.Config"
       - "global.json"
       - ".github/workflows/desktop.yml"
+      - "CHANGELOG.md"
+      - "README.md"
+      - "LICENSE"
+      - "THIRD-PARTY-NOTICES.md"
+      - "docs/**"
   push:
     branches:
       - main
@@ -34,6 +39,11 @@ on:
       - "NuGet.Config"
       - "global.json"
       - ".github/workflows/desktop.yml"
+      - "CHANGELOG.md"
+      - "README.md"
+      - "LICENSE"
+      - "THIRD-PARTY-NOTICES.md"
+      - "docs/**"
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -52,7 +62,7 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           ref: ${{ github.event_name == 'workflow_dispatch' && inputs.release_tag != '' && inputs.release_tag || github.ref }}
@@ -101,7 +111,7 @@ jobs:
         run: ./desktop/scripts/Test-DesktopPackageHealthFixture.ps1
 
       - name: Setup .NET 11
-        uses: actions/setup-dotnet@v6
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
 
@@ -193,27 +203,16 @@ jobs:
         env:
           WINDOWS_CODE_SIGNING_PFX_BASE64: ${{ secrets.WINDOWS_CODE_SIGNING_PFX_BASE64 }}
           WINDOWS_CODE_SIGNING_PFX_PASSWORD: ${{ secrets.WINDOWS_CODE_SIGNING_PFX_PASSWORD }}
-          RELEASE_TAG_INPUT: ${{ github.event_name == 'workflow_dispatch' && inputs.release_tag || '' }}
         run: |
-          $tag = if ($env:GITHUB_REF_TYPE -eq "tag") {
-              $env:GITHUB_REF_NAME
-          }
-          else {
-              $env:RELEASE_TAG_INPUT
-          }
-          $forceUnsigned = $tag -eq "v2.0.2"
           $hasCertificate = -not [string]::IsNullOrWhiteSpace($env:WINDOWS_CODE_SIGNING_PFX_BASE64)
           $hasPassword = -not [string]::IsNullOrWhiteSpace($env:WINDOWS_CODE_SIGNING_PFX_PASSWORD)
-          if (!$forceUnsigned -and ($hasCertificate -xor $hasPassword)) {
+          if ($hasCertificate -xor $hasPassword) {
               throw "Code-signing configuration is incomplete. Configure both WINDOWS_CODE_SIGNING_PFX_BASE64 and WINDOWS_CODE_SIGNING_PFX_PASSWORD, or configure neither to publish an unsigned release."
           }
 
-          $signReleaseArtifacts = if (!$forceUnsigned -and $hasCertificate) { "true" } else { "false" }
+          $signReleaseArtifacts = if ($hasCertificate) { "true" } else { "false" }
           "SIGN_RELEASE_ARTIFACTS=$signReleaseArtifacts" | Add-Content -Path $env:GITHUB_ENV
-          if ($forceUnsigned) {
-              "## Unsigned v2.0.2 release`n`nThe v2.0.2 release assets are intentionally unsigned. SHA-256 verifies file integrity, not publisher identity. Windows may show an Unknown Publisher or SmartScreen warning." | Add-Content -Path $env:GITHUB_STEP_SUMMARY
-          }
-          elseif ($hasCertificate) {
+          if ($hasCertificate) {
               "## Release signing`n`nAuthenticode signing is enabled for this release." | Add-Content -Path $env:GITHUB_STEP_SUMMARY
           }
           else {
@@ -265,7 +264,7 @@ jobs:
 
       - name: Upload interactive UI evidence
         if: ${{ always() && github.event_name == 'workflow_dispatch' && inputs.run_desktop_ui_smoke == true }}
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: EDetection-UI-evidence
           path: |
@@ -340,7 +339,7 @@ jobs:
           Compress-Archive -Path "./artifacts/desktop/win-x64/publish/*" -DestinationPath $zipPath
 
       - name: Upload desktop artifact
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: EDetection-win-x64
           path: |
@@ -380,13 +379,13 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           ref: ${{ github.event_name == 'workflow_dispatch' && inputs.release_tag != '' && inputs.release_tag || github.ref }}
 
       - name: Download desktop artifact
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: EDetection-win-x64
           path: release-artifacts
@@ -408,7 +407,6 @@ jobs:
           if ([string]::IsNullOrWhiteSpace($tag)) {
               throw "Release tag is required for publishing a GitHub Release."
           }
-          $forceUnsigned = $tag -eq "v2.0.2"
 
           if ($tag -notmatch '^v\d+\.\d+\.\d+([-.+][0-9A-Za-z.-]+)?$') {
               throw "Release tag '$tag' must look like v1.2.3."
@@ -516,11 +514,7 @@ jobs:
 
           $hasCertificate = -not [string]::IsNullOrWhiteSpace($env:WINDOWS_CODE_SIGNING_PFX_BASE64)
           $hasPassword = -not [string]::IsNullOrWhiteSpace($env:WINDOWS_CODE_SIGNING_PFX_PASSWORD)
-          if ($forceUnsigned) {
-              $hasCertificate = $false
-              $hasPassword = $false
-          }
-          elseif ($hasCertificate -xor $hasPassword) {
+          if ($hasCertificate -xor $hasPassword) {
               throw "Code-signing configuration is incomplete. Configure both signing secrets, or neither for an unsigned release."
           }
           $releaseSignaturePaths = @($setupPath.FullName, $portableAppPath.FullName)
@@ -542,14 +536,28 @@ jobs:
           if (!$hasCertificate -and $signatureStatus -ne "NotSigned") {
               throw "Unsigned release setup installer must not carry an unexpected signature state. Status=$signatureStatus."
           }
-          $signatureLine = if ($forceUnsigned) {
-              "$tag 安装包和便携版应用有意未签名。Windows 可能显示“未知发布者”或 SmartScreen 警告。"
-          }
-          elseif ($hasCertificate) {
+          $signatureLine = if ($hasCertificate) {
               "安装包已使用 Authenticode 签名，签名者：$($setupSignature.SignerCertificate.Subject)。"
           }
           else {
               "安装包有意未签名，因为未配置代码签名证书。Windows 可能显示“未知发布者”或 SmartScreen 警告。"
+          }
+
+          $changelogPath = "CHANGELOG.md"
+          if (!(Test-Path -LiteralPath $changelogPath)) {
+              throw "CHANGELOG.md was not found for release notes."
+          }
+
+          $changelog = Get-Content -LiteralPath $changelogPath -Raw
+          $changelogSectionPattern = "(?ms)^## \[" + [regex]::Escape($tag) + "\][^\r\n]*\r?\n(?<body>.*?)(?=^## \[|^\[[^\]]+\]:|\z)"
+          $changelogMatch = [regex]::Match($changelog, $changelogSectionPattern)
+          if (!$changelogMatch.Success) {
+              throw "CHANGELOG.md does not contain a section for $tag."
+          }
+
+          $changelogNotes = $changelogMatch.Groups["body"].Value.Trim()
+          if ([string]::IsNullOrWhiteSpace($changelogNotes)) {
+              throw "CHANGELOG.md section for $tag is empty."
           }
 
           $notesPath = Join-Path $env:RUNNER_TEMP "desktop-release-notes.md"
@@ -560,6 +568,10 @@ jobs:
               "同一个安装向导支持安装、覆盖更新、选择安装位置和标准 Windows 卸载。"
               $signatureLine
               "便携版供高级用户使用：EDetection-win-x64.zip"
+              ""
+              "## 变更"
+              ""
+              $changelogNotes
               ""
               "已包含的检查："
               "- dotnet restore/build"
@@ -595,20 +607,6 @@ jobs:
               "> 校验值只验证文件完整性，不能验证发布者身份；GitHub 也会为上传资产记录 SHA-256 摘要。"
               '> macOS/Linux 可运行 `shasum -a 256 <文件名>`，与上方对应 SHA-256 比对。'
           )
-          if ($tag -eq "v2.0.3") {
-              $releaseNotes += @(
-                  ""
-                  "### 变更"
-                  "- 重新组织设置导航、Windows 标题栏和工作台操作。"
-                  "- 为检测阈值增加显式加载、脏状态检查和带滚动备份的原子写入。"
-                  ""
-                  "### 修复"
-                  "- 修正异常排序并增加可访问导航标识。"
-                  ""
-                  "### 验证"
-                  "- 扩展配置校验与桌面 UI 自动化回归检查。"
-              )
-          }
           $releaseNotes | Set-Content -Path $notesPath -Encoding UTF8
 
           $releaseViewOutput = & gh release view $tag --repo $env:GITHUB_REPOSITORY --json id,tagName 2>&1
