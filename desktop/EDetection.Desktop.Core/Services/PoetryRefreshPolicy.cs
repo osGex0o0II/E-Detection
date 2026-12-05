@@ -37,8 +37,6 @@ public sealed class PoetryRefreshPolicy
 
     public string CacheKey { get; private set; } = "";
 
-    public DateTimeOffset? LastAttempt { get; private set; }
-
     public DateTimeOffset? LastSuccess { get; private set; }
 
     public DateTimeOffset? BackoffUntil { get; private set; }
@@ -52,12 +50,34 @@ public sealed class PoetryRefreshPolicy
     /// no type, so production keys intentionally contain only the first two
     /// parts; the optional part keeps the contract ready for future kinds.
     /// </summary>
-    public static string BuildCacheKey(string serviceUrl, int languageIndex, string? type = null)
+    public static string BuildCacheKey(string? serviceUrl, int languageIndex, string? type = null)
     {
-        var normalizedUrl = (serviceUrl ?? "").Trim().TrimEnd('/').ToLowerInvariant();
+        var normalizedUrl = NormalizeServiceUrl(serviceUrl);
         return string.IsNullOrWhiteSpace(type)
             ? $"{normalizedUrl}|{languageIndex}"
             : $"{normalizedUrl}|{languageIndex}|{type.Trim().ToLowerInvariant()}";
+    }
+
+    private static string NormalizeServiceUrl(string? serviceUrl)
+    {
+        var trimmed = (serviceUrl ?? "").Trim();
+        if (trimmed.Length == 0)
+        {
+            return "";
+        }
+
+        if (!Uri.TryCreate(trimmed, UriKind.Absolute, out var uri))
+        {
+            return trimmed.TrimEnd('/');
+        }
+
+        // Uri lowercases the scheme and host but preserves path casing.  The
+        // fragment is never sent to the service, so it is not part of the
+        // request identity.
+        var normalized = uri.GetComponents(
+            UriComponents.SchemeAndServer | UriComponents.PathAndQuery,
+            UriFormat.UriEscaped);
+        return normalized.TrimEnd('/');
     }
 
     /// <summary>
@@ -74,7 +94,6 @@ public sealed class PoetryRefreshPolicy
 
         CacheKey = cacheKey;
         Pending = null;
-        LastAttempt = null;
         LastSuccess = null;
         BackoffUntil = null;
         ConsecutiveFailures = 0;
@@ -94,7 +113,6 @@ public sealed class PoetryRefreshPolicy
             return false;
         }
 
-        LastAttempt = now;
         return true;
     }
 

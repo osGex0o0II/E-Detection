@@ -149,11 +149,13 @@ public sealed partial class MainWindow : Window
 
     private void UpdatePoetryPanelVisibility()
     {
-        var minimized = AppWindow.Presenter is OverlappedPresenter presenter
-            && presenter.State == OverlappedPresenterState.Minimized;
         ViewModel.SetPoetryPanelVisibility(
-            AppWindow.IsVisible && !minimized && Shell.IsWorkbenchVisible);
+            AppWindow.IsVisible && !IsWindowMinimized() && Shell.IsWorkbenchVisible);
     }
+
+    private bool IsWindowMinimized() =>
+        AppWindow.Presenter is OverlappedPresenter presenter
+        && presenter.State == OverlappedPresenterState.Minimized;
 
     private void MainWindow_AppearanceActivated(object sender, WindowActivatedEventArgs args)
     {
@@ -577,13 +579,23 @@ public sealed partial class MainWindow : Window
 
     private void ShowFromTray()
     {
+        // Notification clicks, second-instance activation and tray double
+        // clicks all land here while the workbench may already be visible.
+        // Only a genuinely hidden/minimized window may receive the pending
+        // poem; otherwise the visible strip must not change.
+        var wasHidden = PoetryPanelRestorePolicy.IsWindowHidden(
+            _isHiddenToTray,
+            AppWindow.IsVisible,
+            IsWindowMinimized());
         _isHiddenToTray = false;
         AppWindow.IsShownInSwitchers = true;
         RestoreWindowPlacement();
 
-        // Apply the prefetched poem while the window is still hidden so the
-        // first restored frame never snaps to different text.
-        ViewModel.ApplyPendingPoetryStatusWhileHidden();
+        if (wasHidden)
+        {
+            ViewModel.ApplyPendingPoetryStatusWhileHidden(isHidden: true);
+        }
+
         AppWindow.Show();
         ShowWindow(_windowHandle, ShowWindowCommand.Show);
         ShowWindow(_windowHandle, ShowWindowCommand.Restore);

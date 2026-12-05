@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Net;
+using System.Net.Http.Headers;
 using System.Text;
 using EDetection.Desktop.Models;
 using EDetection.Desktop.Services;
@@ -126,6 +127,61 @@ public sealed class PoetryStatusServiceTests
     }
 
     [Fact]
+    public async Task GetRandomOutcomeAsync_TimesOutWhileReadingTheResponseBody()
+    {
+        using var handler = new StubHandler((_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StreamContent(new StallingStream())
+            {
+                Headers = { ContentType = new MediaTypeHeaderValue("application/json") },
+            },
+        }));
+        using var service = new PoetryStatusService(TimeSpan.FromMilliseconds(150));
+        var stopwatch = Stopwatch.StartNew();
+
+        var outcome = await service.GetRandomOutcomeAsync(
+                "https://poetry.example/",
+                0,
+                handler,
+                TestContext.Current.CancellationToken)
+            .WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        stopwatch.Stop();
+
+        Assert.False(outcome.Succeeded);
+        Assert.True(
+            stopwatch.Elapsed >= TimeSpan.FromMilliseconds(100),
+            $"The body read should run into the configured timeout. Elapsed: {stopwatch.Elapsed}.");
+        Assert.True(
+            stopwatch.Elapsed < TimeSpan.FromSeconds(4),
+            $"The body read should be cancelled by the request timeout, not the test deadline. Elapsed: {stopwatch.Elapsed}.");
+    }
+
+    [Fact]
+    public async Task GetRandomOutcomeAsync_RejectsAnInsecureFinalUriAfterRedirect()
+    {
+        using var handler = new StubHandler((_, _) =>
+        {
+            // A redirect-following handler exposes the final request URI here;
+            // a response arriving over HTTP must never be accepted.
+            var response = JsonResponse("""{"data":{"content":["Line"]}}""");
+            response.RequestMessage = new HttpRequestMessage(
+                HttpMethod.Get,
+                "http://example.com/api/poems/random");
+            return Task.FromResult(response);
+        });
+        using var service = new PoetryStatusService();
+
+        var outcome = await service.GetRandomOutcomeAsync(
+            "https://poetry.example/",
+            0,
+            handler,
+            TestContext.Current.CancellationToken);
+
+        Assert.False(outcome.Succeeded);
+        Assert.Equal(PoetryStatusSnapshot.Fallback.Text, outcome.Snapshot.Text);
+    }
+
+    [Fact]
     public async Task Dispose_CancelsThePendingRequest()
     {
         var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -158,9 +214,61 @@ public sealed class PoetryStatusServiceTests
         Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> handler)
         : HttpMessageHandler
     {
-        protected override Task<HttpResponseMessage> SendAsync(
+        protected override async Task<HttpResponseMessage> SendAsync(
             HttpRequestMessage request,
+            CancellationToken cancellationToken)
+        {
+            var response = await handler(request, cancellationToken);
+            response.RequestMessage ??= request;
+            return response;
+        }
+    }
+
+    private sealed class StallingStream : Stream
+    {
+        public override bool CanRead => true;
+
+        public override bool CanSeek => false;
+
+        public override bool CanWrite => false;
+
+        public override long Length => throw new NotSupportedException();
+
+        public override long Position
+        {
+            get => 0;
+            set => throw new NotSupportedException();
+        }
+
+        public override void Flush()
+        {
+        }
+
+        public override int Read(byte[] buffer, int offset, int count) =>
+            throw new NotSupportedException();
+
+        public override Task<int> ReadAsync(
+            byte[] buffer,
+            int offset,
+            int count,
             CancellationToken cancellationToken) =>
-            handler(request, cancellationToken);
+            ReadAsync(buffer.AsMemory(offset, count), cancellationToken).AsTask();
+
+        public override async ValueTask<int> ReadAsync(
+            Memory<byte> buffer,
+            CancellationToken cancellationToken = default)
+        {
+            await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+            return 0;
+        }
+
+        public override long Seek(long offset, SeekOrigin origin) =>
+            throw new NotSupportedException();
+
+        public override void SetLength(long value) =>
+            throw new NotSupportedException();
+
+        public override void Write(byte[] buffer, int offset, int count) =>
+            throw new NotSupportedException();
     }
 }

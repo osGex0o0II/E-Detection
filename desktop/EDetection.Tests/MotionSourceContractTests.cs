@@ -120,6 +120,7 @@ public sealed class MotionSourceContractTests
         Assert.Contains("PrefetchPoetryStatusAsync", silentRefresh);
         Assert.Contains("IsPoetryPanelEffectivelyVisible", silentRefresh);
         Assert.Contains("ApplyPendingPoetryStatusWhileHidden", silentRefresh);
+        Assert.Contains("PoetryVisibleUpdateTracker", silentRefresh);
     }
 
     [Fact]
@@ -129,22 +130,40 @@ public sealed class MotionSourceContractTests
         var mainWindow = ReadSource("desktop/EDetection.Desktop/MainWindow.xaml.cs");
 
         var trayStart = mainWindow.IndexOf("private void ShowFromTray()", StringComparison.Ordinal);
+        var capture = mainWindow.IndexOf(
+            "var wasHidden = PoetryPanelRestorePolicy.IsWindowHidden(",
+            trayStart,
+            StringComparison.Ordinal);
+        var clearFlag = mainWindow.IndexOf(
+            "_isHiddenToTray = false;",
+            capture,
+            StringComparison.Ordinal);
         var apply = mainWindow.IndexOf(
-            "ApplyPendingPoetryStatusWhileHidden",
+            "ApplyPendingPoetryStatusWhileHidden(isHidden: true)",
             trayStart,
             StringComparison.Ordinal);
         var show = mainWindow.IndexOf(
             "AppWindow.Show();",
             trayStart,
             StringComparison.Ordinal);
-        Assert.True(trayStart >= 0 && apply > trayStart && show > apply);
+        Assert.True(trayStart >= 0 && capture > trayStart && clearFlag > capture);
+        Assert.True(apply > clearFlag && show > apply);
+        Assert.Contains("if (wasHidden)", mainWindow);
+
+        // A notification click, second-instance activation or tray double-click
+        // can call ShowFromTray while the workbench is already visible.  The
+        // view model must also refuse to apply pending unless the strip is
+        // actually hidden.
+        Assert.Contains(
+            "PoetryPanelRestorePolicy.CanApplyPendingWhileHidden(isHidden, _isPoetryPanelVisible)",
+            ReadSource("desktop/EDetection.Desktop/ViewModels/MainViewModel.Poetry.cs"));
 
         Assert.Contains("AppWindow.Changed += AppWindow_Changed", mainWindow);
         Assert.Contains(
             "ViewModel?.SetPoetryPanelVisibility(false);",
             shell);
         Assert.Contains(
-            "ViewModel?.ApplyPendingPoetryStatusWhileHidden();",
+            "ViewModel?.ApplyPendingPoetryStatusWhileHidden(isHidden: true);",
             shell);
     }
 

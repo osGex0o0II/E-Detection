@@ -296,7 +296,7 @@ public sealed partial class AppShellView : UserControl
         CancelPoetryFade(restoreOpacity: true);
         // The status band is still hidden here; move any prefetched poem in
         // before it becomes visible so the workbench never snaps to new text.
-        ViewModel?.ApplyPendingPoetryStatusWhileHidden();
+        ViewModel?.ApplyPendingPoetryStatusWhileHidden(isHidden: true);
 
         var animationsEnabled = _motionSettings.AnimationsEnabled;
         if (animationsEnabled)

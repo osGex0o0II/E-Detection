@@ -7,11 +7,11 @@ public sealed partial class MainViewModel
 {
     private readonly PoetryRefreshPolicy _poetryPolicy;
     private readonly CancellationTokenSource _poetryCts = new();
+    private readonly PoetryVisibleUpdateTracker _poetryVisibleUpdates = new();
     private int _poetryRequestInFlight;
     private int _poetryRequestQueued;
     private bool _isPoetryPanelVisible = true;
     private bool _isPoetryRefreshShutdown;
-    private bool _poetryVisibleUpdatePending;
 
     public bool IsPoetryPanelEffectivelyVisible =>
         _isPoetryPanelVisible && EnablePoetryStatus;
@@ -42,10 +42,14 @@ public sealed partial class MainViewModel
     /// the tray restore shows the window, so the new line is already in place
     /// on the first visible frame.
     /// </summary>
-    internal void ApplyPendingPoetryStatusWhileHidden()
+    internal bool ApplyPendingPoetryStatusWhileHidden(bool isHidden)
     {
-        _isPoetryPanelVisible = false;
-        ApplyPendingPoetryStatus(forceVisible: false);
+        if (!PoetryPanelRestorePolicy.CanApplyPendingWhileHidden(isHidden, _isPoetryPanelVisible))
+        {
+            return false;
+        }
+
+        return ApplyPendingPoetryStatus(forceVisible: false);
     }
 
     internal bool ApplyPendingPoetryStatusForCrossFade() =>
@@ -69,6 +73,7 @@ public sealed partial class MainViewModel
         }
 
         Interlocked.Exchange(ref _poetryRequestQueued, 0);
+        var requestVersion = _poetryVisibleUpdates.Capture(out var configurationRefresh);
         var requestCacheKey = "";
         try
         {
@@ -80,6 +85,7 @@ public sealed partial class MainViewModel
 
             if (!_poetryPolicy.TryBeginAttempt(DateTimeOffset.UtcNow))
             {
+                _poetryVisibleUpdates.Complete(requestVersion);
                 return;
             }
 
@@ -89,6 +95,7 @@ public sealed partial class MainViewModel
                 cancellationToken: _poetryCts.Token);
             if (_isPoetryRefreshShutdown)
             {
+                _poetryVisibleUpdates.Complete(requestVersion);
                 return;
             }
 
@@ -101,12 +108,16 @@ public sealed partial class MainViewModel
                         SelectedPoetryLanguageIndex),
                     StringComparison.Ordinal))
             {
+                // The queued replay fetches the new identity; this old
+                // response must not consume the newer visible-update intent.
+                _poetryVisibleUpdates.Complete(requestVersion);
                 return;
             }
 
             var now = DateTimeOffset.UtcNow;
             if (!outcome.Succeeded)
             {
+                _poetryVisibleUpdates.Complete(requestVersion);
                 _poetryPolicy.RecordFailure(outcome.StatusCode, now);
                 if (string.IsNullOrWhiteSpace(PoetryStatusText))
                 {
@@ -122,8 +133,8 @@ public sealed partial class MainViewModel
                 IsPoetryPanelEffectivelyVisible);
             if (applied is not null)
             {
+                _poetryVisibleUpdates.Complete(requestVersion);
                 ApplyPoetrySnapshot(applied);
-                _poetryVisibleUpdatePending = false;
                 return;
             }
 
@@ -131,23 +142,41 @@ public sealed partial class MainViewModel
             {
                 // Deduped to the line already on screen; the settings-driven
                 // update is complete without a visible transition.
-                _poetryVisibleUpdatePending = false;
+                _poetryVisibleUpdates.Complete(requestVersion);
                 return;
             }
 
-            if (_poetryVisibleUpdatePending && IsPoetryPanelEffectivelyVisible)
+            if (IsPoetryPanelEffectivelyVisible)
             {
-                _poetryVisibleUpdatePending = false;
-                PoetryCrossFadeRequested?.Invoke(this, EventArgs.Empty);
+                if (configurationRefresh
+                    && _poetryVisibleUpdates.Complete(requestVersion))
+                {
+                    PoetryCrossFadeRequested?.Invoke(this, EventArgs.Empty);
+                }
+
+                return;
             }
+
+            // Accept applies a pending poem whenever the panel is hidden, so
+            // this branch is defensive; clear the intent either way.
+            _poetryVisibleUpdates.Complete(requestVersion);
         }
         catch (OperationCanceledException)
         {
+            if (!_isPoetryRefreshShutdown)
+            {
+                _poetryPolicy.RecordFailure(null, DateTimeOffset.UtcNow);
+            }
+
+            _poetryVisibleUpdates.Complete(requestVersion);
         }
         catch (Exception)
         {
             // Poetry is decoration.  It must never surface an error, crash the
-            // shell or interrupt a detection run.
+            // shell or interrupt a detection run.  A short backoff prevents a
+            // failing request from being retried on the next activation.
+            _poetryPolicy.RecordFailure(null, DateTimeOffset.UtcNow);
+            _poetryVisibleUpdates.Complete(requestVersion);
         }
         finally
         {
@@ -166,6 +195,10 @@ public sealed partial class MainViewModel
         if (value)
         {
             _ = PrefetchPoetryStatusAsync();
+        }
+        else
+        {
+            _poetryVisibleUpdates.Cancel();
         }
     }
 
@@ -196,8 +229,9 @@ public sealed partial class MainViewModel
         }
 
         // A settings-driven change may finish while the workbench is visible
-        // again, so it is allowed to update in place behind a short fade.
-        _poetryVisibleUpdatePending = true;
+        // again, so it is allowed to update in place behind a short fade.  The
+        // tracker confines that permission to this request version.
+        _poetryVisibleUpdates.BeginConfigurationRefresh();
         Interlocked.Exchange(ref _poetryRequestQueued, 1);
         _ = PrefetchPoetryStatusAsync();
     }
@@ -216,7 +250,6 @@ public sealed partial class MainViewModel
         }
 
         ApplyPoetrySnapshot(snapshot);
-        _poetryVisibleUpdatePending = false;
         return true;
     }
 

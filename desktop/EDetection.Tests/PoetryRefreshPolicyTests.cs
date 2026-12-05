@@ -113,6 +113,8 @@ public sealed class PoetryRefreshPolicyTests
 
         Assert.Equal(Start.AddMinutes(10), policy.BackoffUntil);
         Assert.Equal(0, policy.ConsecutiveFailures);
+        Assert.False(policy.TryBeginAttempt(Start.AddMinutes(9)));
+        Assert.True(policy.TryBeginAttempt(Start.AddMinutes(10)));
     }
 
     [Fact]
@@ -151,5 +153,26 @@ public sealed class PoetryRefreshPolicyTests
         Assert.Equal(
             "https://poetry.example|1|status",
             PoetryRefreshPolicy.BuildCacheKey("https://poetry.example/", 1, "Status"));
+        Assert.Equal(
+            "https://poetry.example|1",
+            PoetryRefreshPolicy.BuildCacheKey("https://poetry.example/", 1, "   "));
+    }
+
+    [Fact]
+    public void BuildCacheKey_NormalizesSchemeAndHostButPreservesPathCase()
+    {
+        Assert.Equal(
+            "https://poetry.example/Path/To/Poem|0",
+            PoetryRefreshPolicy.BuildCacheKey("HTTPS://Poetry.Example/Path/To/Poem/", 0));
+        Assert.NotEqual(
+            PoetryRefreshPolicy.BuildCacheKey("https://poetry.example/Path", 0),
+            PoetryRefreshPolicy.BuildCacheKey("https://poetry.example/path", 0));
+    }
+
+    [Fact]
+    public void BuildCacheKey_HandlesNullAndWhitespaceUrls()
+    {
+        Assert.Equal("|0", PoetryRefreshPolicy.BuildCacheKey(null, 0));
+        Assert.Equal("|1", PoetryRefreshPolicy.BuildCacheKey("   ", 1));
     }
 }

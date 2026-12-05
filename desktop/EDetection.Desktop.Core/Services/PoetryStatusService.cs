@@ -18,12 +18,30 @@ public sealed class PoetryStatusService : IDisposable
         PooledConnectionLifetime = TimeSpan.FromMinutes(5),
     })
     {
-        Timeout = RequestTimeout,
+        // The linked cancellation token in each request owns the 8s budget so
+        // it also covers response-body reads, not just response headers.
+        Timeout = System.Threading.Timeout.InfiniteTimeSpan,
     };
 
     private readonly SemaphoreSlim _requestGate = new(1, 1);
     private readonly CancellationTokenSource _lifetime = new();
+    private readonly TimeSpan _requestTimeout;
     private bool _disposed;
+
+    public PoetryStatusService()
+        : this(RequestTimeout)
+    {
+    }
+
+    public PoetryStatusService(TimeSpan requestTimeout)
+    {
+        if (requestTimeout <= TimeSpan.Zero)
+        {
+            throw new ArgumentOutOfRangeException(nameof(requestTimeout));
+        }
+
+        _requestTimeout = requestTimeout;
+    }
 
     public async Task<PoetryFetchOutcome> GetRandomOutcomeAsync(
         string serviceUrl,
@@ -46,11 +64,12 @@ public sealed class PoetryStatusService : IDisposable
             await _requestGate.WaitAsync(linked.Token).ConfigureAwait(false);
             try
             {
+                linked.CancelAfter(_requestTimeout);
                 var client = handler is null
                     ? SharedClient
                     : new HttpClient(handler, disposeHandler: false)
                     {
-                        Timeout = RequestTimeout,
+                        Timeout = System.Threading.Timeout.InfiniteTimeSpan,
                     };
                 try
                 {
@@ -58,6 +77,13 @@ public sealed class PoetryStatusService : IDisposable
                         endpoint,
                         HttpCompletionOption.ResponseHeadersRead,
                         linked.Token).ConfigureAwait(false);
+                    if (response.RequestMessage?.RequestUri is { } finalUri)
+                    {
+                        // Redirects are allowed for custom service URLs, but
+                        // the final hop must still be HTTPS or localhost.
+                        EndpointSecurity.RequireHttpsOrLocal(finalUri, "诗词服务地址");
+                    }
+
                     if (!response.IsSuccessStatusCode)
                     {
                         return PoetryFetchOutcome.Failure(response.StatusCode);
