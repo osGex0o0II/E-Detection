@@ -293,4 +293,4 @@ reportDetails（按严重等级排序的全部明细）
 
 ## 架构门禁与已知约束
 
-`Test-DesktopArchitecture.ps1` 检查模块依赖、中央包管理、源文件行数上限与旧构建产物。规则、设置迁移或发布流程变更后应执行回归测试；当前限制见 [状态](status.md)。
+`eng/Test-DesktopArchitecture.ps1` 检查模块依赖、中央包管理、源文件行数上限与旧构建产物。规则、设置迁移或发布流程变更后应执行回归测试；当前限制见 [状态](status.md)。

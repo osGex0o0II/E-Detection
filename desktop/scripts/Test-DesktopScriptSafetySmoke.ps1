@@ -22,6 +22,12 @@ New-Item -ItemType Directory -Path $artifactRoot -Force | Out-Null
 if ($CaseName -in @('All', 'Installer')) {
     $buildInstallerSource = Join-Path $scriptDir 'Build-DesktopInstaller.ps1'
     if (-not (Test-Path -LiteralPath $buildInstallerSource)) {
+        $engBuildInstallerSource = Join-Path $repoRoot 'eng\Build-DesktopInstaller.ps1'
+        if (Test-Path -LiteralPath $engBuildInstallerSource) {
+            $buildInstallerSource = $engBuildInstallerSource
+        }
+    }
+    if (-not (Test-Path -LiteralPath $buildInstallerSource)) {
         $pathSafetySource = Join-Path $scriptDir 'DesktopPathSafety.ps1'
         if (-not (Test-Path -LiteralPath $pathSafetySource)) {
             throw 'DesktopPathSafety.ps1 must provide shared containment checks.'

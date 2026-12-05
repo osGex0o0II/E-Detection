@@ -137,7 +137,7 @@ function New-SmokeScheduledStartupTask([string]$TaskName, [string]$ExecutablePat
 }
 
 $scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
-$repoRoot = Resolve-Path (Join-Path $scriptDir "..\..")
+$repoRoot = Resolve-Path (Join-Path $scriptDir "..")
 
 if ([string]::IsNullOrWhiteSpace($InstallerPath)) {
     $InstallerPath = Join-Path $repoRoot "artifacts\desktop\win-x64\installer\EDetection-Setup-win-x64.exe"

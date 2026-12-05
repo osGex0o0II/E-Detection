@@ -7,7 +7,7 @@ $ErrorActionPreference = "Stop"
 
 $scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 if ([string]::IsNullOrWhiteSpace($InstallerScriptPath)) {
-    $InstallerScriptPath = Join-Path $scriptDir "..\installer\E-Detection.Desktop.iss"
+    $InstallerScriptPath = Join-Path $scriptDir "..\desktop\installer\E-Detection.Desktop.iss"
 }
 
 $installerScriptFull = [System.IO.Path]::GetFullPath((Resolve-Path $InstallerScriptPath).Path)

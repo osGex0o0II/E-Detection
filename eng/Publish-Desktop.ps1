@@ -19,8 +19,9 @@ function Get-RelativePathCompat([string]$Root, [string]$Path) {
 }
 
 $scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
-. (Join-Path $scriptDir "DesktopPathSafety.ps1")
-$repoRoot = Resolve-Path (Join-Path $scriptDir "..\..")
+$repoRoot = Resolve-Path (Join-Path $scriptDir "..")
+$deliveryScriptDir = Join-Path $repoRoot "desktop\scripts"
+. (Join-Path $deliveryScriptDir "DesktopPathSafety.ps1")
 $projectPath = Join-Path $repoRoot "desktop\EDetection.Desktop\EDetection.Desktop.csproj"
 $solutionPath = Join-Path $repoRoot "desktop\EDetection.Desktop.slnx"
 $artifactRoot = Join-Path $repoRoot "artifacts\desktop\$RuntimeIdentifier"
@@ -116,9 +117,9 @@ $commonDeliveryScripts = @(
 $deliveryScripts = $commonDeliveryScripts
 
 foreach ($scriptName in $deliveryScripts) {
-    $scriptPath = Join-Path $scriptDir $scriptName
+    $scriptPath = Join-Path $deliveryScriptDir $scriptName
     if (!(Test-Path $scriptPath)) {
-        throw "Publish failed: delivery script $scriptName was not found in $scriptDir"
+        throw "Publish failed: delivery script $scriptName was not found in $deliveryScriptDir"
     }
 
     Copy-Item -LiteralPath $scriptPath -Destination (Join-Path $publishDir $scriptName) -Force

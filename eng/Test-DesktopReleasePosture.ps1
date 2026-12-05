@@ -23,7 +23,8 @@ param(
 
 $ErrorActionPreference = "Stop"
 $scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
-$repoRoot = Resolve-Path (Join-Path $scriptDir "..\..")
+$repoRoot = Resolve-Path (Join-Path $scriptDir "..")
+$deliveryScriptDir = Join-Path $repoRoot "desktop\scripts"
 
 if ([string]::IsNullOrWhiteSpace($WorkflowPath)) { $WorkflowPath = Join-Path $repoRoot ".github\workflows\desktop.yml" }
 if ([string]::IsNullOrWhiteSpace($PublishScriptPath)) { $PublishScriptPath = Join-Path $scriptDir "Publish-Desktop.ps1" }
@@ -31,17 +32,17 @@ if ([string]::IsNullOrWhiteSpace($BuildInstallerScriptPath)) { $BuildInstallerSc
 if ([string]::IsNullOrWhiteSpace($InstallerSmokeScriptPath)) { $InstallerSmokeScriptPath = Join-Path $scriptDir "Test-DesktopInstallerSmoke.ps1" }
 if ([string]::IsNullOrWhiteSpace($NativeBackendSmokeScriptPath)) { $NativeBackendSmokeScriptPath = Join-Path $scriptDir "Test-DesktopNativeBackendSmoke.ps1" }
 if ([string]::IsNullOrWhiteSpace($PackageHealthFixtureScriptPath)) { $PackageHealthFixtureScriptPath = Join-Path $scriptDir "Test-DesktopPackageHealthFixture.ps1" }
-if ([string]::IsNullOrWhiteSpace($PathSafetyScriptPath)) { $PathSafetyScriptPath = Join-Path $scriptDir "DesktopPathSafety.ps1" }
-if ([string]::IsNullOrWhiteSpace($ScriptSafetySmokeScriptPath)) { $ScriptSafetySmokeScriptPath = Join-Path $scriptDir "Test-DesktopScriptSafetySmoke.ps1" }
-if ([string]::IsNullOrWhiteSpace($InstallScriptPath)) { $InstallScriptPath = Join-Path $scriptDir "Install-Desktop.ps1" }
-if ([string]::IsNullOrWhiteSpace($UninstallScriptPath)) { $UninstallScriptPath = Join-Path $scriptDir "Uninstall-Desktop.ps1" }
+if ([string]::IsNullOrWhiteSpace($PathSafetyScriptPath)) { $PathSafetyScriptPath = Join-Path $deliveryScriptDir "DesktopPathSafety.ps1" }
+if ([string]::IsNullOrWhiteSpace($ScriptSafetySmokeScriptPath)) { $ScriptSafetySmokeScriptPath = Join-Path $deliveryScriptDir "Test-DesktopScriptSafetySmoke.ps1" }
+if ([string]::IsNullOrWhiteSpace($InstallScriptPath)) { $InstallScriptPath = Join-Path $deliveryScriptDir "Install-Desktop.ps1" }
+if ([string]::IsNullOrWhiteSpace($UninstallScriptPath)) { $UninstallScriptPath = Join-Path $deliveryScriptDir "Uninstall-Desktop.ps1" }
 if ([string]::IsNullOrWhiteSpace($DesktopProjectPath)) { $DesktopProjectPath = Join-Path $repoRoot "desktop\EDetection.Desktop\EDetection.Desktop.csproj" }
 if ([string]::IsNullOrWhiteSpace($RootReadmePath)) { $RootReadmePath = Join-Path $repoRoot "README.md" }
 if ([string]::IsNullOrWhiteSpace($DesktopReadmePath)) { $DesktopReadmePath = Join-Path $repoRoot "desktop\README.md" }
 if ([string]::IsNullOrWhiteSpace($MigrationDocumentPath)) { $MigrationDocumentPath = Join-Path $repoRoot "desktop\NATIVE_BACKEND_MIGRATION.md" }
 if ([string]::IsNullOrWhiteSpace($MainViewModelPath)) { $MainViewModelPath = Join-Path $repoRoot "desktop\EDetection.Desktop\ViewModels\MainViewModel.cs" }
 if ([string]::IsNullOrWhiteSpace($ChangelogPath)) { $ChangelogPath = Join-Path $repoRoot "CHANGELOG.md" }
-if ([string]::IsNullOrWhiteSpace($PackageHealthScriptPath)) { $PackageHealthScriptPath = Join-Path $scriptDir "Test-DesktopPackageHealth.ps1" }
+if ([string]::IsNullOrWhiteSpace($PackageHealthScriptPath)) { $PackageHealthScriptPath = Join-Path $deliveryScriptDir "Test-DesktopPackageHealth.ps1" }
 if ([string]::IsNullOrWhiteSpace($InstallerScriptPath)) { $InstallerScriptPath = Join-Path $repoRoot "desktop\installer\E-Detection.Desktop.iss" }
 
 function Get-Text([string]$Path) {
@@ -176,14 +177,14 @@ if ($fileVersion -ne $expectedFileVersion) {
     throw "Release posture check failed: FileVersion must be $expectedFileVersion for package version $Version."
 }
 
-Assert-StepContains $workflow "Publish" "run: ./desktop/scripts/Publish-Desktop.ps1 -RuntimeIdentifier win-x64" "workflow must publish the native package."
-Assert-StepContains $workflow "Settings migration and optional network smoke" "run: ./desktop/scripts/Test-DesktopSettingsMigrationSmoke.ps1" "workflow must run settings migration and optional-network regressions."
+Assert-StepContains $workflow "Publish" "run: ./eng/Publish-Desktop.ps1 -RuntimeIdentifier win-x64" "workflow must publish the native package."
+Assert-StepContains $workflow "Settings migration and optional network smoke" "run: ./eng/Test-DesktopSettingsMigrationSmoke.ps1" "workflow must run settings migration and optional-network regressions."
 Assert-StepContains $workflow "Delivery script safety smoke" "run: ./desktop/scripts/Test-DesktopScriptSafetySmoke.ps1" "workflow must run destructive path and startup ownership regressions."
 Assert-StepContains $workflow "Verify formatting" "run: dotnet format desktop/EDetection.Desktop.slnx --verify-no-changes --no-restore" "workflow must enforce repository formatting."
 Assert-StepContains $workflow "Package health" "run: ./artifacts/desktop/win-x64/publish/Test-DesktopPackageHealth.ps1 -PackagePath ./artifacts/desktop/win-x64/publish" "workflow must validate the published package."
 Assert-StepContains $workflow "Install smoke" "run: ./artifacts/desktop/win-x64/publish/Test-DesktopInstallSmoke.ps1 -PackagePath ./artifacts/desktop/win-x64/publish" "workflow must validate portable installation."
-Assert-StepContains $workflow "Build setup installer" "run: ./desktop/scripts/Build-DesktopInstaller.ps1 -RuntimeIdentifier win-x64" "workflow must build the native installer."
-Assert-StepContains $workflow "Installer smoke" "run: ./desktop/scripts/Test-DesktopInstallerSmoke.ps1 -InstallerPath ./artifacts/desktop/win-x64/installer/EDetection-Setup-win-x64.exe" "workflow must validate installer upgrade behavior."
+Assert-StepContains $workflow "Build setup installer" "run: ./eng/Build-DesktopInstaller.ps1 -RuntimeIdentifier win-x64" "workflow must build the native installer."
+Assert-StepContains $workflow "Installer smoke" "run: ./eng/Test-DesktopInstallerSmoke.ps1 -InstallerPath ./artifacts/desktop/win-x64/installer/EDetection-Setup-win-x64.exe" "workflow must validate installer upgrade behavior."
 Assert-StepContains $workflow "Publish GitHub release" 'if ($portableBackend -ne "native")' "release job must reject a non-native portable package."
 Assert-StepContains $workflow "Publish GitHub release" '& $portableHealthScript -PackagePath $portablePackageRoot' "release job must re-run package health after download."
 Assert-Contains (Get-WorkflowJobBody $workflow "release") "needs: winui-build" "release job must depend on the native build."

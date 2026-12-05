@@ -8,8 +8,8 @@
 - [ ] `dotnet build .\desktop\EDetection.Desktop.slnx -c Debug --no-restore`
 - [ ] `dotnet format .\desktop\EDetection.Desktop.slnx --verify-no-changes --no-restore`
 - [ ] `dotnet test .\desktop\EDetection.Tests\EDetection.Tests.csproj -c Debug --no-build`
-- [ ] `pwsh -File .\desktop\scripts\Test-DesktopArchitecture.ps1 -NoBuild`
-- [ ] `pwsh -File .\desktop\scripts\Test-DesktopNativeBackendSmoke.ps1 -NoBuild`
+- [ ] `pwsh -File .\eng\Test-DesktopArchitecture.ps1 -NoBuild`
+- [ ] `pwsh -File .\eng\Test-DesktopNativeBackendSmoke.ps1 -NoBuild`
 - [ ] 文档链接已检查（如适用）
 
 实际执行的命令与结果：

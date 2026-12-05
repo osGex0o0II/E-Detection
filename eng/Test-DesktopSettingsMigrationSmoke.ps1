@@ -5,7 +5,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
+$repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $artifactRoot = [System.IO.Path]::GetFullPath((Join-Path $repoRoot 'artifacts\desktop\settings-migration-smoke'))
 $expectedRoot = [System.IO.Path]::GetFullPath((Join-Path $repoRoot 'artifacts\desktop'))
 $expectedPrefix = $expectedRoot.TrimEnd([System.IO.Path]::DirectorySeparatorChar) + [System.IO.Path]::DirectorySeparatorChar

@@ -28,8 +28,8 @@ dotnet run --project .\desktop\EDetection.Desktop\EDetection.Desktop.csproj -c D
 ```powershell
 dotnet format .\desktop\EDetection.Desktop.slnx --verify-no-changes --no-restore
 dotnet test .\desktop\EDetection.Tests\EDetection.Tests.csproj -c Debug --no-build
-pwsh -File .\desktop\scripts\Test-DesktopArchitecture.ps1 -NoBuild
-pwsh -File .\desktop\scripts\Test-DesktopNativeBackendSmoke.ps1 -NoBuild
+pwsh -File .\eng\Test-DesktopArchitecture.ps1 -NoBuild
+pwsh -File .\eng\Test-DesktopNativeBackendSmoke.ps1 -NoBuild
 ```
 
 检查见 [Windows CI 工作流](../.github/workflows/desktop.yml)；UI 检查需 Windows 桌面会话，`-PackagePath` 可指向本地 `desktop\EDetection.Desktop\bin\Debug\net11.0-windows10.0.26100.0\win-x64` 或发布目录。
@@ -44,10 +44,10 @@ pwsh -File .\desktop\scripts\Test-DesktopNativeBackendSmoke.ps1 -NoBuild
 ## 发布
 
 ```powershell
-pwsh -File .\desktop\scripts\Publish-Desktop.ps1 -RuntimeIdentifier win-x64
+pwsh -File .\eng\Publish-Desktop.ps1 -RuntimeIdentifier win-x64
 pwsh -File .\desktop\scripts\Test-DesktopPackageHealth.ps1 -PackagePath .\artifacts\desktop\win-x64\publish
-pwsh -File .\desktop\scripts\Build-DesktopInstaller.ps1 -RuntimeIdentifier win-x64
-pwsh -File .\desktop\scripts\Test-DesktopInstallerSmoke.ps1 -InstallerPath .\artifacts\desktop\win-x64\installer\EDetection-Setup-win-x64.exe
+pwsh -File .\eng\Build-DesktopInstaller.ps1 -RuntimeIdentifier win-x64
+pwsh -File .\eng\Test-DesktopInstallerSmoke.ps1 -InstallerPath .\artifacts\desktop\win-x64\installer\EDetection-Setup-win-x64.exe
 ```
 
 产物位于 `artifacts/desktop/win-x64/`：`publish/`、`EDetection-win-x64.zip` 与 `installer/EDetection-Setup-win-x64.exe`。

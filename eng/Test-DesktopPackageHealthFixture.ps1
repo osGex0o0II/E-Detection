@@ -14,10 +14,10 @@ function Get-RelativePathCompat([string]$Root, [string]$Path) {
 }
 
 $scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
-$repoRoot = Resolve-Path (Join-Path $scriptDir "..\..")
+$repoRoot = Resolve-Path (Join-Path $scriptDir "..")
 
 if ([string]::IsNullOrWhiteSpace($PackageHealthScriptPath)) {
-    $PackageHealthScriptPath = Join-Path $scriptDir "Test-DesktopPackageHealth.ps1"
+    $PackageHealthScriptPath = Join-Path $repoRoot "desktop\scripts\Test-DesktopPackageHealth.ps1"
 }
 
 if ([string]::IsNullOrWhiteSpace($ScratchRoot)) {

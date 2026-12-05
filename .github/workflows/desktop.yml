@@ -108,7 +108,7 @@ jobs:
 
       - name: Package health fixture
         shell: pwsh
-        run: ./desktop/scripts/Test-DesktopPackageHealthFixture.ps1
+        run: ./eng/Test-DesktopPackageHealthFixture.ps1
 
       - name: Setup .NET 11
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
@@ -171,15 +171,15 @@ jobs:
 
       - name: Architecture gate and xUnit tests
         shell: pwsh
-        run: ./desktop/scripts/Test-DesktopArchitecture.ps1 -NoBuild
+        run: ./eng/Test-DesktopArchitecture.ps1 -NoBuild
 
       - name: Native backend console smoke
         shell: pwsh
-        run: ./desktop/scripts/Test-DesktopNativeBackendSmoke.ps1 -NoBuild
+        run: ./eng/Test-DesktopNativeBackendSmoke.ps1 -NoBuild
 
       - name: Settings migration and optional network smoke
         shell: pwsh
-        run: ./desktop/scripts/Test-DesktopSettingsMigrationSmoke.ps1
+        run: ./eng/Test-DesktopSettingsMigrationSmoke.ps1
 
       - name: Delivery script safety smoke
         shell: pwsh
@@ -191,11 +191,11 @@ jobs:
 
       - name: Release posture smoke
         shell: pwsh
-        run: ./desktop/scripts/Test-DesktopReleasePosture.ps1
+        run: ./eng/Test-DesktopReleasePosture.ps1
 
       - name: Publish
         shell: pwsh
-        run: ./desktop/scripts/Publish-Desktop.ps1 -RuntimeIdentifier win-x64
+        run: ./eng/Publish-Desktop.ps1 -RuntimeIdentifier win-x64
 
       - name: Determine release signing mode
         if: ${{ (startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '')) && github.event_name != 'pull_request' }}
@@ -226,7 +226,7 @@ jobs:
           WINDOWS_CODE_SIGNING_PFX_BASE64: ${{ secrets.WINDOWS_CODE_SIGNING_PFX_BASE64 }}
           WINDOWS_CODE_SIGNING_PFX_PASSWORD: ${{ secrets.WINDOWS_CODE_SIGNING_PFX_PASSWORD }}
           WINDOWS_CODE_SIGNING_TIMESTAMP_URL: ${{ secrets.WINDOWS_CODE_SIGNING_TIMESTAMP_URL }}
-        run: ./desktop/scripts/Sign-DesktopArtifacts.ps1 -Path ./artifacts/desktop/win-x64/publish/EDetection.exe
+        run: ./eng/Sign-DesktopArtifacts.ps1 -Path ./artifacts/desktop/win-x64/publish/EDetection.exe
 
       - name: Inspect published app signature
         shell: pwsh
@@ -280,7 +280,7 @@ jobs:
 
       - name: Installer static smoke
         shell: pwsh
-        run: ./desktop/scripts/Test-DesktopInstallerStatic.ps1
+        run: ./eng/Test-DesktopInstallerStatic.ps1
 
       - name: Install Inno Setup 7
         shell: pwsh
@@ -304,7 +304,7 @@ jobs:
 
       - name: Build setup installer
         shell: pwsh
-        run: ./desktop/scripts/Build-DesktopInstaller.ps1 -RuntimeIdentifier win-x64 -UnsafeInstallRootOverride "$env:TEMP\E-Detection-Desktop-InstallerSmoke\UnsafeRoot"
+        run: ./eng/Build-DesktopInstaller.ps1 -RuntimeIdentifier win-x64 -UnsafeInstallRootOverride "$env:TEMP\E-Detection-Desktop-InstallerSmoke\UnsafeRoot"
 
       - name: Sign setup installer for release
         if: ${{ env.SIGN_RELEASE_ARTIFACTS == 'true' }}
@@ -313,7 +313,7 @@ jobs:
           WINDOWS_CODE_SIGNING_PFX_BASE64: ${{ secrets.WINDOWS_CODE_SIGNING_PFX_BASE64 }}
           WINDOWS_CODE_SIGNING_PFX_PASSWORD: ${{ secrets.WINDOWS_CODE_SIGNING_PFX_PASSWORD }}
           WINDOWS_CODE_SIGNING_TIMESTAMP_URL: ${{ secrets.WINDOWS_CODE_SIGNING_TIMESTAMP_URL }}
-        run: ./desktop/scripts/Sign-DesktopArtifacts.ps1 -Path ./artifacts/desktop/win-x64/installer/EDetection-Setup-win-x64.exe
+        run: ./eng/Sign-DesktopArtifacts.ps1 -Path ./artifacts/desktop/win-x64/installer/EDetection-Setup-win-x64.exe
 
       - name: Inspect setup installer signature
         shell: pwsh
@@ -327,7 +327,7 @@ jobs:
 
       - name: Installer smoke
         shell: pwsh
-        run: ./desktop/scripts/Test-DesktopInstallerSmoke.ps1 -InstallerPath ./artifacts/desktop/win-x64/installer/EDetection-Setup-win-x64.exe -UnsafeInstallDirectory "$env:TEMP\E-Detection-Desktop-InstallerSmoke\UnsafeRoot"
+        run: ./eng/Test-DesktopInstallerSmoke.ps1 -InstallerPath ./artifacts/desktop/win-x64/installer/EDetection-Setup-win-x64.exe -UnsafeInstallDirectory "$env:TEMP\E-Detection-Desktop-InstallerSmoke\UnsafeRoot"
 
       - name: Refresh portable zip after signing
         shell: pwsh

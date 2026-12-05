@@ -14,8 +14,14 @@ param(
 $ErrorActionPreference = "Stop"
 
 $scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
-. (Join-Path $scriptDir "DesktopPathSafety.ps1")
-$repoRoot = Resolve-Path (Join-Path $scriptDir "..\..")
+$isEngLayout = (Split-Path -Leaf $scriptDir) -eq 'eng'
+$repoRoot = if ($isEngLayout) {
+    Resolve-Path (Join-Path $scriptDir "..")
+}
+else {
+    Resolve-Path (Join-Path $scriptDir "..\..")
+}
+. (Join-Path $repoRoot "desktop\scripts\DesktopPathSafety.ps1")
 $projectPath = Join-Path $repoRoot "desktop\EDetection.Desktop\EDetection.Desktop.csproj"
 $installerScript = Join-Path $repoRoot "desktop\installer\E-Detection.Desktop.iss"
 $artifactRoot = Join-Path $repoRoot "artifacts\desktop\$RuntimeIdentifier"
