@@ -257,6 +257,8 @@ Assert-StepContains $workflow "Publish GitHub release" 'changelogSectionPattern'
 Assert-NotContains $workflow '$forceUnsigned' "workflow must not special-case unsigned tags."
 Assert-NotContains $workflow 'v2.0.2' "workflow must not hardcode v2.0.2."
 Assert-NotContains $workflow '$tag -eq "v2.' "workflow must not hardcode release notes for a specific version."
+Assert-NotContains $workflow '“' "workflow PowerShell must not contain typographic opening double quotes."
+Assert-NotContains $workflow '”' "workflow PowerShell must not contain typographic closing double quotes."
 Assert-Contains $publish '"LICENSE"' "publish must copy LICENSE into the package."
 Assert-Contains $publish '"THIRD-PARTY-NOTICES.md"' "publish must copy THIRD-PARTY-NOTICES.md into the package."
 Assert-Contains $publish 'docs\THIRD-PARTY-NOTICES.md' "publish must source third-party notices from docs/."

@@ -538,7 +538,7 @@ jobs:
               "安装包已使用 Authenticode 签名，签名者：$($setupSignature.SignerCertificate.Subject)。"
           }
           else {
-              "安装包有意未签名，因为未配置代码签名证书。Windows 可能显示“未知发布者”或 SmartScreen 警告。"
+              "安装包有意未签名，因为未配置代码签名证书。Windows 可能显示「未知发布者」或 SmartScreen 警告。"
           }
 
           $changelogPath = "docs/CHANGELOG.md"
@@ -580,7 +580,7 @@ jobs:
               "- 安装器冒烟"
               ""
               "## 校验（推荐）"
-              "下载后，在文件所在目录打开 PowerShell，复制对应命令执行；输出“校验通过”即可继续安装。"
+              "下载后，在文件所在目录打开 PowerShell，复制对应命令执行；输出「校验通过」即可继续安装。"
               ""
               "### EDetection-Setup-win-x64.exe"
               "SHA-256："
