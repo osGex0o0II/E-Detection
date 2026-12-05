@@ -31,7 +31,7 @@ Desktop
 | `EDetection.Desktop.Core` | `net11.0` | `Domain`、`NativeCore` | WinUI-free；不得引用 `Infrastructure`。 |
 | `EDetection.Desktop` | `net11.0-windows10.0.26100.0` | `Desktop.Core`、`Infrastructure`、`NativeCore` | 唯一 WinUI 壳；不承载规则。 |
 | `EDetection.Tests` | `net11.0` | `Desktop.Core`、`Domain`、`Infrastructure` | xUnit v3，组合根与架构测试。 |
-| `EDetection.Desktop.Tests` | `net11.0` | `Desktop.Core`、`NativeCore` | 无界面控制台冒烟；启动时断言未加载 UI 运行时。 |
+| `EDetection.SmokeTests` | `net11.0` | `Desktop.Core`、`NativeCore` | 无界面控制台冒烟；启动时断言未加载 UI 运行时。 |
 
 依赖方向只允许向下。新增引用前，确认不破坏 `Domain` / `Desktop.Core` 的 WinUI-free 约束与 `NativeCore` 的独立运行能力。
 

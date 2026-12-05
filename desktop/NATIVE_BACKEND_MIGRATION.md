@@ -8,7 +8,7 @@ E-Detection 已从 Python 进程桥接迁移至进程内 C# + .NET 11 后端。`
 
 迁移覆盖 CSV 发现与编码识别、行级检测规则、冻结/离线/传感器判定、结构化运行事件、原生 `.xlsx` 报告、设置迁移、托盘与通知集成、包健康检查及便携/安装器流程。
 
-检测核心位于 [`EDetection.NativeCore/`](EDetection.NativeCore/)，不依赖 WinUI 或 Windows App SDK。`EDetection.Desktop/` 仅作为 WinUI 3 壳引用该核心；[`EDetection.Desktop.Tests/`](EDetection.Desktop.Tests/) 是独立的 `net11.0` 控制台测试项目，只引用 `Desktop.Core` 与 `NativeCore`，可在无交互 GitHub Actions Runner 中验证检测逻辑。
+检测核心位于 [`EDetection.NativeCore/`](EDetection.NativeCore/)，不依赖 WinUI 或 Windows App SDK。`EDetection.Desktop/` 仅作为 WinUI 3 壳引用该核心；[`EDetection.SmokeTests/`](EDetection.SmokeTests/) 是独立的 `net11.0` 控制台测试项目，只引用 `Desktop.Core` 与 `NativeCore`，可在无交互 GitHub Actions Runner 中验证检测逻辑。
 
 ## 迁移后的落点
 
@@ -19,7 +19,7 @@ E-Detection 已从 Python 进程桥接迁移至进程内 C# + .NET 11 后端。`
 | `EDetection.Infrastructure/DependencyInjection.cs` | `IDetectionBackendService` → `NativeDetectionBackendService`。 |
 | `EDetection.Desktop.Core/` | WinUI-free 设置、诊断、事件映射、运行状态、报告摘要。 |
 | `EDetection.Desktop/` | WinUI 3 壳、托盘、通知、窗口与设置页面。 |
-| `EDetection.Desktop.Tests/` | 无界面冒烟与命名回归。 |
+| `EDetection.SmokeTests/` | 无界面冒烟与命名回归。 |
 
 ## 维护方向
 

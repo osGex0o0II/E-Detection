@@ -16,7 +16,7 @@ $scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $repoRoot = Resolve-Path (Join-Path $scriptDir "..\..")
 
 if ([string]::IsNullOrWhiteSpace($ProjectPath)) {
-    $ProjectPath = Join-Path $repoRoot "desktop\EDetection.Desktop.Tests\EDetection.Desktop.Tests.csproj"
+    $ProjectPath = Join-Path $repoRoot "desktop\EDetection.SmokeTests\EDetection.SmokeTests.csproj"
 }
 
 $projectFull = [System.IO.Path]::GetFullPath((Resolve-Path $ProjectPath).Path)
