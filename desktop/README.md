@@ -32,7 +32,14 @@ pwsh -File .\desktop\scripts\Test-DesktopArchitecture.ps1 -NoBuild
 pwsh -File .\desktop\scripts\Test-DesktopNativeBackendSmoke.ps1 -NoBuild
 ```
 
-检查见 [Windows CI 工作流](../.github/workflows/desktop.yml)；UI 检查需 Windows 桌面会话。
+检查见 [Windows CI 工作流](../.github/workflows/desktop.yml)；UI 检查需 Windows 桌面会话，`-PackagePath` 可指向本地 `desktop\EDetection.Desktop\bin\Debug\net11.0-windows10.0.26100.0\win-x64` 或发布目录。
+
+## 界面约定
+
+- 默认窗口 1240×760 DIP，最小 960×520 DIP；旧 700 DIP 最小高度在 1920×1080 @200% 下高于工作区，现改为按工作区高度创建（约 960×516 DIP）。窗口高度低于 620 DIP（扣除标题栏后低于 560 DIP）时进入紧凑高度：状态带收为单行；宽度同时低于 1080 DIP 时，工作台上下两区按 0.45/0.55 分配并各自滚动，设置页收紧间距且页脚动作排成 2×2。
+- 设置页用 `ContentControl` 在 6 个缓存面板之间切换，11 个 section 保持同一实例；切换动效是平台 `ContentThemeTransition`（约 400–500 ms），系统“减少动画”时立即切换。设置内容与表单使用 `MaxWidth` + `Stretch`。
+- 顶部诗词静默预取：没有刷新按钮，也不显示“已刷新”。新诗句先进入 pending，工作台隐藏或设置变更时才应用；15 分钟节流，403/429/5xx 退避 5/15/60 分钟。体裁选择默认随机，内置 13 个体裁；旧 `/api/poems/random` 仅 404 时回退 `/api/v1/poems/random`。
+- 设置文案与 `AutomationProperties.Name` 保持同一用户语言（如“检测设置”“更新通道地址”）；长路径在界面只显示文件名，完整值放在提示、错误信息与诊断中。
 
 ## 发布
 

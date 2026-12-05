@@ -302,7 +302,7 @@ $env:EDETECTION_NATIVE_PARITY_TRACE = "<本地随机密钥>"
 | 更新 | `EnableUpdateChecks`、`SelectedUpdateChannelIndex`（0–1）、`UpdateFeedUrl` |
 | 日志/历史 | `SelectedLogRetentionIndex`（0–3）、`SelectedRecentReportLimitIndex`、`RecentReports` |
 | 外观 | `SelectedThemeIndex`（0–2）、`SelectedBackdropIndex`（0–2） |
-| 诗词状态 | `EnablePoetryStatus`、`PoetryServiceUrl`、`SelectedPoetryLanguageIndex`（0–1）、`SelectedPoetryGenre`（空=随机，非空为 `/api/types` 体裁名） |
+| 诗词状态 | `EnablePoetryStatus`、`PoetryServiceUrl`、`SelectedPoetryLanguageIndex`（0–1）、`SelectedPoetryGenre`（空=随机，非空为内置体裁名，见下） |
 
 设置 JSON 仅保存非敏感值与 UI 选项索引；LLM API Key、ntfy Token 与 Bark 设备 Key 不在其中。
 
@@ -319,6 +319,22 @@ $env:EDETECTION_NATIVE_PARITY_TRACE = "<本地随机密钥>"
   "EnablePoetryStatus": false
 }
 ```
+
+### 诗词设置与状态
+
+`SelectedPoetryGenre` 为空字符串时随机推荐；非空值必须是 `PoetryGenreCatalog.Genres` 中的 13 个体裁之一：`唐诗`、`五言绝句`、`七言绝句`、`五言律诗`、`七言律诗`、`乐府诗`、`宋词`、`五代词`、`元曲`、`诗经`、`论语`、`楚辞`、`四书五经`。加载与赋值时会归一化，未知值清空为随机；该属性在旧设置中缺失时使用默认空字符串，因此 `SettingsVersion` 仍为 10。
+
+`PoetryStatusSnapshot(Text, Source, IsFallback)` 是显示快照；`PoetryFetchOutcome(Snapshot, Succeeded, StatusCode)` 供服务层区分成功、HTTP 失败与解析失败。成功快照先进入 `PoetryRefreshPolicy.Pending`，面板隐藏或设置变更后才成为 `Applied`；去重键是正文 `Text`，作者/出处不同但正文相同不会触发替换。
+
+请求地址：
+
+```text
+{base}/api/poems/random?lang=zh-Hans|zh-Hant[&type=...]
+```
+
+- `type` 为空时省略；`唐诗` 展开为 7 个具体类型（五言/七言绝句、五言/七言律诗、五言/七言古诗、乐府诗），以多个 `type` 参数发送。
+- 仅当旧路径返回 404 时，才改用 `{base}/api/v1/poems/random`；403、429、5xx 与其他错误不重试第二路径。某个 base URL 的 v1 请求成功后，服务实例会缓存该 URL，后续直接使用 v1。
+- 旧路径与 v1 各有一个独立的 8 秒请求预算；最终 URL 仍必须为 HTTPS 或本机地址。
 
 ### 密钥：Windows Credential Locker
 

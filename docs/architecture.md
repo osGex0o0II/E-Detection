@@ -117,7 +117,7 @@ WinUI-free 应用服务，供 WinUI 壳与无界面测试引用：
 - `RuntimeLogService`、`RunTelemetryService`、`RunEventService`、`RunStateService`：运行日志、遥测、事件映射与状态快照。
 - `ReportDetailPreviewService`：异常明细的搜索、等级/类型筛选、排序。
 - `ReportSummaryComposer`：生成可复制的检测汇报文本。
-- `BarkNotificationService`、`NtfyNotificationService`、`RemoteNotificationDispatcher`、`LlmAssistantService`、`UpdateCheckService`、`PoetryStatusService`：可选网络能力。
+- `BarkNotificationService`、`NtfyNotificationService`、`RemoteNotificationDispatcher`、`LlmAssistantService`、`UpdateCheckService`、`PoetryStatusService`、`PoetryRefreshPolicy`、`PoetryGenreCatalog`、`PoetryPanelRestorePolicy`、`PoetryVisibleUpdateTracker`：可选网络能力与诗词状态策略。
 - `StartupService`、`StartupDiagnostics`：登录启动与启动诊断。
 
 ### `EDetection.Desktop`
@@ -125,17 +125,39 @@ WinUI-free 应用服务，供 WinUI 壳与无界面测试引用：
 WinUI 3 壳只负责界面与系统集成：
 
 - `App.xaml.cs`：单实例注册、Host 构建、启动参数与窗口创建。
-- `MainWindow.xaml.cs`：窗口放置、标题栏、托盘、任务栏图标、桌面通知与会话结束。
-- `Views/AppShellView.xaml`：标题栏、状态带、工作台/设置页切换。
+- `MainWindow.xaml.cs`：窗口放置、最小尺寸（960×520 DIP）与 DPI 换算、标题栏、托盘、任务栏图标、桌面通知与会话结束。
+- `Views/AppShellView.xaml`：标题栏、状态带、工作台/设置页切换与紧凑高度布局。
 - `Views/RunSetupView.xaml`：输入、输出、运行开关、报告历史。
 - `Views/DetectionWorkbenchView.xaml`：指标卡、风险设备、异常类型、异常明细、运行记录。
-- `Views/SettingsView.xaml` 及其 partial 文件：设置分区、搜索、导航与动作；分类导航使用原生 `NavigationView`（`PaneDisplayMode="Auto"`，在 1080 DIP 以下收为 56 DIP 图标栏），设置行统一使用 `SettingsCard`。
+- `Views/SettingsView.xaml` 及其 partial 文件：设置分区、搜索、导航与动作；分类导航使用原生 `NavigationView`（`PaneDisplayMode="Auto"`，在 1080 DIP 以下收为 56 DIP 图标栏），设置行统一使用 `SettingsCard`；分类内容由 `ContentControl` 在 6 个缓存面板之间切换。
 - `Views/Settings/DetectionRulesSettingsSection.xaml`：独立检测规则设置分区；可由设置页搜索与分类导航定位。
 - 设置卡片与展开区使用 `CommunityToolkit.WinUI.Controls.SettingsControls`（`SettingsCard` / `SettingsExpander`）；`UpdateResponsiveLayout` 只负责搜索宿主、页脚、按钮网格与阈值网格的换行。
 - `ViewModels/MainViewModel*.cs`：命令、属性、设置持久化、报告文本、运行事件编排。
 - `Composition/AppHost.cs`：WinUI 壳的 DI 组合根。
 - `Services/DesktopHealthService.cs`：应用、通知、启动集成、设置存储与包健康状态。
 - `Services/SecureCredentialService.cs`：Windows Credential Locker 封装。
+
+### 窗口与响应式布局
+
+- 默认窗口 1240×760 DIP，最小 960×520 DIP（`MainViewModel.DefaultWindow*` / `MinWindow*`，即 `MinWindowHeightDip=520`）。旧 700 DIP 最小高度在 1920×1080 @200% 下高于工作区，只能依赖钳制才能创建；现在 `MainWindow` 在创建和拖动时同时下发 `WM_GETMINMAXINFO` 与 `OverlappedPresenter.PreferredMinimum*`，并按当前显示器 DPI 换算为物理像素，且最小高度不会大于实际工作区（此时约 960×516 DIP）。
+- `AppShellView.IsCompactHeight` 在高度低于 620 DIP，或扣除标题栏后内容高度低于 560 DIP 时进入紧凑高度：状态带收为单行、诗词来源移到诗句右侧；宽度同时低于 1080 DIP 时，工作台上下两行按 0.45/0.55 分配且各自滚动。`SettingsView.SetCompactHeight` 同步收紧页头、导航、卡片和页脚，隐藏页脚提示，并把四个主要动作排成 2×2。
+- 设置内容栈使用 `MaxWidth=900` 与 `HorizontalAlignment=Stretch`，内部表单使用 `MaxWidth=520/420`；窄窗口只换行或收缩，不裁切保存按钮。紧凑布局的滚动复位在首次布局后排队一次，并在 250 ms 后再校正一次，避免二次测量把内容滚出视口。
+
+### 设置分类与动效
+
+- 11 个设置 section 保持单一持久实例，分属 6 个缓存面板：检测（默认/阈值/规则）、报告（报告/记录）、通用（窗口/外观）、通知、集成（智能助手）、维护（维护/更新）。
+- `SettingsView.xaml` 用 `ContentControl`（`SettingsCategoryHost`）承载当前面板，其余面板留在 `SettingsCategoryPanelCache`。切换只把面板移入宿主，不重建 section，因此设置搜索、滚动位置、展开器状态和 UI Automation peer 均保留。
+- 分类切换使用平台 `ContentThemeTransition`（约 400–500 ms，时长不可配置）。系统启用“减少动画”时清除 `ContentTransitions` 并立即切换；页面进出、搜索结果宿主与诗词面板使用 90–250 ms 的透明度或位移动画。
+- `SettingsView` 的宽/高响应式更新只调整间距、字号、页脚网格和内容最大宽度，不改变 section 实例或数据绑定。
+
+### 诗词状态
+
+- 顶部诗词是可选的装饰功能。启动后延迟约 2 秒预取；首次激活不重复预取，此后每次窗口激活或停用都尝试一次。失败、成功或节流都不会显示错误、刷新按钮或“已刷新”提示。
+- `PoetryRefreshPolicy` 维护 `Applied` 与 `Pending`：面板可见时新诗句只进入 pending，工作台隐藏（最小化、托盘、设置页）或托盘恢复前才应用；设置页/服务地址/语言/体裁驱动的变更若在面板重新可见后完成，允许在一次 90/110 ms 交叉淡入淡出中替换（减少动画时立即替换）。
+- 成功请求后 15 分钟内不再请求。403、429 与 5xx 按 5/15/60 分钟退避，其他传输或配置失败统一退避 5 分钟，成功后退避与失败计数清零。失败不覆盖已有诗句，只有空面板才显示回退句。
+- `SelectedPoetryGenre` 为空表示随机；非空值必须匹配 `PoetryGenreCatalog` 的 13 个内置体裁，未知值在加载时清空。“唐诗”展开为 7 个具体唐诗类型，作为多个 `type` 查询参数发送；服务端新增但未收录的体裁仍回落到随机，扩展需更新目录。
+- 请求先访问 `/api/poems/random`，仅当响应为 404 时改用 `/api/v1/poems/random`；某个 base URL 的 v1 成功后，该 URL 后续直接使用 v1，403/429/5xx 不触发第二次请求。
+- 缓存键由服务地址、语言与体裁组成；地址变化、语言或体裁变化会丢弃旧 pending 并立即按新身份请求。
 
 ## 组合根与 DI
 
