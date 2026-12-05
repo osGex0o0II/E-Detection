@@ -211,14 +211,14 @@
                                             <ColumnDefinition Width="Auto" />
                                             <ColumnDefinition Width="Auto" />
                                         </Grid.ColumnDefinitions>
-                                        <TextBox Text="{Binding PendingConfigPathDisplay, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" IsEnabled="{Binding CanEditRunConfiguration}" PlaceholderText="选择要载入或另存的检测设置文件" AutomationProperties.Name="阈值文件路径" AutomationProperties.HelpText="{Binding PendingConfigPath}" ToolTipService.ToolTip="{Binding PendingConfigPath}" />
-                                        <Button Grid.Column="1" Click="BrowseConfigPath_Click" IsEnabled="{Binding CanEditRunConfiguration}" Style="{StaticResource UtilityIconButtonStyle}" AutomationProperties.Name="选择阈值文件" ToolTipService.ToolTip="选择检测设置文件">
+                                        <TextBox Text="{Binding PendingConfigPathDisplay, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" IsEnabled="{Binding CanEditRunConfiguration}" PlaceholderText="选择要载入或另存的检测设置文件" AutomationProperties.Name="检测设置文件" AutomationProperties.HelpText="{Binding PendingConfigPath}" ToolTipService.ToolTip="{Binding PendingConfigPath}" />
+                                        <Button Grid.Column="1" Click="BrowseConfigPath_Click" IsEnabled="{Binding CanEditRunConfiguration}" Style="{StaticResource UtilityIconButtonStyle}" AutomationProperties.Name="选择检测设置文件" ToolTipService.ToolTip="选择检测设置文件">
                                             <FontIcon Glyph="&#xE8A5;" FontSize="14" />
                                         </Button>
                                         <Button Grid.Column="2"
                                                 Click="LoadDetectionConfig_Click"
                                                 IsEnabled="{Binding CanEditRunConfiguration}"
-                                                AutomationProperties.Name="加载阈值文件"
+                                                AutomationProperties.Name="载入检测设置"
                                                 ToolTipService.ToolTip="校验并载入检测设置">
                                             <TextBlock Text="加载" />
                                         </Button>
@@ -452,11 +452,11 @@
                                                         <ColumnDefinition Width="Auto" />
                                                         <ColumnDefinition Width="Auto" />
                                                     </Grid.ColumnDefinitions>
-                                                    <PasswordBox Password="{Binding PendingLlmApiKey, Mode=TwoWay}" PlaceholderText="{Binding LlmApiKeyStatusText}" AutomationProperties.Name="LLM API Key" />
-                                                    <Button Grid.Column="1" Command="{Binding SaveLlmApiKeyCommand}" Style="{StaticResource UtilityIconButtonStyle}" AutomationProperties.Name="保存 LLM API Key" ToolTipService.ToolTip="保存到本机安全存储">
+                                                    <PasswordBox Password="{Binding PendingLlmApiKey, Mode=TwoWay}" PlaceholderText="{Binding LlmApiKeyStatusText}" AutomationProperties.Name="LLM 访问密钥" />
+                                                    <Button Grid.Column="1" Command="{Binding SaveLlmApiKeyCommand}" Style="{StaticResource UtilityIconButtonStyle}" AutomationProperties.Name="保存 LLM 访问密钥" ToolTipService.ToolTip="保存到本机安全存储">
                                                         <FontIcon Glyph="&#xE74E;" FontSize="14" />
                                                     </Button>
-                                                    <Button Grid.Column="2" Command="{Binding ClearLlmApiKeyCommand}" Style="{StaticResource UtilityIconButtonStyle}" AutomationProperties.Name="清除 LLM API Key" ToolTipService.ToolTip="清除已保存的密钥">
+                                                    <Button Grid.Column="2" Command="{Binding ClearLlmApiKeyCommand}" Style="{StaticResource UtilityIconButtonStyle}" AutomationProperties.Name="清除 LLM 访问密钥" ToolTipService.ToolTip="清除已保存的密钥">
                                                         <FontIcon Glyph="&#xE894;" FontSize="14" />
                                                     </Button>
                                                 </Grid>
@@ -536,11 +536,11 @@
                                                         <ColumnDefinition Width="Auto" />
                                                         <ColumnDefinition Width="Auto" />
                                                     </Grid.ColumnDefinitions>
-                                                    <PasswordBox Password="{Binding PendingNtfyToken, Mode=TwoWay}" PlaceholderText="{Binding NtfyTokenStatusText}" AutomationProperties.Name="ntfy Token" />
-                                                    <Button Grid.Column="1" Command="{Binding SaveNtfyTokenCommand}" Style="{StaticResource UtilityIconButtonStyle}" AutomationProperties.Name="保存 ntfy Token" ToolTipService.ToolTip="保存到本机安全存储">
+                                                    <PasswordBox Password="{Binding PendingNtfyToken, Mode=TwoWay}" PlaceholderText="{Binding NtfyTokenStatusText}" AutomationProperties.Name="ntfy 访问密钥" />
+                                                    <Button Grid.Column="1" Command="{Binding SaveNtfyTokenCommand}" Style="{StaticResource UtilityIconButtonStyle}" AutomationProperties.Name="保存 ntfy 访问密钥" ToolTipService.ToolTip="保存到本机安全存储">
                                                         <FontIcon Glyph="&#xE74E;" FontSize="14" />
                                                     </Button>
-                                                    <Button Grid.Column="2" Command="{Binding ClearNtfyTokenCommand}" Style="{StaticResource UtilityIconButtonStyle}" AutomationProperties.Name="清除 ntfy Token" ToolTipService.ToolTip="清除已保存的密钥">
+                                                    <Button Grid.Column="2" Command="{Binding ClearNtfyTokenCommand}" Style="{StaticResource UtilityIconButtonStyle}" AutomationProperties.Name="清除 ntfy 访问密钥" ToolTipService.ToolTip="清除已保存的密钥">
                                                         <FontIcon Glyph="&#xE894;" FontSize="14" />
                                                     </Button>
                                                 </Grid>
@@ -577,11 +577,11 @@
                                                         <ColumnDefinition Width="Auto" />
                                                         <ColumnDefinition Width="Auto" />
                                                     </Grid.ColumnDefinitions>
-                                                    <PasswordBox Password="{Binding PendingBarkDeviceKey, Mode=TwoWay}" PlaceholderText="{Binding BarkDeviceKeyStatusText}" AutomationProperties.Name="Bark 设备 Key" />
-                                                    <Button Grid.Column="1" Command="{Binding SaveBarkDeviceKeyCommand}" Style="{StaticResource UtilityIconButtonStyle}" AutomationProperties.Name="保存 Bark 设备 Key" ToolTipService.ToolTip="保存到本机安全存储">
+                                                    <PasswordBox Password="{Binding PendingBarkDeviceKey, Mode=TwoWay}" PlaceholderText="{Binding BarkDeviceKeyStatusText}" AutomationProperties.Name="Bark 设备密钥" />
+                                                    <Button Grid.Column="1" Command="{Binding SaveBarkDeviceKeyCommand}" Style="{StaticResource UtilityIconButtonStyle}" AutomationProperties.Name="保存 Bark 设备密钥" ToolTipService.ToolTip="保存到本机安全存储">
                                                         <FontIcon Glyph="&#xE74E;" FontSize="14" />
                                                     </Button>
-                                                    <Button Grid.Column="2" Command="{Binding ClearBarkDeviceKeyCommand}" Style="{StaticResource UtilityIconButtonStyle}" AutomationProperties.Name="清除 Bark 设备 Key" ToolTipService.ToolTip="清除已保存的密钥">
+                                                    <Button Grid.Column="2" Command="{Binding ClearBarkDeviceKeyCommand}" Style="{StaticResource UtilityIconButtonStyle}" AutomationProperties.Name="清除 Bark 设备密钥" ToolTipService.ToolTip="清除已保存的密钥">
                                                         <FontIcon Glyph="&#xE894;" FontSize="14" />
                                                     </Button>
                                                 </Grid>
@@ -712,7 +712,7 @@
                                     <controls:SettingsExpander x:Name="AdvancedUpdateExpander" Header="高级更新选项">
                                         <controls:SettingsExpander.Items>
                                             <controls:SettingsCard x:Name="UpdateFeedRow" Header="更新通道地址（高级）">
-                                                <TextBox Width="420" Text="{Binding UpdateFeedUrl, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" AutomationProperties.Name="更新源" AutomationProperties.HelpText="{Binding UpdateFeedUrl}" ToolTipService.ToolTip="{Binding UpdateFeedUrl}" />
+                                                <TextBox Width="420" Text="{Binding UpdateFeedUrl, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" AutomationProperties.Name="更新通道地址" AutomationProperties.HelpText="{Binding UpdateFeedUrl}" ToolTipService.ToolTip="{Binding UpdateFeedUrl}" />
                                             </controls:SettingsCard>
                                         </controls:SettingsExpander.Items>
                                     </controls:SettingsExpander>
@@ -788,11 +788,11 @@
                     </Button>
                     <Button x:Name="SaveAsDetectionConfigButton" Click="SaveDetectionConfigAs_Click"
                             IsEnabled="{Binding CanEditRunConfiguration}"
-                            AutomationProperties.Name="另存为阈值文件"
+                            AutomationProperties.Name="导出检测设置"
                             ToolTipService.ToolTip="将当前检测设置导出为新文件">
                         <TextBlock Text="导出检测设置" />
                     </Button>
-                    <Button x:Name="SaveDetectionSettingsButton" IsEnabled="{Binding CanEditRunConfiguration}" Command="{Binding SaveSettingsFromPageCommand}" Style="{StaticResource AccentButtonStyle}" MinWidth="120" AutomationProperties.Name="保存检测阈值" ToolTipService.ToolTip="校验并保存检测设置；其他设置自动保存。">
+                    <Button x:Name="SaveDetectionSettingsButton" IsEnabled="{Binding CanEditRunConfiguration}" Command="{Binding SaveSettingsFromPageCommand}" Style="{StaticResource AccentButtonStyle}" MinWidth="120" AutomationProperties.Name="保存检测设置" ToolTipService.ToolTip="校验并保存检测设置；其他设置自动保存。">
                         <StackPanel Orientation="Horizontal" Spacing="8">
                             <FontIcon Glyph="&#xE74E;" FontSize="14" />
                             <TextBlock Text="保存检测阈值" />

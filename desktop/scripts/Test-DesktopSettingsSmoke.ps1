@@ -978,7 +978,7 @@ try {
     Select-SettingsCategory $mainWindow.Handle "检测"
     Start-Sleep -Milliseconds 500
     $settingsScreenshots["Detection"] = (Save-WindowScreenshot $mainWindow.Handle $outputFull "settings-detection" $screenshotTimestamp).Path
-    $saveSettingsElement = Get-AutomationElementByName $mainWindow.Handle "保存检测阈值" $WaitSeconds
+    $saveSettingsElement = Get-AutomationElementByName $mainWindow.Handle "保存检测设置" $WaitSeconds
     $resetSettingsElement = Get-AutomationElementByName $mainWindow.Handle "重置设置" $WaitSeconds
     $settingsSaveVisible = Test-ElementOnScreen $saveSettingsElement $clientScreenRect
     $settingsResetVisible = Test-ElementOnScreen $resetSettingsElement $clientScreenRect
@@ -990,10 +990,10 @@ try {
     $openThresholdSettingsButton = Wait-ForAutomationName $mainWindow.Handle "打开阈值设置" $WaitSeconds
     $openDetectionRulesButton = Wait-ForAutomationName $mainWindow.Handle "打开检测规则" $WaitSeconds
     $thresholdsSection = Wait-ForAutomationName $mainWindow.Handle "检测阈值" $WaitSeconds
-    $thresholdConfigControl = Wait-ForAutomationName $mainWindow.Handle "阈值文件路径" $WaitSeconds
-    $browseThresholdConfigButton = Wait-ForAutomationName $mainWindow.Handle "选择阈值文件" $WaitSeconds
-    $loadThresholdConfigButton = Wait-ForAutomationName $mainWindow.Handle "加载阈值文件" $WaitSeconds
-    $saveAsThresholdConfigButton = Wait-ForAutomationName $mainWindow.Handle "另存为阈值文件" $WaitSeconds
+    $thresholdConfigControl = Wait-ForAutomationName $mainWindow.Handle "检测设置文件" $WaitSeconds
+    $browseThresholdConfigButton = Wait-ForAutomationName $mainWindow.Handle "选择检测设置文件" $WaitSeconds
+    $loadThresholdConfigButton = Wait-ForAutomationName $mainWindow.Handle "载入检测设置" $WaitSeconds
+    $saveAsThresholdConfigButton = Wait-ForAutomationName $mainWindow.Handle "导出检测设置" $WaitSeconds
     $rulesSection = Wait-ForAutomationName $mainWindow.Handle "检测规则" $WaitSeconds
     $voltageMinThreshold = Wait-ForAutomationName $mainWindow.Handle "电压下限" $WaitSeconds
     $voltageMaxThreshold = Wait-ForAutomationName $mainWindow.Handle "电压上限" $WaitSeconds
@@ -1018,7 +1018,7 @@ try {
     $currentUnbalanceRule = Wait-ForAutomationName $mainWindow.Handle "电流不平衡检测" $WaitSeconds
     $powerFactorRule = Wait-ForAutomationName $mainWindow.Handle "功率因数检测" $WaitSeconds
     $detailOutputRule = Wait-ForAutomationName $mainWindow.Handle "详细异常输出" $WaitSeconds
-    $saveSettingsButton = Wait-ForAutomationName $mainWindow.Handle "保存检测阈值" $WaitSeconds
+    $saveSettingsButton = Wait-ForAutomationName $mainWindow.Handle "保存检测设置" $WaitSeconds
 
     Select-SettingsCategory $mainWindow.Handle "报告与数据"
     $reportsSection = Wait-ForAutomationName $mainWindow.Handle "报告" $WaitSeconds
@@ -1059,7 +1059,7 @@ try {
     $ntfyStatusName = $ntfyStatusElement.Current.Name
     $barkSettingsExpander = Expand-AutomationElement $mainWindow.Handle "Bark 推送设置（启用后生效）" $WaitSeconds
     $barkServerControl = Wait-ForAutomationName $mainWindow.Handle "Bark 服务地址" $WaitSeconds
-    $barkDeviceKeyControl = Wait-ForAutomationName $mainWindow.Handle "Bark 设备 Key" $WaitSeconds
+    $barkDeviceKeyControl = Wait-ForAutomationName $mainWindow.Handle "Bark 设备密钥" $WaitSeconds
     $barkTestButton = Wait-ForAutomationName $mainWindow.Handle "发送 Bark 测试推送" $WaitSeconds
     $barkStatusElement = Get-AutomationElementById $mainWindow.Handle "BarkTestStatus" $WaitSeconds
     if ($barkStatusElement.Current.Name -ne "Bark 测试推送状态") {
@@ -1211,7 +1211,7 @@ try {
     $updateDownloadStatusName = $updateDownloadStatusElement.Current.Name
     $advancedUpdateExpander = Expand-AutomationElement $mainWindow.Handle "高级更新选项" $WaitSeconds
     Start-Sleep -Milliseconds 300
-    $updateFeedControl = Wait-ForAutomationName $mainWindow.Handle "更新源" $WaitSeconds
+    $updateFeedControl = Wait-ForAutomationName $mainWindow.Handle "更新通道地址" $WaitSeconds
     $desktopHealthSection = Wait-ForAutomationName $mainWindow.Handle "应用状态" $WaitSeconds
     $settingsScreenshots["Maintenance"] = (Save-WindowScreenshot $mainWindow.Handle $outputFull "settings-maintenance" $screenshotTimestamp).Path
 
@@ -1226,6 +1226,13 @@ try {
     $stuckEscBeforeSearchEscape = Test-EscapePopupVisible $mainWindow.Handle
     Send-EscapeToWindow $mainWindow.Handle
     $settingsClosedBySearchEscape = -not (Test-SettingsPageVisible $mainWindow.Handle)
+    if (!$settingsClosedBySearchEscape) {
+        # Escape is owned by the topmost layer.  If a suggestion list or
+        # combo box was open, the first press dismissed it; the second
+        # press closes Settings.
+        Send-EscapeToWindow $mainWindow.Handle
+        $settingsClosedBySearchEscape = -not (Test-SettingsPageVisible $mainWindow.Handle)
+    }
     $focusedAfterSearchEscape = [System.Windows.Automation.AutomationElement]::FocusedElement
     $focusRestoredAfterSearchEscape = ($focusedAfterSearchEscape -ne $null) -and ($focusedAfterSearchEscape.Current.AutomationId -eq "SettingsTitleBarButton")
     $stuckEscAfterSearchEscape = Test-EscapePopupVisible $mainWindow.Handle
@@ -1331,7 +1338,7 @@ try {
     catch {
     }
 
-    $settingsTextBox = Get-AutomationElementByNameAndControlType $mainWindow.Handle "更新源" "ControlType.Edit" $WaitSeconds
+    $settingsTextBox = Get-AutomationElementByNameAndControlType $mainWindow.Handle "更新通道地址" "ControlType.Edit" $WaitSeconds
     $settingsTextBox.SetFocus()
     Start-Sleep -Milliseconds 300
     Send-EscapeToWindow $mainWindow.Handle
