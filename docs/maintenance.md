@@ -10,6 +10,7 @@
 | [`Detection/`](../desktop/EDetection.NativeCore/Detection/) | 行级规则管线、冻结检测 |
 | [`EDetection.Desktop.Core`](../desktop/EDetection.Desktop.Core/) | 设置、运行状态、历史和诊断 |
 | [`EDetection.Desktop`](../desktop/EDetection.Desktop/) | WinUI 3 视图、通知与窗口集成 |
+| [`eng/`](../eng/) | 构建、发布、安装器与发布姿态检查 |
 | [`desktop.yml`](../.github/workflows/desktop.yml) | Windows 构建、测试与发布 |
 
 ## 维护约束

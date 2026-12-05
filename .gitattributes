@@ -1,5 +1,1 @@
 * text=auto eol=lf
-
-# Legacy PyInstaller output is no longer tracked. Keep future build output out of
-# GitHub language statistics and diffs.
-build/** linguist-vendored

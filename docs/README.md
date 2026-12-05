@@ -11,3 +11,5 @@
 | [维护说明](maintenance.md) | 维护约束与注意事项 |
 | [视觉规范](visual-guidelines.md) | Logo、颜色与截图 |
 | [迁移记录](history/native-backend-migration.md) | 旧 Python 后端迁移历史 |
+| [行为准则](../CODE_OF_CONDUCT.md) | 社区行为规范 |
+| [支持](../SUPPORT.md) | 获取帮助与报告问题 |
