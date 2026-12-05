@@ -21,7 +21,7 @@ dotnet build .\desktop\EDetection.Desktop.slnx -c Debug --no-restore
 dotnet run --project .\desktop\EDetection.Desktop\EDetection.Desktop.csproj -c Debug
 ```
 
-首次启动在 `%LOCALAPPDATA%\E-Detection\Desktop` 创建 `settings.json` 与 `detection-config.json`；默认值取自仓库根目录的 `config.json`。
+首次启动在 `%LOCALAPPDATA%\E-Detection\Desktop` 创建 `settings.json` 与 `detection-config.json`；默认值取自 [`config.json`](config.json)。
 
 ## 测试
 

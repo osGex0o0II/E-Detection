@@ -1,0 +1,9 @@
+<Solution>
+  <Project Path="desktop/EDetection.Domain/EDetection.Domain.csproj" />
+  <Project Path="desktop/EDetection.Desktop.Core/EDetection.Desktop.Core.csproj" />
+  <Project Path="desktop/EDetection.NativeCore/EDetection.NativeCore.csproj" />
+  <Project Path="desktop/EDetection.Infrastructure/EDetection.Infrastructure.csproj" />
+  <Project Path="desktop/EDetection.Desktop/EDetection.Desktop.csproj" />
+  <Project Path="desktop/EDetection.SmokeTests/EDetection.SmokeTests.csproj" />
+  <Project Path="desktop/EDetection.Tests/EDetection.Tests.csproj" />
+</Solution>

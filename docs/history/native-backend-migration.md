@@ -1,6 +1,6 @@
 # 原生后端迁移记录（历史）
 
-> 历史记录：Python 进程桥接迁移至 C# 原生后端。现行设计与数据契约见 [架构](../docs/architecture.md) 与 [数据模型](../docs/data-model.md)。
+> 历史记录：Python 进程桥接迁移至 C# 原生后端。现行设计与数据契约见 [架构](../architecture.md) 与 [数据模型](../data-model.md)。
 
 ## 迁移结论
 
@@ -8,7 +8,7 @@ E-Detection 已从 Python 进程桥接迁移至进程内 C# + .NET 11 后端。`
 
 迁移覆盖 CSV 发现与编码识别、行级检测规则、冻结/离线/传感器判定、结构化运行事件、原生 `.xlsx` 报告、设置迁移、托盘与通知集成、包健康检查及便携/安装器流程。
 
-检测核心位于 [`EDetection.NativeCore/`](EDetection.NativeCore/)，不依赖 WinUI 或 Windows App SDK。`EDetection.Desktop/` 仅作为 WinUI 3 壳引用该核心；[`EDetection.SmokeTests/`](EDetection.SmokeTests/) 是独立的 `net11.0` 控制台测试项目，只引用 `Desktop.Core` 与 `NativeCore`，可在无交互 GitHub Actions Runner 中验证检测逻辑。
+检测核心位于 [`EDetection.NativeCore/`](../../desktop/EDetection.NativeCore/)，不依赖 WinUI 或 Windows App SDK。`EDetection.Desktop/` 仅作为 WinUI 3 壳引用该核心；[`EDetection.SmokeTests/`](../../desktop/EDetection.SmokeTests/) 是独立的 `net11.0` 控制台测试项目，只引用 `Desktop.Core` 与 `NativeCore`，可在无交互 GitHub Actions Runner 中验证检测逻辑。
 
 ## 迁移后的落点
 
@@ -31,8 +31,8 @@ E-Detection 已从 Python 进程桥接迁移至进程内 C# + .NET 11 后端。`
 
 ## 相关文档
 
-- [架构](../docs/architecture.md)
-- [数据模型](../docs/data-model.md)
-- [项目状态](../docs/status.md)
-- [维护说明](../docs/maintenance.md)
-- [桌面开发指南](README.md)
+- [架构](../architecture.md)
+- [数据模型](../data-model.md)
+- [项目状态](../status.md)
+- [维护说明](../maintenance.md)
+- [桌面开发指南](../../desktop/README.md)

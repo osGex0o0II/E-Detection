@@ -36,7 +36,7 @@ CSV 只读，不覆盖原文件。
 
 ## 开发
 
-构建需 .NET SDK 11.0.100、PowerShell 7；命令见 [桌面开发指南](desktop/README.md)，设计与数据见 [技术文档](docs/README.md)。参与开发前请阅读 [贡献指南](CONTRIBUTING.md)。
+构建需 .NET SDK 11.0.100、PowerShell 7；仓库根的 `EDetection.slnx` 是统一解决方案入口，发布脚本使用 `desktop/EDetection.Desktop.slnx`。命令见 [桌面开发指南](desktop/README.md)，设计与数据见 [技术文档](docs/README.md)。参与开发前请阅读 [贡献指南](CONTRIBUTING.md)。
 
 ## 发布与许可
 

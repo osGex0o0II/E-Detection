@@ -125,7 +125,7 @@ foreach ($scriptName in $deliveryScripts) {
     Copy-Item -LiteralPath $scriptPath -Destination (Join-Path $publishDir $scriptName) -Force
 }
 
-$configSourcePath = Join-Path $repoRoot "config.json"
+$configSourcePath = Join-Path $repoRoot "desktop\config.json"
 if (!(Test-Path $configSourcePath)) {
     throw "Publish failed: config.json was not found in $repoRoot"
 }

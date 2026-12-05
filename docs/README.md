@@ -10,4 +10,4 @@
 | [状态](status.md) | 验证结果与已知限制 |
 | [维护说明](maintenance.md) | 维护约束与注意事项 |
 | [视觉规范](visual-guidelines.md) | Logo、颜色与截图 |
-| [迁移记录](../desktop/NATIVE_BACKEND_MIGRATION.md) | 旧 Python 后端迁移历史 |
+| [迁移记录](history/native-backend-migration.md) | 旧 Python 后端迁移历史 |

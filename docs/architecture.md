@@ -1,6 +1,6 @@
 # E-Detection 原生桌面架构
 
-本文描述桌面端的模块职责与运行流程。历史实现见 [后端迁移记录](../desktop/NATIVE_BACKEND_MIGRATION.md)。
+本文描述桌面端的模块职责与运行流程。历史实现见 [后端迁移记录](history/native-backend-migration.md)。
 
 ## 概览
 

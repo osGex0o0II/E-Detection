@@ -15,7 +15,6 @@ on:
   pull_request:
     paths:
       - "desktop/**"
-      - "config.json"
       - "Directory.Build.props"
       - "Directory.Packages.props"
       - "NuGet.Config"
@@ -33,7 +32,6 @@ on:
       - "v*"
     paths:
       - "desktop/**"
-      - "config.json"
       - "Directory.Build.props"
       - "Directory.Packages.props"
       - "NuGet.Config"
