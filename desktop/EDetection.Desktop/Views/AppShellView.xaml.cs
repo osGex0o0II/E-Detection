@@ -496,7 +496,10 @@ public sealed partial class AppShellView : UserControl
         var stackedStatus = compact && width < StackedStatusWidth;
         // Keep the compact status band to one row.  At 520 DIP the extra
         // progress row pushed both workbench scroll viewers below the fold.
-        var stackProgress = stackedStatus && !compactHeight;
+        // Only an actually visible progress panel may span all columns; when
+        // idle the status text must stay in its own column or it renders
+        // underneath the poem and its source.
+        var stackProgress = showProgress && stackedStatus && !compactHeight;
         var layoutModeChanged = _lastCompactLayout != compact;
         _lastCompactLayout = compact;
 

@@ -8,6 +8,10 @@ public sealed partial class SettingsView
 {
     private const double CompactSettingsTitleFontSize = 24;
     private const double CompactSectionTitleFontSize = 14;
+    // At 200% text scaling the hint plus the four primary actions need about
+    // 1060 DIP.  Below this width the hint is dropped (the About dialog and
+    // tooltip keep the same sentence) so the save action can never be clipped.
+    private const double FooterHintMinimumWidth = 1120;
     private bool? _compactHeight;
 
     /// <summary>
@@ -57,6 +61,10 @@ public sealed partial class SettingsView
 
         var compactHeight = _compactHeight == true;
         UpdateFooterLayout(availableWidth < StackedFooterBreakpoint || compactHeight);
+        SettingsFooterHint.Visibility = !compactHeight
+            && availableWidth >= FooterHintMinimumWidth
+            ? Visibility.Visible
+            : Visibility.Collapsed;
 
         var contentWidth = SettingsScroll.ActualWidth;
         if (contentWidth <= 0)

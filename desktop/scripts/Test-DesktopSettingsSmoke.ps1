@@ -1251,6 +1251,17 @@ try {
     }
     $focusedAfterSearchEscape = [System.Windows.Automation.AutomationElement]::FocusedElement
     $focusRestoredAfterSearchEscape = ($focusedAfterSearchEscape -ne $null) -and ($focusedAfterSearchEscape.Current.AutomationId -eq "SettingsTitleBarButton")
+    if (!$focusRestoredAfterSearchEscape) {
+        # Focus moves to the gear as the exit transition starts.  A single
+        # immediate read raced that hand-off on a 960x520 window even though
+        # the page had already closed, so poll briefly before failing.
+        $focusDeadline = (Get-Date).AddSeconds(2)
+        do {
+            Start-Sleep -Milliseconds 100
+            $focusedAfterSearchEscape = [System.Windows.Automation.AutomationElement]::FocusedElement
+            $focusRestoredAfterSearchEscape = ($focusedAfterSearchEscape -ne $null) -and ($focusedAfterSearchEscape.Current.AutomationId -eq "SettingsTitleBarButton")
+        } while (!$focusRestoredAfterSearchEscape -and (Get-Date) -lt $focusDeadline)
+    }
     $stuckEscAfterSearchEscape = Test-EscapePopupVisible $mainWindow.Handle
     if (!$settingsClosedBySearchEscape) {
         throw "Settings smoke: Escape did not close the Settings page from the search box."

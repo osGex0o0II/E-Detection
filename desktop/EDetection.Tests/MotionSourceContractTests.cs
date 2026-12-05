@@ -264,15 +264,21 @@ public sealed class MotionSourceContractTests
         Assert.Contains("HorizontalScrollBarVisibility=\"Disabled\"", settingsXaml);
 
         // The status band loses its unused third row and folds the poetry
-        // source beside the poem instead of stacking another line.
+        // source beside the poem instead of stacking another line.  The status
+        // text may span all columns only while the progress panel is shown;
+        // otherwise it would be arranged underneath the poem.
         Assert.DoesNotContain("StatusLayout.RowDefinitions[2]", shell);
+        Assert.Contains("var stackProgress = showProgress && stackedStatus && !compactHeight;", shell);
         Assert.Contains("PoetrySourceRow.Height = compactHeight", shell);
         Assert.Contains("PoetrySourceColumn.Width = compactHeight", shell);
 
         // The footer hint moves to the About tooltip/dialog and the four
-        // primary actions form a 2x2 grid at compact height.
+        // primary actions form a 2x2 grid at compact height.  At 200% text
+        // scaling the hint must yield before the save action can be clipped.
         Assert.Contains("SettingsFooterHint.Visibility = compact", settingsResponsive);
         Assert.Contains("ApplyFooterButtonLayout(compact)", settingsResponsive);
+        Assert.Contains("FooterHintMinimumWidth = 1120", settingsResponsive);
+        Assert.Contains("availableWidth >= FooterHintMinimumWidth", settingsResponsive);
         Assert.Contains("x:Name=\"SettingsFooterButtonGrid\"", settingsXaml);
 
         // Fixed content widths cannot squeeze the primary controls.
