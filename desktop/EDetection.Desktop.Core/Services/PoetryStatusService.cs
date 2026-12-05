@@ -1,48 +1,87 @@
+using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json.Serialization;
 using EDetection.Desktop.Models;
 
 namespace EDetection.Desktop.Services;
 
-public sealed class PoetryStatusService
+public sealed class PoetryStatusService : IDisposable
 {
-    private static readonly PoetryStatusSnapshot FallbackPoem = new(
-        "山重水复疑无路，柳暗花明又一村。",
-        "陆游 · 游山西村",
-        true);
+    private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(8);
 
-    public async Task<PoetryStatusSnapshot> GetRandomAsync(
+    // Every status fetch shares one client so the app cannot exhaust sockets
+    // when activation, tray and settings triggers arrive close together.
+    private static readonly HttpClient SharedClient = new(new SocketsHttpHandler
+    {
+        AllowAutoRedirect = false,
+        PooledConnectionLifetime = TimeSpan.FromMinutes(5),
+    })
+    {
+        Timeout = RequestTimeout,
+    };
+
+    private readonly SemaphoreSlim _requestGate = new(1, 1);
+    private readonly CancellationTokenSource _lifetime = new();
+    private bool _disposed;
+
+    public async Task<PoetryFetchOutcome> GetRandomOutcomeAsync(
         string serviceUrl,
         int languageIndex,
         HttpMessageHandler? handler = null,
         CancellationToken cancellationToken = default)
     {
+        if (_disposed)
+        {
+            return PoetryFetchOutcome.Failure(null);
+        }
+
         try
         {
             var endpoint = BuildEndpoint(serviceUrl, languageIndex);
             EndpointSecurity.RequireHttpsOrLocal(endpoint, "诗词服务地址");
-            using var client = handler is null
-                ? new HttpClient()
-                : new HttpClient(handler, disposeHandler: false);
-            client.Timeout = TimeSpan.FromSeconds(8);
-            var response = await client.GetFromJsonAsync<PoetryResponse>(endpoint, cancellationToken);
-            var poem = response?.Data;
-            var line = poem?.Content?.FirstOrDefault(value => !string.IsNullOrWhiteSpace(value))?.Trim();
-            if (string.IsNullOrWhiteSpace(line))
+            using var linked = CancellationTokenSource.CreateLinkedTokenSource(
+                cancellationToken,
+                _lifetime.Token);
+            await _requestGate.WaitAsync(linked.Token).ConfigureAwait(false);
+            try
             {
-                return FallbackPoem;
+                var client = handler is null
+                    ? SharedClient
+                    : new HttpClient(handler, disposeHandler: false)
+                    {
+                        Timeout = RequestTimeout,
+                    };
+                try
+                {
+                    using var response = await client.GetAsync(
+                        endpoint,
+                        HttpCompletionOption.ResponseHeadersRead,
+                        linked.Token).ConfigureAwait(false);
+                    if (!response.IsSuccessStatusCode)
+                    {
+                        return PoetryFetchOutcome.Failure(response.StatusCode);
+                    }
+
+                    var payload = await response.Content
+                        .ReadFromJsonAsync<PoetryResponse>(linked.Token)
+                        .ConfigureAwait(false);
+                    var snapshot = ToSnapshot(payload);
+                    return snapshot is null
+                        ? PoetryFetchOutcome.Failure(null)
+                        : PoetryFetchOutcome.Success(snapshot);
+                }
+                finally
+                {
+                    if (handler is not null)
+                    {
+                        client.Dispose();
+                    }
+                }
             }
-
-            var author = poem?.Author?.Name?.Trim();
-            var dynasty = poem?.Dynasty?.Name?.Trim();
-            var title = poem?.Title?.Trim();
-            var sourceParts = new[] { dynasty, author, title }
-                .Where(value => !string.IsNullOrWhiteSpace(value));
-
-            return new PoetryStatusSnapshot(
-                TrimLine(line),
-                string.Join(" · ", sourceParts),
-                false);
+            finally
+            {
+                _requestGate.Release();
+            }
         }
         catch (Exception ex) when (ex is HttpRequestException
                                    or TaskCanceledException
@@ -52,8 +91,61 @@ public sealed class PoetryStatusService
                                    or System.Text.Json.JsonException
                                    or UriFormatException)
         {
-            return FallbackPoem;
+            return PoetryFetchOutcome.Failure(
+                ex is HttpRequestException { StatusCode: { } statusCode } ? statusCode : null);
         }
+    }
+
+    // Kept for callers and tooling that only need the displayed snapshot.
+    public async Task<PoetryStatusSnapshot> GetRandomAsync(
+        string serviceUrl,
+        int languageIndex,
+        HttpMessageHandler? handler = null,
+        CancellationToken cancellationToken = default)
+    {
+        var outcome = await GetRandomOutcomeAsync(
+            serviceUrl,
+            languageIndex,
+            handler,
+            cancellationToken).ConfigureAwait(false);
+        return outcome.Snapshot;
+    }
+
+    public void Dispose()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _disposed = true;
+        _lifetime.Cancel();
+        _lifetime.Dispose();
+        // The request gate is intentionally left undisposed: an in-flight
+        // request may still be releasing it while the host tears down.
+        // Cancellation stops the network work, and SemaphoreSlim allocates no
+        // OS wait handle unless AvailableWaitHandle is used.
+    }
+
+    private static PoetryStatusSnapshot? ToSnapshot(PoetryResponse? response)
+    {
+        var poem = response?.Data;
+        var line = poem?.Content?.FirstOrDefault(value => !string.IsNullOrWhiteSpace(value))?.Trim();
+        if (string.IsNullOrWhiteSpace(line))
+        {
+            return null;
+        }
+
+        var author = poem?.Author?.Name?.Trim();
+        var dynasty = poem?.Dynasty?.Name?.Trim();
+        var title = poem?.Title?.Trim();
+        var sourceParts = new[] { dynasty, author, title }
+            .Where(value => !string.IsNullOrWhiteSpace(value));
+
+        return new PoetryStatusSnapshot(
+            TrimLine(line),
+            string.Join(" · ", sourceParts),
+            false);
     }
 
     private static Uri BuildEndpoint(string serviceUrl, int languageIndex)

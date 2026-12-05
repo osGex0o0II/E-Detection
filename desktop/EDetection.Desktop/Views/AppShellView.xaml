@@ -5,7 +5,6 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:animatedvisuals="using:Microsoft.UI.Xaml.Controls.AnimatedVisuals"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-    xmlns:localControls="using:EDetection.Desktop.Controls"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:views="using:EDetection.Desktop.Views"
     mc:Ignorable="d">
@@ -176,7 +175,6 @@
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <FontIcon Glyph="&#xE82D;"
                               FontSize="14"
@@ -192,19 +190,7 @@
                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                    TextTrimming="CharacterEllipsis"
                                    ToolTipService.ToolTip="{Binding PoetryStatusSourceText}" />
-                        <localControls:InlineStatusRow IsBusy="{Binding PoetryRefreshStatus.IsBusy}"
-                                                       Text="{Binding PoetryRefreshStatus.Text}"
-                                                       Status="{Binding PoetryRefreshStatus.State}"
-                                                       AutomationProperties.AutomationId="PoetryRefreshStatus"
-                                                       AutomationProperties.Name="诗词刷新状态" />
                     </StackPanel>
-                    <Button Grid.Column="2"
-                            Command="{Binding RefreshPoetryStatusCommand}"
-                            Style="{StaticResource UtilityIconButtonStyle}"
-                            AutomationProperties.Name="刷新诗词"
-                            ToolTipService.ToolTip="刷新诗词">
-                        <FontIcon Glyph="&#xE72C;" FontSize="14" />
-                    </Button>
                 </Grid>
             </Grid>
         </Border>

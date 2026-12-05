@@ -68,7 +68,6 @@ public sealed class MotionSourceContractTests
     {
         var settings = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.xaml");
         var workbench = ReadSource("desktop/EDetection.Desktop/Views/DetectionWorkbenchView.xaml");
-        var shell = ReadSource("desktop/EDetection.Desktop/Views/AppShellView.xaml");
         var row = ReadSource("desktop/EDetection.Desktop/Controls/InlineStatusRow.xaml");
 
         foreach (var id in new[]
@@ -84,12 +83,69 @@ public sealed class MotionSourceContractTests
         }
 
         Assert.Contains("AutomationProperties.AutomationId=\"DetailExplanationStatus\"", workbench);
-        Assert.Contains("AutomationProperties.AutomationId=\"PoetryRefreshStatus\"", shell);
         Assert.Contains("AutomationProperties.LiveSetting=\"Polite\"", row);
         var progressRingStart = row.IndexOf("<ProgressRing", StringComparison.Ordinal);
         var progressRingEnd = row.IndexOf("/>", progressRingStart, StringComparison.Ordinal);
         Assert.True(progressRingStart >= 0 && progressRingEnd > progressRingStart);
         Assert.DoesNotContain("LiveSetting", row[progressRingStart..progressRingEnd]);
+    }
+
+    [Fact]
+    public void PoetryRefresh_IsSilentAndHasNoVisibleEntryPoint()
+    {
+        var shell = ReadSource("desktop/EDetection.Desktop/Views/AppShellView.xaml");
+        var settings = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.xaml");
+        var settingsCommands = ReadSource("desktop/EDetection.Desktop/ViewModels/MainViewModel.SettingsCommands.cs");
+        var statuses = ReadSource("desktop/EDetection.Desktop/ViewModels/MainViewModel.Statuses.cs");
+        var properties = ReadSource("desktop/EDetection.Desktop/ViewModels/MainViewModel.Properties.cs");
+        var silentRefresh = ReadSource("desktop/EDetection.Desktop/ViewModels/MainViewModel.Poetry.cs");
+        var combined = shell + settings + settingsCommands + statuses + properties;
+
+        // The strip must stay decorative: no manual refresh command, no
+        // "refreshed" toast and no accessibility live region that would
+        // announce a silent background change.
+        Assert.DoesNotContain("PoetryRefreshStatus", combined);
+        Assert.DoesNotContain("RefreshPoetryStatus", combined);
+        Assert.DoesNotContain("刷新诗词", combined);
+        Assert.DoesNotContain("诗词已刷新", combined);
+        Assert.DoesNotContain("诗词刷新状态", combined);
+        Assert.DoesNotContain("已刷新", shell + settings);
+
+        var poetryStart = shell.IndexOf("x:Name=\"PoetryPanel\"", StringComparison.Ordinal);
+        var poetryEnd = shell.IndexOf("</Grid>", poetryStart, StringComparison.Ordinal);
+        Assert.True(poetryStart >= 0 && poetryEnd > poetryStart);
+        Assert.DoesNotContain("LiveSetting", shell[poetryStart..poetryEnd]);
+
+        // Keep the capability, but make it explicit that it lives off-screen.
+        Assert.Contains("PrefetchPoetryStatusAsync", silentRefresh);
+        Assert.Contains("IsPoetryPanelEffectivelyVisible", silentRefresh);
+        Assert.Contains("ApplyPendingPoetryStatusWhileHidden", silentRefresh);
+    }
+
+    [Fact]
+    public void PoetryRefresh_AppliesPendingOffScreenBeforeRestoringTheWindow()
+    {
+        var shell = ReadSource("desktop/EDetection.Desktop/Views/AppShellView.xaml.cs");
+        var mainWindow = ReadSource("desktop/EDetection.Desktop/MainWindow.xaml.cs");
+
+        var trayStart = mainWindow.IndexOf("private void ShowFromTray()", StringComparison.Ordinal);
+        var apply = mainWindow.IndexOf(
+            "ApplyPendingPoetryStatusWhileHidden",
+            trayStart,
+            StringComparison.Ordinal);
+        var show = mainWindow.IndexOf(
+            "AppWindow.Show();",
+            trayStart,
+            StringComparison.Ordinal);
+        Assert.True(trayStart >= 0 && apply > trayStart && show > apply);
+
+        Assert.Contains("AppWindow.Changed += AppWindow_Changed", mainWindow);
+        Assert.Contains(
+            "ViewModel?.SetPoetryPanelVisibility(false);",
+            shell);
+        Assert.Contains(
+            "ViewModel?.ApplyPendingPoetryStatusWhileHidden();",
+            shell);
     }
 
     [Fact]

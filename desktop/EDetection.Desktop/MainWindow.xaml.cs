@@ -40,6 +40,7 @@ public sealed partial class MainWindow : Window
     private bool _closeConfirmed;
     private bool _closePromptOpen;
     private bool _trayHintShown;
+    private bool _poetryActivationSeen;
 
     private const uint WmQueryEndSession = 0x0011;
     private const uint WmEndSession = 0x0016;
@@ -78,6 +79,8 @@ public sealed partial class MainWindow : Window
         Shell.AboutRequested += (_, _) => ShowAboutDialog();
         Activated += MainWindow_Activated;
         Activated += MainWindow_AppearanceActivated;
+        Activated += MainWindow_PoetryActivationChanged;
+        AppWindow.Changed += AppWindow_Changed;
         Shell.ActualThemeChanged += (_, _) =>
             ApplyCaptionButtonTheme(ResolveEffectiveTheme(Shell.RequestedTheme));
 
@@ -113,12 +116,43 @@ public sealed partial class MainWindow : Window
         // handler, so an exception escaping it has no caller to observe it and
         // terminates the process - a bad persisted setting would otherwise kill
         // the app a couple of seconds after every launch, with no way back in.
-        await RunStartupBackgroundTaskAsync(
-            ViewModel.RefreshPoetryStatusAsync,
-            "Poetry status refresh failed");
-        await RunStartupBackgroundTaskAsync(
+        await RunBackgroundTaskAsync(
+            ViewModel.PrefetchPoetryStatusAsync,
+            "Poetry status prefetch failed");
+        await RunBackgroundTaskAsync(
             ViewModel.CheckForUpdatesInBackgroundAsync,
             "Background update check failed");
+    }
+
+    private void MainWindow_PoetryActivationChanged(object sender, WindowActivatedEventArgs args)
+    {
+        // Deactivation covers minimize even on systems where AppWindow.Changed
+        // does not report a presenter/visibility transition.
+        UpdatePoetryPanelVisibility();
+
+        // The first activation is covered by the delayed startup prefetch in
+        // MainWindow_Activated; every later activation (and deactivation) is a
+        // fresh opportunity to get the next poem ready off-screen.
+        if (!_poetryActivationSeen)
+        {
+            _poetryActivationSeen = true;
+            return;
+        }
+
+        _ = RunBackgroundTaskAsync(
+            ViewModel.PrefetchPoetryStatusAsync,
+            "Poetry status prefetch failed");
+    }
+
+    private void AppWindow_Changed(AppWindow sender, AppWindowChangedEventArgs args) =>
+        UpdatePoetryPanelVisibility();
+
+    private void UpdatePoetryPanelVisibility()
+    {
+        var minimized = AppWindow.Presenter is OverlappedPresenter presenter
+            && presenter.State == OverlappedPresenterState.Minimized;
+        ViewModel.SetPoetryPanelVisibility(
+            AppWindow.IsVisible && !minimized && Shell.IsWorkbenchVisible);
     }
 
     private void MainWindow_AppearanceActivated(object sender, WindowActivatedEventArgs args)
@@ -131,7 +165,7 @@ public sealed partial class MainWindow : Window
         ApplyCaptionButtonTheme(ResolveEffectiveTheme(Shell.RequestedTheme));
     }
 
-    private static async Task RunStartupBackgroundTaskAsync(Func<Task> operation, string failureDescription)
+    private static async Task RunBackgroundTaskAsync(Func<Task> operation, string failureDescription)
     {
         try
         {
@@ -525,6 +559,7 @@ public sealed partial class MainWindow : Window
         AppWindow.IsShownInSwitchers = false;
         AppWindow.Hide();
         ShowWindow(_windowHandle, ShowWindowCommand.Hide);
+        ViewModel.SetPoetryPanelVisibility(false);
         _shellResources.ReleaseAfterHideToTray();
 
         // Closing to the tray previously made the window vanish with no hint
@@ -546,10 +581,14 @@ public sealed partial class MainWindow : Window
         AppWindow.IsShownInSwitchers = true;
         RestoreWindowPlacement();
 
+        // Apply the prefetched poem while the window is still hidden so the
+        // first restored frame never snaps to different text.
+        ViewModel.ApplyPendingPoetryStatusWhileHidden();
         AppWindow.Show();
         ShowWindow(_windowHandle, ShowWindowCommand.Show);
         ShowWindow(_windowHandle, ShowWindowCommand.Restore);
         SetForegroundWindow(_windowHandle);
+        UpdatePoetryPanelVisibility();
     }
 
     private void ExitFromTray()
@@ -575,6 +614,10 @@ public sealed partial class MainWindow : Window
 
         _shellResourcesCleanedUp = true;
         ViewModel.PrepareForShellShutdown();
+        AppWindow.Changed -= AppWindow_Changed;
+        Activated -= MainWindow_Activated;
+        Activated -= MainWindow_AppearanceActivated;
+        Activated -= MainWindow_PoetryActivationChanged;
 
         if (savePlacement)
         {

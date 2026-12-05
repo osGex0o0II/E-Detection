@@ -467,7 +467,6 @@ public partial class MainViewModel
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(PoetryStatusVisibility))]
-    [NotifyCanExecuteChangedFor(nameof(RefreshPoetryStatusCommand))]
     public partial bool EnablePoetryStatus { get; set; }
 
     [ObservableProperty]
@@ -481,10 +480,6 @@ public partial class MainViewModel
 
     [ObservableProperty]
     public partial string PoetryStatusSourceText { get; set; } = "陆游 · 游山西村";
-
-    [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(RefreshPoetryStatusCommand))]
-    public partial bool IsRefreshingPoetryStatus { get; set; }
 
     public Visibility PoetryStatusVisibility =>
         EnablePoetryStatus ? Visibility.Visible : Visibility.Collapsed;
@@ -574,33 +569,6 @@ public partial class MainViewModel
     partial void OnSelectedThemeIndexChanged(int value) => SaveAppearanceSettings();
 
     partial void OnSelectedBackdropIndexChanged(int value) => SaveAppearanceSettings();
-
-    partial void OnEnablePoetryStatusChanged(bool value)
-    {
-        SaveAppearanceSettings();
-        if (value)
-        {
-            _ = RefreshPoetryStatusAsync();
-        }
-    }
-
-    partial void OnPoetryServiceUrlChanged(string value) => SaveAppearanceSettings();
-
-    partial void OnSelectedPoetryLanguageIndexChanged(int value)
-    {
-        var normalized = Math.Clamp(value, 0, 1);
-        if (normalized != value)
-        {
-            SelectedPoetryLanguageIndex = normalized;
-            return;
-        }
-
-        SaveAppearanceSettings();
-        if (EnablePoetryStatus)
-        {
-            _ = RefreshPoetryStatusAsync();
-        }
-    }
 
     partial void OnCloseToTrayOnCloseChanged(bool value) => SavePreferenceSettings();
 

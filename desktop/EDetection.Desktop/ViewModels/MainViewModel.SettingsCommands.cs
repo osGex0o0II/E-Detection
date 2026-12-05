@@ -149,47 +149,6 @@ public partial class MainViewModel
 
     private bool CanTestLlmConnection() => !IsTestingLlmConnection;
 
-    private bool CanRefreshPoetryStatus() => EnablePoetryStatus && !IsRefreshingPoetryStatus;
-
-    [RelayCommand(CanExecute = nameof(CanRefreshPoetryStatus))]
-    public async Task RefreshPoetryStatusAsync()
-    {
-        if (!EnablePoetryStatus || IsRefreshingPoetryStatus)
-        {
-            return;
-        }
-
-        IsRefreshingPoetryStatus = true;
-        PoetryRefreshStatus.Run("正在刷新诗词…");
-        try
-        {
-            var snapshot = await _poetryStatus.GetRandomAsync(
-                PoetryServiceUrl,
-                SelectedPoetryLanguageIndex);
-            PoetryStatusText = snapshot.Text;
-            PoetryStatusSourceText = string.IsNullOrWhiteSpace(snapshot.Source)
-                ? "诗泉"
-                : snapshot.Source;
-            if (snapshot.IsFallback)
-            {
-                PoetryRefreshStatus.Fail("诗词服务不可用，已显示本地诗句");
-            }
-            else
-            {
-                PoetryRefreshStatus.Succeed("诗词已刷新");
-            }
-        }
-        catch (Exception)
-        {
-            PoetryRefreshStatus.Fail("诗词刷新失败");
-            throw;
-        }
-        finally
-        {
-            IsRefreshingPoetryStatus = false;
-        }
-    }
-
     [RelayCommand(CanExecute = nameof(CanTestLlmConnection))]
     private async Task TestLlmConnectionAsync()
     {

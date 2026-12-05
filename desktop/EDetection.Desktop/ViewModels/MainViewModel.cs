@@ -88,6 +88,8 @@ public partial class MainViewModel
         _llmAssistant = llmAssistant ?? new LlmAssistantService(_credentials);
         _updateCheck = updateCheck ?? new UpdateCheckService();
         _poetryStatus = poetryStatus ?? new PoetryStatusService();
+        _poetryPolicy = new PoetryRefreshPolicy(
+            new PoetryStatusSnapshot(PoetryStatusText, PoetryStatusSourceText, true));
         _reportSummaryComposer = reportSummaryComposer ?? new ReportSummaryComposer();
         Diagnostics = new DiagnosticsViewModel();
         RunTelemetry = new RunTelemetryViewModel(runTelemetry);

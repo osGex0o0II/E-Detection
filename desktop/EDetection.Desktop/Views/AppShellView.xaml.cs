@@ -12,10 +12,13 @@ public sealed partial class AppShellView : UserControl
 {
     private static readonly TimeSpan PageEnterDuration = TimeSpan.FromMilliseconds(250);
     private static readonly TimeSpan PageExitDuration = TimeSpan.FromMilliseconds(167);
+    private static readonly TimeSpan PoetryFadeOutDuration = TimeSpan.FromMilliseconds(90);
+    private static readonly TimeSpan PoetryFadeInDuration = TimeSpan.FromMilliseconds(110);
 
     private readonly MotionSettings _motionSettings = new();
     private readonly DispatcherQueueTimer _settingsExitTimer;
     private readonly DispatcherQueueTimer _workbenchExitTimer;
+    private DispatcherQueueTimer? _poetryFadeTimer;
     private MainViewModel? _observedViewModel;
     private bool? _lastCompactLayout;
     private bool _isSettingsPageVisible;
@@ -47,6 +50,7 @@ public sealed partial class AppShellView : UserControl
                 {
                     StatusBand.Visibility = Visibility.Collapsed;
                     WorkbenchLayout.Visibility = Visibility.Collapsed;
+                    ViewModel?.SetPoetryPanelVisibility(false);
                 }
             });
         _motionSettings.AnimationsEnabledChanged += MotionSettings_AnimationsEnabledChanged;
@@ -106,12 +110,20 @@ public sealed partial class AppShellView : UserControl
     {
         _settingsExitTimer.Stop();
         _workbenchExitTimer.Stop();
+        CancelPoetryFade(restoreOpacity: true);
+        if (_observedViewModel is not null)
+        {
+            _observedViewModel.PoetryCrossFadeRequested -= ViewModel_PoetryCrossFadeRequested;
+        }
+
         _motionSettings.AnimationsEnabledChanged -= MotionSettings_AnimationsEnabledChanged;
         _motionSettings.Dispose();
         ShellSettings.DisposeMotionSettings();
     }
 
     public FrameworkElement TitleBarElement => AppTitleBar;
+
+    public bool IsWorkbenchVisible => !_isSettingsPageVisible;
 
     /// <summary>
     /// Shows the solid theme-aware page surface when no system backdrop is
@@ -201,12 +213,15 @@ public sealed partial class AppShellView : UserControl
         if (_observedViewModel is not null)
         {
             _observedViewModel.PropertyChanged -= ViewModel_PropertyChanged;
+            _observedViewModel.PoetryCrossFadeRequested -= ViewModel_PoetryCrossFadeRequested;
             _observedViewModel = null;
         }
 
         if (args.NewValue is MainViewModel newViewModel)
         {
             newViewModel.PropertyChanged += ViewModel_PropertyChanged;
+            newViewModel.PoetryCrossFadeRequested += ViewModel_PoetryCrossFadeRequested;
+            newViewModel.SetPoetryPanelVisibility(!_isSettingsPageVisible);
             _observedViewModel = newViewModel;
         }
 
@@ -236,6 +251,7 @@ public sealed partial class AppShellView : UserControl
         _isSettingsPageVisible = true;
         _workbenchExitTimer.Stop();
         _settingsExitTimer.Stop();
+        CancelPoetryFade(restoreOpacity: true);
         SettingsTitleBarButton.Visibility = Visibility.Collapsed;
 
         // Build the incoming page off-screen, then cross-fade it over the still
@@ -255,6 +271,7 @@ public sealed partial class AppShellView : UserControl
         {
             StatusBand.Visibility = Visibility.Collapsed;
             WorkbenchLayout.Visibility = Visibility.Collapsed;
+            ViewModel?.SetPoetryPanelVisibility(false);
         }
 
         // Let the initial opacity/translation commit before animating to the
@@ -276,6 +293,10 @@ public sealed partial class AppShellView : UserControl
         _isSettingsPageVisible = false;
         _workbenchExitTimer.Stop();
         _settingsExitTimer.Stop();
+        CancelPoetryFade(restoreOpacity: true);
+        // The status band is still hidden here; move any prefetched poem in
+        // before it becomes visible so the workbench never snaps to new text.
+        ViewModel?.ApplyPendingPoetryStatusWhileHidden();
 
         var animationsEnabled = _motionSettings.AnimationsEnabled;
         if (animationsEnabled)
@@ -297,6 +318,7 @@ public sealed partial class AppShellView : UserControl
 
         StatusBand.Visibility = Visibility.Visible;
         WorkbenchLayout.Visibility = Visibility.Visible;
+        ViewModel?.SetPoetryPanelVisibility(true);
         SettingsTitleBarButton.Visibility = Visibility.Visible;
         ApplyResponsiveLayout(Root.ActualWidth);
         SettingsTitleBarButton.Focus(FocusState.Programmatic);
@@ -346,6 +368,7 @@ public sealed partial class AppShellView : UserControl
 
         _settingsExitTimer.Stop();
         _workbenchExitTimer.Stop();
+        CancelPoetryFade(restoreOpacity: true);
         ShellSettings.ResetVisualState();
 
         if (_isSettingsPageVisible)
@@ -353,16 +376,68 @@ public sealed partial class AppShellView : UserControl
             StatusBand.Visibility = Visibility.Collapsed;
             WorkbenchLayout.Visibility = Visibility.Collapsed;
             ShellSettings.Visibility = Visibility.Visible;
+            ViewModel?.SetPoetryPanelVisibility(false);
             return;
         }
 
         ShellSettings.Visibility = Visibility.Collapsed;
         StatusBand.Visibility = Visibility.Visible;
         WorkbenchLayout.Visibility = Visibility.Visible;
+        ViewModel?.SetPoetryPanelVisibility(true);
         StatusBand.OpacityTransition = null;
         WorkbenchLayout.OpacityTransition = null;
         StatusBand.Opacity = 1;
         WorkbenchLayout.Opacity = 1;
+    }
+
+    private void ViewModel_PoetryCrossFadeRequested(object? sender, EventArgs e)
+    {
+        if (ViewModel is not { } viewModel)
+        {
+            return;
+        }
+
+        if (!viewModel.IsPoetryPanelEffectivelyVisible
+            || !_motionSettings.AnimationsEnabled)
+        {
+            viewModel.ApplyPendingPoetryStatusForCrossFade();
+            return;
+        }
+
+        CancelPoetryFade(restoreOpacity: true);
+        PoetryPanel.OpacityTransition = new ScalarTransition { Duration = PoetryFadeOutDuration };
+        PoetryPanel.Opacity = 0;
+
+        var timer = DispatcherQueue.CreateTimer();
+        timer.Interval = PoetryFadeOutDuration;
+        timer.IsRepeating = false;
+        timer.Tick += (_, _) =>
+        {
+            _poetryFadeTimer = null;
+            if (ViewModel is not { } currentViewModel)
+            {
+                return;
+            }
+
+            currentViewModel.ApplyPendingPoetryStatusForCrossFade();
+            PoetryPanel.OpacityTransition = new ScalarTransition { Duration = PoetryFadeInDuration };
+            PoetryPanel.Opacity = 1;
+        };
+        _poetryFadeTimer = timer;
+        timer.Start();
+    }
+
+    private void CancelPoetryFade(bool restoreOpacity)
+    {
+        _poetryFadeTimer?.Stop();
+        _poetryFadeTimer = null;
+        if (!restoreOpacity)
+        {
+            return;
+        }
+
+        PoetryPanel.OpacityTransition = null;
+        PoetryPanel.Opacity = 1;
     }
 
     private void AppShellView_Loaded(object sender, RoutedEventArgs e)
