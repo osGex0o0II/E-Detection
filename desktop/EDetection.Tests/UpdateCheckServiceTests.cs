@@ -15,7 +15,7 @@ public sealed class UpdateCheckServiceTests
         var exception = await Assert.ThrowsAsync<InvalidOperationException>(
             () => new UpdateCheckService().CheckLatestAsync(
                 feedUrl,
-                "2.0.3",
+                "2.0.4",
                 cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.Contains("更新通道地址", exception.Message, StringComparison.Ordinal);
@@ -28,7 +28,7 @@ public sealed class UpdateCheckServiceTests
         var exception = await Assert.ThrowsAsync<InvalidOperationException>(
             () => new UpdateCheckService().CheckLatestAsync(
                 "http://example.com/feed",
-                "2.0.3",
+                "2.0.4",
                 cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.Contains("HTTPS", exception.Message, StringComparison.Ordinal);
@@ -40,7 +40,7 @@ public sealed class UpdateCheckServiceTests
         var exception = await Assert.ThrowsAsync<ArgumentException>(
             () => new UpdateCheckService().CheckLatestAsync(
                 "   ",
-                "2.0.3",
+                "2.0.4",
                 cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.Contains("更新通道地址", exception.Message, StringComparison.Ordinal);

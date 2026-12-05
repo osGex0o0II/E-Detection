@@ -41,7 +41,7 @@ if ([string]::IsNullOrWhiteSpace($RootReadmePath)) { $RootReadmePath = Join-Path
 if ([string]::IsNullOrWhiteSpace($DesktopReadmePath)) { $DesktopReadmePath = Join-Path $repoRoot "desktop\README.md" }
 if ([string]::IsNullOrWhiteSpace($MigrationDocumentPath)) { $MigrationDocumentPath = Join-Path $repoRoot "docs\history\native-backend-migration.md" }
 if ([string]::IsNullOrWhiteSpace($MainViewModelPath)) { $MainViewModelPath = Join-Path $repoRoot "desktop\EDetection.Desktop\ViewModels\MainViewModel.cs" }
-if ([string]::IsNullOrWhiteSpace($ChangelogPath)) { $ChangelogPath = Join-Path $repoRoot "CHANGELOG.md" }
+if ([string]::IsNullOrWhiteSpace($ChangelogPath)) { $ChangelogPath = Join-Path $repoRoot "docs\CHANGELOG.md" }
 if ([string]::IsNullOrWhiteSpace($PackageHealthScriptPath)) { $PackageHealthScriptPath = Join-Path $deliveryScriptDir "Test-DesktopPackageHealth.ps1" }
 if ([string]::IsNullOrWhiteSpace($InstallerScriptPath)) { $InstallerScriptPath = Join-Path $repoRoot "desktop\installer\E-Detection.Desktop.iss" }
 
@@ -252,13 +252,14 @@ Assert-NotContains $desktopReadme '正式发布必须满足 GitHub 工作流的�
 Assert-NotContains $migrationDocument '正式 GitHub Release 仍须通过 Authenticode 签名' "migration notes must not claim that this release requires signing."
 Assert-Contains $mainViewModel 'SHA-256 仅验证文件完整性，不能验证发布者身份' "updater success copy must state the checksum trust boundary."
 Assert-Contains $mainViewModel '如更新程序未签名' "updater success copy must distinguish optional release signing."
-Assert-StepContains $workflow "Publish GitHub release" 'CHANGELOG.md' "release notes must be generated from CHANGELOG.md."
+Assert-StepContains $workflow "Publish GitHub release" 'docs/CHANGELOG.md' "release notes must be generated from docs/CHANGELOG.md."
 Assert-StepContains $workflow "Publish GitHub release" 'changelogSectionPattern' "release notes must extract the matching CHANGELOG section."
 Assert-NotContains $workflow '$forceUnsigned' "workflow must not special-case unsigned tags."
 Assert-NotContains $workflow 'v2.0.2' "workflow must not hardcode v2.0.2."
-Assert-NotContains $workflow 'if ($tag -eq "v2.0.3")' "workflow must not hardcode v2.0.3 release notes."
+Assert-NotContains $workflow '$tag -eq "v2.' "workflow must not hardcode release notes for a specific version."
 Assert-Contains $publish '"LICENSE"' "publish must copy LICENSE into the package."
 Assert-Contains $publish '"THIRD-PARTY-NOTICES.md"' "publish must copy THIRD-PARTY-NOTICES.md into the package."
+Assert-Contains $publish 'docs\THIRD-PARTY-NOTICES.md' "publish must source third-party notices from docs/."
 Assert-Contains $packageHealth '"LICENSE"' "package health must require LICENSE."
 Assert-Contains $packageHealth '"THIRD-PARTY-NOTICES.md"' "package health must require THIRD-PARTY-NOTICES.md."
 Assert-Contains $installerScript 'LicenseFile={#SourceDir}\LICENSE' "installer must display the bundled MIT license."

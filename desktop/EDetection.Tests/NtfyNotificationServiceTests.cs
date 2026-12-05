@@ -73,6 +73,30 @@ public sealed class NtfyNotificationServiceTests
     }
 
     [Fact]
+    public async Task TrySendAsync_UpdateRequestDoesNotForwardFreeFormMessage()
+    {
+        var handler = new CapturingHandler();
+        using var service = new NtfyNotificationService(new FakeCredentialStore(), handler);
+        const string actionUrl = "https://github.com/osGex0o0II/E-Detection/releases/tag/v2.0.4";
+        const string sensitiveMessage = "读取 C:\\Users\\alice\\settings.json 失败: access denied";
+        var request = new DesktopNotificationRequest(
+            DesktopNotificationKind.Update,
+            "发现新版本",
+            sensitiveMessage,
+            ActionUrl: actionUrl);
+
+        var sent = await service.TrySendAsync(
+            request,
+            new FakeSettings(),
+            TestContext.Current.CancellationToken);
+
+        Assert.True(sent);
+        Assert.Contains(actionUrl, handler.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("access denied", handler.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("settings.json", handler.Body, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task TrySendAsync_RejectsRemotePlainHttp()
     {
         var handler = new CapturingHandler();

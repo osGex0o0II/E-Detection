@@ -1,6 +1,6 @@
 # Third-Party Notices
 
-E-Detection is distributed under the [MIT License](LICENSE). The desktop packages also include
+E-Detection is distributed under the [MIT License](../LICENSE). The desktop packages also include
 third-party components listed below. This file is provided for attribution and does not change the
 license terms of those components.
 

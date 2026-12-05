@@ -9,13 +9,13 @@ body:
       value: |
         感谢反馈。请先搜索现有 Issue，并移除日志中的路径、设备名、密钥等敏感信息。
 
-        安全漏洞请勿在此公开，按 [安全策略](https://github.com/osGex0o0II/E-Detection/blob/main/SECURITY.md) 私下报告。
+        安全漏洞请勿在此公开，按 [安全策略](https://github.com/osGex0o0II/E-Detection/blob/main/.github/SECURITY.md) 私下报告。
   - type: input
     id: version
     attributes:
       label: 版本
       description: 应用“关于”中显示的版本，或 Release 标签。
-      placeholder: v2.0.3
+      placeholder: v2.0.4
     validations:
       required: true
   - type: dropdown

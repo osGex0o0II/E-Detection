@@ -28,12 +28,12 @@ pwsh -File .\eng\Test-DesktopNativeBackendSmoke.ps1 -NoBuild
 dotnet run --project .\desktop\EDetection.Desktop\EDetection.Desktop.csproj -c Debug
 ```
 
-交互式 UI 烟测需要 Windows 桌面会话；CI 默认不执行。完整检查见 [Windows CI 工作流](.github/workflows/desktop.yml)。
+交互式 UI 烟测需要 Windows 桌面会话；CI 默认不执行。完整检查见 [Windows CI 工作流](workflows/desktop.yml)。
 
 ## 架构与测试约束
 
-- 依赖方向与模块职责见 [架构](docs/architecture.md)。
-- CSV、规则、事件与报告契约见 [数据模型](docs/data-model.md)。
+- 依赖方向与模块职责见 [架构](../docs/architecture.md)。
+- CSV、规则、事件与报告契约见 [数据模型](../docs/data-model.md)。
 - `EDetection.NativeCore` 不引用 WinUI 或 Windows App SDK；`EDetection.Domain` 与 `EDetection.Desktop.Core` 保持 UI-free。
 - 行级规则顺序固定为电压 → 电流 → 有功功率 → 功率因数 → 温度；冻结/恒定检测随后执行。
 - xUnit v3 使用 `Microsoft.Testing.Platform`；不要移除 `global.json` 中的测试运行器配置。
@@ -60,7 +60,7 @@ dotnet run --project .\desktop\EDetection.Desktop\EDetection.Desktop.csproj -c D
 - 中文文档保持简洁、专业，使用全角标点，不使用 emoji。
 - Markdown 使用相对链接，新增或移动文件后检查链接。
 - 不添加营销文案、合成截图或未经验证的性能与兼容性声明。
-- 项目使用 [MIT 许可证](LICENSE)；再分发时请保留版权与许可声明。
+- 项目使用 [MIT 许可证](../LICENSE)；再分发时请保留版权与许可声明。
 
 ## 社区
 

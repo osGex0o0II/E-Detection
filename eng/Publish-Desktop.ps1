@@ -131,10 +131,14 @@ if (!(Test-Path $configSourcePath)) {
 }
 Copy-Item -LiteralPath $configSourcePath -Destination (Join-Path $publishDir "config.json") -Force
 
-foreach ($noticeName in @("LICENSE", "THIRD-PARTY-NOTICES.md")) {
-    $noticeSourcePath = Join-Path $repoRoot $noticeName
+$noticeSources = [ordered]@{
+    "LICENSE" = Join-Path $repoRoot "LICENSE"
+    "THIRD-PARTY-NOTICES.md" = Join-Path $repoRoot "docs\THIRD-PARTY-NOTICES.md"
+}
+foreach ($noticeName in $noticeSources.Keys) {
+    $noticeSourcePath = $noticeSources[$noticeName]
     if (!(Test-Path $noticeSourcePath)) {
-        throw "Publish failed: $noticeName was not found in $repoRoot"
+        throw "Publish failed: $noticeName was not found at $noticeSourcePath"
     }
     Copy-Item -LiteralPath $noticeSourcePath -Destination (Join-Path $publishDir $noticeName) -Force
 }

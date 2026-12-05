@@ -4,6 +4,7 @@
 
 | 项目 | 信息 |
 | --- | --- |
+| 当前版本 | `2.0.4`（源码，待发布） |
 | 最新发布 | [v2.0.3](https://github.com/osGex0o0II/E-Detection/releases/tag/v2.0.3) |
 | 桌面端 | C#、.NET 11、WinUI 3 |
 | 检测后端 | 进程内 `EDetection.NativeCore` |

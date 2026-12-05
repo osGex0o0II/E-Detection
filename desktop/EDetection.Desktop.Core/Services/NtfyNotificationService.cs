@@ -39,7 +39,7 @@ public sealed class NtfyNotificationService : IDisposable
 
         var endpoint = BuildTopicEndpoint(settings.NtfyServerUrl, settings.NtfyTopic);
         EndpointSecurity.RequireHttpsOrLocal(endpoint, "ntfy 服务地址");
-        var body = BuildRemoteNotificationBody(request, settings);
+        var body = BuildRemoteNotificationBody(request.Kind, request.ActionUrl);
         using var message = new HttpRequestMessage(HttpMethod.Post, endpoint)
         {
             Content = new StringContent(body, Encoding.UTF8, "text/plain"),
@@ -66,19 +66,22 @@ public sealed class NtfyNotificationService : IDisposable
 
     public void Dispose() => _client.Dispose();
 
+    // Remote bodies are built only from fixed copy and the validated action URL.
+    // Free-form local text (including exception details) must never be forwarded
+    // to a notification service, even for update notifications.
     private static string BuildRemoteNotificationBody(
-        DesktopNotificationRequest request,
-        INtfyNotificationSettings settings)
+        DesktopNotificationKind kind,
+        string? actionUrl)
     {
-        if (request.Kind is DesktopNotificationKind.Update)
+        if (kind is DesktopNotificationKind.Update)
         {
-            var message = DiagnosticsRedactor.Redact(request.Message);
-            return string.IsNullOrWhiteSpace(request.ActionUrl)
-                ? message
-                : $"{message}{Environment.NewLine}{request.ActionUrl}";
+            const string updateMessage = "发现新版本，请打开下载页面获取更新程序。";
+            return string.IsNullOrWhiteSpace(actionUrl)
+                ? updateMessage
+                : $"{updateMessage}{Environment.NewLine}{actionUrl}";
         }
 
-        return request.Kind switch
+        return kind switch
         {
             DesktopNotificationKind.Success => "检测已完成，请回到本机查看报告和详情。",
             DesktopNotificationKind.Error => "检测未完成，请回到本机查看失败原因。",

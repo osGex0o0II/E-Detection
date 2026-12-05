@@ -20,10 +20,10 @@ on:
       - "NuGet.Config"
       - "global.json"
       - ".github/workflows/desktop.yml"
-      - "CHANGELOG.md"
+      - "docs/CHANGELOG.md"
       - "README.md"
       - "LICENSE"
-      - "THIRD-PARTY-NOTICES.md"
+      - "docs/THIRD-PARTY-NOTICES.md"
       - "docs/**"
   push:
     branches:
@@ -37,10 +37,10 @@ on:
       - "NuGet.Config"
       - "global.json"
       - ".github/workflows/desktop.yml"
-      - "CHANGELOG.md"
+      - "docs/CHANGELOG.md"
       - "README.md"
       - "LICENSE"
-      - "THIRD-PARTY-NOTICES.md"
+      - "docs/THIRD-PARTY-NOTICES.md"
       - "docs/**"
 
 concurrency:
@@ -541,21 +541,21 @@ jobs:
               "安装包有意未签名，因为未配置代码签名证书。Windows 可能显示“未知发布者”或 SmartScreen 警告。"
           }
 
-          $changelogPath = "CHANGELOG.md"
+          $changelogPath = "docs/CHANGELOG.md"
           if (!(Test-Path -LiteralPath $changelogPath)) {
-              throw "CHANGELOG.md was not found for release notes."
+              throw "docs/CHANGELOG.md was not found for release notes."
           }
 
           $changelog = Get-Content -LiteralPath $changelogPath -Raw
           $changelogSectionPattern = "(?ms)^## \[" + [regex]::Escape($tag) + "\][^\r\n]*\r?\n(?<body>.*?)(?=^## \[|^\[[^\]]+\]:|\z)"
           $changelogMatch = [regex]::Match($changelog, $changelogSectionPattern)
           if (!$changelogMatch.Success) {
-              throw "CHANGELOG.md does not contain a section for $tag."
+              throw "docs/CHANGELOG.md does not contain a section for $tag."
           }
 
           $changelogNotes = $changelogMatch.Groups["body"].Value.Trim()
           if ([string]::IsNullOrWhiteSpace($changelogNotes)) {
-              throw "CHANGELOG.md section for $tag is empty."
+              throw "docs/CHANGELOG.md section for $tag is empty."
           }
 
           $notesPath = Join-Path $env:RUNNER_TEMP "desktop-release-notes.md"

@@ -9,7 +9,7 @@ body:
       value: |
         感谢建议。请先搜索现有 Issue，并说明当前限制与预期结果。
 
-        安全问题请按 [安全策略](https://github.com/osGex0o0II/E-Detection/blob/main/SECURITY.md) 私下报告。
+        安全问题请按 [安全策略](https://github.com/osGex0o0II/E-Detection/blob/main/.github/SECURITY.md) 私下报告。
   - type: dropdown
     id: area
     attributes:

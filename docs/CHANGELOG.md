@@ -4,8 +4,11 @@
 
 ## [Unreleased]
 
+## [v2.0.4] - 2026-12-05
+
 ### 变更
 
+- 仓库布局整理：社区健康文件移至 `.github/`，`CHANGELOG.md` 与 `THIRD-PARTY-NOTICES.md` 移至 `docs/`；发布说明继续从 `docs/CHANGELOG.md` 提取，发布包仍包含 `LICENSE` 与 `THIRD-PARTY-NOTICES.md`。
 - 移除应用内置的网络代理功能（设置页“网络连接”分区、代理地址/认证/密码、LLM/ntfy/更新代理开关与相关服务）；旧 `settings.json` 中的代理字段会在下次保存时丢弃，不影响加载。Windows 系统代理设置不受影响。
 - 升级桌面构建依赖：Windows App SDK 2.6.5 → 2.7.0、CommunityToolkit WinUI SettingsControls 8.2 → 8.3、Windows SDK BuildTools 10.0.28000.3231、xunit.v3 4.0.4；`EDetection.Desktop` 目标框架改为 `net11.0-windows10.0.26100.0`，`TargetPlatformMinVersion` 保持 `10.0.17763.0`。
 - 新增 Bark 推送（服务地址、分组、测试推送；设备 Key 保存在 Windows 凭据）；顶部设置按钮只保留齿轮图标；界面中的“Native/后端/包完整性/安装形态”等工程术语改为用户语言。
@@ -22,6 +25,7 @@
 
 ### 修复
 
+- ntfy 更新通知正文只包含固定提示和下载链接，不再转发本地自由文本，避免异常详情进入远程推送；点击跳转保持不变。
 - 修复设置页“更新操作”卡片在窄布局下两个内联状态行与按钮重叠的问题；紧凑工作台改为按比例分配高度，保证高 DPI 小工作区下两个滚动面板仍然可达。
 - 补齐维护详情、运行日志与设置搜索中残留的“包完整性/安装形态/Native 检测核心”等工程术语；设置页“阈值配置/阈值文件”统一为“检测设置”，加载按钮的自动化名称改为“载入检测设置”，Bark 自建地址会正确拼接 `/push`，并忽略地址中的查询串和片段。
 - 修复 960 至 1000 DIP 紧凑布局下工作台不可达的问题；设置区与工作台可独立滚动。
@@ -43,5 +47,6 @@
 
 更早版本见 [GitHub Releases](https://github.com/osGex0o0II/E-Detection/releases)。
 
-[Unreleased]: https://github.com/osGex0o0II/E-Detection/compare/v2.0.3...main
+[Unreleased]: https://github.com/osGex0o0II/E-Detection/compare/v2.0.4...main
+[v2.0.4]: https://github.com/osGex0o0II/E-Detection/releases/tag/v2.0.4
 [v2.0.3]: https://github.com/osGex0o0II/E-Detection/releases/tag/v2.0.3
