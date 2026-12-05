@@ -130,6 +130,14 @@ if (!(Test-Path $configSourcePath)) {
 }
 Copy-Item -LiteralPath $configSourcePath -Destination (Join-Path $publishDir "config.json") -Force
 
+foreach ($noticeName in @("LICENSE", "THIRD-PARTY-NOTICES.md")) {
+    $noticeSourcePath = Join-Path $repoRoot $noticeName
+    if (!(Test-Path $noticeSourcePath)) {
+        throw "Publish failed: $noticeName was not found in $repoRoot"
+    }
+    Copy-Item -LiteralPath $noticeSourcePath -Destination (Join-Path $publishDir $noticeName) -Force
+}
+
 $requiredWinUIResources = @(
     "App.xbf",
     "MainWindow.xbf",

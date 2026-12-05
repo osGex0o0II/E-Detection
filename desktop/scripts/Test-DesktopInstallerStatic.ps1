@@ -31,6 +31,7 @@ $requiredLiterals = @(
     @{ Text = '#define UnsafeInstallRootOverride ""'; Message = "UnsafeInstallRootOverride default must be empty for production installers." },
     @{ Text = 'DefaultDirName={localappdata}\Programs\EDetection'; Message = "Installer must default to the per-user LocalAppData app directory." },
     @{ Text = "PrivilegesRequired=lowest"; Message = "Installer must remain per-user and avoid elevation by default." },
+    @{ Text = "LicenseFile={#SourceDir}\LICENSE"; Message = "Installer must display the bundled MIT license before installation." },
     @{ Text = "OutputBaseFilename=EDetection-Setup-{#RuntimeIdentifier}"; Message = "Output filename must use the stable native runtime name." },
     @{ Text = "[InstallDelete]"; Message = "InstallDelete section is required to clean stale product directories." },
     @{ Text = 'Type: filesandordirs; Name: "{app}\core"; Check: ShouldCleanExistingProductDirectory'; Message = "InstallDelete must remove the retired core directory on upgrade." },

@@ -71,7 +71,9 @@ $requiredFiles = @(
     "Test-DesktopScriptSafetySmoke.ps1",
     "release-info.txt",
     "install-files.txt",
-    "INSTALL.txt"
+    "INSTALL.txt",
+    "LICENSE",
+    "THIRD-PARTY-NOTICES.md"
 )
 
 $forbiddenLegacyEntries = @(

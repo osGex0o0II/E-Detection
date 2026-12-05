@@ -489,6 +489,21 @@ jobs:
               throw "Production release asset must use the native backend. Actual=$portableBackend"
           }
 
+          $portableLicensePath = Join-Path $portablePackageRoot "LICENSE"
+          if (!(Test-Path -LiteralPath $portableLicensePath)) {
+              throw "Portable release asset does not contain LICENSE."
+          }
+
+          $portableLicenseText = Get-Content -LiteralPath $portableLicensePath -Raw
+          if ($portableLicenseText -notmatch '(?i)\bMIT License\b') {
+              throw "Portable release asset LICENSE does not contain the MIT license text."
+          }
+
+          $portableNoticesPath = Join-Path $portablePackageRoot "THIRD-PARTY-NOTICES.md"
+          if (!(Test-Path -LiteralPath $portableNoticesPath)) {
+              throw "Portable release asset does not contain THIRD-PARTY-NOTICES.md."
+          }
+
           $portableHealthScript = Join-Path $portablePackageRoot "Test-DesktopPackageHealth.ps1"
           if (!(Test-Path -LiteralPath $portableHealthScript)) {
               throw "Portable release asset does not contain Test-DesktopPackageHealth.ps1."

@@ -42,4 +42,4 @@ CSV 只读，不覆盖原文件。
 
 签名状态见 [Releases](https://github.com/osGex0o0II/E-Detection/releases/latest)；未签名安装包可能触发安全提示。SHA-256 仅验证文件完整性，不能验证发布者身份。
 
-本项目使用 [MIT 许可证](LICENSE)，版权归 E-Detection contributors 所有。安全漏洞请按 [安全策略](SECURITY.md) 私下报告，不要公开 Issue。
+本项目使用 [MIT 许可证](LICENSE)，版权归 E-Detection contributors 所有。v2.0.3 及更早版本的二进制发布包在 MIT 许可证引入仓库之前构建，未随包附带 `LICENSE`；从 2.0.4 起，安装器与便携 ZIP 均附带 `LICENSE` 和 `THIRD-PARTY-NOTICES.md`。安全漏洞请按 [安全策略](SECURITY.md) 私下报告，不要公开 Issue。

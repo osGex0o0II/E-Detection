@@ -88,6 +88,8 @@ function New-NativePackageFixture([string]$Root) {
         "Test-DesktopDiagnosticsRedactionSmoke.ps1",
         "Test-DesktopSignatureStatus.ps1",
         "Test-DesktopScriptSafetySmoke.ps1",
+        "LICENSE",
+        "THIRD-PARTY-NOTICES.md",
         "INSTALL.txt"
     )
 

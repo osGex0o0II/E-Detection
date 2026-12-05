@@ -42,6 +42,7 @@ ArchitecturesInstallIn64BitMode=x64compatible
 CloseApplications=yes
 RestartApplications=no
 CloseApplicationsFilter={#AppExeName},EDetection.Desktop.exe
+LicenseFile={#SourceDir}\LICENSE
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
