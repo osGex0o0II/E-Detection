@@ -457,9 +457,11 @@
         </Border>
 
         <Border Grid.Row="3" Style="{StaticResource MetricCardStyle}">
-            <TabView IsAddTabButtonVisible="False"
+            <TabView x:Name="WorkbenchTabs"
+                     IsAddTabButtonVisible="False"
                      CanDragTabs="False"
-                     CanReorderTabs="False">
+                     CanReorderTabs="False"
+                     SelectionChanged="WorkbenchTabs_SelectionChanged">
                 <TabViewItem Header="异常明细"
                              IsClosable="False">
                     <Grid RowSpacing="10">

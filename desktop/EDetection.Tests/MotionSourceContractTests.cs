@@ -102,6 +102,69 @@ public sealed class MotionSourceContractTests
         Assert.Contains("DetailSearchDebounce = TimeSpan.FromMilliseconds(175)", viewModel);
     }
 
+    [Fact]
+    public void SecondaryMotion_UsesOpacityAndEntranceTransitionsOnly()
+    {
+        var settingsView = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.xaml.cs");
+        var settingsNavigation = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.Navigation.cs");
+        var workbenchView = ReadSource("desktop/EDetection.Desktop/Views/DetectionWorkbenchView.xaml.cs");
+        var workbenchXaml = ReadSource("desktop/EDetection.Desktop/Views/DetectionWorkbenchView.xaml");
+        var shell = ReadSource("desktop/EDetection.Desktop/Views/AppShellView.xaml.cs");
+
+        // Category switching keeps the persistent section instances and only
+        // fades their compositor opacity; search, scroll and UIA state survive.
+        Assert.Contains("CategoryFadeDuration", settingsView);
+        Assert.Contains("OpacityTransition = new ScalarTransition", settingsView);
+        Assert.Contains("BeginCategoryFadeIn", settingsNavigation);
+        Assert.Contains("PlayCategoryFadeIn", settingsNavigation);
+        Assert.Contains("SearchHostFadeDuration", settingsView);
+        Assert.Contains("MotionSettings", settingsView);
+        Assert.Contains("_motionSettings.AnimationsEnabled", settingsView);
+        Assert.Contains("x:Name=\"SettingsContentStack\"", ReadSource("desktop/EDetection.Desktop/Views/SettingsView.xaml"));
+
+        Assert.Contains("x:Name=\"WorkbenchTabs\"", workbenchXaml);
+        Assert.Contains("WorkbenchTabs_SelectionChanged", workbenchXaml);
+        Assert.Contains("WorkbenchTabs_SelectionChanged", workbenchView);
+        Assert.Contains("OpacityTransition = new ScalarTransition", workbenchView);
+
+        Assert.Contains("SetEntranceTransition(ProgressPanel", shell);
+        Assert.Contains("SetEntranceTransition(PoetryPanel", shell);
+
+        var combined = settingsView + settingsNavigation + workbenchView + workbenchXaml + shell;
+        foreach (var forbidden in new[]
+        {
+            "RepositionThemeTransition",
+            "ContentThemeTransition",
+            "ConnectedAnimation",
+            "ParallaxView",
+            "RevealBrush",
+            "shimmer",
+        })
+        {
+            Assert.DoesNotContain(forbidden, combined, StringComparison.OrdinalIgnoreCase);
+        }
+    }
+
+    [Fact]
+    public void CompactWorkbenchRows_CanShrinkBelowTheClampedWorkArea()
+    {
+        var shell = ReadSource("desktop/EDetection.Desktop/Views/AppShellView.xaml.cs");
+        var mainWindow = ReadSource("desktop/EDetection.Desktop/MainWindow.xaml.cs");
+
+        // A 1920x1080 display at 200% leaves ~516 DIP of work area, so the
+        // 700 DIP minimum is clamped to the work area.  Fixed row minimums made
+        // the compact workbench exceed that clamp and put the bottom of both
+        // inner scroll viewports outside the window.
+        Assert.Contains("WorkbenchLayout.RowDefinitions[0].MinHeight = 0;", shell);
+        Assert.Contains("WorkbenchLayout.RowDefinitions[1].MinHeight = 0;", shell);
+        Assert.DoesNotContain("CompactSetupRowMinHeight", shell);
+        Assert.DoesNotContain("CompactWorkbenchRowMinHeight", shell);
+
+        // The window manager still advertises the 700 DIP preference, but never
+        // larger than the actual work area, so the window stays creatable.
+        Assert.Contains("Math.Min(height, Math.Max(560, workArea.Height))", mainWindow);
+    }
+
     private static int CountOccurrences(string source, string value)
     {
         var count = 0;

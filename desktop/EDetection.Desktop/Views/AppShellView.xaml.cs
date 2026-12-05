@@ -25,8 +25,7 @@ public sealed partial class AppShellView : UserControl
     private const double ComfortableShellWidth = 1100;
     private const double CompactSetupRowWeight = 0.42;
     private const double CompactWorkbenchRowWeight = 0.58;
-    private const double CompactSetupRowMinHeight = 190;
-    private const double CompactWorkbenchRowMinHeight = 280;
+    private const double StatusPanelEntranceOffset = 6;
 
     public AppShellView()
     {
@@ -51,6 +50,7 @@ public sealed partial class AppShellView : UserControl
                 }
             });
         _motionSettings.AnimationsEnabledChanged += MotionSettings_AnimationsEnabledChanged;
+        ApplyStatusPanelTransitions();
         ConfigureKeyboardShortcuts();
         Loaded += AppShellView_Loaded;
         DataContextChanged += AppShellView_DataContextChanged;
@@ -58,6 +58,34 @@ public sealed partial class AppShellView : UserControl
         AppTitleBar.LayoutUpdated += (_, _) => ApplyTitleBarInsetCorrection();
         ShellSettings.BackRequested += (_, _) => ShowWorkbench();
         ShellSettings.AboutRequested += (_, _) => AboutRequested?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>
+    /// Progress and poetry enter the status band independently while a run
+    /// starts.  A short native entrance keeps that change from snapping in;
+    /// removed transitions when the system asks for reduced motion.
+    /// </summary>
+    private void ApplyStatusPanelTransitions()
+    {
+        var animationsEnabled = _motionSettings.AnimationsEnabled;
+        SetEntranceTransition(ProgressPanel, animationsEnabled, StatusPanelEntranceOffset);
+        SetEntranceTransition(PoetryPanel, animationsEnabled, StatusPanelEntranceOffset);
+    }
+
+    private static void SetEntranceTransition(UIElement element, bool enabled, double verticalOffset)
+    {
+        element.Transitions ??= new Microsoft.UI.Xaml.Media.Animation.TransitionCollection();
+        element.Transitions.Clear();
+        if (!enabled)
+        {
+            return;
+        }
+
+        element.Transitions.Add(new Microsoft.UI.Xaml.Media.Animation.EntranceThemeTransition
+        {
+            FromVerticalOffset = verticalOffset,
+            IsStaggeringEnabled = false,
+        });
     }
 
     private DispatcherQueueTimer CreateExitTimer(TimeSpan duration, Action onTick)
@@ -80,6 +108,7 @@ public sealed partial class AppShellView : UserControl
         _workbenchExitTimer.Stop();
         _motionSettings.AnimationsEnabledChanged -= MotionSettings_AnimationsEnabledChanged;
         _motionSettings.Dispose();
+        ShellSettings.DisposeMotionSettings();
     }
 
     public FrameworkElement TitleBarElement => AppTitleBar;
@@ -309,6 +338,7 @@ public sealed partial class AppShellView : UserControl
 
     private void MotionSettings_AnimationsEnabledChanged(object? sender, EventArgs e)
     {
+        ApplyStatusPanelTransitions();
         if (_motionSettings.AnimationsEnabled)
         {
             return;
@@ -397,9 +427,13 @@ public sealed partial class AppShellView : UserControl
             SetupColumn.Width = new GridLength(1, GridUnitType.Star);
             WorkbenchColumn.Width = new GridLength(1, GridUnitType.Star);
             WorkbenchLayout.RowDefinitions[0].Height = new GridLength(CompactSetupRowWeight, GridUnitType.Star);
-            WorkbenchLayout.RowDefinitions[0].MinHeight = CompactSetupRowMinHeight;
+            // Both compact rows host their own ScrollViewer.  A fixed minimum
+            // made their sum exceed a high-DPI work area clamped below 700 DIP,
+            // leaving the bottom of the inner scroll viewports outside the
+            // window; proportional star rows keep every pane reachable.
+            WorkbenchLayout.RowDefinitions[0].MinHeight = 0;
             WorkbenchLayout.RowDefinitions[1].Height = new GridLength(CompactWorkbenchRowWeight, GridUnitType.Star);
-            WorkbenchLayout.RowDefinitions[1].MinHeight = CompactWorkbenchRowMinHeight;
+            WorkbenchLayout.RowDefinitions[1].MinHeight = 0;
 
             Grid.SetRow(RunSetup, 0);
             Grid.SetColumn(RunSetup, 0);

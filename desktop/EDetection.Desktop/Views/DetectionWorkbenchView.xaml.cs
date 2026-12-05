@@ -9,8 +9,10 @@ public sealed partial class DetectionWorkbenchView : UserControl
 {
     private const double TelemetryEntranceOffset = 12;
     private const double ActionEntranceOffset = 8;
+    private static readonly TimeSpan TabContentFadeDuration = TimeSpan.FromMilliseconds(167);
 
     private readonly MotionSettings _motionSettings = new();
+    private int _tabContentFadeGeneration;
     // The workbench is sized by its own pane, not by the shell.  These
     // thresholds keep each dense region readable independently: metrics fit
     // four-across much earlier than the two risk panels or the filter row.
@@ -70,6 +72,56 @@ public sealed partial class DetectionWorkbenchView : UserControl
         SetEntranceTransition(RunTelemetryPanel, animationsEnabled, TelemetryEntranceOffset);
         SetEntranceTransition(CompletionActionsPanel, animationsEnabled, ActionEntranceOffset);
         SetEntranceTransition(FailureActionsPanel, animationsEnabled, ActionEntranceOffset);
+        if (!animationsEnabled)
+        {
+            ResetTabContentFade();
+        }
+    }
+
+    private void WorkbenchTabs_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (sender is not TabView { SelectedItem: TabViewItem { Content: UIElement content } })
+        {
+            return;
+        }
+
+        var generation = ++_tabContentFadeGeneration;
+        if (!_motionSettings.AnimationsEnabled)
+        {
+            content.OpacityTransition = null;
+            content.Opacity = 1;
+            return;
+        }
+
+        // The tab content controls stay alive across switches; fading the same
+        // instance keeps list selection, scroll offsets and UIA peers intact.
+        content.OpacityTransition = new ScalarTransition { Duration = TabContentFadeDuration };
+        content.Opacity = 0;
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            if (generation == _tabContentFadeGeneration)
+            {
+                content.Opacity = 1;
+            }
+        });
+    }
+
+    private void ResetTabContentFade()
+    {
+        _tabContentFadeGeneration++;
+        if (WorkbenchTabs is null)
+        {
+            return;
+        }
+
+        foreach (var item in WorkbenchTabs.TabItems.OfType<TabViewItem>())
+        {
+            if (item.Content is UIElement content)
+            {
+                content.OpacityTransition = null;
+                content.Opacity = 1;
+            }
+        }
     }
 
     private static void SetEntranceTransition(UIElement element, bool enabled, double verticalOffset)

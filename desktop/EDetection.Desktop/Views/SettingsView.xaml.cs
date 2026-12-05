@@ -1,3 +1,4 @@
+using EDetection.Desktop.Infrastructure;
 using EDetection.Desktop.ViewModels;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -15,11 +16,16 @@ public sealed partial class SettingsView : UserControl
     private const double StackedThresholdBreakpoint = 640;
     private static readonly TimeSpan PageEnterDuration = TimeSpan.FromMilliseconds(250);
     private static readonly TimeSpan PageExitDuration = TimeSpan.FromMilliseconds(167);
+    private static readonly TimeSpan CategoryFadeDuration = TimeSpan.FromMilliseconds(167);
+    private static readonly TimeSpan SearchHostFadeDuration = TimeSpan.FromMilliseconds(167);
     private const float PageTranslationDistance = 24;
 
     private bool _suppressCategoryScroll;
     private string _lastCategorySectionName = "DefaultsSection";
     private readonly IReadOnlyList<SettingsSearchEntry> _searchEntries;
+    private readonly MotionSettings _motionSettings = new();
+    private int _categoryFadeGeneration;
+    private int _searchHostFadeGeneration;
 
     public SettingsView()
     {
@@ -29,6 +35,7 @@ public sealed partial class SettingsView : UserControl
         _settingsSearchTimer.Interval = TimeSpan.FromMilliseconds(SettingsSearchDebounceMilliseconds);
         _settingsSearchTimer.IsRepeating = false;
         _settingsSearchTimer.Tick += SettingsSearchTimer_Tick;
+        _motionSettings.AnimationsEnabledChanged += MotionSettings_AnimationsEnabledChanged;
         _suppressCategoryScroll = true;
         SettingsNavigation.SelectedItem = SettingsNavigation.MenuItems[0];
         _suppressCategoryScroll = false;
@@ -147,6 +154,102 @@ public sealed partial class SettingsView : UserControl
         SettingsRoot.TranslationTransition = null;
         SettingsRoot.Opacity = 1;
         SettingsRoot.Translation = Vector3.Zero;
+    }
+
+    /// <summary>
+    /// Detaches the system animation-preference subscription and the debounce
+    /// timer when the shell is torn down.
+    /// </summary>
+    public void DisposeMotionSettings()
+    {
+        _settingsSearchTimer.Stop();
+        _settingsSearchTimer.Tick -= SettingsSearchTimer_Tick;
+        _motionSettings.AnimationsEnabledChanged -= MotionSettings_AnimationsEnabledChanged;
+        _motionSettings.Dispose();
+    }
+
+    private void MotionSettings_AnimationsEnabledChanged(object? sender, EventArgs e)
+    {
+        if (_motionSettings.AnimationsEnabled)
+        {
+            return;
+        }
+
+        // A preference change can arrive in the middle of a fade.  Cancel the
+        // queued completion and show the final state immediately.
+        _categoryFadeGeneration++;
+        _searchHostFadeGeneration++;
+        foreach (var section in GetSettingSections())
+        {
+            section.OpacityTransition = null;
+            section.Opacity = 1;
+        }
+
+        SettingsSearchPanel.OpacityTransition = null;
+        SettingsSearchPanel.Opacity = 1;
+    }
+
+    /// <summary>
+    /// Fades the sections of a newly selected category in place.  The sections
+    /// stay the same instances, so search targeting, scroll offsets, UIA
+    /// automation ids and expander state all keep working; only the compositor
+    /// opacity is animated.
+    /// </summary>
+    private void BeginCategoryFadeIn(FrameworkElement section)
+    {
+        section.OpacityTransition = new ScalarTransition { Duration = CategoryFadeDuration };
+        section.Opacity = 0;
+    }
+
+    private void PlayCategoryFadeIn(IReadOnlyList<FrameworkElement> sections)
+    {
+        var generation = ++_categoryFadeGeneration;
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            if (generation != _categoryFadeGeneration)
+            {
+                return;
+            }
+
+            foreach (var section in sections)
+            {
+                section.Opacity = 1;
+            }
+        });
+    }
+
+    /// <summary>
+    /// The compact layout moves the live search panel above the content.  A
+    /// brief compositor fade keeps the same panel and the same focused search
+    /// box; no element is rebuilt, so typed text and keyboard state survive.
+    /// </summary>
+    private void PlaySearchHostFadeIn()
+    {
+        if (!_motionSettings.AnimationsEnabled)
+        {
+            ResetSearchHostFade();
+            return;
+        }
+
+        var generation = ++_searchHostFadeGeneration;
+        SettingsSearchPanel.OpacityTransition = new ScalarTransition { Duration = SearchHostFadeDuration };
+        SettingsSearchPanel.Opacity = 0;
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            if (generation != _searchHostFadeGeneration)
+            {
+                return;
+            }
+
+            SettingsSearchPanel.Opacity = 1;
+        });
+    }
+
+    private void ResetSearchHostFade()
+    {
+        _searchHostFadeGeneration++;
+        SettingsSearchPanel.OpacityTransition = null;
+        SettingsSearchPanel.Opacity = 1;
     }
 
     private void BackButton_Click(object sender, RoutedEventArgs e) =>

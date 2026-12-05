@@ -47,17 +47,43 @@ public sealed partial class SettingsView
 
     private void ShowCategory(string categorySectionName)
     {
+        var categoryChanged = !string.Equals(
+            _lastCategorySectionName,
+            categorySectionName,
+            StringComparison.Ordinal);
         _lastCategorySectionName = categorySectionName;
 
         // Footer feedback belongs to the category where the action ran; leaving
         // it open while navigating makes the new category look like it failed.
         SettingsFeedbackBar.IsOpen = false;
 
+        var fadeSections = new List<FrameworkElement>();
+        var animateCategory = categoryChanged && _motionSettings.AnimationsEnabled;
         foreach (var section in GetSettingSections())
         {
-            section.Visibility = GetCategorySectionName(section.Name) == categorySectionName
+            var shouldShow = GetCategorySectionName(section.Name) == categorySectionName;
+            if (shouldShow && animateCategory)
+            {
+                // Keep the persistent section instance: only its compositor
+                // opacity changes, so search BringIntoView, scroll position,
+                // expander state and UIA peers survive the category switch.
+                BeginCategoryFadeIn(section);
+                fadeSections.Add(section);
+            }
+            else if (shouldShow)
+            {
+                section.OpacityTransition = null;
+                section.Opacity = 1;
+            }
+
+            section.Visibility = shouldShow
                 ? Visibility.Visible
                 : Visibility.Collapsed;
+        }
+
+        if (fadeSections.Count > 0)
+        {
+            PlayCategoryFadeIn(fadeSections);
         }
 
         var showDetectionActions = categorySectionName == "DefaultsSection";
@@ -187,12 +213,14 @@ public sealed partial class SettingsView
             SettingsNavigation.PaneHeader = null;
             SettingsCompactSearchHost.Content = SettingsSearchPanel;
             SettingsCompactSearchHost.Visibility = Visibility.Visible;
+            PlaySearchHostFadeIn();
         }
         else
         {
             SettingsCompactSearchHost.Content = null;
             SettingsCompactSearchHost.Visibility = Visibility.Collapsed;
             SettingsNavigation.PaneHeader = SettingsSearchPanel;
+            PlaySearchHostFadeIn();
         }
     }
 

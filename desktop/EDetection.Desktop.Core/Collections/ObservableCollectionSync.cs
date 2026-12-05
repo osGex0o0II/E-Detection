@@ -14,6 +14,7 @@ public static class ObservableCollectionSync
         ObservableCollection<T> target,
         IReadOnlyList<T> source,
         IEqualityComparer<T>? comparer = null)
+        where T : notnull
     {
         ArgumentNullException.ThrowIfNull(target);
         ArgumentNullException.ThrowIfNull(source);
@@ -33,20 +34,34 @@ public static class ObservableCollectionSync
         ObservableCollection<T> target,
         IReadOnlyList<T> source,
         IEqualityComparer<T> comparer)
+        where T : notnull
     {
-        // The remaining list is a multiset so duplicate values are handled the
-        // same way as the source filter would handle them.
-        var remaining = new List<T>(source);
+        // A multiset avoids the quadratic RemoveAt(0) shift that a linear
+        // IndexOf-per-item scan caused for a 2000-entry log list on every
+        // appended line.
+        var remaining = new Dictionary<T, int>(comparer);
+        foreach (var item in source)
+        {
+            remaining[item] = remaining.TryGetValue(item, out var count) ? count + 1 : 1;
+        }
+
         for (var i = target.Count - 1; i >= 0; i--)
         {
-            var index = IndexOf(remaining, target[i], 0, comparer);
-            if (index >= 0)
+            var item = target[i];
+            if (!remaining.TryGetValue(item, out var count))
             {
-                remaining.RemoveAt(index);
+                target.RemoveAt(i);
                 continue;
             }
 
-            target.RemoveAt(i);
+            if (count == 1)
+            {
+                remaining.Remove(item);
+            }
+            else
+            {
+                remaining[item] = count - 1;
+            }
         }
     }
 
@@ -54,6 +69,7 @@ public static class ObservableCollectionSync
         ObservableCollection<T> target,
         IReadOnlyList<T> source,
         IEqualityComparer<T> comparer)
+        where T : notnull
     {
         for (var i = 0; i < source.Count; i++)
         {
@@ -84,6 +100,7 @@ public static class ObservableCollectionSync
         T value,
         int startIndex,
         IEqualityComparer<T> comparer)
+        where T : notnull
     {
         for (var i = startIndex; i < items.Count; i++)
         {

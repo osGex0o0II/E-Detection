@@ -65,5 +65,37 @@ public sealed class ObservableCollectionSyncTests
         Assert.Same(value, target[0]);
     }
 
+    [Fact]
+    public void Sync_LargeAlignedListsDoNotScanQuadratically()
+    {
+        var items = Enumerable.Range(0, 2000)
+            .Select(index => new Item($"item-{index}"))
+            .ToArray();
+        var target = new ObservableCollection<Item>(items);
+        var appended = new Item("append");
+        var comparer = new CountingComparer();
+
+        ObservableCollectionSync.Sync(target, [.. items, appended], comparer);
+
+        Assert.Equal(2001, target.Count);
+        Assert.Same(appended, target[^1]);
+        Assert.True(
+            comparer.EqualityChecks < 20_000,
+            $"expected a linear multiset pass, observed {comparer.EqualityChecks} equality checks");
+    }
+
+    private sealed class CountingComparer : IEqualityComparer<Item>
+    {
+        public int EqualityChecks { get; private set; }
+
+        public bool Equals(Item? x, Item? y)
+        {
+            EqualityChecks++;
+            return string.Equals(x?.Name, y?.Name, StringComparison.Ordinal);
+        }
+
+        public int GetHashCode(Item obj) => StringComparer.Ordinal.GetHashCode(obj.Name);
+    }
+
     private sealed record Item(string Name);
 }

@@ -682,7 +682,8 @@ function Get-AutomationElementByNameAndControlType(
         Start-Sleep -Milliseconds 250
     } while ((Get-Date) -lt $deadline)
 
-    throw "Timed out waiting for automation element '$Name' of type '$ControlTypeProgrammaticName'."
+    $foundTypes = (@($matches | ForEach-Object { $_.Current.ControlType.ProgrammaticName }) -join ", ")
+    throw "Timed out waiting for automation element '$Name' of type '$ControlTypeProgrammaticName' (found types: $foundTypes)."
 }
 
 function Set-SettingsSearchFocus([IntPtr]$RootHandle) {
@@ -1158,8 +1159,10 @@ try {
         }
     }
 
-    $checkUpdatesButton = Wait-ForAutomationName $mainWindow.Handle "检查更新" $WaitSeconds
-    $openUpdatePageButton = Wait-ForAutomationName $mainWindow.Handle "获取更新" $WaitSeconds
+    $checkUpdatesButton = Get-AutomationElementByName $mainWindow.Handle "检查更新" $WaitSeconds
+    $openUpdatePageButton = Get-AutomationElementByName $mainWindow.Handle "获取更新" $WaitSeconds
+    $checkUpdatesButtonName = $checkUpdatesButton.Current.Name
+    $openUpdatePageButtonName = $openUpdatePageButton.Current.Name
     $updateCheckStatusElement = Get-AutomationElementById $mainWindow.Handle "UpdateCheckStatus" $WaitSeconds
     $updateDownloadStatusElement = Get-AutomationElementById $mainWindow.Handle "UpdateDownloadStatus" $WaitSeconds
     if ($updateCheckStatusElement.Current.Name -ne "更新检查状态") {
@@ -1168,6 +1171,42 @@ try {
     if ($updateDownloadStatusElement.Current.Name -ne "更新下载状态") {
         throw "Settings smoke: update download status row is named '$($updateDownloadStatusElement.Current.Name)'."
     }
+
+    # The responsive action-grid helper rebuilds the update card's rows.  The
+    # two inline status rows are extra children and must stay below the
+    # buttons; collapsing them into the button row would overlap and hide the
+    # operation feedback the user needs while a check or download runs.
+    Bring-AutomationElementIntoView $mainWindow.Handle "检查更新" $WaitSeconds | Out-Null
+    Start-Sleep -Milliseconds 300
+    try {
+        $settingsScrollElement = Get-AutomationElementById $mainWindow.Handle "SettingsScroll" $WaitSeconds
+        $settingsScrollPattern = [System.Windows.Automation.ScrollPattern]$settingsScrollElement.GetCurrentPattern(
+            [System.Windows.Automation.ScrollPattern]::Pattern)
+        $settingsScrollPattern.SetScrollPercent(
+            [System.Windows.Automation.ScrollPattern]::NoScroll,
+            100)
+        Start-Sleep -Milliseconds 500
+    }
+    catch {
+        # The bounds check below still reports a useful failure if the page
+        # cannot scroll to expose the update card's status rows.
+    }
+
+    $checkUpdatesBounds = Get-ElementBounds $checkUpdatesButton
+    $openUpdatePageBounds = Get-ElementBounds $openUpdatePageButton
+    $updateCheckStatusBounds = Get-ElementBounds $updateCheckStatusElement
+    $updateDownloadStatusBounds = Get-ElementBounds $updateDownloadStatusElement
+    $commandRowBottom = [Math]::Max(
+        $checkUpdatesBounds.Y + $checkUpdatesBounds.Height,
+        $openUpdatePageBounds.Y + $openUpdatePageBounds.Height)
+    $updateStatusRowsBelowCommands = $updateCheckStatusBounds.Height -gt 0 `
+        -and $updateDownloadStatusBounds.Height -gt 0 `
+        -and $updateCheckStatusBounds.Y -ge $commandRowBottom - 2 `
+        -and $updateDownloadStatusBounds.Y -ge $updateCheckStatusBounds.Y + $updateCheckStatusBounds.Height - 2
+    if (!$updateStatusRowsBelowCommands) {
+        throw "Settings smoke: update status rows overlap or precede the update buttons (buttons bottom=$([Math]::Round($commandRowBottom, 1)), check Y=$($updateCheckStatusBounds.Y), download Y=$($updateDownloadStatusBounds.Y))."
+    }
+
     $updateCheckStatusName = $updateCheckStatusElement.Current.Name
     $updateDownloadStatusName = $updateDownloadStatusElement.Current.Name
     $advancedUpdateExpander = Expand-AutomationElement $mainWindow.Handle "高级更新选项" $WaitSeconds
@@ -1277,6 +1316,21 @@ try {
 
     Open-SettingsFromGear $mainWindow.Handle
     Select-SettingsCategory $mainWindow.Handle "更新与维护"
+    # The corrected update card now keeps both status rows below the buttons;
+    # that makes the trailing advanced-expander rows sit below the compact
+    # fold, where WinUI does not expose their automation peers until scrolled.
+    try {
+        $settingsScrollElement = Get-AutomationElementById $mainWindow.Handle "SettingsScroll" $WaitSeconds
+        $settingsScrollPattern = [System.Windows.Automation.ScrollPattern]$settingsScrollElement.GetCurrentPattern(
+            [System.Windows.Automation.ScrollPattern]::Pattern)
+        $settingsScrollPattern.SetScrollPercent(
+            [System.Windows.Automation.ScrollPattern]::NoScroll,
+            100)
+        Start-Sleep -Milliseconds 500
+    }
+    catch {
+    }
+
     $settingsTextBox = Get-AutomationElementByNameAndControlType $mainWindow.Handle "更新源" "ControlType.Edit" $WaitSeconds
     $settingsTextBox.SetFocus()
     Start-Sleep -Milliseconds 300
@@ -1410,10 +1464,13 @@ try {
         UpdateStatusVisibleText = $updateStatusVisibleText
         UpdateFullVersionHash = $fullVersionHash
         UpdateShortVersionHash = $shortVersionHash
-        CheckUpdatesButton = $checkUpdatesButton
-        OpenUpdatePageButton = $openUpdatePageButton
+        CheckUpdatesButton = $checkUpdatesButtonName
+        OpenUpdatePageButton = $openUpdatePageButtonName
         UpdateCheckStatusName = $updateCheckStatusName
         UpdateDownloadStatusName = $updateDownloadStatusName
+        UpdateStatusRowsBelowCommands = $updateStatusRowsBelowCommands
+        UpdateCheckStatusBounds = $updateCheckStatusBounds
+        UpdateDownloadStatusBounds = $updateDownloadStatusBounds
         UpdateFeedControl = $updateFeedControl
         RemovedShortcutSettingsPersisted = @($removedShortcutSettings | Where-Object { $settingsJson.PSObject.Properties.Name -contains $_ })
         SettingsVersion = $settingsJson.SettingsVersion

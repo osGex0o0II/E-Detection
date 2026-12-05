@@ -79,26 +79,33 @@ public sealed partial class SettingsView
             ? new GridLength(0)
             : new GridLength(1, GridUnitType.Star);
 
-        var first = grid.Children[0] as FrameworkElement;
-        var second = grid.Children[1] as FrameworkElement;
-        if (first is null || second is null)
+        var children = grid.Children.OfType<FrameworkElement>().ToArray();
+        for (var index = 0; index < children.Length; index++)
         {
-            return;
+            var child = children[index];
+            if (index < 2)
+            {
+                Grid.SetColumn(child, stack ? 0 : index);
+                Grid.SetRow(child, stack ? index : 0);
+                Grid.SetColumnSpan(child, 1);
+                continue;
+            }
+
+            // The update card places a status row under each command; those
+            // extra children must keep their own rows below the two buttons
+            // instead of collapsing into the button row when the grid is
+            // rebuilt for a narrow pane.
+            var extraIndex = index - 2;
+            Grid.SetColumn(child, 0);
+            Grid.SetRow(child, (stack ? 2 : 1) + extraIndex);
+            Grid.SetColumnSpan(child, 2);
         }
 
-        Grid.SetColumn(first, 0);
-        Grid.SetRow(first, 0);
-        if (stack)
+        var requiredRows = stack ? children.Length : 1 + Math.Max(0, children.Length - 2);
+        for (var row = 0; row < requiredRows; row++)
         {
             grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            Grid.SetColumn(second, 0);
-            Grid.SetRow(second, 1);
-            return;
         }
-
-        Grid.SetColumn(second, 1);
-        Grid.SetRow(second, 0);
     }
 
     private static void ApplyThresholdGridLayout(Grid grid, bool stack)
