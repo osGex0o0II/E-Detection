@@ -254,6 +254,7 @@ Assert-Contains $mainViewModel 'SHA-256 仅验证文件完整性，不能验证�
 Assert-Contains $mainViewModel '如更新程序未签名' "updater success copy must distinguish optional release signing."
 Assert-StepContains $workflow "Publish GitHub release" 'docs/CHANGELOG.md' "release notes must be generated from docs/CHANGELOG.md."
 Assert-StepContains $workflow "Publish GitHub release" 'changelogSectionPattern' "release notes must extract the matching CHANGELOG section."
+Assert-StepContains $workflow "Publish GitHub release" '$labeled = $false' "release asset labels must retry transient API failures."
 Assert-NotContains $workflow '$forceUnsigned' "workflow must not special-case unsigned tags."
 Assert-NotContains $workflow 'v2.0.2' "workflow must not hardcode v2.0.2."
 Assert-NotContains $workflow '$tag -eq "v2.' "workflow must not hardcode release notes for a specific version."

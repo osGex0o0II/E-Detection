@@ -644,8 +644,19 @@ jobs:
                   if (!$assetLabels.ContainsKey($assetName)) {
                       continue
                   }
-                  & gh api --method PATCH "repos/$env:GITHUB_REPOSITORY/releases/assets/$($asset.id)" -f "label=$($assetLabels[$assetName])" | Out-Null
-                  if ($LASTEXITCODE -ne 0) {
+                  $assetLabel = $assetLabels[$assetName]
+                  $labeled = $false
+                  for ($attempt = 1; $attempt -le 10; $attempt++) {
+                      & gh api --method PATCH "repos/$env:GITHUB_REPOSITORY/releases/assets/$($asset.id)" -f "label=$assetLabel" | Out-Null
+                      if ($LASTEXITCODE -eq 0) {
+                          $labeled = $true
+                          break
+                      }
+                      if ($attempt -lt 10) {
+                          Start-Sleep -Seconds 5
+                      }
+                  }
+                  if (!$labeled) {
                       throw "Failed to set the label for release asset $assetName."
                   }
               }
