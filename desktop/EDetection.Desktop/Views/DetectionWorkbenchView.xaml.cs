@@ -1,10 +1,16 @@
+using EDetection.Desktop.Infrastructure;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media.Animation;
 
 namespace EDetection.Desktop.Views;
 
 public sealed partial class DetectionWorkbenchView : UserControl
 {
+    private const double TelemetryEntranceOffset = 12;
+    private const double ActionEntranceOffset = 8;
+
+    private readonly MotionSettings _motionSettings = new();
     // The workbench is sized by its own pane, not by the shell.  These
     // thresholds keep each dense region readable independently: metrics fit
     // four-across much earlier than the two risk panels or the filter row.
@@ -44,6 +50,42 @@ public sealed partial class DetectionWorkbenchView : UserControl
     public DetectionWorkbenchView()
     {
         InitializeComponent();
+        ApplyMotionTransitions();
+        _motionSettings.AnimationsEnabledChanged += MotionSettings_AnimationsEnabledChanged;
+        Unloaded += DetectionWorkbenchView_Unloaded;
+    }
+
+    private void MotionSettings_AnimationsEnabledChanged(object? sender, EventArgs e) =>
+        ApplyMotionTransitions();
+
+    private void DetectionWorkbenchView_Unloaded(object sender, RoutedEventArgs e)
+    {
+        _motionSettings.AnimationsEnabledChanged -= MotionSettings_AnimationsEnabledChanged;
+        _motionSettings.Dispose();
+    }
+
+    private void ApplyMotionTransitions()
+    {
+        var animationsEnabled = _motionSettings.AnimationsEnabled;
+        SetEntranceTransition(RunTelemetryPanel, animationsEnabled, TelemetryEntranceOffset);
+        SetEntranceTransition(CompletionActionsPanel, animationsEnabled, ActionEntranceOffset);
+        SetEntranceTransition(FailureActionsPanel, animationsEnabled, ActionEntranceOffset);
+    }
+
+    private static void SetEntranceTransition(UIElement element, bool enabled, double verticalOffset)
+    {
+        element.Transitions ??= new TransitionCollection();
+        element.Transitions.Clear();
+        if (!enabled)
+        {
+            return;
+        }
+
+        element.Transitions.Add(new EntranceThemeTransition
+        {
+            FromVerticalOffset = verticalOffset,
+            IsStaggeringEnabled = false,
+        });
     }
 
     // The detail table's header sits outside the ListView, so a vertical

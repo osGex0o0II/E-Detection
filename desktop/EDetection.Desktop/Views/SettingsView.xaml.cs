@@ -2,7 +2,7 @@ using EDetection.Desktop.ViewModels;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
-using Windows.UI.ViewManagement;
+using System.Numerics;
 
 namespace EDetection.Desktop.Views;
 
@@ -13,6 +13,9 @@ public sealed partial class SettingsView : UserControl
     private const double StackedActionBreakpoint = CompactContentBreakpoint;
     private const double StackedFooterBreakpoint = 820;
     private const double StackedThresholdBreakpoint = 640;
+    private static readonly TimeSpan PageEnterDuration = TimeSpan.FromMilliseconds(250);
+    private static readonly TimeSpan PageExitDuration = TimeSpan.FromMilliseconds(167);
+    private const float PageTranslationDistance = 24;
 
     private bool _suppressCategoryScroll;
     private string _lastCategorySectionName = "DefaultsSection";
@@ -22,6 +25,10 @@ public sealed partial class SettingsView : UserControl
     {
         InitializeComponent();
         _searchEntries = BuildSearchEntries();
+        _settingsSearchTimer = DispatcherQueue.CreateTimer();
+        _settingsSearchTimer.Interval = TimeSpan.FromMilliseconds(SettingsSearchDebounceMilliseconds);
+        _settingsSearchTimer.IsRepeating = false;
+        _settingsSearchTimer.Tick += SettingsSearchTimer_Tick;
         _suppressCategoryScroll = true;
         SettingsNavigation.SelectedItem = SettingsNavigation.MenuItems[0];
         _suppressCategoryScroll = false;
@@ -84,47 +91,72 @@ public sealed partial class SettingsView : UserControl
         });
     }
 
-    public void PlayEntranceAnimation(bool forward)
+    public void PrepareEntranceAnimation(bool animationsEnabled)
     {
-        if (!new UISettings().AnimationsEnabled)
+        if (!animationsEnabled)
         {
-            SettingsRoot.Opacity = 1;
-            SettingsRootTransform.TranslateX = 0;
+            ResetVisualState();
             return;
         }
 
+        SettingsRoot.OpacityTransition = new ScalarTransition { Duration = PageEnterDuration };
+        SettingsRoot.TranslationTransition = new Vector3Transition
+        {
+            Duration = PageEnterDuration,
+            Components = Vector3TransitionComponents.X,
+        };
         SettingsRoot.Opacity = 0;
-        SettingsRootTransform.TranslateX = forward ? 28 : -28;
+        SettingsRoot.Translation = new Vector3(PageTranslationDistance, 0, 0);
+    }
 
-        var storyboard = new Microsoft.UI.Xaml.Media.Animation.Storyboard();
-        var opacityAnimation = new Microsoft.UI.Xaml.Media.Animation.DoubleAnimation
+    public void PlayEntranceAnimation(bool animationsEnabled)
+    {
+        if (!animationsEnabled)
         {
-            To = 1,
-            Duration = TimeSpan.FromMilliseconds(180),
-            EnableDependentAnimation = true,
-        };
-        var translateAnimation = new Microsoft.UI.Xaml.Media.Animation.DoubleAnimation
-        {
-            To = 0,
-            Duration = TimeSpan.FromMilliseconds(220),
-            EnableDependentAnimation = true,
-            EasingFunction = new Microsoft.UI.Xaml.Media.Animation.CubicEase
-            {
-                EasingMode = Microsoft.UI.Xaml.Media.Animation.EasingMode.EaseOut,
-            },
-        };
+            ResetVisualState();
+            return;
+        }
 
-        Microsoft.UI.Xaml.Media.Animation.Storyboard.SetTarget(opacityAnimation, SettingsRoot);
-        Microsoft.UI.Xaml.Media.Animation.Storyboard.SetTargetProperty(opacityAnimation, "Opacity");
-        Microsoft.UI.Xaml.Media.Animation.Storyboard.SetTarget(translateAnimation, SettingsRootTransform);
-        Microsoft.UI.Xaml.Media.Animation.Storyboard.SetTargetProperty(translateAnimation, "TranslateX");
-        storyboard.Children.Add(opacityAnimation);
-        storyboard.Children.Add(translateAnimation);
-        storyboard.Begin();
+        SettingsRoot.Opacity = 1;
+        SettingsRoot.Translation = Vector3.Zero;
+    }
+
+    public void PlayExitAnimation(bool animationsEnabled)
+    {
+        if (!animationsEnabled)
+        {
+            ResetVisualState();
+            return;
+        }
+
+        // Both directions use the same side so opening and closing read as one
+        // movement instead of a left/right ping-pong.
+        SettingsRoot.OpacityTransition = new ScalarTransition { Duration = PageExitDuration };
+        SettingsRoot.TranslationTransition = new Vector3Transition
+        {
+            Duration = PageExitDuration,
+            Components = Vector3TransitionComponents.X,
+        };
+        SettingsRoot.Opacity = 0;
+        SettingsRoot.Translation = new Vector3(PageTranslationDistance, 0, 0);
+    }
+
+    public void ResetVisualState()
+    {
+        SettingsRoot.OpacityTransition = null;
+        SettingsRoot.TranslationTransition = null;
+        SettingsRoot.Opacity = 1;
+        SettingsRoot.Translation = Vector3.Zero;
     }
 
     private void BackButton_Click(object sender, RoutedEventArgs e) =>
         BackRequested?.Invoke(this, EventArgs.Empty);
+
+    private void SettingsBackButton_PointerEntered(object sender, PointerRoutedEventArgs e) =>
+        AnimatedIcon.SetState(SettingsBackAnimatedIcon, "PointerOver");
+
+    private void SettingsBackButton_PointerExited(object sender, PointerRoutedEventArgs e) =>
+        AnimatedIcon.SetState(SettingsBackAnimatedIcon, "Normal");
 
     private void SettingsRoot_PreviewKeyDown(object sender, KeyRoutedEventArgs e)
     {

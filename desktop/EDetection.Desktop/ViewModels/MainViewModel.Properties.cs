@@ -741,15 +741,15 @@ public partial class MainViewModel
         RefreshDetailPreview();
     }
 
-    partial void OnDetailSearchTextChanged(string value) => RefreshDetailPreview();
+    partial void OnDetailSearchTextChanged(string value) => QueueDetailSearchRefresh();
 
-    partial void OnSelectedSeverityFilterIndexChanged(int value) => RefreshDetailPreview();
+    partial void OnSelectedSeverityFilterIndexChanged(int value) => RefreshDetailPreviewForFilterChange();
 
-    partial void OnSelectedIssueTypeFilterIndexChanged(int value) => RefreshDetailPreview();
+    partial void OnSelectedIssueTypeFilterIndexChanged(int value) => RefreshDetailPreviewForFilterChange();
 
-    partial void OnSelectedDetailSortKeyChanged(string value) => RefreshDetailPreview();
+    partial void OnSelectedDetailSortKeyChanged(string value) => RefreshDetailPreviewForFilterChange();
 
-    partial void OnDetailSortDescendingChanged(bool value) => RefreshDetailPreview();
+    partial void OnDetailSortDescendingChanged(bool value) => RefreshDetailPreviewForFilterChange();
 
     partial void OnSelectedDetailChanged(ReportDetailPreview? value)
     {

@@ -10,6 +10,11 @@ public sealed partial class SettingsView
 
     private const int SettingsSearchResultLimit = 8;
 
+    private const int SettingsSearchDebounceMilliseconds = 175;
+
+    private readonly Microsoft.UI.Dispatching.DispatcherQueueTimer _settingsSearchTimer;
+    private AutoSuggestBox? _pendingSearchBox;
+
     private void SettingsSearchBox_TextChanged(AutoSuggestBox sender, AutoSuggestBoxTextChangedEventArgs args)
     {
         if (args.Reason != AutoSuggestionBoxTextChangeReason.UserInput)
@@ -17,6 +22,24 @@ public sealed partial class SettingsView
             return;
         }
 
+        _pendingSearchBox = sender;
+        _settingsSearchTimer.Stop();
+        _settingsSearchTimer.Start();
+    }
+
+    private void SettingsSearchTimer_Tick(
+        Microsoft.UI.Dispatching.DispatcherQueueTimer sender,
+        object args)
+    {
+        sender.Stop();
+        if (_pendingSearchBox is { } searchBox)
+        {
+            ApplySettingsSearchQuery(searchBox);
+        }
+    }
+
+    private void ApplySettingsSearchQuery(AutoSuggestBox sender)
+    {
         var query = sender.Text.Trim();
         var allMatches = string.IsNullOrWhiteSpace(query)
             ? new List<SettingsSearchEntry>()
@@ -32,6 +55,7 @@ public sealed partial class SettingsView
 
     private void SettingsSearchBox_SuggestionChosen(AutoSuggestBox sender, AutoSuggestBoxSuggestionChosenEventArgs args)
     {
+        _settingsSearchTimer.Stop();
         if (args.SelectedItem is not SettingsSearchEntry entry)
         {
             return;
@@ -44,6 +68,7 @@ public sealed partial class SettingsView
 
     private void SettingsSearchBox_QuerySubmitted(AutoSuggestBox sender, AutoSuggestBoxQuerySubmittedEventArgs args)
     {
+        _settingsSearchTimer.Stop();
         if (args.ChosenSuggestion is SettingsSearchEntry chosenEntry)
         {
             ClearSearchEmptyState();

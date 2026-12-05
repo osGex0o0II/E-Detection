@@ -415,16 +415,25 @@ public partial class MainViewModel
         ProgressPercent = 0;
         SetTaskbarProgress(TaskbarProgressKind.None, 0);
         ApplyReportSummarySnapshot(_runState.ResetReportSummary);
-        DetailSearchText = "";
-        SelectedSeverityFilterIndex = 0;
-        SelectedIssueTypeFilterIndex = 0;
-        SelectedDetailSortKey = "";
-        DetailSortDescending = false;
-        DetailIssueTypeFilters.Clear();
-        DetailIssueTypeFilters.Add("全部类型");
-        ActiveRunSummaryText = "";
-        RunTelemetry.Reset();
-        FilteredDetailPreview.Clear();
+        BeginDetailPreviewRefreshBatch();
+        try
+        {
+            DetailSearchText = "";
+            SelectedSeverityFilterIndex = 0;
+            SelectedIssueTypeFilterIndex = 0;
+            SelectedDetailSortKey = "";
+            DetailSortDescending = false;
+            DetailIssueTypeFilters.Clear();
+            DetailIssueTypeFilters.Add("全部类型");
+            ActiveRunSummaryText = "";
+            RunTelemetry.Reset();
+            FilteredDetailPreview.Clear();
+        }
+        finally
+        {
+            EndDetailPreviewRefreshBatch(refresh: false);
+        }
+
         // The run log honours a retention limit, so wiping it at the start of
         // every run made that setting meaningless and destroyed the trace from
         // the previous run.  Keep the entries; only reset the filters.
@@ -490,11 +499,9 @@ public partial class MainViewModel
             SelectedIssueTypeFilterIndex = result.SelectedIssueTypeFilterIndex;
         }
 
-        FilteredDetailPreview.Clear();
-        foreach (var detail in result.FilteredDetails)
-        {
-            FilteredDetailPreview.Add(detail);
-        }
+        EDetection.Desktop.Collections.ObservableCollectionSync.Sync(
+            FilteredDetailPreview,
+            result.FilteredDetails);
 
         if (!ReferenceEquals(SelectedDetail, result.SelectedDetail))
         {

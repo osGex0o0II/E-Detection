@@ -230,6 +230,7 @@ public partial class MainViewModel
     private async Task<UpdateCheckResult?> CheckForUpdatesCoreAsync(bool showProgress)
     {
         IsCheckingForUpdates = true;
+        UpdateCheckStatus.Run("正在检查更新…");
         if (showProgress)
         {
             UpdateStatusText = "正在检查更新...";
@@ -251,6 +252,9 @@ public partial class MainViewModel
             UpdateStatusText = result.IsUpdateAvailable
                 ? $"发现新版本 {result.LatestVersion}{publishedText}{installerText}"
                 : $"已是最新版本 {AppInfoService.FormatDisplayVersion(currentVersion)}";
+            UpdateCheckStatus.Succeed(result.IsUpdateAvailable
+                ? $"发现新版本 {result.LatestVersion}"
+                : "已是最新版本");
             AddLog("更新", result.IsUpdateAvailable
                 ? BuildUpdateAvailableLogText(result)
                 : $"已是最新版本 {AppInfoService.FormatDisplayVersion(currentVersion)}");
@@ -263,6 +267,7 @@ public partial class MainViewModel
                                    or TaskCanceledException
                                    or UriFormatException)
         {
+            UpdateCheckStatus.Fail("检查更新失败");
             UpdateStatusText = showProgress
                 ? $"检查更新失败: {ex.Message}"
                 : "自动检查更新失败";
@@ -332,10 +337,12 @@ public partial class MainViewModel
     private async Task DownloadAndRevealUpdateInstallerAsync(UpdateCheckResult result)
     {
         IsDownloadingUpdateInstaller = true;
+        UpdateDownloadStatus.Run("正在下载安装向导…");
         UpdateStatusText = $"正在下载安装向导 {result.LatestVersion}...";
         try
         {
             var installerPath = await DownloadUpdateInstallerAsync(result);
+            UpdateDownloadStatus.Succeed("安装向导已下载");
             UpdateStatusText = $"安装向导已下载 {result.LatestVersion}";
             AddLog("更新", $"已下载更新安装向导: {installerPath}");
             OpenContainingFolder(installerPath);
@@ -352,6 +359,7 @@ public partial class MainViewModel
                                    or TaskCanceledException
                                    or Win32Exception)
         {
+            UpdateDownloadStatus.Fail("下载安装向导失败");
             UpdateStatusText = $"下载安装向导失败: {ex.Message}";
             AddLog("更新提醒", UpdateStatusText);
             var fallbackUrl = string.IsNullOrWhiteSpace(result.ReleaseUrl)
@@ -601,6 +609,7 @@ public partial class MainViewModel
         }
 
         IsExplainingSelectedDetail = true;
+        DetailExplanationStatus.Run("正在生成智能解读…");
         LlmDetailExplanationText = "正在生成智能解读...";
         try
         {
@@ -610,6 +619,14 @@ public partial class MainViewModel
                 LlmDetailExplanationText = string.IsNullOrWhiteSpace(response)
                     ? "智能助手已响应，但未返回可显示的解读。"
                     : response;
+                if (string.IsNullOrWhiteSpace(response))
+                {
+                    DetailExplanationStatus.Fail("智能助手未返回可解读内容");
+                }
+                else
+                {
+                    DetailExplanationStatus.Succeed("智能解读已完成");
+                }
             }
             AddLog("智能助手", "已生成选中异常明细解读。");
         }
@@ -619,6 +636,7 @@ public partial class MainViewModel
                                    or UriFormatException
                                    or JsonException)
         {
+            DetailExplanationStatus.Fail("智能解读失败");
             LlmDetailExplanationText = $"智能解读失败: {ex.Message}";
             AddLog("智能助手提醒", $"异常明细解读失败: {ex.Message}");
         }
@@ -626,6 +644,7 @@ public partial class MainViewModel
         {
             // A stale "正在生成..." label reads as a hung feature, so any
             // other failure has to terminate the state as well.
+            DetailExplanationStatus.Fail("智能解读失败");
             LlmDetailExplanationText = $"智能解读失败: {ex.Message}";
             AddLog("智能助手提醒", $"异常明细解读失败: {ex.Message}");
         }
@@ -740,11 +759,19 @@ public partial class MainViewModel
     [RelayCommand]
     private void ClearDetailFilters()
     {
-        DetailSearchText = "";
-        SelectedSeverityFilterIndex = 0;
-        SelectedIssueTypeFilterIndex = 0;
-        SelectedDetailSortKey = "";
-        DetailSortDescending = false;
+        BeginDetailPreviewRefreshBatch();
+        try
+        {
+            DetailSearchText = "";
+            SelectedSeverityFilterIndex = 0;
+            SelectedIssueTypeFilterIndex = 0;
+            SelectedDetailSortKey = "";
+            DetailSortDescending = false;
+        }
+        finally
+        {
+            EndDetailPreviewRefreshBatch(refresh: true);
+        }
     }
 
     [RelayCommand]

@@ -160,6 +160,7 @@ public partial class MainViewModel
         }
 
         IsRefreshingPoetryStatus = true;
+        PoetryRefreshStatus.Run("正在刷新诗词…");
         try
         {
             var snapshot = await _poetryStatus.GetRandomAsync(
@@ -169,6 +170,19 @@ public partial class MainViewModel
             PoetryStatusSourceText = string.IsNullOrWhiteSpace(snapshot.Source)
                 ? "诗泉"
                 : snapshot.Source;
+            if (snapshot.IsFallback)
+            {
+                PoetryRefreshStatus.Fail("诗词服务不可用，已显示本地诗句");
+            }
+            else
+            {
+                PoetryRefreshStatus.Succeed("诗词已刷新");
+            }
+        }
+        catch (Exception)
+        {
+            PoetryRefreshStatus.Fail("诗词刷新失败");
+            throw;
         }
         finally
         {
@@ -180,12 +194,14 @@ public partial class MainViewModel
     private async Task TestLlmConnectionAsync()
     {
         IsTestingLlmConnection = true;
+        LlmConnectionStatus.Run("正在测试 LLM 连接…");
         try
         {
             var response = await _llmAssistant.TestConnectionAsync(this);
             var detail = string.IsNullOrWhiteSpace(response)
                 ? "服务已响应。"
                 : $"服务已响应: {response}";
+            LlmConnectionStatus.Succeed("LLM 连接测试成功");
             ShowSettingsFeedback($"LLM 连接测试成功，{detail}", InfoBarSeverity.Success);
             AddLog("智能助手", "LLM 连接测试成功。");
         }
@@ -195,6 +211,7 @@ public partial class MainViewModel
                                    or UriFormatException
                                    or JsonException)
         {
+            LlmConnectionStatus.Fail("LLM 连接测试失败");
             ShowSettingsFeedback($"LLM 连接测试失败: {ex.Message}", InfoBarSeverity.Warning);
             AddLog("智能助手提醒", $"LLM 连接测试失败: {ex.Message}");
         }
@@ -299,17 +316,20 @@ public partial class MainViewModel
     {
         if (!EnableNtfyNotifications)
         {
+            NtfyTestStatus.Fail("ntfy 推送未启用");
             ShowSettingsFeedback("请先启用 ntfy 推送。", InfoBarSeverity.Warning);
             return;
         }
 
         if (string.IsNullOrWhiteSpace(NtfyServerUrl) || string.IsNullOrWhiteSpace(NtfyTopic))
         {
+            NtfyTestStatus.Fail("ntfy 配置不完整");
             ShowSettingsFeedback("请填写 ntfy 服务地址和主题。", InfoBarSeverity.Warning);
             return;
         }
 
         IsSendingTestNtfyNotification = true;
+        NtfyTestStatus.Run("正在发送 ntfy 测试推送…");
         try
         {
             var request = new DesktopNotificationRequest(
@@ -319,11 +339,13 @@ public partial class MainViewModel
 
             if (await _ntfyNotifications.TrySendAsync(request, this))
             {
+                NtfyTestStatus.Succeed("ntfy 测试推送已发送");
                 ShowSettingsFeedback("测试推送已发送。", InfoBarSeverity.Success);
                 AddLog("消息推送", "已发送 ntfy 测试推送。");
                 return;
             }
 
+            NtfyTestStatus.Fail("ntfy 推送未启用或配置不完整");
             ShowSettingsFeedback("ntfy 推送未启用或配置不完整。", InfoBarSeverity.Warning);
         }
         catch (Exception ex) when (ex is HttpRequestException
@@ -331,6 +353,7 @@ public partial class MainViewModel
                                    or TaskCanceledException
                                    or UriFormatException)
         {
+            NtfyTestStatus.Fail("ntfy 测试推送失败");
             ShowSettingsFeedback($"测试推送失败: {ex.Message}", InfoBarSeverity.Warning);
             AddLog("推送提醒", $"ntfy 测试推送失败: {ex.Message}");
         }
@@ -347,17 +370,20 @@ public partial class MainViewModel
     {
         if (!EnableBarkNotifications)
         {
+            BarkTestStatus.Fail("Bark 推送未启用");
             ShowSettingsFeedback("请先启用 Bark 推送。", InfoBarSeverity.Warning);
             return;
         }
 
         if (string.IsNullOrWhiteSpace(BarkServerUrl) || !HasBarkDeviceKey)
         {
+            BarkTestStatus.Fail("Bark 配置不完整");
             ShowSettingsFeedback("请填写 Bark 服务地址并保存设备 Key。", InfoBarSeverity.Warning);
             return;
         }
 
         IsSendingTestBarkNotification = true;
+        BarkTestStatus.Run("正在发送 Bark 测试推送…");
         try
         {
             var request = new DesktopNotificationRequest(
@@ -367,11 +393,13 @@ public partial class MainViewModel
 
             if (await _barkNotifications.TrySendAsync(request, this))
             {
+                BarkTestStatus.Succeed("Bark 测试推送已发送");
                 ShowSettingsFeedback("测试推送已发送。", InfoBarSeverity.Success);
                 AddLog("消息推送", "已发送 Bark 测试推送。");
                 return;
             }
 
+            BarkTestStatus.Fail("Bark 推送未启用或配置不完整");
             ShowSettingsFeedback("Bark 推送未启用或配置不完整。", InfoBarSeverity.Warning);
         }
         catch (Exception ex) when (ex is HttpRequestException
@@ -379,6 +407,7 @@ public partial class MainViewModel
                                    or TaskCanceledException
                                    or UriFormatException)
         {
+            BarkTestStatus.Fail("Bark 测试推送失败");
             ShowSettingsFeedback($"测试推送失败: {ex.Message}", InfoBarSeverity.Warning);
             AddLog("推送提醒", $"Bark 测试推送失败: {ex.Message}");
         }

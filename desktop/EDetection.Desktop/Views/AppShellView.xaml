@@ -3,7 +3,9 @@
     x:Class="EDetection.Desktop.Views.AppShellView"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:animatedvisuals="using:Microsoft.UI.Xaml.Controls.AnimatedVisuals"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:localControls="using:EDetection.Desktop.Controls"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:views="using:EDetection.Desktop.Views"
     mc:Ignorable="d">
@@ -67,14 +69,25 @@
                         Padding="0"
                         Style="{StaticResource TitleBarActionButtonStyle}"
                         Click="SettingsButton_Click"
+                        PointerEntered="SettingsButton_PointerEntered"
+                        PointerExited="SettingsButton_PointerExited"
                         AutomationProperties.AutomationId="SettingsTitleBarButton"
                         AutomationProperties.Name="设置"
                         AutomationProperties.HelpText="打开设置页面（Ctrl+,）"
                         AutomationProperties.AcceleratorKey="Ctrl+,"
                         ToolTipService.ToolTip="设置（Ctrl+,）">
-                    <FontIcon Glyph="&#xE713;"
-                              FontSize="14"
-                              AutomationProperties.AccessibilityView="Raw" />
+                    <AnimatedIcon x:Name="SettingsAnimatedIcon"
+                                  Width="16"
+                                  Height="16"
+                                  AnimatedIcon.State="Normal"
+                                  AutomationProperties.AccessibilityView="Raw">
+                        <AnimatedIcon.Source>
+                            <animatedvisuals:AnimatedSettingsVisualSource />
+                        </AnimatedIcon.Source>
+                        <AnimatedIcon.FallbackIconSource>
+                            <FontIconSource FontFamily="Segoe MDL2 Assets" Glyph="&#xE713;" />
+                        </AnimatedIcon.FallbackIconSource>
+                    </AnimatedIcon>
                 </Button>
             </views:AppTitleBar.RightHeader>
         </views:AppTitleBar>
@@ -179,6 +192,11 @@
                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                    TextTrimming="CharacterEllipsis"
                                    ToolTipService.ToolTip="{Binding PoetryStatusSourceText}" />
+                        <localControls:InlineStatusRow IsBusy="{Binding PoetryRefreshStatus.IsBusy}"
+                                                       Text="{Binding PoetryRefreshStatus.Text}"
+                                                       Status="{Binding PoetryRefreshStatus.State}"
+                                                       AutomationProperties.AutomationId="PoetryRefreshStatus"
+                                                       AutomationProperties.Name="诗词刷新状态" />
                     </StackPanel>
                     <Button Grid.Column="2"
                             Command="{Binding RefreshPoetryStatusCommand}"

@@ -1,12 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<UserControl x:Class="EDetection.Desktop.Views.SettingsView" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:controls="using:CommunityToolkit.WinUI.Controls" xmlns:d="http://schemas.microsoft.com/expression/blend/2008" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:settings="using:EDetection.Desktop.Views.Settings" mc:Ignorable="d">
+<UserControl x:Class="EDetection.Desktop.Views.SettingsView" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:animatedvisuals="using:Microsoft.UI.Xaml.Controls.AnimatedVisuals" xmlns:controls="using:CommunityToolkit.WinUI.Controls" xmlns:d="http://schemas.microsoft.com/expression/blend/2008" xmlns:localControls="using:EDetection.Desktop.Controls" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:settings="using:EDetection.Desktop.Views.Settings" mc:Ignorable="d">
     <Grid x:Name="SettingsRoot"
-          Background="{ThemeResource AppPageBackdropTintBrush}"
-          Opacity="0"
           PreviewKeyDown="SettingsRoot_PreviewKeyDown">
-        <Grid.RenderTransform>
-            <CompositeTransform x:Name="SettingsRootTransform" TranslateX="24" />
-        </Grid.RenderTransform>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
@@ -21,12 +16,25 @@
                 <Button x:Name="SettingsBackButton"
                         Grid.Column="0"
                         Click="BackButton_Click"
+                        PointerEntered="SettingsBackButton_PointerEntered"
+                        PointerExited="SettingsBackButton_PointerExited"
                         VerticalAlignment="Center"
                         AutomationProperties.AutomationId="SettingsBackButton"
                         AutomationProperties.Name="返回工作台"
                         ToolTipService.ToolTip="返回工作台（Esc）">
                     <StackPanel Orientation="Horizontal" Spacing="8">
-                        <FontIcon Glyph="&#xE72B;" FontSize="14" />
+                        <AnimatedIcon x:Name="SettingsBackAnimatedIcon"
+                                      Width="16"
+                                      Height="16"
+                                      AnimatedIcon.State="Normal"
+                                      AutomationProperties.AccessibilityView="Raw">
+                            <AnimatedIcon.Source>
+                                <animatedvisuals:AnimatedBackVisualSource />
+                            </AnimatedIcon.Source>
+                            <AnimatedIcon.FallbackIconSource>
+                                <FontIconSource FontFamily="Segoe MDL2 Assets" Glyph="&#xE72B;" />
+                            </AnimatedIcon.FallbackIconSource>
+                        </AnimatedIcon>
                         <TextBlock Text="返回" />
                     </StackPanel>
                 </Button>
@@ -454,12 +462,19 @@
                                                 </Grid>
                                             </controls:SettingsCard>
                                             <controls:SettingsCard Header="连接测试">
-                                                <Button Width="320" Command="{Binding TestLlmConnectionCommand}" HorizontalAlignment="Stretch" AutomationProperties.Name="测试 LLM 连接">
-                                                    <StackPanel Orientation="Horizontal" Spacing="8">
-                                                        <FontIcon Glyph="&#xE768;" FontSize="14" />
-                                                        <TextBlock Text="测试连接" />
-                                                    </StackPanel>
-                                                </Button>
+                                                <StackPanel Width="320" Spacing="2">
+                                                    <Button Command="{Binding TestLlmConnectionCommand}" HorizontalAlignment="Stretch" AutomationProperties.Name="测试 LLM 连接">
+                                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                                            <FontIcon Glyph="&#xE768;" FontSize="14" />
+                                                            <TextBlock Text="测试连接" />
+                                                        </StackPanel>
+                                                    </Button>
+                                                    <localControls:InlineStatusRow IsBusy="{Binding LlmConnectionStatus.IsBusy}"
+                                                                                   Text="{Binding LlmConnectionStatus.Text}"
+                                                                                   Status="{Binding LlmConnectionStatus.State}"
+                                                                                   AutomationProperties.AutomationId="LlmConnectionStatus"
+                                                                                   AutomationProperties.Name="LLM 连接测试状态" />
+                                                </StackPanel>
                                             </controls:SettingsCard>
                                         </controls:SettingsExpander.Items>
                                     </controls:SettingsExpander>
@@ -531,12 +546,19 @@
                                                 </Grid>
                                             </controls:SettingsCard>
                                             <controls:SettingsCard Header="连接测试">
-                                                <Button Width="320" Command="{Binding SendTestNtfyNotificationCommand}" HorizontalAlignment="Stretch" AutomationProperties.Name="发送 ntfy 测试推送">
-                                                    <StackPanel Orientation="Horizontal" Spacing="8">
-                                                        <FontIcon Glyph="&#xE724;" FontSize="14" />
-                                                        <TextBlock Text="发送测试推送" />
-                                                    </StackPanel>
-                                                </Button>
+                                                <StackPanel Width="320" Spacing="2">
+                                                    <Button Command="{Binding SendTestNtfyNotificationCommand}" HorizontalAlignment="Stretch" AutomationProperties.Name="发送 ntfy 测试推送">
+                                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                                            <FontIcon Glyph="&#xE724;" FontSize="14" />
+                                                            <TextBlock Text="发送测试推送" />
+                                                        </StackPanel>
+                                                    </Button>
+                                                    <localControls:InlineStatusRow IsBusy="{Binding NtfyTestStatus.IsBusy}"
+                                                                                   Text="{Binding NtfyTestStatus.Text}"
+                                                                                   Status="{Binding NtfyTestStatus.State}"
+                                                                                   AutomationProperties.AutomationId="NtfyTestStatus"
+                                                                                   AutomationProperties.Name="ntfy 测试推送状态" />
+                                                </StackPanel>
                                             </controls:SettingsCard>
                                         </controls:SettingsExpander.Items>
                                     </controls:SettingsExpander>
@@ -568,12 +590,19 @@
                                                 <TextBox Width="320" Text="{Binding BarkGroup, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" PlaceholderText="E-Detection" AutomationProperties.Name="Bark 分组" AutomationProperties.HelpText="{Binding BarkGroup}" ToolTipService.ToolTip="{Binding BarkGroup}" />
                                             </controls:SettingsCard>
                                             <controls:SettingsCard Header="连接测试">
-                                                <Button Width="320" Command="{Binding SendTestBarkNotificationCommand}" HorizontalAlignment="Stretch" AutomationProperties.Name="发送 Bark 测试推送">
-                                                    <StackPanel Orientation="Horizontal" Spacing="8">
-                                                        <FontIcon Glyph="&#xE724;" FontSize="14" />
-                                                        <TextBlock Text="发送测试推送" />
-                                                    </StackPanel>
-                                                </Button>
+                                                <StackPanel Width="320" Spacing="2">
+                                                    <Button Command="{Binding SendTestBarkNotificationCommand}" HorizontalAlignment="Stretch" AutomationProperties.Name="发送 Bark 测试推送">
+                                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                                            <FontIcon Glyph="&#xE724;" FontSize="14" />
+                                                            <TextBlock Text="发送测试推送" />
+                                                        </StackPanel>
+                                                    </Button>
+                                                    <localControls:InlineStatusRow IsBusy="{Binding BarkTestStatus.IsBusy}"
+                                                                                   Text="{Binding BarkTestStatus.Text}"
+                                                                                   Status="{Binding BarkTestStatus.State}"
+                                                                                   AutomationProperties.AutomationId="BarkTestStatus"
+                                                                                   AutomationProperties.Name="Bark 测试推送状态" />
+                                                </StackPanel>
                                             </controls:SettingsCard>
                                         </controls:SettingsExpander.Items>
                                     </controls:SettingsExpander>
@@ -643,6 +672,11 @@
                                     </controls:SettingsCard>
                                     <controls:SettingsCard Header="更新操作">
                                         <Grid x:Name="UpdateActionGrid" Width="320" ColumnSpacing="8" RowSpacing="8">
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="Auto" />
+                                                <RowDefinition Height="Auto" />
+                                                <RowDefinition Height="Auto" />
+                                            </Grid.RowDefinitions>
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="*" />
                                                 <ColumnDefinition Width="*" />
@@ -659,6 +693,20 @@
                                                     <TextBlock Text="获取更新" />
                                                 </StackPanel>
                                             </Button>
+                                            <localControls:InlineStatusRow Grid.Row="1"
+                                                                           Grid.ColumnSpan="2"
+                                                                           IsBusy="{Binding UpdateCheckStatus.IsBusy}"
+                                                                           Text="{Binding UpdateCheckStatus.Text}"
+                                                                           Status="{Binding UpdateCheckStatus.State}"
+                                                                           AutomationProperties.AutomationId="UpdateCheckStatus"
+                                                                           AutomationProperties.Name="更新检查状态" />
+                                            <localControls:InlineStatusRow Grid.Row="2"
+                                                                           Grid.ColumnSpan="2"
+                                                                           IsBusy="{Binding UpdateDownloadStatus.IsBusy}"
+                                                                           Text="{Binding UpdateDownloadStatus.Text}"
+                                                                           Status="{Binding UpdateDownloadStatus.State}"
+                                                                           AutomationProperties.AutomationId="UpdateDownloadStatus"
+                                                                           AutomationProperties.Name="更新下载状态" />
                                         </Grid>
                                     </controls:SettingsCard>
                                     <controls:SettingsExpander x:Name="AdvancedUpdateExpander" Header="高级更新选项">

@@ -1,15 +1,21 @@
 using System.ComponentModel;
+using EDetection.Desktop.Infrastructure;
+using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
-using Microsoft.UI.Xaml.Media.Animation;
-using Windows.UI.ViewManagement;
 using EDetection.Desktop.ViewModels;
 
 namespace EDetection.Desktop.Views;
 
 public sealed partial class AppShellView : UserControl
 {
+    private static readonly TimeSpan PageEnterDuration = TimeSpan.FromMilliseconds(250);
+    private static readonly TimeSpan PageExitDuration = TimeSpan.FromMilliseconds(167);
+
+    private readonly MotionSettings _motionSettings = new();
+    private readonly DispatcherQueueTimer _settingsExitTimer;
+    private readonly DispatcherQueueTimer _workbenchExitTimer;
     private MainViewModel? _observedViewModel;
     private bool? _lastCompactLayout;
     private bool _isSettingsPageVisible;
@@ -25,6 +31,26 @@ public sealed partial class AppShellView : UserControl
     public AppShellView()
     {
         InitializeComponent();
+        _settingsExitTimer = CreateExitTimer(
+            PageExitDuration,
+            () =>
+            {
+                if (!_isSettingsPageVisible)
+                {
+                    ShellSettings.Visibility = Visibility.Collapsed;
+                }
+            });
+        _workbenchExitTimer = CreateExitTimer(
+            PageExitDuration,
+            () =>
+            {
+                if (_isSettingsPageVisible)
+                {
+                    StatusBand.Visibility = Visibility.Collapsed;
+                    WorkbenchLayout.Visibility = Visibility.Collapsed;
+                }
+            });
+        _motionSettings.AnimationsEnabledChanged += MotionSettings_AnimationsEnabledChanged;
         ConfigureKeyboardShortcuts();
         Loaded += AppShellView_Loaded;
         DataContextChanged += AppShellView_DataContextChanged;
@@ -32,6 +58,28 @@ public sealed partial class AppShellView : UserControl
         AppTitleBar.LayoutUpdated += (_, _) => ApplyTitleBarInsetCorrection();
         ShellSettings.BackRequested += (_, _) => ShowWorkbench();
         ShellSettings.AboutRequested += (_, _) => AboutRequested?.Invoke(this, EventArgs.Empty);
+    }
+
+    private DispatcherQueueTimer CreateExitTimer(TimeSpan duration, Action onTick)
+    {
+        var timer = DispatcherQueue.CreateTimer();
+        timer.Interval = duration;
+        timer.IsRepeating = false;
+        timer.Tick += (_, _) => onTick();
+        return timer;
+    }
+
+    /// <summary>
+    /// Removes the system animation-preference subscription when the shell is
+    /// torn down.  The Windows 10 1809-compatible probe lives in
+    /// <see cref="MotionSettings"/>.
+    /// </summary>
+    public void DisposeMotionSettings()
+    {
+        _settingsExitTimer.Stop();
+        _workbenchExitTimer.Stop();
+        _motionSettings.AnimationsEnabledChanged -= MotionSettings_AnimationsEnabledChanged;
+        _motionSettings.Dispose();
     }
 
     public FrameworkElement TitleBarElement => AppTitleBar;
@@ -50,6 +98,12 @@ public sealed partial class AppShellView : UserControl
 
     private void SettingsButton_Click(object sender, RoutedEventArgs e) =>
         ShowSettingsPage();
+
+    private void SettingsButton_PointerEntered(object sender, PointerRoutedEventArgs e) =>
+        AnimatedIcon.SetState(SettingsAnimatedIcon, "PointerOver");
+
+    private void SettingsButton_PointerExited(object sender, PointerRoutedEventArgs e) =>
+        AnimatedIcon.SetState(SettingsAnimatedIcon, "Normal");
 
     private void ConfigureKeyboardShortcuts()
     {
@@ -151,12 +205,32 @@ public sealed partial class AppShellView : UserControl
         }
 
         _isSettingsPageVisible = true;
-        StatusBand.Visibility = Visibility.Collapsed;
-        WorkbenchLayout.Visibility = Visibility.Collapsed;
-        ShellSettings.Visibility = Visibility.Visible;
+        _workbenchExitTimer.Stop();
+        _settingsExitTimer.Stop();
         SettingsTitleBarButton.Visibility = Visibility.Collapsed;
+
+        // Build the incoming page off-screen, then cross-fade it over the still
+        // visible workbench.  Collapsing the workbench first produced an empty
+        // frame for the whole entrance animation.
+        var animationsEnabled = _motionSettings.AnimationsEnabled;
+        ShellSettings.PrepareEntranceAnimation(animationsEnabled);
+        ShellSettings.Visibility = Visibility.Visible;
         ShellSettings.PrepareForDisplay(initialSectionName);
-        ShellSettings.PlayEntranceAnimation(forward: true);
+
+        if (animationsEnabled)
+        {
+            PrepareWorkbenchExitAnimation();
+            _workbenchExitTimer.Start();
+        }
+        else
+        {
+            StatusBand.Visibility = Visibility.Collapsed;
+            WorkbenchLayout.Visibility = Visibility.Collapsed;
+        }
+
+        // Let the initial opacity/translation commit before animating to the
+        // final state; setting both in one turn would skip the transition.
+        DispatcherQueue.TryEnqueue(() => ShellSettings.PlayEntranceAnimation(animationsEnabled));
         ShellSettings.FocusSearchOrNavigation();
     }
 
@@ -171,42 +245,94 @@ public sealed partial class AppShellView : UserControl
         }
 
         _isSettingsPageVisible = false;
-        ShellSettings.Visibility = Visibility.Collapsed;
+        _workbenchExitTimer.Stop();
+        _settingsExitTimer.Stop();
+
+        var animationsEnabled = _motionSettings.AnimationsEnabled;
+        if (animationsEnabled)
+        {
+            ShellSettings.PlayExitAnimation(animationsEnabled: true);
+            _settingsExitTimer.Start();
+            PrepareWorkbenchEnterAnimation();
+            DispatcherQueue.TryEnqueue(PlayWorkbenchEnterAnimation);
+        }
+        else
+        {
+            ShellSettings.ResetVisualState();
+            ShellSettings.Visibility = Visibility.Collapsed;
+            StatusBand.OpacityTransition = null;
+            WorkbenchLayout.OpacityTransition = null;
+            StatusBand.Opacity = 1;
+            WorkbenchLayout.Opacity = 1;
+        }
+
         StatusBand.Visibility = Visibility.Visible;
         WorkbenchLayout.Visibility = Visibility.Visible;
         SettingsTitleBarButton.Visibility = Visibility.Visible;
         ApplyResponsiveLayout(Root.ActualWidth);
-        PlayWorkbenchEntranceAnimation();
         SettingsTitleBarButton.Focus(FocusState.Programmatic);
     }
 
-    private void PlayWorkbenchEntranceAnimation()
+    private void PrepareWorkbenchExitAnimation()
     {
-        if (!new UISettings().AnimationsEnabled)
-        {
-            StatusBand.Opacity = 1;
-            WorkbenchLayout.Opacity = 1;
-            return;
-        }
+        StatusBand.Visibility = Visibility.Visible;
+        WorkbenchLayout.Visibility = Visibility.Visible;
+        StatusBand.OpacityTransition = null;
+        WorkbenchLayout.OpacityTransition = null;
+        StatusBand.Opacity = 1;
+        WorkbenchLayout.Opacity = 1;
 
+        StatusBand.OpacityTransition = new ScalarTransition { Duration = PageExitDuration };
+        WorkbenchLayout.OpacityTransition = new ScalarTransition { Duration = PageExitDuration };
+        StatusBand.Opacity = 0;
+        WorkbenchLayout.Opacity = 0;
+    }
+
+    private void PrepareWorkbenchEnterAnimation()
+    {
+        StatusBand.Visibility = Visibility.Visible;
+        WorkbenchLayout.Visibility = Visibility.Visible;
+        StatusBand.OpacityTransition = null;
+        WorkbenchLayout.OpacityTransition = null;
         StatusBand.Opacity = 0;
         WorkbenchLayout.Opacity = 0;
 
-        var storyboard = new Storyboard();
-        foreach (var target in new FrameworkElement[] { StatusBand, WorkbenchLayout })
+        StatusBand.OpacityTransition = new ScalarTransition { Duration = PageEnterDuration };
+        WorkbenchLayout.OpacityTransition = new ScalarTransition { Duration = PageEnterDuration };
+    }
+
+    private void PlayWorkbenchEnterAnimation()
+    {
+        StatusBand.Opacity = 1;
+        WorkbenchLayout.Opacity = 1;
+    }
+
+    private void MotionSettings_AnimationsEnabledChanged(object? sender, EventArgs e)
+    {
+        if (_motionSettings.AnimationsEnabled)
         {
-            var animation = new DoubleAnimation
-            {
-                To = 1,
-                Duration = TimeSpan.FromMilliseconds(160),
-                EnableDependentAnimation = true,
-            };
-            Storyboard.SetTarget(animation, target);
-            Storyboard.SetTargetProperty(animation, "Opacity");
-            storyboard.Children.Add(animation);
+            return;
         }
 
-        storyboard.Begin();
+        _settingsExitTimer.Stop();
+        _workbenchExitTimer.Stop();
+        ShellSettings.ResetVisualState();
+
+        if (_isSettingsPageVisible)
+        {
+            StatusBand.Visibility = Visibility.Collapsed;
+            WorkbenchLayout.Visibility = Visibility.Collapsed;
+            ShellSettings.Visibility = Visibility.Visible;
+            return;
+        }
+
+        ShellSettings.Visibility = Visibility.Collapsed;
+        StatusBand.Visibility = Visibility.Visible;
+        WorkbenchLayout.Visibility = Visibility.Visible;
+        StatusBand.OpacityTransition = null;
+        WorkbenchLayout.OpacityTransition = null;
+        StatusBand.Opacity = 1;
+        WorkbenchLayout.Opacity = 1;
     }
 
     private void AppShellView_Loaded(object sender, RoutedEventArgs e)

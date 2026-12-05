@@ -25,6 +25,32 @@ $scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 . (Join-Path $scriptDir "DesktopUiAutomation.ps1")
 $repoRoot = Resolve-Path (Join-Path $scriptDir "..\..")
 
+# Static motion/material assertions live in the smoke gate so a future edit
+# cannot silently restore the list animation storm or the opaque Mica tint.
+$workbenchXamlPath = Join-Path $repoRoot "desktop\EDetection.Desktop\Views\DetectionWorkbenchView.xaml"
+$runSetupXamlPath = Join-Path $repoRoot "desktop\EDetection.Desktop\Views\RunSetupView.xaml"
+$settingsXamlPath = Join-Path $repoRoot "desktop\EDetection.Desktop\Views\SettingsView.xaml"
+$shellCodePath = Join-Path $repoRoot "desktop\EDetection.Desktop\Views\AppShellView.xaml.cs"
+$motionXaml = (Get-Content -LiteralPath $workbenchXamlPath -Raw) + (Get-Content -LiteralPath $runSetupXamlPath -Raw)
+$settingsXaml = Get-Content -LiteralPath $settingsXamlPath -Raw
+$shellCode = Get-Content -LiteralPath $shellCodePath -Raw
+$listTransitionCount = ([regex]::Matches($motionXaml, '<ListView\.ItemContainerTransitions>')).Count
+if ($listTransitionCount -lt 3) {
+    throw "Settings smoke: expected three ListViews with ItemContainerTransitions cleared, found $listTransitionCount."
+}
+if ($motionXaml -match 'RepositionThemeTransition') {
+    throw "Settings smoke: RepositionThemeTransition must not be reintroduced."
+}
+if ($settingsXaml -match 'Opacity="0"' -or $settingsXaml -match 'CompositeTransform') {
+    throw "Settings smoke: the settings page must not start collapsed or use CompositeTransform."
+}
+if ($shellCode -match 'EnableDependentAnimation' -or $shellCode -match 'Storyboard') {
+    throw "Settings smoke: page transitions must not use Storyboard or dependent animations."
+}
+if ($shellCode -notmatch 'OpacityTransition' -or $shellCode -notmatch 'PrepareWorkbenchExitAnimation') {
+    throw "Settings smoke: the settings page must cross-fade while the workbench is still visible."
+}
+
 if (![string]::IsNullOrWhiteSpace($PackagePath) -and [string]::IsNullOrWhiteSpace($AppPath)) {
     $packageFull = [System.IO.Path]::GetFullPath((Resolve-Path $PackagePath).Path)
     $AppPath = Join-Path $packageFull "EDetection.exe"
@@ -853,6 +879,9 @@ try {
     $settingsButtonElement.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
     $settingsTitle = Wait-ForAutomationName $mainWindow.Handle "设置" $WaitSeconds
     $settingsSearchBox = Wait-ForAutomationName $mainWindow.Handle "搜索设置" $WaitSeconds
+    # Capture as soon as the page exists: the workbench must still be visible
+    # behind the entering settings page, so this frame can never be blank.
+    $settingsScreenshots["OpenTransition"] = (Save-WindowScreenshot $mainWindow.Handle $outputFull "settings-open-transition" $screenshotTimestamp).Path
 
     $settingsNavExpected = [ordered]@{
         "SettingsNav_Detection" = "检测"
@@ -1022,10 +1051,20 @@ try {
     Start-Sleep -Milliseconds 300
     $ntfyServerControl = Wait-ForAutomationName $mainWindow.Handle "ntfy 服务地址" $WaitSeconds
     $ntfyTestButton = Wait-ForAutomationName $mainWindow.Handle "发送 ntfy 测试推送" $WaitSeconds
+    $ntfyStatusElement = Get-AutomationElementById $mainWindow.Handle "NtfyTestStatus" $WaitSeconds
+    if ($ntfyStatusElement.Current.Name -ne "ntfy 测试推送状态") {
+        throw "Settings smoke: ntfy status row is named '$($ntfyStatusElement.Current.Name)'."
+    }
+    $ntfyStatusName = $ntfyStatusElement.Current.Name
     $barkSettingsExpander = Expand-AutomationElement $mainWindow.Handle "Bark 推送配置（启用后生效）" $WaitSeconds
     $barkServerControl = Wait-ForAutomationName $mainWindow.Handle "Bark 服务地址" $WaitSeconds
     $barkDeviceKeyControl = Wait-ForAutomationName $mainWindow.Handle "Bark 设备 Key" $WaitSeconds
     $barkTestButton = Wait-ForAutomationName $mainWindow.Handle "发送 Bark 测试推送" $WaitSeconds
+    $barkStatusElement = Get-AutomationElementById $mainWindow.Handle "BarkTestStatus" $WaitSeconds
+    if ($barkStatusElement.Current.Name -ne "Bark 测试推送状态") {
+        throw "Settings smoke: Bark status row is named '$($barkStatusElement.Current.Name)'."
+    }
+    $barkStatusName = $barkStatusElement.Current.Name
     $settingsScreenshots["Notifications"] = (Save-WindowScreenshot $mainWindow.Handle $outputFull "settings-notifications" $screenshotTimestamp).Path
 
     # Category navigation must dismiss feedback raised by an action in the
@@ -1058,6 +1097,11 @@ try {
     Start-Sleep -Milliseconds 300
     $llmEndpointControl = Wait-ForAutomationName $mainWindow.Handle "LLM 服务地址" $WaitSeconds
     $llmTestButton = Wait-ForAutomationName $mainWindow.Handle "测试 LLM 连接" $WaitSeconds
+    $llmStatusElement = Get-AutomationElementById $mainWindow.Handle "LlmConnectionStatus" $WaitSeconds
+    if ($llmStatusElement.Current.Name -ne "LLM 连接测试状态") {
+        throw "Settings smoke: LLM status row is named '$($llmStatusElement.Current.Name)'."
+    }
+    $llmStatusName = $llmStatusElement.Current.Name
     $settingsScreenshots["Integrations"] = (Save-WindowScreenshot $mainWindow.Handle $outputFull "settings-integrations" $screenshotTimestamp).Path
 
     Select-SettingsCategory $mainWindow.Handle "更新与维护"
@@ -1116,6 +1160,16 @@ try {
 
     $checkUpdatesButton = Wait-ForAutomationName $mainWindow.Handle "检查更新" $WaitSeconds
     $openUpdatePageButton = Wait-ForAutomationName $mainWindow.Handle "获取更新" $WaitSeconds
+    $updateCheckStatusElement = Get-AutomationElementById $mainWindow.Handle "UpdateCheckStatus" $WaitSeconds
+    $updateDownloadStatusElement = Get-AutomationElementById $mainWindow.Handle "UpdateDownloadStatus" $WaitSeconds
+    if ($updateCheckStatusElement.Current.Name -ne "更新检查状态") {
+        throw "Settings smoke: update check status row is named '$($updateCheckStatusElement.Current.Name)'."
+    }
+    if ($updateDownloadStatusElement.Current.Name -ne "更新下载状态") {
+        throw "Settings smoke: update download status row is named '$($updateDownloadStatusElement.Current.Name)'."
+    }
+    $updateCheckStatusName = $updateCheckStatusElement.Current.Name
+    $updateDownloadStatusName = $updateDownloadStatusElement.Current.Name
     $advancedUpdateExpander = Expand-AutomationElement $mainWindow.Handle "高级更新选项" $WaitSeconds
     Start-Sleep -Milliseconds 300
     $updateFeedControl = Wait-ForAutomationName $mainWindow.Handle "更新源" $WaitSeconds
@@ -1337,14 +1391,17 @@ try {
         LlmConnectionExpander = $llmConnectionExpander
         LlmEndpointControl = $llmEndpointControl
         LlmTestButton = $llmTestButton
+        LlmStatusName = $llmStatusName
         NtfySection = $ntfySection
         NtfySettingsExpander = $ntfySettingsExpander
         NtfyServerControl = $ntfyServerControl
         NtfyTestButton = $ntfyTestButton
+        NtfyStatusName = $ntfyStatusName
         BarkSettingsExpander = $barkSettingsExpander
         BarkServerControl = $barkServerControl
         BarkDeviceKeyControl = $barkDeviceKeyControl
         BarkTestButton = $barkTestButton
+        BarkStatusName = $barkStatusName
         DiagnosticsSection = $diagnosticsSection
         DiagnosticsExpander = $diagnosticsExpander
         UpdatesSection = $updatesSection
@@ -1355,6 +1412,8 @@ try {
         UpdateShortVersionHash = $shortVersionHash
         CheckUpdatesButton = $checkUpdatesButton
         OpenUpdatePageButton = $openUpdatePageButton
+        UpdateCheckStatusName = $updateCheckStatusName
+        UpdateDownloadStatusName = $updateDownloadStatusName
         UpdateFeedControl = $updateFeedControl
         RemovedShortcutSettingsPersisted = @($removedShortcutSettings | Where-Object { $settingsJson.PSObject.Properties.Name -contains $_ })
         SettingsVersion = $settingsJson.SettingsVersion

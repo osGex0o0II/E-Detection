@@ -4,11 +4,12 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:localControls="using:EDetection.Desktop.Controls"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d">
 
     <Grid x:Name="Root"
-          Background="{ThemeResource AppPageBackgroundBrush}"
+          Background="Transparent"
           RowSpacing="12"
           SizeChanged="Root_SizeChanged">
         <VisualStateManager.VisualStateGroups>
@@ -144,7 +145,8 @@
                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                AutomationProperties.LiveSetting="Off" />
                 </Grid>
-                <Grid Visibility="{Binding RunTelemetryVisibility}"
+                <Grid x:Name="RunTelemetryPanel"
+                      Visibility="{Binding RunTelemetryVisibility}"
                       RowSpacing="8">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
@@ -224,7 +226,8 @@
                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                     </StackPanel>
                 </Border>
-                <Border Visibility="{Binding CompletionActionsVisibility}"
+                <Border x:Name="CompletionActionsPanel"
+                        Visibility="{Binding CompletionActionsVisibility}"
                         BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
                         BorderThickness="0,1,0,0"
                         Padding="0,10,0,0">
@@ -311,7 +314,8 @@
                         </StackPanel>
                     </Button>
                 </StackPanel>
-                <Border Visibility="{Binding FailureActionsVisibility}"
+                <Border x:Name="FailureActionsPanel"
+                        Visibility="{Binding FailureActionsVisibility}"
                         BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
                         BorderThickness="0,1,0,0"
                         Padding="0,10,0,0">
@@ -655,6 +659,11 @@
                                 <StackPanel Spacing="4">
                                     <TextBlock Text="智能解读"
                                                Style="{StaticResource TableHeaderTextStyle}" />
+                                    <localControls:InlineStatusRow IsBusy="{Binding DetailExplanationStatus.IsBusy}"
+                                                                   Text="{Binding DetailExplanationStatus.Text}"
+                                                                   Status="{Binding DetailExplanationStatus.State}"
+                                                                   AutomationProperties.AutomationId="DetailExplanationStatus"
+                                                                   AutomationProperties.Name="智能解读状态" />
                                     <TextBlock Text="{Binding LlmDetailExplanationText}"
                                                TextWrapping="WrapWholeWords"
                                                Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
@@ -684,6 +693,9 @@
                                           SizeChanged="DetailTable_SizeChanged"
                                           AutomationProperties.Name="异常明细表"
                                           AutomationProperties.AutomationId="DetailTable">
+                                    <ListView.ItemContainerTransitions>
+                                        <TransitionCollection />
+                                    </ListView.ItemContainerTransitions>
                                     <ListView.ItemTemplate>
                                         <DataTemplate>
                                             <Grid ColumnSpacing="12" Padding="12,6">
@@ -811,6 +823,9 @@
                                   SelectionMode="None"
                                   ItemContainerStyle="{StaticResource DenseListViewItemStyle}"
                                   AutomationProperties.Name="运行记录列表">
+                            <ListView.ItemContainerTransitions>
+                                <TransitionCollection />
+                            </ListView.ItemContainerTransitions>
                             <ListView.ItemTemplate>
                                 <DataTemplate>
                                     <Grid ColumnSpacing="12" Padding="0,6">

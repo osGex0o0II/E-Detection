@@ -273,6 +273,9 @@
                                   SelectionMode="Single"
                                   AutomationProperties.Name="报告历史列表"
                                   AutomationProperties.AutomationId="ReportHistoryList">
+                            <ListView.ItemContainerTransitions>
+                                <TransitionCollection />
+                            </ListView.ItemContainerTransitions>
                             <ListView.ItemTemplate>
                                 <DataTemplate>
                                     <Grid ColumnSpacing="10" Padding="0,7" AutomationProperties.Name="{Binding FileName}">

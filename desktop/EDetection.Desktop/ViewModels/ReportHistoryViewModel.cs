@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
+using EDetection.Desktop.Collections;
 using EDetection.Desktop.Models;
 using EDetection.Desktop.Services;
 using Microsoft.UI.Xaml;
@@ -153,11 +154,7 @@ public sealed partial class ReportHistoryViewModel(
             SelectedReport,
             SearchText,
             SelectedFilterIndex);
-        FilteredRecentReports.Clear();
-        foreach (var report in result.FilteredReports)
-        {
-            FilteredRecentReports.Add(report);
-        }
+        ObservableCollectionSync.Sync(FilteredRecentReports, result.FilteredReports);
 
         if (!ReferenceEquals(SelectedReport, result.SelectedReport))
         {

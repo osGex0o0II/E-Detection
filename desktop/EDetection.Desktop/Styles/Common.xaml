@@ -5,27 +5,22 @@
 
     <ResourceDictionary.ThemeDictionaries>
         <ResourceDictionary x:Key="Light">
-            <!--
-                Explicit colors instead of a StaticResource alias: an alias is
-                resolved once when the dictionary loads, so switching the app to
-                Dark kept the light (70% white) card fill behind white text.
-            -->
-            <SolidColorBrush x:Key="SettingsCardFillBrush" Color="#B3FFFFFF" />
-            <SolidColorBrush x:Key="SettingsCardStrokeBrush" Color="#12000000" />
             <SolidColorBrush x:Key="SettingsRowDividerBrush" Color="#0F000000" />
             <SolidColorBrush x:Key="AppPageBackgroundBrush" Color="#F3F3F3" />
-            <SolidColorBrush x:Key="AppPageBackdropTintBrush" Color="#D9F3F3F3" />
+            <!--
+                Mica is the single foundation layer.  Every surface that should
+                show it must stay transparent; a near-opaque page tint hid the
+                material almost completely.  High contrast still needs an
+                opaque system fill because Mica is unavailable there.
+            -->
+            <SolidColorBrush x:Key="AppPageBackdropTintBrush" Color="Transparent" />
         </ResourceDictionary>
         <ResourceDictionary x:Key="Dark">
-            <SolidColorBrush x:Key="SettingsCardFillBrush" Color="#0DFFFFFF" />
-            <SolidColorBrush x:Key="SettingsCardStrokeBrush" Color="#18FFFFFF" />
             <SolidColorBrush x:Key="SettingsRowDividerBrush" Color="#14FFFFFF" />
             <SolidColorBrush x:Key="AppPageBackgroundBrush" Color="#202020" />
-            <SolidColorBrush x:Key="AppPageBackdropTintBrush" Color="#D9202020" />
+            <SolidColorBrush x:Key="AppPageBackdropTintBrush" Color="Transparent" />
         </ResourceDictionary>
         <ResourceDictionary x:Key="HighContrast">
-            <SolidColorBrush x:Key="SettingsCardFillBrush" Color="{ThemeResource SystemColorWindowColor}" />
-            <SolidColorBrush x:Key="SettingsCardStrokeBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
             <SolidColorBrush x:Key="SettingsRowDividerBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
             <SolidColorBrush x:Key="AppPageBackgroundBrush" Color="{ThemeResource SystemColorWindowColor}" />
             <SolidColorBrush x:Key="AppPageBackdropTintBrush" Color="{ThemeResource SystemColorWindowColor}" />
@@ -49,8 +44,8 @@
     </Style>
 
     <Style x:Key="SettingsGroupStyle" TargetType="Border">
-        <Setter Property="Background" Value="{ThemeResource SettingsCardFillBrush}" />
-        <Setter Property="BorderBrush" Value="{ThemeResource SettingsCardStrokeBrush}" />
+        <Setter Property="Background" Value="{ThemeResource LayerFillColorDefaultBrush}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="CornerRadius" Value="8" />
         <Setter Property="Padding" Value="0" />

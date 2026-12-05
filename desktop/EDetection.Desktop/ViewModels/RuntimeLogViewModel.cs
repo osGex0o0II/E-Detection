@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
+using EDetection.Desktop.Collections;
 using EDetection.Desktop.Models;
 using EDetection.Desktop.Services;
 using Microsoft.UI.Xaml;
@@ -85,11 +86,7 @@ public sealed partial class RuntimeLogViewModel(
             SelectedKindFilterIndex = result.SelectedKindFilterIndex;
         }
 
-        FilteredLogItems.Clear();
-        foreach (var item in result.FilteredItems)
-        {
-            FilteredLogItems.Add(item);
-        }
+        ObservableCollectionSync.Sync(FilteredLogItems, result.FilteredItems);
 
         NotifyStatusChanged();
     }

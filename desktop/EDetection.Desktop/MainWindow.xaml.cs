@@ -587,6 +587,7 @@ public sealed partial class MainWindow : Window
         _windowMessageMonitor.WindowMessageReceived -= OnWindowMessageReceived;
         _windowMessageMonitor.Dispose();
         _trayIcon.Dispose();
+        Shell.DisposeMotionSettings();
     }
 
     private void RestoreWindowPlacement()
