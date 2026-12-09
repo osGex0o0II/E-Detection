@@ -1313,6 +1313,17 @@ function Assert-NoVisiblePathOrFileNameLeak(
     [DesktopSettingsSmokeNative+RECT]$ClientRect,
     [string]$Context) {
     $root = [System.Windows.Automation.AutomationElement]::FromHandle($RootHandle)
+    $settingsRootCondition = New-Object System.Windows.Automation.PropertyCondition(
+        [System.Windows.Automation.AutomationElement]::NameProperty,
+        "设置类别")
+    $settingsRoot = $root.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $settingsRootCondition)
+    if ($null -ne $settingsRoot) {
+        # Scan the settings surface, not the workbench behind it: the workbench
+        # intentionally shows input/output folder paths while it is not the
+        # active page.
+        $root = $settingsRoot
+    }
+
     $elements = $root.FindAll(
         [System.Windows.Automation.TreeScope]::Descendants,
         [System.Windows.Automation.Condition]::TrueCondition)
@@ -2008,6 +2019,8 @@ try {
         # .json-only picker configuration, and xUnit covers the service-level
         # valid/invalid/legacy cases.
         Write-Warning "Skipping import/export file-picker checks: $pickerTestsSkipReason"
+        Assert-NoVisiblePathOrFileNameLeak $mainWindow.Handle $clientScreenRect "the Detection category"
+        $pathLeakFree = $true
     }
 
     Select-SettingsCategory $mainWindow.Handle "报告与数据"
