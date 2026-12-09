@@ -6,11 +6,13 @@ namespace EDetection.Desktop.ViewModels;
 public sealed partial class MainViewModel
 {
     private readonly PoetryRefreshPolicy _poetryPolicy;
+    private readonly PoetryCacheService _poetryCache;
     private readonly CancellationTokenSource _poetryCts = new();
     private readonly PoetryVisibleUpdateTracker _poetryVisibleUpdates = new();
     private int _poetryRequestInFlight;
     private int _poetryRequestQueued;
     private bool _isPoetryPanelVisible = true;
+    private bool _poetryConsumedWhileHidden;
     private bool _isPoetryRefreshShutdown;
 
     public bool IsPoetryPanelEffectivelyVisible =>
@@ -19,7 +21,7 @@ public sealed partial class MainViewModel
     /// <summary>
     /// Raised when a settings-driven fetch (language or service URL) finished
     /// while the strip is visible.  The shell fades the strip out, applies the
-    /// pending poem and fades it back in.
+    /// next cached poem and fades it back in.
     /// </summary>
     internal event EventHandler? PoetryCrossFadeRequested;
 
@@ -31,34 +33,47 @@ public sealed partial class MainViewModel
         }
 
         _isPoetryPanelVisible = visible;
-        if (!visible)
+        if (visible)
         {
-            ApplyPendingPoetryStatus(forceVisible: false);
+            // The next hidden period gets a fresh transition, even when the
+            // previous one could not consume a poem.
+            _poetryConsumedWhileHidden = false;
+            return;
         }
+
+        // Prepare the next line while it is off-screen.  The same flag keeps
+        // the tray/settings restore from advancing a second poem before the
+        // strip is visible again.
+        _poetryConsumedWhileHidden = ApplyNextQueuedPoetry(allowFallback: true);
     }
 
     /// <summary>
-    /// Applies a queued poem while the window is still hidden.  Called before
-    /// the tray restore shows the window, so the new line is already in place
-    /// on the first visible frame.
+    /// Applies the next queued poem while the window is still hidden.  Called
+    /// before the tray restore shows the window, so the new line is already in
+    /// place on the first visible frame.
     /// </summary>
     internal bool ApplyPendingPoetryStatusWhileHidden(bool isHidden)
     {
-        if (!PoetryPanelRestorePolicy.CanApplyPendingWhileHidden(isHidden, _isPoetryPanelVisible))
+        if (!PoetryPanelRestorePolicy.CanApplyPendingWhileHidden(isHidden, _isPoetryPanelVisible)
+            || _poetryConsumedWhileHidden)
         {
             return false;
         }
 
-        return ApplyPendingPoetryStatus(forceVisible: false);
+        var applied = ApplyNextQueuedPoetry(allowFallback: true);
+        _poetryConsumedWhileHidden = applied;
+        return applied;
     }
 
     internal bool ApplyPendingPoetryStatusForCrossFade() =>
-        ApplyPendingPoetryStatus(forceVisible: true);
+        ApplyNextQueuedPoetry(allowFallback: false);
 
     /// <summary>
-    /// Prefetches the next poem without ever touching the visible strip.  The
-    /// policy decides whether the request is due, and a successful poem stays
-    /// pending until the strip is hidden.
+    /// Tops the off-screen queue up to <see cref="PoetryCacheService.PrefetchTarget"/>
+    /// poems.  A successful fetch only enqueues text; a background prefetch
+    /// never changes the visible strip.  The first failed fetch stops the fill
+    /// and arms the 5/15/60-minute backoff, while the 15-minute success
+    /// throttle and single-flight guard remain in force.
     /// </summary>
     internal async Task PrefetchPoetryStatusAsync()
     {
@@ -74,89 +89,69 @@ public sealed partial class MainViewModel
 
         Interlocked.Exchange(ref _poetryRequestQueued, 0);
         var requestVersion = _poetryVisibleUpdates.Capture(out var configurationRefresh);
-        var requestCacheKey = "";
         try
         {
             var cacheKey = BuildPoetryCacheKey();
             _poetryPolicy.Configure(cacheKey);
-            requestCacheKey = cacheKey;
 
-            if (!_poetryPolicy.TryBeginAttempt(DateTimeOffset.UtcNow))
+            var cachedCount = _poetryCache.Load(cacheKey).Count;
+            if (cachedCount < PoetryCacheService.PrefetchTarget
+                && _poetryPolicy.TryBeginAttempt(DateTimeOffset.UtcNow))
             {
-                _poetryVisibleUpdates.Complete(requestVersion);
-                return;
-            }
-
-            var outcome = await _poetryStatus.GetRandomOutcomeAsync(
-                PoetryServiceUrl,
-                SelectedPoetryLanguageIndex,
-                SelectedPoetryGenre,
-                cancellationToken: _poetryCts.Token);
-            if (_isPoetryRefreshShutdown)
-            {
-                _poetryVisibleUpdates.Complete(requestVersion);
-                return;
-            }
-
-            // A language/URL/genre change while the request was in flight must
-            // not publish a poem fetched for the previous identity.
-            if (!string.Equals(
-                    requestCacheKey,
-                    BuildPoetryCacheKey(),
-                    StringComparison.Ordinal))
-            {
-                // The queued replay fetches the new identity; this old
-                // response must not consume the newer visible-update intent.
-                _poetryVisibleUpdates.Complete(requestVersion);
-                return;
-            }
-
-            var now = DateTimeOffset.UtcNow;
-            if (!outcome.Succeeded)
-            {
-                _poetryVisibleUpdates.Complete(requestVersion);
-                _poetryPolicy.RecordFailure(outcome.StatusCode, now);
-                if (string.IsNullOrWhiteSpace(PoetryStatusText))
+                // Each successful response adds at most one line.  The attempt
+                // cap bounds a service that keeps returning the poem already on
+                // screen to one round trip per missing slot.
+                var attempts = Math.Max(1, PoetryCacheService.PrefetchTarget - cachedCount);
+                for (var attempt = 0; attempt < attempts; attempt++)
                 {
-                    ApplyPoetrySnapshot(outcome.Snapshot);
+                    var outcome = await _poetryStatus.GetRandomOutcomeAsync(
+                        PoetryServiceUrl,
+                        SelectedPoetryLanguageIndex,
+                        SelectedPoetryGenre,
+                        cancellationToken: _poetryCts.Token);
+                    if (_isPoetryRefreshShutdown)
+                    {
+                        return;
+                    }
+
+                    // A language/URL/genre change while the request was in
+                    // flight must not publish a poem fetched for the previous
+                    // identity.
+                    if (!string.Equals(
+                            cacheKey,
+                            BuildPoetryCacheKey(),
+                            StringComparison.Ordinal))
+                    {
+                        return;
+                    }
+
+                    var now = DateTimeOffset.UtcNow;
+                    if (!outcome.Succeeded)
+                    {
+                        _poetryPolicy.RecordFailure(outcome.StatusCode, now);
+                        break;
+                    }
+
+                    _poetryPolicy.RecordSuccess(now);
+                    _poetryCache.Enqueue(outcome.Snapshot, now);
+                    if (_poetryCache.Load(cacheKey).Count >= PoetryCacheService.PrefetchTarget)
+                    {
+                        break;
+                    }
                 }
-
-                return;
             }
 
-            var applied = _poetryPolicy.Accept(
-                outcome.Snapshot,
-                now,
-                IsPoetryPanelEffectivelyVisible);
-            if (applied is not null)
+            // A settings-driven change is allowed to update the visible strip
+            // once, behind the shell's 90/110 ms cross-fade.  Every other
+            // prefetch only fills the queue and leaves the current line alone.
+            if (_poetryVisibleUpdates.Complete(requestVersion)
+                && configurationRefresh
+                && IsPoetryPanelEffectivelyVisible
+                && _poetryCache.Load(cacheKey).Count > 0
+                && _poetryCache.HasNext)
             {
-                _poetryVisibleUpdates.Complete(requestVersion);
-                ApplyPoetrySnapshot(applied);
-                return;
+                PoetryCrossFadeRequested?.Invoke(this, EventArgs.Empty);
             }
-
-            if (_poetryPolicy.Pending is null)
-            {
-                // Deduped to the line already on screen; the settings-driven
-                // update is complete without a visible transition.
-                _poetryVisibleUpdates.Complete(requestVersion);
-                return;
-            }
-
-            if (IsPoetryPanelEffectivelyVisible)
-            {
-                if (configurationRefresh
-                    && _poetryVisibleUpdates.Complete(requestVersion))
-                {
-                    PoetryCrossFadeRequested?.Invoke(this, EventArgs.Empty);
-                }
-
-                return;
-            }
-
-            // Accept applies a pending poem whenever the panel is hidden, so
-            // this branch is defensive; clear the intent either way.
-            _poetryVisibleUpdates.Complete(requestVersion);
         }
         catch (OperationCanceledException)
         {
@@ -164,8 +159,6 @@ public sealed partial class MainViewModel
             {
                 _poetryPolicy.RecordFailure(null, DateTimeOffset.UtcNow);
             }
-
-            _poetryVisibleUpdates.Complete(requestVersion);
         }
         catch (Exception)
         {
@@ -173,10 +166,12 @@ public sealed partial class MainViewModel
             // shell or interrupt a detection run.  A short backoff prevents a
             // failing request from being retried on the next activation.
             _poetryPolicy.RecordFailure(null, DateTimeOffset.UtcNow);
-            _poetryVisibleUpdates.Complete(requestVersion);
         }
         finally
         {
+            // Idempotent: the success path above already consumed the intent
+            // when it raised the cross-fade.
+            _poetryVisibleUpdates.Complete(requestVersion);
             Interlocked.Exchange(ref _poetryRequestInFlight, 0);
             if (!_isPoetryRefreshShutdown
                 && Interlocked.Exchange(ref _poetryRequestQueued, 0) != 0)
@@ -255,6 +250,66 @@ public sealed partial class MainViewModel
             SelectedPoetryLanguageIndex,
             SelectedPoetryGenre);
 
+    /// <summary>
+    /// Runs from the view-model constructor, after settings are available and
+    /// before the first frame.  A cached poem replaces the built-in headline
+    /// immediately; an empty or unreadable cache keeps the default instead of
+    /// flashing a fallback in front of the user.
+    /// </summary>
+    private void ApplyInitialPoetryFromCache()
+    {
+        var cached = _poetryCache.Load(BuildPoetryCacheKey());
+        if (cached.Count == 0)
+        {
+            return;
+        }
+
+        var entry = _poetryCache.TakeNext();
+        if (entry is null)
+        {
+            return;
+        }
+
+        _poetryCache.MarkShown(entry.Text);
+        ApplyPoetrySnapshot(new PoetryStatusSnapshot(entry.Text, entry.Source, false));
+    }
+
+    /// <summary>
+    /// Consumes one queued poem.  Hidden transitions may rotate the built-in
+    /// catalog when the queue is empty; a settings cross-fade keeps the current
+    /// line instead, so a failed refresh never replaces what the user is
+    /// reading.
+    /// </summary>
+    private bool ApplyNextQueuedPoetry(bool allowFallback)
+    {
+        var cacheKey = BuildPoetryCacheKey();
+        if (_poetryCache.Load(cacheKey).Count > 0)
+        {
+            var entry = _poetryCache.TakeNext();
+            if (entry is not null)
+            {
+                _poetryCache.MarkShown(entry.Text);
+                ApplyPoetrySnapshot(new PoetryStatusSnapshot(entry.Text, entry.Source, false));
+                return true;
+            }
+        }
+
+        if (!allowFallback)
+        {
+            return false;
+        }
+
+        var fallback = PoetryFallbackCatalog.Next(_poetryCache.LastShownText);
+        if (string.Equals(fallback.Text, PoetryStatusText, StringComparison.Ordinal))
+        {
+            fallback = PoetryFallbackCatalog.Next(fallback.Text);
+        }
+
+        _poetryCache.MarkShown(fallback.Text);
+        ApplyPoetrySnapshot(fallback);
+        return true;
+    }
+
     private void RequestPoetryConfigurationRefresh()
     {
         if (!_settingsLoaded || !EnablePoetryStatus || _isPoetryRefreshShutdown)
@@ -270,23 +325,6 @@ public sealed partial class MainViewModel
         _ = PrefetchPoetryStatusAsync();
     }
 
-    private bool ApplyPendingPoetryStatus(bool forceVisible)
-    {
-        if (!forceVisible && IsPoetryPanelEffectivelyVisible)
-        {
-            return false;
-        }
-
-        var snapshot = _poetryPolicy.ApplyPending();
-        if (snapshot is null)
-        {
-            return false;
-        }
-
-        ApplyPoetrySnapshot(snapshot);
-        return true;
-    }
-
     private void ApplyPoetrySnapshot(PoetryStatusSnapshot snapshot)
     {
         if (string.IsNullOrWhiteSpace(snapshot.Text))
@@ -294,6 +332,7 @@ public sealed partial class MainViewModel
             return;
         }
 
+        _poetryPolicy.MarkApplied(snapshot);
         PoetryStatusText = snapshot.Text;
         PoetryStatusSourceText = string.IsNullOrWhiteSpace(snapshot.Source)
             ? "诗泉"

@@ -89,6 +89,7 @@ public partial class MainViewModel
         _llmAssistant = llmAssistant ?? new LlmAssistantService(_credentials);
         _updateCheck = updateCheck ?? new UpdateCheckService();
         _poetryStatus = poetryStatus ?? new PoetryStatusService();
+        _poetryCache = new PoetryCacheService();
         _poetryPolicy = new PoetryRefreshPolicy(
             new PoetryStatusSnapshot(PoetryStatusText, PoetryStatusSourceText, true));
         _reportSummaryComposer = reportSummaryComposer ?? new ReportSummaryComposer();
@@ -140,6 +141,7 @@ public partial class MainViewModel
             : saved.PoetryServiceUrl;
         SelectedPoetryLanguageIndex = Math.Clamp(saved.SelectedPoetryLanguageIndex, 0, 1);
         SelectedPoetryGenre = PoetryGenreCatalog.Normalize(saved.SelectedPoetryGenre);
+        ApplyInitialPoetryFromCache();
         WindowLeft = saved.WindowLeft;
         WindowTop = saved.WindowTop;
         WindowWidth = saved.WindowWidth;

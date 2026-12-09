@@ -126,9 +126,7 @@ public sealed class PoetryRefreshPolicy
         DateTimeOffset now,
         bool panelVisible)
     {
-        LastSuccess = now;
-        BackoffUntil = null;
-        ConsecutiveFailures = 0;
+        RecordSuccess(now);
 
         if (string.Equals(snapshot.Text, LastAppliedText, StringComparison.Ordinal))
         {
@@ -138,6 +136,29 @@ public sealed class PoetryRefreshPolicy
 
         Pending = snapshot;
         return panelVisible ? null : ApplyPending();
+    }
+
+    /// <summary>
+    /// Records a successful fetch without deciding whether its text becomes
+    /// visible.  The cache owns the queue; the policy still owns the 15-minute
+    /// throttle and the retry backoff.
+    /// </summary>
+    public void RecordSuccess(DateTimeOffset now)
+    {
+        LastSuccess = now;
+        BackoffUntil = null;
+        ConsecutiveFailures = 0;
+    }
+
+    /// <summary>
+    /// Records the poem that is actually on screen.  Cache-driven transitions
+    /// bypass <see cref="Accept"/>, but dedupe and diagnostics still need the
+    /// visible line.
+    /// </summary>
+    public void MarkApplied(PoetryStatusSnapshot snapshot)
+    {
+        Applied = snapshot;
+        LastAppliedText = snapshot.Text;
     }
 
     /// <summary>
