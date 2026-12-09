@@ -35,8 +35,9 @@ public sealed class SettingsService
             }
 
             var json = File.ReadAllText(SettingsPath);
-            var settings = JsonSerializer.Deserialize<AppSettings>(json) ?? CreateDefaultSettings();
-            if (Migrate(settings))
+            using var document = JsonDocument.Parse(json);
+            var settings = document.RootElement.Deserialize<AppSettings>() ?? CreateDefaultSettings();
+            if (Migrate(settings, document.RootElement))
             {
                 Save(settings);
             }
@@ -79,9 +80,14 @@ public sealed class SettingsService
         SettingsVersion = CurrentSettingsVersion,
     };
 
-    private static bool Migrate(AppSettings settings)
+    private static bool Migrate(AppSettings settings, JsonElement root)
     {
         var changed = settings.SettingsVersion != CurrentSettingsVersion;
+
+        if (SettingsLegacyMigration.ApplyUpdateChecks(settings, root))
+        {
+            changed = true;
+        }
 
         if (settings.SettingsVersion < 6)
         {

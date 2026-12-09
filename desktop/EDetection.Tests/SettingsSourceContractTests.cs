@@ -16,12 +16,12 @@ public sealed class SettingsSourceContractTests
             ["DetectionRulesSection"] = "检测",
             ["ReportsSection"] = "报告与数据",
             ["LogsSection"] = "报告与数据",
+            ["DataCleanupSection"] = "报告与数据",
             ["WindowSection"] = "常规",
             ["AppearanceSection"] = "常规",
             ["NotificationsSection"] = "通知",
-            ["LlmSection"] = "连接与集成",
-            ["UpdatesSection"] = "更新与维护",
-            ["AdvancedSection"] = "更新与维护",
+            ["LlmSection"] = "智能助手",
+            ["UpdatesSection"] = "应用更新",
         };
         var entries = Regex.Matches(source,
             "new\\(\"([^\"\\r\\n]+)\",\\s*\"([^\"\\r\\n]+)\",\\s*\"[^\"\\r\\n]*\",\\s*\"([^\"\\r\\n]+)\"");
@@ -193,6 +193,101 @@ public sealed class SettingsSourceContractTests
 
         Assert.Contains("AutomationIdProperty", smoke);
         Assert.Contains("SelectionItemPattern", smoke);
+    }
+
+    [Fact]
+    public void DetectionCategory_StartsWithTheConfigFileAndHasNoJumpCard()
+    {
+        var settings = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.xaml");
+        var codeBehind = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.xaml.cs");
+        var search = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.Search.cs");
+
+        Assert.Contains("x:Name=\"ThresholdsSection\"", settings);
+        Assert.Contains("Text=\"检测设置\"", settings);
+        Assert.DoesNotContain("x:Name=\"DefaultsSection\"", settings);
+        Assert.DoesNotContain("打开阈值设置", settings);
+        Assert.DoesNotContain("打开检测规则", settings);
+        Assert.DoesNotContain("NavigateToThresholdSettings", codeBehind);
+        Assert.Contains("new(\"检测设置\", \"检测\"", search);
+    }
+
+    [Fact]
+    public void MaintenanceCategoryOnlyKeepsUpdatesAndDiagnosticsLiveInAbout()
+    {
+        var settings = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.xaml");
+        var window = ReadSource("desktop/EDetection.Desktop/MainWindow.xaml.cs");
+
+        Assert.DoesNotContain("x:Name=\"AdvancedSection\"", settings);
+        Assert.Contains("x:Name=\"UpdatesSection\"", settings);
+        Assert.Contains("Content=\"应用更新\"", settings);
+        Assert.Contains("Content=\"智能助手\"", settings);
+        Assert.Contains("Header = \"诊断\"", window);
+        Assert.Contains("AboutDiagnosticsExpander", window);
+        Assert.Contains("DesktopHealth.SummaryText", window);
+    }
+
+    [Fact]
+    public void DestructiveActionsLiveUnderDataCleanupAndKeepExplicitCards()
+    {
+        var settings = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.xaml");
+        var search = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.Search.cs");
+
+        Assert.Contains("x:Name=\"DataCleanupSection\"", settings);
+        Assert.Contains("x:Name=\"ClearReportHistoryCard\"", settings);
+        Assert.Contains("x:Name=\"ClearRuntimeLogCard\"", settings);
+        Assert.Contains("x:Name=\"ClearSavedSecretsCard\"", settings);
+        Assert.Contains("Click=\"ResetSettings_Click\"", settings);
+        Assert.DoesNotContain("x:Name=\"SettingsResetButton\"", settings);
+        Assert.Contains("new(\"数据与清理\", \"报告与数据\"", search);
+        Assert.Contains("TargetName: \"ClearSavedSecretsCard\"", search);
+    }
+
+    [Fact]
+    public void SearchTargetsPointAtTheSpecificLimitRows()
+    {
+        var search = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.Search.cs");
+        var settings = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.xaml");
+
+        Assert.Contains("x:Name=\"ReportHistoryLimitRow\"", settings);
+        Assert.Contains("x:Name=\"RuntimeLogLimitRow\"", settings);
+        Assert.Contains("TargetName: \"ReportHistoryLimitRow\"", search);
+        Assert.Contains("TargetName: \"RuntimeLogLimitRow\"", search);
+    }
+
+    [Fact]
+    public void BackdropOptionsFollowPlatformSupport()
+    {
+        var settings = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.xaml");
+        var viewModel = ReadSource("desktop/EDetection.Desktop/ViewModels/MainViewModel.cs");
+        var persistence = ReadSource("desktop/EDetection.Desktop/ViewModels/MainViewModel.SettingsPersistence.cs");
+
+        Assert.Contains("Content=\"{Binding MicaBackdropOptionText}\"", settings);
+        Assert.Contains("IsEnabled=\"{Binding IsMicaBackdropSupported}\"", settings);
+        Assert.Contains("MicaController.IsSupported()", viewModel);
+        Assert.Contains("DesktopAcrylicController.IsSupported()", viewModel);
+        Assert.Contains("NormalizeBackdropIndex", viewModel);
+        Assert.Contains("SelectedBackdropIndex = NormalizeBackdropIndex(defaults.SelectedBackdropIndex)", persistence);
+    }
+
+    [Fact]
+    public void UpdateOperationsUseInlineStatusWithoutDuplicateStatusTextAndInfoBar()
+    {
+        var commands = ReadSource("desktop/EDetection.Desktop/ViewModels/MainViewModel.DetailCommands.cs");
+
+        Assert.DoesNotContain("UpdateStatusText =", commands);
+        Assert.DoesNotContain("ShowSettingsFeedback(\"更新已下载", commands);
+        Assert.Contains("UpdateDownloadStatus.Succeed(\"更新程序已下载，请核对后运行\")", commands);
+    }
+
+    [Fact]
+    public void LegacyEnableUpdateChecksStaysReadOnlyDuringMigration()
+    {
+        var settingsModel = ReadSource("desktop/EDetection.Desktop.Core/Models/AppSettings.cs");
+        var viewModel = ReadSource("desktop/EDetection.Desktop/ViewModels/MainViewModel.cs");
+
+        Assert.Contains("[JsonIgnore]", settingsModel);
+        Assert.Contains("public bool EnableUpdateChecks", settingsModel);
+        Assert.DoesNotContain("saved.EnableUpdateChecks", viewModel);
     }
 
     private static string ReadSource(string relativePath)

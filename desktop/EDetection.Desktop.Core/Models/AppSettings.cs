@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace EDetection.Desktop.Models;
 
 public sealed class AppSettings
@@ -40,9 +42,9 @@ public sealed class AppSettings
 
     public string BarkGroup { get; set; } = "E-Detection";
 
-    // Legacy flag from the era of two competing update controls.  It is only
-    // read once, to fold the old "自动检查更新" switch into
-    // SelectedUpdateChannelIndex; nothing writes it any more.
+    // Legacy flag from the era of two competing update controls.  It is read
+    // only from the raw JSON during migration; new files must not persist it.
+    [JsonIgnore]
     public bool EnableUpdateChecks { get; set; } = true;
 
     public int SelectedUpdateChannelIndex { get; set; }

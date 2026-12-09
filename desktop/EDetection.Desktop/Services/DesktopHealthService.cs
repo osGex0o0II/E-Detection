@@ -71,7 +71,7 @@ public sealed class DesktopHealthService
     private static string BuildSummaryText(IReadOnlyList<string> attentionItems) =>
         attentionItems.Count == 0
             ? "应用状态正常"
-            : $"有 {attentionItems.Count} 项需要检查，请打开维护详情";
+            : $"有 {attentionItems.Count} 项需要检查，请打开“关于”中的诊断";
 
     private static IReadOnlyList<string> CollectAttention(
         params (string Label, string Value)[] values) =>

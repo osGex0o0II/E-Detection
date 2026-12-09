@@ -623,8 +623,8 @@ function Select-SettingsCategory([IntPtr]$RootHandle, [string]$Name) {
         "报告与数据" = "SettingsNav_Reports"
         "常规" = "SettingsNav_General"
         "通知" = "SettingsNav_Notifications"
-        "连接与集成" = "SettingsNav_Integrations"
-        "更新与维护" = "SettingsNav_Maintenance"
+        "智能助手" = "SettingsNav_Integrations"
+        "应用更新" = "SettingsNav_Maintenance"
     }
 
     if (!$identifiers.ContainsKey($Name)) {
@@ -933,8 +933,8 @@ try {
         "SettingsNav_Reports" = "报告与数据"
         "SettingsNav_General" = "常规"
         "SettingsNav_Notifications" = "通知"
-        "SettingsNav_Integrations" = "连接与集成"
-        "SettingsNav_Maintenance" = "更新与维护"
+        "SettingsNav_Integrations" = "智能助手"
+        "SettingsNav_Maintenance" = "应用更新"
     }
     $settingsNavigationNames = [ordered]@{}
     foreach ($entry in $settingsNavExpected.GetEnumerator()) {
@@ -1023,10 +1023,8 @@ try {
     Start-Sleep -Milliseconds 500
     $settingsScreenshots["Detection"] = (Save-WindowScreenshot $mainWindow.Handle $outputFull "settings-detection" $screenshotTimestamp).Path
     $saveSettingsElement = Get-AutomationElementByName $mainWindow.Handle "保存检测设置" $WaitSeconds
-    $resetSettingsElement = Get-AutomationElementByName $mainWindow.Handle "重置设置" $WaitSeconds
     $settingsSaveVisible = Test-ElementOnScreen $saveSettingsElement $clientScreenRect
-    $settingsResetVisible = Test-ElementOnScreen $resetSettingsElement $clientScreenRect
-    if (!$settingsSaveVisible -or !$settingsResetVisible -or !$settingsSearchVisible) {
+    if (!$settingsSaveVisible -or !$settingsSearchVisible) {
         throw "Settings smoke: key settings controls are not on-screen at $([Math]::Round($actualClientWidthDip, 1))x$([Math]::Round($actualClientHeightDip, 1)) DIP."
     }
 
@@ -1048,10 +1046,7 @@ try {
         throw "Settings smoke: neither the full nor the compact manual-save hint is visible."
     }
 
-    $defaultsSection = Wait-ForAutomationName $mainWindow.Handle "检测" $WaitSeconds
-    $openThresholdSettingsButton = Wait-ForAutomationName $mainWindow.Handle "打开阈值设置" $WaitSeconds
-    $openDetectionRulesButton = Wait-ForAutomationName $mainWindow.Handle "打开检测规则" $WaitSeconds
-    $thresholdsSection = Wait-ForAutomationName $mainWindow.Handle "检测阈值" $WaitSeconds
+    $thresholdsSection = Wait-ForAutomationName $mainWindow.Handle "检测设置" $WaitSeconds
     $thresholdConfigControl = Wait-ForAutomationName $mainWindow.Handle "检测设置文件" $WaitSeconds
     $browseThresholdConfigButton = Wait-ForAutomationName $mainWindow.Handle "选择检测设置文件" $WaitSeconds
     $loadThresholdConfigButton = Wait-ForAutomationName $mainWindow.Handle "载入检测设置" $WaitSeconds
@@ -1087,7 +1082,20 @@ try {
     $logsSection = Wait-ForAutomationName $mainWindow.Handle "运行记录" $WaitSeconds
     $recentLimitControl = Wait-ForAutomationName $mainWindow.Handle "报告历史上限" $WaitSeconds
     $logLimitControl = Wait-ForAutomationName $mainWindow.Handle "运行记录上限" $WaitSeconds
+    $dataCleanupSection = Wait-ForAutomationName $mainWindow.Handle "数据与清理" $WaitSeconds
+    $clearReportHistoryButton = Wait-ForAutomationName $mainWindow.Handle "清空报告历史" $WaitSeconds
+    $clearRuntimeLogButton = Wait-ForAutomationName $mainWindow.Handle "清空运行记录" $WaitSeconds
+    $clearSavedSecretsButton = Wait-ForAutomationName $mainWindow.Handle "清除已保存的密钥" $WaitSeconds
+    Bring-AutomationElementIntoView $mainWindow.Handle "数据与清理" $WaitSeconds | Out-Null
+    Start-Sleep -Milliseconds 300
+    $resetSettingsElement = Get-AutomationElementByName $mainWindow.Handle "重置设置" $WaitSeconds
+    $resetSettingsButton = $resetSettingsElement.Current.Name
+    $settingsResetVisible = Test-ElementOnScreen $resetSettingsElement $clientScreenRect
+    if (!$settingsResetVisible) {
+        throw "Settings smoke: the reset action is not visible in the data cleanup section."
+    }
     $settingsScreenshots["Reports"] = (Save-WindowScreenshot $mainWindow.Handle $outputFull "settings-reports" $screenshotTimestamp).Path
+    $settingsScreenshots["DataCleanup"] = (Save-WindowScreenshot $mainWindow.Handle $outputFull "settings-data-cleanup" $screenshotTimestamp).Path
 
     Select-SettingsCategory $mainWindow.Handle "常规"
     $themeControl = Wait-ForAutomationName $mainWindow.Handle "应用主题" $WaitSeconds
@@ -1121,7 +1129,6 @@ try {
     $startupTrayToggle = Wait-ForAutomationName $mainWindow.Handle "启动时隐藏到托盘" $WaitSeconds
     $autoStartToggle = Wait-ForAutomationName $mainWindow.Handle "登录后自动启动" $WaitSeconds
     $openWindowsStartupSettingsButton = Wait-ForAutomationName $mainWindow.Handle "打开 Windows 启动应用设置" $WaitSeconds
-    $resetSettingsButton = Wait-ForAutomationName $mainWindow.Handle "重置设置" $WaitSeconds
 
     Select-SettingsCategory $mainWindow.Handle "通知"
     $desktopNotificationToggle = Wait-ForAutomationName $mainWindow.Handle "桌面通知" $WaitSeconds
@@ -1152,7 +1159,6 @@ try {
         throw "Settings smoke: Bark status row is named '$($barkStatusElement.Current.Name)'."
     }
     $barkStatusName = $barkStatusElement.Current.Name
-    $clearSavedSecretsButton = Wait-ForAutomationName $mainWindow.Handle "清除已保存的密钥" $WaitSeconds
     $settingsScreenshots["Notifications"] = (Save-WindowScreenshot $mainWindow.Handle $outputFull "settings-notifications" $screenshotTimestamp).Path
 
     # Category navigation must dismiss feedback raised by an action in the
@@ -1179,8 +1185,8 @@ try {
         throw "Settings smoke: footer feedback stayed open after switching settings categories."
     }
 
-    Select-SettingsCategory $mainWindow.Handle "连接与集成"
-    $llmSection = Wait-ForAutomationName $mainWindow.Handle "智能助手集成" $WaitSeconds
+    Select-SettingsCategory $mainWindow.Handle "智能助手"
+    $llmSection = Wait-ForAutomationName $mainWindow.Handle "智能助手" $WaitSeconds
     Bring-AutomationElementIntoView $mainWindow.Handle "连接设置（启用后生效）" $WaitSeconds | Out-Null
     Start-Sleep -Milliseconds 200
     $llmConnectionExpander = Expand-AutomationElement $mainWindow.Handle "连接设置（启用后生效）" $WaitSeconds
@@ -1194,12 +1200,7 @@ try {
     $llmStatusName = $llmStatusElement.Current.Name
     $settingsScreenshots["Integrations"] = (Save-WindowScreenshot $mainWindow.Handle $outputFull "settings-integrations" $screenshotTimestamp).Path
 
-    Select-SettingsCategory $mainWindow.Handle "更新与维护"
-    $diagnosticsSection = Wait-ForAutomationName $mainWindow.Handle "维护" $WaitSeconds
-    Bring-AutomationElementIntoView $mainWindow.Handle "维护详情" $WaitSeconds | Out-Null
-    Start-Sleep -Milliseconds 200
-    $diagnosticsExpander = Expand-AutomationElement $mainWindow.Handle "维护详情" $WaitSeconds
-    Start-Sleep -Milliseconds 300
+    Select-SettingsCategory $mainWindow.Handle "应用更新"
     $updatesSection = Wait-ForAutomationName $mainWindow.Handle "应用更新" $WaitSeconds
     $updateStatusText = Wait-ForAutomationNameLike $mainWindow.Handle "*当前版本*" $WaitSeconds
     $updateStatusElement = Get-AutomationElementByName $mainWindow.Handle $updateStatusText $WaitSeconds
@@ -1305,7 +1306,6 @@ try {
     $advancedUpdateExpander = Expand-AutomationElement $mainWindow.Handle "高级更新选项" $WaitSeconds
     Start-Sleep -Milliseconds 300
     $updateFeedControl = Wait-ForAutomationName $mainWindow.Handle "更新通道地址" $WaitSeconds
-    $desktopHealthSection = Wait-ForAutomationName $mainWindow.Handle "应用状态" $WaitSeconds
     $settingsScreenshots["Maintenance"] = (Save-WindowScreenshot $mainWindow.Handle $outputFull "settings-maintenance" $screenshotTimestamp).Path
 
     # Escape must close Settings from any focused control and return focus to
@@ -1426,7 +1426,7 @@ try {
     }
 
     Open-SettingsFromGear $mainWindow.Handle
-    Select-SettingsCategory $mainWindow.Handle "更新与维护"
+    Select-SettingsCategory $mainWindow.Handle "应用更新"
     # The corrected update card now keeps both status rows below the buttons;
     # that makes the trailing advanced-expander rows sit below the compact
     # fold, where WinUI does not expose their automation peers until scrolled.
@@ -1463,6 +1463,12 @@ try {
     $aboutButton = Get-AutomationElementByName $mainWindow.Handle "关于" $WaitSeconds
     $aboutButton.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
     Start-Sleep -Milliseconds 900
+    $aboutDiagnosticsExpander = Get-AutomationElementById $mainWindow.Handle "AboutDiagnosticsExpander" $WaitSeconds
+    if ($aboutDiagnosticsExpander.Current.Name -ne "诊断") {
+        throw "Settings smoke: About diagnostics expander is named '$($aboutDiagnosticsExpander.Current.Name)'."
+    }
+    $aboutDiagnosticsExpanderName = Expand-AutomationElement $mainWindow.Handle "诊断" $WaitSeconds
+    $refreshAboutDiagnosticsButton = Wait-ForAutomationName $mainWindow.Handle "刷新诊断" $WaitSeconds
     Send-EscapeToWindow $mainWindow.Handle
     $settingsOpenAfterDialogEscape = Test-SettingsPageVisible $mainWindow.Handle
     if (!$settingsOpenAfterDialogEscape) {
@@ -1491,20 +1497,20 @@ try {
     # panel would leave the previous content on screen.
     Open-SettingsFromGear $mainWindow.Handle
     $categorySwitchTitles = [ordered]@{
-        "检测" = "检测"
+        "检测" = "检测设置"
         "报告与数据" = "报告"
         "常规" = "窗口与启动"
         "通知" = "桌面通知"
-        "连接与集成" = "智能助手集成"
-        "更新与维护" = "维护"
+        "智能助手" = "智能助手"
+        "应用更新" = "应用更新"
     }
     $categorySwitchSequence = @(
         "检测",
         "报告与数据",
         "常规",
         "通知",
-        "连接与集成",
-        "更新与维护",
+        "智能助手",
+        "应用更新",
         "检测",
         "报告与数据",
         "常规",
@@ -1558,15 +1564,17 @@ try {
         PoetryLanguageControl = $poetryLanguageControl
         PoetryGenreControl = $poetryGenreControl
         PoetryGenreSelectedName = $poetryGenreSelectedName
-        DefaultsSection = $defaultsSection
-        OpenThresholdSettingsButton = $openThresholdSettingsButton
-        OpenDetectionRulesButton = $openDetectionRulesButton
         ThresholdsSection = $thresholdsSection
         ThresholdConfigControl = $thresholdConfigControl
         BrowseThresholdConfigButton = $browseThresholdConfigButton
         RulesSection = $rulesSection
         ReportsSection = $reportsSection
         LogsSection = $logsSection
+        DataCleanupSection = $dataCleanupSection
+        ResetSettingsButton = $resetSettingsButton
+        ClearReportHistoryButton = $clearReportHistoryButton
+        ClearRuntimeLogButton = $clearRuntimeLogButton
+        ClearSavedSecretsButton = $clearSavedSecretsButton
         VoltageMinThreshold = $voltageMinThreshold
         VoltageMaxThreshold = $voltageMaxThreshold
         CurrentMaxThreshold = $currentMaxThreshold
@@ -1609,9 +1617,6 @@ try {
         BarkDeviceKeyControl = $barkDeviceKeyControl
         BarkTestButton = $barkTestButton
         BarkStatusName = $barkStatusName
-        ClearSavedSecretsButton = $clearSavedSecretsButton.Current.Name
-        DiagnosticsSection = $diagnosticsSection
-        DiagnosticsExpander = $diagnosticsExpander
         UpdatesSection = $updatesSection
         AdvancedUpdateExpander = $advancedUpdateExpander
         UpdateStatusText = $updateStatusText
@@ -1630,11 +1635,11 @@ try {
         SettingsVersion = $settingsJson.SettingsVersion
         SkipStartupIntegrationMutation = [bool]$SkipStartupIntegrationMutation
         ThemeIndex = $ThemeIndex
-        DesktopHealthSection = $desktopHealthSection
+        AboutDiagnosticsExpander = $aboutDiagnosticsExpanderName
+        RefreshAboutDiagnosticsButton = $refreshAboutDiagnosticsButton
         RecentLimitControl = $recentLimitControl
         LogLimitControl = $logLimitControl
         SaveSettingsButton = $saveSettingsButton
-        ResetSettingsButton = $resetSettingsButton
         SettingsNavigationNames = $settingsNavigationNames
         SettingsBackButtonBounds = $backBounds
         SettingsBackButtonIsTopLeft = $backIsTopLeft

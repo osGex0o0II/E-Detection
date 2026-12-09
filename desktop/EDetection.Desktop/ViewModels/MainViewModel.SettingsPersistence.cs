@@ -153,7 +153,7 @@ public partial class MainViewModel
         RuntimeLogs.SelectedRetentionIndex = defaults.SelectedLogRetentionIndex;
         ReportHistory.SelectedRecentReportLimitIndex = defaults.SelectedRecentReportLimitIndex;
         SelectedThemeIndex = defaults.SelectedThemeIndex;
-        SelectedBackdropIndex = defaults.SelectedBackdropIndex;
+        SelectedBackdropIndex = NormalizeBackdropIndex(defaults.SelectedBackdropIndex);
         EnablePoetryStatus = defaults.EnablePoetryStatus;
         PoetryServiceUrl = defaults.PoetryServiceUrl;
         SelectedPoetryLanguageIndex = defaults.SelectedPoetryLanguageIndex;

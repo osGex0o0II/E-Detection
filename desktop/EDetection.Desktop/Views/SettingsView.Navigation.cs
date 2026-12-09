@@ -175,7 +175,7 @@ public sealed partial class SettingsView
     private void SettingsView_Loaded(object sender, RoutedEventArgs e)
     {
         SyncSettingsSearchHost();
-        SelectCategoryBySection("DefaultsSection");
+        SelectCategoryBySection("ThresholdsSection");
         UpdateResponsiveLayout();
     }
 
@@ -242,9 +242,8 @@ public sealed partial class SettingsView
         sectionName switch
         {
             "ThresholdsSection" or "DetectionRulesSection" => "DefaultsSection",
-            "LogsSection" => "ReportsSection",
+            "LogsSection" or "DataCleanupSection" => "ReportsSection",
             "AppearanceSection" => "WindowSection",
-            "AdvancedSection" => "UpdatesSection",
             _ => sectionName,
         };
 

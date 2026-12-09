@@ -17,8 +17,8 @@ public sealed partial class SettingsView
     /// <summary>
     /// The shell owns the compact-height decision because it also sizes the
     /// title bar and status band.  At 520 DIP the settings page drops its
-    /// outer spacing, shrinks over-large card padding and turns the four
-    /// primary footer actions into a 2x2 grid so the save path stays visible.
+    /// outer spacing, shrinks over-large card padding and keeps the save path
+    /// on a full-width second row so it stays visible.
     /// </summary>
     public void SetCompactHeight(bool compact)
     {
@@ -135,16 +135,13 @@ public sealed partial class SettingsView
             columns[0].Width = GridLength.Auto;
             columns[1].Width = GridLength.Auto;
             columns[2].Width = new GridLength(0);
-            columns[3].Width = new GridLength(0);
             rows[0].Height = GridLength.Auto;
             rows[1].Height = GridLength.Auto;
 
             PlaceFooterButton(SettingsAboutButton, 0, 0);
-            PlaceFooterButton(SettingsResetButton, 0, 1);
-            PlaceFooterButton(SaveAsDetectionConfigButton, 1, 0);
-            PlaceFooterButton(SaveDetectionSettingsButton, 1, 1);
+            PlaceFooterButton(SaveAsDetectionConfigButton, 0, 1);
+            PlaceFooterButton(SaveDetectionSettingsButton, 1, 0, columnSpan: 2);
             SettingsAboutButton.MinWidth = 120;
-            SettingsResetButton.MinWidth = 120;
             SaveAsDetectionConfigButton.MinWidth = 120;
             SaveDetectionSettingsButton.MinWidth = 120;
             return;
@@ -153,25 +150,22 @@ public sealed partial class SettingsView
         columns[0].Width = GridLength.Auto;
         columns[1].Width = GridLength.Auto;
         columns[2].Width = GridLength.Auto;
-        columns[3].Width = GridLength.Auto;
         rows[0].Height = GridLength.Auto;
         rows[1].Height = new GridLength(0);
 
         PlaceFooterButton(SettingsAboutButton, 0, 0);
-        PlaceFooterButton(SettingsResetButton, 0, 1);
-        PlaceFooterButton(SaveAsDetectionConfigButton, 0, 2);
-        PlaceFooterButton(SaveDetectionSettingsButton, 0, 3);
+        PlaceFooterButton(SaveAsDetectionConfigButton, 0, 1);
+        PlaceFooterButton(SaveDetectionSettingsButton, 0, 2);
         SettingsAboutButton.MinWidth = 0;
-        SettingsResetButton.MinWidth = 120;
         SaveAsDetectionConfigButton.MinWidth = 0;
         SaveDetectionSettingsButton.MinWidth = 120;
     }
 
-    private static void PlaceFooterButton(FrameworkElement button, int row, int column)
+    private static void PlaceFooterButton(FrameworkElement button, int row, int column, int columnSpan = 1)
     {
         Grid.SetRow(button, row);
         Grid.SetColumn(button, column);
-        Grid.SetColumnSpan(button, 1);
+        Grid.SetColumnSpan(button, columnSpan);
     }
 
     private void ApplySectionTitleFontSize(bool compact)
@@ -253,7 +247,6 @@ public sealed partial class SettingsView
 
     private Grid[] GetResponsiveActionGrids() =>
     [
-        DetectionParametersActionGrid,
         DesktopNotificationActionGrid,
         StartupActionGrid,
         UpdateActionGrid,

@@ -9,7 +9,9 @@ using Microsoft.UI;
 using Microsoft.UI.Composition.SystemBackdrops;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Data;
 using Microsoft.UI.Xaml.Media;
 using Windows.Graphics;
 using Windows.UI;
@@ -497,6 +499,23 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    private TextBlock CreateDiagnosticText(string path)
+    {
+        var text = new TextBlock
+        {
+            TextWrapping = TextWrapping.WrapWholeWords,
+            IsTextSelectionEnabled = true,
+            FontSize = 12,
+        };
+        text.SetBinding(TextBlock.TextProperty, new Binding
+        {
+            Path = new PropertyPath(path),
+            Source = ViewModel,
+            Mode = BindingMode.OneWay,
+        });
+        return text;
+    }
+
     private async void ShowAboutDialog()
     {
         var info = _appInfo.GetInfo(GetType().Assembly);
@@ -540,6 +559,38 @@ public sealed partial class MainWindow : Window
             Text = $"架构: {info.ProcessArchitecture}",
             IsTextSelectionEnabled = true,
         });
+
+        var diagnostics = new StackPanel
+        {
+            Spacing = 6,
+        };
+        diagnostics.Children.Add(CreateDiagnosticText("DesktopHealth.SummaryText"));
+        diagnostics.Children.Add(CreateDiagnosticText("DesktopHealth.BackendText"));
+        diagnostics.Children.Add(CreateDiagnosticText("DesktopHealth.NotificationText"));
+        diagnostics.Children.Add(CreateDiagnosticText("DesktopHealth.StartupText"));
+        diagnostics.Children.Add(CreateDiagnosticText("DesktopHealth.SettingsText"));
+        diagnostics.Children.Add(CreateDiagnosticText("DesktopHealth.PackageText"));
+        diagnostics.Children.Add(CreateDiagnosticText("DesktopHealth.InstallText"));
+        var refreshDiagnostics = new Button
+        {
+            Content = "刷新诊断",
+            HorizontalAlignment = HorizontalAlignment.Left,
+        };
+        AutomationProperties.SetName(refreshDiagnostics, "刷新诊断");
+        refreshDiagnostics.Click += (_, _) =>
+            ViewModel.RefreshDesktopHealthCommand.Execute(null);
+        diagnostics.Children.Add(refreshDiagnostics);
+
+        var diagnosticsExpander = new Expander
+        {
+            Header = "诊断",
+            IsExpanded = false,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            Content = diagnostics,
+        };
+        AutomationProperties.SetAutomationId(diagnosticsExpander, "AboutDiagnosticsExpander");
+        content.Children.Add(diagnosticsExpander);
         content.Children.Add(new Expander
         {
             Header = "技术信息",

@@ -75,7 +75,7 @@ public sealed class SettingsCompatibilityTests
 
         Assert.DoesNotContain("UnmappedMemberHandling", source, StringComparison.Ordinal);
         Assert.DoesNotContain("JsonUnmappedMemberHandling", source, StringComparison.Ordinal);
-        Assert.Contains("JsonSerializer.Deserialize<AppSettings>(json)", source, StringComparison.Ordinal);
+        Assert.Contains("document.RootElement.Deserialize<AppSettings>()", source, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -97,6 +97,52 @@ public sealed class SettingsCompatibilityTests
         Assert.Equal("Ops", restored.BarkGroup);
         Assert.DoesNotContain("device_key", json, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("DeviceKey", json, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void LegacyEnableUpdateChecksFalse_MigratesToManualOnly()
+    {
+        using var document = JsonDocument.Parse("""{"EnableUpdateChecks":false}""");
+        var settings = new AppSettings();
+
+        var changed = SettingsLegacyMigration.ApplyUpdateChecks(settings, document.RootElement);
+
+        Assert.True(changed);
+        Assert.Equal(1, settings.SelectedUpdateChannelIndex);
+    }
+
+    [Fact]
+    public void LegacyEnableUpdateChecksTrue_StillRequestsARewrite()
+    {
+        using var document = JsonDocument.Parse("""{"EnableUpdateChecks":true}""");
+        var settings = new AppSettings();
+
+        var changed = SettingsLegacyMigration.ApplyUpdateChecks(settings, document.RootElement);
+
+        Assert.True(changed);
+        Assert.Equal(0, settings.SelectedUpdateChannelIndex);
+    }
+
+    [Fact]
+    public void SelectedUpdateChannelWinsOverTheLegacyFlag()
+    {
+        using var document = JsonDocument.Parse(
+            """{"EnableUpdateChecks":false,"SelectedUpdateChannelIndex":0}""");
+        var settings = new AppSettings();
+
+        var changed = SettingsLegacyMigration.ApplyUpdateChecks(settings, document.RootElement);
+
+        Assert.False(changed);
+        Assert.Equal(0, settings.SelectedUpdateChannelIndex);
+    }
+
+    [Fact]
+    public void EnableUpdateChecks_IsNotPersistedByNewSettings()
+    {
+        var json = JsonSerializer.Serialize(new AppSettings());
+
+        Assert.DoesNotContain("EnableUpdateChecks", json, StringComparison.Ordinal);
+        Assert.Contains("\"SelectedUpdateChannelIndex\"", json, StringComparison.Ordinal);
     }
 
     private static string ReadSource(string relativePath)

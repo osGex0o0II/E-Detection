@@ -170,7 +170,6 @@ public partial class MainViewModel
         var result = await CheckForUpdatesCoreAsync(showProgress: true);
         if (result is { IsUpdateAvailable: false })
         {
-            ShowSettingsFeedback("当前已是最新版本。", InfoBarSeverity.Informational);
             return;
         }
 
@@ -231,10 +230,6 @@ public partial class MainViewModel
     {
         IsCheckingForUpdates = true;
         UpdateCheckStatus.Run("正在检查更新…");
-        if (showProgress)
-        {
-            UpdateStatusText = "正在检查更新...";
-        }
 
         try
         {
@@ -243,15 +238,6 @@ public partial class MainViewModel
             LatestReleaseUrl = result.ReleaseUrl;
             LatestInstallerName = result.InstallerName;
             LatestInstallerDownloadUrl = result.InstallerDownloadUrl;
-            var publishedText = result.PublishedAt is { } publishedAt
-                ? $" · {publishedAt:yyyy-MM-dd}"
-                : "";
-            var installerText = result.HasInstallerDownload
-                ? " · 可下载更新程序"
-                : " · 打开下载页面获取更新程序";
-            UpdateStatusText = result.IsUpdateAvailable
-                ? $"发现新版本 {result.LatestVersion}{publishedText}{installerText}"
-                : $"已是最新版本 {AppInfoService.FormatProductVersion(currentVersion)}";
             UpdateCheckStatus.Succeed(result.IsUpdateAvailable
                 ? $"发现新版本 {result.LatestVersion}"
                 : "已是最新版本");
@@ -268,10 +254,10 @@ public partial class MainViewModel
                                    or UriFormatException)
         {
             UpdateCheckStatus.Fail("检查更新失败");
-            UpdateStatusText = showProgress
+            var failureText = showProgress
                 ? $"检查更新失败: {ex.Message}"
                 : "自动检查更新失败";
-            AddLog("更新提醒", showProgress ? UpdateStatusText : $"自动检查更新失败: {ex.Message}");
+            AddLog("更新提醒", showProgress ? failureText : $"自动检查更新失败: {ex.Message}");
             return null;
         }
         finally
@@ -340,18 +326,15 @@ public partial class MainViewModel
     {
         IsDownloadingUpdateInstaller = true;
         UpdateDownloadStatus.Run("正在下载更新程序…");
-        UpdateStatusText = $"正在下载更新程序 {result.LatestVersion}...";
         try
         {
             var installerPath = await DownloadUpdateInstallerAsync(result);
-            UpdateDownloadStatus.Succeed("更新程序已下载");
-            UpdateStatusText = $"更新程序已下载 {result.LatestVersion}";
+            UpdateDownloadStatus.Succeed("更新程序已下载，请核对后运行");
             AddLog("更新", $"已下载更新程序: {installerPath}");
             AddLog(
                 "更新安全",
                 "完整性校验通过。SHA-256 仅验证文件完整性，不能验证发布者身份；如更新程序未签名，Windows 可能显示“未知发布者”。请从官方下载页面核对后再运行。");
             OpenContainingFolder(installerPath);
-            ShowSettingsFeedback("更新已下载，请核对后运行。", InfoBarSeverity.Success);
         }
         catch (Exception ex) when (ex is HttpRequestException
                                    or IOException
@@ -363,8 +346,7 @@ public partial class MainViewModel
                                    or Win32Exception)
         {
             UpdateDownloadStatus.Fail("下载更新程序失败");
-            UpdateStatusText = $"下载更新程序失败: {ex.Message}";
-            AddLog("更新提醒", UpdateStatusText);
+            AddLog("更新提醒", $"下载更新程序失败: {ex.Message}");
             var fallbackUrl = string.IsNullOrWhiteSpace(result.ReleaseUrl)
                 ? UpdateFeedUrl
                 : result.ReleaseUrl;

@@ -33,6 +33,7 @@ $linkedSources = @(
     'desktop\EDetection.Desktop.Core\Models\PoetryStatusSnapshot.cs',
     'desktop\EDetection.Desktop.Core\Models\SettingsServiceVersion.cs',
     'desktop\EDetection.Desktop.Core\Services\SettingsService.cs',
+    'desktop\EDetection.Desktop.Core\Services\SettingsLegacyMigration.cs',
     'desktop\EDetection.Desktop.Core\Services\PoetryGenreCatalog.cs',
     'desktop\EDetection.Desktop.Core\Services\PoetryStatusService.cs',
     'desktop\EDetection.Desktop.Core\Services\EndpointSecurity.cs'
@@ -102,17 +103,27 @@ static void RunMigration(string settingsRoot)
           "ProxyUserName": "",
           "UseProxyForLlm": true,
           "UseProxyForNotifications": true,
-          "UseProxyForUpdates": true
+          "UseProxyForUpdates": true,
+          "EnableUpdateChecks": false
         }
         """);
 
     var loaded = new SettingsService().Load();
     Assert(!loaded.EnablePoetryStatus, "Migrating v7 settings must not opt the user into poetry networking.");
+    Assert(
+        loaded.SelectedUpdateChannelIndex == 1,
+        "A legacy EnableUpdateChecks=false must migrate to manual-only update checks.");
     Assert(loaded.SettingsVersion == SettingsService.CurrentSettingsVersion, "Migration must update the settings version.");
     using var persisted = JsonDocument.Parse(File.ReadAllText(settingsPath));
     Assert(
         !persisted.RootElement.GetProperty("EnablePoetryStatus").GetBoolean(),
         "The migrated settings file must persist poetry as disabled.");
+    Assert(
+        persisted.RootElement.GetProperty("SelectedUpdateChannelIndex").GetInt32() == 1,
+        "The migrated settings file must persist the manual-only update mode.");
+    Assert(
+        !persisted.RootElement.TryGetProperty("EnableUpdateChecks", out _),
+        "The migrated settings file must drop the legacy EnableUpdateChecks member.");
     foreach (var removed in new[] { "EnableNetworkProxy", "ProxyAddress", "ProxyRequiresAuthentication", "ProxyUserName", "UseProxyForLlm", "UseProxyForNotifications", "UseProxyForUpdates" })
     {
         Assert(

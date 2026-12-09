@@ -9,6 +9,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using EDetection.Desktop.Models;
 using EDetection.Desktop.Services;
+using Microsoft.UI.Composition.SystemBackdrops;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Windows.ApplicationModel.DataTransfer;
@@ -124,9 +125,7 @@ public partial class MainViewModel
         BarkGroup = saved.BarkGroup ?? "E-Detection";
         // Older settings stored "自动检查更新" as a separate switch that could
         // contradict the check-mode dropdown.  Honour the stricter of the two.
-        SelectedUpdateChannelIndex = saved.EnableUpdateChecks
-            ? Math.Clamp(saved.SelectedUpdateChannelIndex, 0, 1)
-            : 1;
+        SelectedUpdateChannelIndex = Math.Clamp(saved.SelectedUpdateChannelIndex, 0, 1);
         UpdateFeedUrl = saved.UpdateFeedUrl;
         var version = new AppInfoService().GetInfo(typeof(MainViewModel).Assembly).Version;
         UpdateStatusText = $"当前版本 {AppInfoService.FormatProductVersion(version)}";
@@ -134,7 +133,7 @@ public partial class MainViewModel
         RefreshSecureCredentialStatus();
         RuntimeLogs.SelectedRetentionIndex = Math.Clamp(saved.SelectedLogRetentionIndex, 0, 3);
         SelectedThemeIndex = Math.Clamp(saved.SelectedThemeIndex, 0, 2);
-        SelectedBackdropIndex = Math.Clamp(saved.SelectedBackdropIndex, 0, 2);
+        SelectedBackdropIndex = NormalizeBackdropIndex(saved.SelectedBackdropIndex);
         EnablePoetryStatus = saved.EnablePoetryStatus;
         PoetryServiceUrl = string.IsNullOrWhiteSpace(saved.PoetryServiceUrl)
             ? "https://poetry.palemoky.com/"
@@ -482,6 +481,28 @@ public partial class MainViewModel
         2 => "None",
         _ => "Mica",
     };
+
+    public bool IsMicaBackdropSupported => MicaController.IsSupported();
+
+    public bool IsAcrylicBackdropSupported => DesktopAcrylicController.IsSupported();
+
+    public string MicaBackdropOptionText => BackdropSupportPolicy.MicaLabel(IsMicaBackdropSupported);
+
+    public string AcrylicBackdropOptionText => BackdropSupportPolicy.AcrylicLabel(IsAcrylicBackdropSupported);
+
+    public string BackdropSupportText => BackdropSupportPolicy.SupportText(
+        IsMicaBackdropSupported,
+        IsAcrylicBackdropSupported);
+
+    public Visibility BackdropSupportVisibility => string.IsNullOrEmpty(BackdropSupportText)
+        ? Visibility.Collapsed
+        : Visibility.Visible;
+
+    private static int NormalizeBackdropIndex(int index) =>
+        BackdropSupportPolicy.NormalizeIndex(
+            index,
+            MicaController.IsSupported(),
+            DesktopAcrylicController.IsSupported());
 
     public event EventHandler? AppearanceChanged;
 

@@ -140,14 +140,15 @@ WinUI 3 壳只负责界面与系统集成：
 ### 窗口与响应式布局
 
 - 默认窗口 1240×760 DIP，最小 960×520 DIP（`MainViewModel.DefaultWindow*` / `MinWindow*`，即 `MinWindowHeightDip=520`）。旧 700 DIP 最小高度在 1920×1080 @200% 下高于工作区，只能依赖钳制才能创建；现在 `MainWindow` 在创建和拖动时同时下发 `WM_GETMINMAXINFO` 与 `OverlappedPresenter.PreferredMinimum*`，并按当前显示器 DPI 换算为物理像素，且最小高度不会大于实际工作区（此时约 960×516 DIP）。
-- `AppShellView.IsCompactHeight` 在高度低于 620 DIP，或扣除标题栏后内容高度低于 560 DIP 时进入紧凑高度：状态带收为单行、诗词来源移到诗句右侧；宽度同时低于 1080 DIP 时，工作台上下两行按 0.45/0.55 分配且各自滚动。`SettingsView.SetCompactHeight` 同步收紧页头、导航、卡片和页脚，隐藏页脚提示，并把四个主要动作排成 2×2。
+- `AppShellView.IsCompactHeight` 在高度低于 620 DIP，或扣除标题栏后内容高度低于 560 DIP 时进入紧凑高度：状态带收为单行、诗词来源移到诗句右侧；宽度同时低于 1080 DIP 时，工作台上下两行按 0.45/0.55 分配且各自滚动。`SettingsView.SetCompactHeight` 同步收紧页头、导航、卡片和页脚，把页脚完整提示换成短提示，并把主要动作排在窄页脚网格内。
 - 设置内容栈使用 `MaxWidth=900` 与 `HorizontalAlignment=Stretch`，内部表单使用 `MaxWidth=520/420`；窄窗口只换行或收缩，不裁切保存按钮。紧凑布局的滚动复位在首次布局后排队一次，并在 250 ms 后再校正一次，避免二次测量把内容滚出视口。
 - 检测运行中，阈值编辑器、检测规则开关与检测设置文件控件绑定 `CanEditRunConfiguration` 禁用；页脚在紧凑/窄宽度下保留“检测设置需手动保存”短提示，而不是把保存模型完全隐藏。
 - “另存为…”只写新文件；文件选择器只填充待载入路径，必须再点击“加载”才会替换当前检测设置。重置设置与清除已保存密钥是两个独立入口，后者只删除 Windows 凭据管理器中的 LLM、ntfy 与 Bark 密钥。
 
 ### 设置分类与动效
 
-- 11 个设置 section 保持单一持久实例，分属 6 个缓存面板：检测（默认/阈值/规则）、报告（报告/记录）、通用（窗口/外观）、通知、集成（智能助手）、维护（维护/更新）。
+- 10 个设置 section 保持单一持久实例，分属 6 个缓存面板：检测（阈值/规则）、报告（报告/记录/数据与清理）、通用（窗口/外观）、通知、智能助手、应用更新。维护诊断不占设置 section，集中在“关于”的“诊断”展开区。
+- “数据与清理”集中重置设置、清空报告历史、清空运行记录与清除已保存密钥；每项保留独立确认。“应用更新”只保留当前版本卡片和每个操作一条 inline 状态，成功/失败不再重复弹 footer InfoBar。
 - `SettingsView.xaml` 用 `ContentControl`（`SettingsCategoryHost`）承载当前面板，其余面板留在 `SettingsCategoryPanelCache`。切换只把面板移入宿主，不重建 section，因此设置搜索、滚动位置、展开器状态和 UI Automation peer 均保留。
 - 分类切换使用平台 `ContentThemeTransition`（约 400–500 ms，时长不可配置）。系统启用“减少动画”时清除 `ContentTransitions` 并立即切换；页面进出、搜索结果宿主与诗词面板使用 90–250 ms 的透明度或位移动画。
 - `SettingsView` 的宽/高响应式更新只调整间距、字号、页脚网格和内容最大宽度，不改变 section 实例或数据绑定。

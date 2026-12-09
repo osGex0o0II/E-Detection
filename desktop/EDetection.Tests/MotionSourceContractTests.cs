@@ -260,15 +260,14 @@ public sealed class MotionSourceContractTests
         // moves between the cache and the host.
         foreach (var section in new[]
         {
-            "DefaultsSection",
             "ThresholdsSection",
             "DetectionRulesSection",
             "ReportsSection",
             "LogsSection",
+            "DataCleanupSection",
             "WindowSection",
             "LlmSection",
             "NotificationsSection",
-            "AdvancedSection",
             "UpdatesSection",
             "AppearanceSection",
         })
@@ -330,9 +329,9 @@ public sealed class MotionSourceContractTests
         Assert.Contains("PoetrySourceColumn.Width = compactHeight", shell);
 
         // The footer keeps a short manual-save hint when the full sentence
-        // does not fit, and the four primary actions form a 2x2 grid at
-        // compact height.  At 200% text scaling the full hint must yield
-        // before the save action can be clipped.
+        // does not fit, and the save action gets its own row at compact height.
+        // At 200% text scaling the full hint must yield before the save action
+        // can be clipped.
         Assert.Contains("var showFullFooterHint = !compactHeight", settingsResponsive);
         Assert.Contains("SettingsCompactFooterHint.Visibility = showFullFooterHint", settingsResponsive);
         Assert.Contains("ApplyFooterButtonLayout(compact)", settingsResponsive);

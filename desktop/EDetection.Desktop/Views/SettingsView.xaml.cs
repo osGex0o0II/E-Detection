@@ -21,7 +21,7 @@ public sealed partial class SettingsView : UserControl
     private const float PageTranslationDistance = 24;
 
     private bool _suppressCategoryScroll;
-    private string _lastCategorySectionName = "DefaultsSection";
+    private string _lastCategorySectionName = "ThresholdsSection";
     private readonly IReadOnlyList<SettingsSearchEntry> _searchEntries;
     private readonly MotionSettings _motionSettings = new();
     private readonly TransitionCollection? _categoryTransitions;
@@ -67,16 +67,6 @@ public sealed partial class SettingsView : UserControl
         AboutRequested?.Invoke(this, EventArgs.Empty);
 
     private MainViewModel? ViewModel => DataContext as MainViewModel;
-
-    public void NavigateToThresholdSettings()
-    {
-        NavigateToSectionByName("ThresholdsSection");
-    }
-
-    public void NavigateToDetectionRules()
-    {
-        NavigateToSectionByName("DetectionRulesSection");
-    }
 
     public void PrepareForDisplay(string? initialSectionName = null)
     {
@@ -280,10 +270,4 @@ public sealed partial class SettingsView : UserControl
 
         return false;
     }
-
-    private void OpenThresholdSettings_Click(object sender, RoutedEventArgs e) =>
-        NavigateToThresholdSettings();
-
-    private void OpenDetectionRules_Click(object sender, RoutedEventArgs e) =>
-        NavigateToDetectionRules();
 }
