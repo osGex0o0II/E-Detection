@@ -76,9 +76,6 @@ public sealed partial class SettingsView
             SettingsCategoryHost.Content = panel;
         }
 
-        var showDetectionActions = categorySectionName == "DefaultsSection";
-        SaveDetectionSettingsButton.Visibility = showDetectionActions ? Visibility.Visible : Visibility.Collapsed;
-        SaveAsDetectionConfigButton.Visibility = showDetectionActions ? Visibility.Visible : Visibility.Collapsed;
         SettingsScroll.ChangeView(null, 0, null, disableAnimation: true);
         UpdateResponsiveLayout();
     }
@@ -162,57 +159,13 @@ public sealed partial class SettingsView
 
     private void SettingsNavigation_SizeChanged(object sender, SizeChangedEventArgs e)
     {
-        SyncSettingsSearchHost();
-        UpdateResponsiveLayout();
-    }
-
-    private void SettingsNavigation_DisplayModeChanged(NavigationView sender, NavigationViewDisplayModeChangedEventArgs args)
-    {
-        SyncSettingsSearchHost();
         UpdateResponsiveLayout();
     }
 
     private void SettingsView_Loaded(object sender, RoutedEventArgs e)
     {
-        SyncSettingsSearchHost();
         SelectCategoryBySection("ThresholdsSection");
         UpdateResponsiveLayout();
-    }
-
-    /// <summary>
-    /// Keeps the settings search reachable in both pane layouts.  The pane
-    /// header is hidden once NavigationView collapses to the 56 DIP icon rail,
-    /// so the same panel moves to a host above the content instead of being
-    /// hidden with it.
-    /// </summary>
-    private void SyncSettingsSearchHost()
-    {
-        if (SettingsNavigation is null || SettingsSearchPanel is null || SettingsCompactSearchHost is null)
-        {
-            return;
-        }
-
-        var compact = SettingsNavigation.DisplayMode != NavigationViewDisplayMode.Expanded;
-        var hostedInContent = SettingsCompactSearchHost.Content is not null;
-        if (compact == hostedInContent)
-        {
-            return;
-        }
-
-        if (compact)
-        {
-            SettingsNavigation.PaneHeader = null;
-            SettingsCompactSearchHost.Content = SettingsSearchPanel;
-            SettingsCompactSearchHost.Visibility = Visibility.Visible;
-            PlaySearchHostFadeIn();
-        }
-        else
-        {
-            SettingsCompactSearchHost.Content = null;
-            SettingsCompactSearchHost.Visibility = Visibility.Collapsed;
-            SettingsNavigation.PaneHeader = SettingsSearchPanel;
-            PlaySearchHostFadeIn();
-        }
     }
 
     private void SettingsExpander_Expanding(Expander sender, ExpanderExpandingEventArgs args)

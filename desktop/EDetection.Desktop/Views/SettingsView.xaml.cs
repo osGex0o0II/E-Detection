@@ -17,7 +17,6 @@ public sealed partial class SettingsView : UserControl
     private const double StackedThresholdBreakpoint = 640;
     private static readonly TimeSpan PageEnterDuration = TimeSpan.FromMilliseconds(250);
     private static readonly TimeSpan PageExitDuration = TimeSpan.FromMilliseconds(167);
-    private static readonly TimeSpan SearchHostFadeDuration = TimeSpan.FromMilliseconds(167);
     private const float PageTranslationDistance = 24;
 
     private bool _suppressCategoryScroll;
@@ -25,7 +24,6 @@ public sealed partial class SettingsView : UserControl
     private readonly IReadOnlyList<SettingsSearchEntry> _searchEntries;
     private readonly MotionSettings _motionSettings = new();
     private readonly TransitionCollection? _categoryTransitions;
-    private int _searchHostFadeGeneration;
 
     public SettingsView()
     {
@@ -51,9 +49,8 @@ public sealed partial class SettingsView : UserControl
     {
         DispatcherQueue.TryEnqueue(() =>
         {
-            // The search panel is either in the pane header or hosted above the
-            // content in compact mode; it stays visible in both, so it is the
-            // right first stop for a keyboard user.
+            // The search field lives in the persistent pane header, so it is
+            // the right first stop for a keyboard user in every layout.
             if (SettingsSearchBox.Focus(FocusState.Programmatic))
             {
                 return;
@@ -171,45 +168,8 @@ public sealed partial class SettingsView : UserControl
 
         // The theme transition cannot be cancelled once it has started, but
         // removing it before the next content swap guarantees an immediate
-        // final state.  Also drop the queued search-host fade, if any.
+        // final state.
         SettingsCategoryHost.ContentTransitions = null;
-        _searchHostFadeGeneration++;
-        SettingsSearchPanel.OpacityTransition = null;
-        SettingsSearchPanel.Opacity = 1;
-    }
-
-    /// <summary>
-    /// The compact layout moves the live search panel above the content.  A
-    /// brief compositor fade keeps the same panel and the same focused search
-    /// box; no element is rebuilt, so typed text and keyboard state survive.
-    /// </summary>
-    private void PlaySearchHostFadeIn()
-    {
-        if (!_motionSettings.AnimationsEnabled)
-        {
-            ResetSearchHostFade();
-            return;
-        }
-
-        var generation = ++_searchHostFadeGeneration;
-        SettingsSearchPanel.OpacityTransition = new ScalarTransition { Duration = SearchHostFadeDuration };
-        SettingsSearchPanel.Opacity = 0;
-        DispatcherQueue.TryEnqueue(() =>
-        {
-            if (generation != _searchHostFadeGeneration)
-            {
-                return;
-            }
-
-            SettingsSearchPanel.Opacity = 1;
-        });
-    }
-
-    private void ResetSearchHostFade()
-    {
-        _searchHostFadeGeneration++;
-        SettingsSearchPanel.OpacityTransition = null;
-        SettingsSearchPanel.Opacity = 1;
     }
 
     private void BackButton_Click(object sender, RoutedEventArgs e) =>
@@ -220,6 +180,59 @@ public sealed partial class SettingsView : UserControl
 
     private void SettingsBackButton_PointerExited(object sender, PointerRoutedEventArgs e) =>
         AnimatedIcon.SetState(SettingsBackAnimatedIcon, "Normal");
+
+    private void ApplyDetectionSettings_Click(object sender, RoutedEventArgs e)
+    {
+        // The click already moved focus off the editor, but doing it explicitly
+        // makes the NumberBox text commit before the bound command re-evaluates
+        // the dirty state.
+        ApplyDetectionSettingsButton.Focus(FocusState.Programmatic);
+    }
+
+    private void DetectionNumberBox_PreviewKeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.Key is Windows.System.VirtualKey.Shift
+            or Windows.System.VirtualKey.Control
+            or Windows.System.VirtualKey.Menu)
+        {
+            return;
+        }
+
+        // Typed digits live in the NumberBox text until focus leaves.  Mark the
+        // edit pending so Apply stays enabled while the commit is in flight.
+        if (ViewModel is { } viewModel)
+        {
+            viewModel.HasPendingDetectionEdit = true;
+        }
+    }
+
+    private void DetectionNumberBox_ValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args)
+    {
+        if (ViewModel is not { } viewModel)
+        {
+            return;
+        }
+
+        viewModel.HasPendingDetectionEdit = true;
+        // The two-way binding may update the dirty flag just after this event.
+        // Re-check on the next turn so reverting to the saved value does not
+        // leave Apply enabled.
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            if (!viewModel.IsDetectionConfigDirty)
+            {
+                viewModel.HasPendingDetectionEdit = false;
+            }
+        });
+    }
+
+    private void DetectionNumberBox_LostFocus(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel is { } viewModel && !viewModel.IsDetectionConfigDirty)
+        {
+            viewModel.HasPendingDetectionEdit = false;
+        }
+    }
 
     private void SettingsRoot_PreviewKeyDown(object sender, KeyRoutedEventArgs e)
     {

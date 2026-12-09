@@ -257,8 +257,15 @@ public partial class MainViewModel
             return;
         }
 
-        IsDetectionConfigDirty = JsonSerializer.Serialize(CaptureDetectionConfig())
-            != JsonSerializer.Serialize(_loadedDetectionConfig);
+        IsDetectionConfigDirty = !DetectionConfigSettingsComparer.AreEqual(
+            CaptureDetectionConfig(),
+            _loadedDetectionConfig);
+        // An editor that returned to the saved value is clean even though it
+        // still holds focus; stop offering Apply for a no-op.
+        if (!IsDetectionConfigDirty)
+        {
+            HasPendingDetectionEdit = false;
+        }
     }
 
     private void NotifyDetectionConfigSessionChanged()
@@ -266,13 +273,16 @@ public partial class MainViewModel
         OnPropertyChanged(nameof(DetectionConfigStatusText));
         OnPropertyChanged(nameof(RunSetupReadinessText));
         OnPropertyChanged(nameof(RunSetupReadinessDetailText));
+        OnPropertyChanged(nameof(CanApplyDetectionSettings));
         StartCommand.NotifyCanExecuteChanged();
+        ApplyDetectionSettingsCommand.NotifyCanExecuteChanged();
     }
 
     private void AcceptDetectionConfigAsSaved()
     {
         _loadedDetectionConfig = CaptureDetectionConfig();
         IsDetectionConfigDirty = false;
+        HasPendingDetectionEdit = false;
     }
 
     private DetectionConfigSettings CaptureDetectionConfig() => new()

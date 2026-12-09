@@ -23,17 +23,26 @@ $ErrorActionPreference = "Stop"
 
 $scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 . (Join-Path $scriptDir "DesktopUiAutomation.ps1")
-$repoRoot = Resolve-Path (Join-Path $scriptDir "..\..")
+# The published copy lives under artifacts/desktop/win-x64/publish, so the
+# source itself is an ancestor rather than exactly two levels up.  Walk up
+# until the solution marker is found; installed copies have no source tree and
+# will still fail their static checks explicitly.
+$repoRoot = $scriptDir
+do {
+    $repoRoot = Split-Path -Parent $repoRoot
+} while (![string]::IsNullOrWhiteSpace($repoRoot) -and !(Test-Path (Join-Path $repoRoot "desktop\EDetection.Desktop.slnx")))
 
 # Static motion/material assertions live in the smoke gate so a future edit
 # cannot silently restore the list animation storm or the opaque Mica tint.
 $workbenchXamlPath = Join-Path $repoRoot "desktop\EDetection.Desktop\Views\DetectionWorkbenchView.xaml"
 $runSetupXamlPath = Join-Path $repoRoot "desktop\EDetection.Desktop\Views\RunSetupView.xaml"
 $settingsXamlPath = Join-Path $repoRoot "desktop\EDetection.Desktop\Views\SettingsView.xaml"
+$settingsCodePath = Join-Path $repoRoot "desktop\EDetection.Desktop\Views\SettingsView.xaml.cs"
 $shellCodePath = Join-Path $repoRoot "desktop\EDetection.Desktop\Views\AppShellView.xaml.cs"
 $settingsNavigationPath = Join-Path $repoRoot "desktop\EDetection.Desktop\Views\SettingsView.Navigation.cs"
 $motionXaml = (Get-Content -LiteralPath $workbenchXamlPath -Raw) + (Get-Content -LiteralPath $runSetupXamlPath -Raw)
 $settingsXaml = Get-Content -LiteralPath $settingsXamlPath -Raw
+$settingsCode = Get-Content -LiteralPath $settingsCodePath -Raw
 $settingsNavigation = Get-Content -LiteralPath $settingsNavigationPath -Raw
 $shellCode = Get-Content -LiteralPath $shellCodePath -Raw
 $listTransitionCount = ([regex]::Matches($motionXaml, '<ListView\.ItemContainerTransitions>')).Count
@@ -92,6 +101,54 @@ if ($settingsNavigation -notmatch 'SettingsCategoryPanelCache\.Children\.Remove\
     throw "Settings smoke: the cached panel must be moved into the ContentControl host."
 }
 
+# The pane is always expanded: the search field and About action live in the
+# pane header/footer, not in a content-hosted compact copy.
+foreach ($required in @(
+    'PaneDisplayMode="Left"',
+    'OpenPaneLength="216"',
+    'IsPaneOpen="True"',
+    'IsPaneToggleButtonVisible="False"',
+    'IsSettingsVisible="False"',
+    '<NavigationView.PaneHeader>',
+    '<NavigationView.PaneFooter>',
+    'x:Name="SettingsAboutButton"',
+    'x:Name="SettingsSearchPanel"'
+)) {
+    if ($settingsXaml -notmatch [regex]::Escape($required)) {
+        throw "Settings smoke: the expanded pane contract is missing '$required'."
+    }
+}
+foreach ($forbidden in @(
+    'CompactModeThresholdWidth',
+    'ExpandedModeThresholdWidth',
+    'SettingsCompactSearchHost',
+    'SyncSettingsSearchHost',
+    '<NavigationView.FooterMenuItems>'
+)) {
+    if ($settingsXaml -match [regex]::Escape($forbidden) -or $settingsNavigation -match [regex]::Escape($forbidden)) {
+        throw "Settings smoke: obsolete pane/search host '$forbidden' must not return."
+    }
+}
+if ($settingsXaml -notmatch 'x:Name="ApplyDetectionSettingsButton"' -or
+    $settingsXaml -notmatch 'AutomationProperties.Name="应用检测设置"' -or
+    $settingsXaml -notmatch 'x:Name="SettingsFooterButtonGrid"' -or
+    $settingsXaml -notmatch 'x:Name="SettingsBackButton"') {
+    throw "Settings smoke: the footer must keep the back and apply actions."
+}
+if ($settingsXaml -match 'x:Name="SaveDetectionSettingsButton"') {
+    throw "Settings smoke: the old save button must not return."
+}
+if ($settingsCode -notmatch 'DetectionNumberBox_PreviewKeyDown' -or
+    $settingsCode -notmatch 'DetectionNumberBox_ValueChanged' -or
+    $settingsCode -notmatch 'DetectionNumberBox_LostFocus' -or
+    $settingsCode -notmatch 'ApplyDetectionSettingsButton\.Focus') {
+    throw "Settings smoke: Apply must commit the detector editor and track pending text."
+}
+if ($settingsXaml -notmatch 'HorizontalScrollMode="Disabled"' -or
+    $settingsXaml -notmatch 'x:Name="SettingsContentStack" MinWidth="0"') {
+    throw "Settings smoke: the settings content must not scroll horizontally."
+}
+
 if (![string]::IsNullOrWhiteSpace($PackagePath) -and [string]::IsNullOrWhiteSpace($AppPath)) {
     $packageFull = [System.IO.Path]::GetFullPath((Resolve-Path $PackagePath).Path)
     $AppPath = Join-Path $packageFull "EDetection.exe"
@@ -124,6 +181,24 @@ $timestamp = Get-Date -Format "yyyyMMdd-HHmmss"
 $sandboxDir = Join-Path $outputFull "sandbox-$timestamp"
 $inputDir = Join-Path $sandboxDir "input"
 New-Item -ItemType Directory -Force -Path $inputDir | Out-Null
+
+# A non-trivial CSV keeps the run active while the smoke opens Settings; an
+# empty input would let the run finish before the running-state assertion.
+$runInputPath = Join-Path $inputDir "run-state.csv"
+$runInputBlock = [System.Text.StringBuilder]::new()
+for ($row = 0; $row -lt 1000; $row++) {
+    [void]$runInputBlock.Append("$row,380,380,380`n")
+}
+$runInputWriter = [System.IO.StreamWriter]::new($runInputPath, $false, [System.Text.UTF8Encoding]::new($false))
+try {
+    $runInputWriter.WriteLine("time,Uab,Ubc,Uca")
+    for ($block = 0; $block -lt 1000; $block++) {
+        $runInputWriter.Write($runInputBlock.ToString())
+    }
+}
+finally {
+    $runInputWriter.Dispose()
+}
 
 $settingsEnvironmentVariable = "EDETECTION_DESKTOP_SETTINGS_DIR"
 $previousSettingsOverride = $env:EDETECTION_DESKTOP_SETTINGS_DIR
@@ -776,6 +851,47 @@ function Set-SettingsSearchText([IntPtr]$RootHandle, [string]$Text) {
     }
 }
 
+function Set-DetectionNumberBoxValue([IntPtr]$RootHandle, [string]$Name, [string]$Value) {
+    $deadline = (Get-Date).AddSeconds($WaitSeconds)
+    $root = [System.Windows.Automation.AutomationElement]::FromHandle($RootHandle)
+    $condition = New-Object System.Windows.Automation.PropertyCondition(
+        [System.Windows.Automation.AutomationElement]::NameProperty,
+        $Name)
+
+    do {
+        $matches = $root.FindAll([System.Windows.Automation.TreeScope]::Descendants, $condition)
+        foreach ($match in $matches) {
+            try {
+                $range = [System.Windows.Automation.RangeValuePattern]$match.GetCurrentPattern(
+                    [System.Windows.Automation.RangeValuePattern]::Pattern)
+                $range.SetValue([double]$Value)
+                return $true
+            }
+            catch {
+            }
+
+            try {
+                $editCondition = New-Object System.Windows.Automation.PropertyCondition(
+                    [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+                    [System.Windows.Automation.ControlType]::Edit)
+                $edit = $match.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $editCondition)
+                if ($edit -ne $null) {
+                    $valuePattern = [System.Windows.Automation.ValuePattern]$edit.GetCurrentPattern(
+                        [System.Windows.Automation.ValuePattern]::Pattern)
+                    $valuePattern.SetValue($Value)
+                    return $true
+                }
+            }
+            catch {
+            }
+        }
+
+        Start-Sleep -Milliseconds 250
+    } while ((Get-Date) -lt $deadline)
+
+    return $false
+}
+
 $process = $null
 
 try {
@@ -947,13 +1063,27 @@ try {
 
     $backElement = Get-AutomationElementByName $mainWindow.Handle "返回工作台" $WaitSeconds
     $backBounds = Get-ElementBounds $backElement
+    $applyElement = Get-AutomationElementById $mainWindow.Handle "ApplyDetectionSettingsButton" $WaitSeconds
+    $applyBounds = Get-ElementBounds $applyElement
     $windowCenterX = ($windowRect.Left + $windowRect.Right) / 2
-    $backIsTopLeft = $backBounds.X -lt $windowCenterX
-    if (!$backIsTopLeft) {
-        throw "Settings smoke: the back button is not in the top-left region (X=$($backBounds.X), center=$windowCenterX)."
+    $windowCenterY = ($windowRect.Top + $windowRect.Bottom) / 2
+    # The back action moved from the header to the footer; it must sit below
+    # the content and to the left of Apply.
+    $backInFooter = $backBounds.Y -gt $windowCenterY
+    if (!$backInFooter) {
+        throw "Settings smoke: the back button is not in the footer (Y=$($backBounds.Y), center=$windowCenterY)."
+    }
+    if ($backBounds.X -ge $applyBounds.X) {
+        throw "Settings smoke: the back button is not to the left of Apply (back X=$($backBounds.X), apply X=$($applyBounds.X))."
     }
 
-    $settingsSearchVisible = Test-ElementOnScreen (Get-AutomationElementByName $mainWindow.Handle "搜索设置" $WaitSeconds) $clientScreenRect
+    $settingsSearchElement = Get-AutomationElementByName $mainWindow.Handle "搜索设置" $WaitSeconds
+    $settingsSearchVisible = Test-ElementOnScreen $settingsSearchElement $clientScreenRect
+    $settingsSearchBounds = Get-ElementBounds $settingsSearchElement
+    $settingsSearchInPane = ($settingsSearchBounds.X + $settingsSearchBounds.Width) -lt $windowCenterX
+    if (!$settingsSearchInPane) {
+        throw "Settings smoke: the search field is not in the expanded left pane (search X=$($settingsSearchBounds.X), width=$($settingsSearchBounds.Width), center=$windowCenterX)."
+    }
 
     # Settings search must explain a zero-result query instead of silently
     # leaving an empty suggestion popup.
@@ -1022,10 +1152,14 @@ try {
     Select-SettingsCategory $mainWindow.Handle "检测"
     Start-Sleep -Milliseconds 500
     $settingsScreenshots["Detection"] = (Save-WindowScreenshot $mainWindow.Handle $outputFull "settings-detection" $screenshotTimestamp).Path
-    $saveSettingsElement = Get-AutomationElementByName $mainWindow.Handle "保存检测设置" $WaitSeconds
-    $settingsSaveVisible = Test-ElementOnScreen $saveSettingsElement $clientScreenRect
+    $applySettingsElement = Get-AutomationElementById $mainWindow.Handle "ApplyDetectionSettingsButton" $WaitSeconds
+    $settingsSaveVisible = Test-ElementOnScreen $applySettingsElement $clientScreenRect
+    $applyInitiallyDisabled = -not $applySettingsElement.Current.IsEnabled
     if (!$settingsSaveVisible -or !$settingsSearchVisible) {
         throw "Settings smoke: key settings controls are not on-screen at $([Math]::Round($actualClientWidthDip, 1))x$([Math]::Round($actualClientHeightDip, 1)) DIP."
+    }
+    if (!$applyInitiallyDisabled) {
+        throw "Settings smoke: Apply must start disabled when the loaded detector settings are clean."
     }
 
     $fullFooterHint = $null
@@ -1050,7 +1184,14 @@ try {
     $thresholdConfigControl = Wait-ForAutomationName $mainWindow.Handle "检测设置文件" $WaitSeconds
     $browseThresholdConfigButton = Wait-ForAutomationName $mainWindow.Handle "选择检测设置文件" $WaitSeconds
     $loadThresholdConfigButton = Wait-ForAutomationName $mainWindow.Handle "载入检测设置" $WaitSeconds
-    $saveAsThresholdConfigButton = Wait-ForAutomationName $mainWindow.Handle "另存为检测设置" $WaitSeconds
+    $saveAsThresholdConfigElement = Get-AutomationElementById $mainWindow.Handle "SaveAsDetectionConfigButton" $WaitSeconds
+    $saveAsThresholdConfigButton = $saveAsThresholdConfigElement.Current.Name
+    $saveAsVisibleInDetection = Test-ElementOnScreen $saveAsThresholdConfigElement $clientScreenRect
+    $saveAsBounds = Get-ElementBounds $saveAsThresholdConfigElement
+    $saveAsAboveFooter = $saveAsVisibleInDetection -and $saveAsBounds.Y -lt $backBounds.Y
+    if (!$saveAsAboveFooter) {
+        throw "Settings smoke: Save As is not inside the detection category above the footer (Y=$($saveAsBounds.Y), footer Y=$($backBounds.Y))."
+    }
     $rulesSection = Wait-ForAutomationName $mainWindow.Handle "检测规则" $WaitSeconds
     $voltageMinThreshold = Wait-ForAutomationName $mainWindow.Handle "电压下限" $WaitSeconds
     $voltageMaxThreshold = Wait-ForAutomationName $mainWindow.Handle "电压上限" $WaitSeconds
@@ -1075,9 +1216,72 @@ try {
     $currentUnbalanceRule = Wait-ForAutomationName $mainWindow.Handle "电流不平衡检测" $WaitSeconds
     $powerFactorRule = Wait-ForAutomationName $mainWindow.Handle "功率因数检测" $WaitSeconds
     $detailOutputRule = Wait-ForAutomationName $mainWindow.Handle "详细异常输出" $WaitSeconds
-    $saveSettingsButton = Wait-ForAutomationName $mainWindow.Handle "保存检测设置" $WaitSeconds
+    $applySettingsButton = Wait-ForAutomationName $mainWindow.Handle "应用检测设置" $WaitSeconds
+
+    # Apply is driven by the dirty comparison plus pending editor text.  Edit a
+    # detector value, commit by moving focus, revert it, then save and apply.
+    if (!(Set-DetectionNumberBoxValue $mainWindow.Handle "电压下限" "354")) {
+        throw "Settings smoke: could not edit the voltage-min detector value."
+    }
+    Set-SettingsSearchFocus $mainWindow.Handle | Out-Null
+    Start-Sleep -Milliseconds 900
+    $applyEditedEnabled = $applySettingsElement.Current.IsEnabled
+    if (!$applyEditedEnabled) {
+        throw "Settings smoke: Apply stayed disabled after a detector value changed."
+    }
+
+    if (!(Set-DetectionNumberBoxValue $mainWindow.Handle "电压下限" "353")) {
+        throw "Settings smoke: could not revert the voltage-min detector value."
+    }
+    Set-SettingsSearchFocus $mainWindow.Handle | Out-Null
+    Start-Sleep -Milliseconds 900
+    $applyRevertedDisabled = -not $applySettingsElement.Current.IsEnabled
+    if (!$applyRevertedDisabled) {
+        throw "Settings smoke: Apply stayed enabled after the detector value was reverted."
+    }
+
+    if (!(Set-DetectionNumberBoxValue $mainWindow.Handle "电压下限" "354")) {
+        throw "Settings smoke: could not stage the detector value for Apply."
+    }
+    Set-SettingsSearchFocus $mainWindow.Handle | Out-Null
+    Start-Sleep -Milliseconds 900
+    if (!$applySettingsElement.Current.IsEnabled) {
+        throw "Settings smoke: Apply is disabled before the staged save."
+    }
+    $applySettingsElement.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    Start-Sleep -Milliseconds 1400
+    $applyAfterSaveDisabled = -not $applySettingsElement.Current.IsEnabled
+    if (!$applyAfterSaveDisabled) {
+        throw "Settings smoke: Apply stayed enabled after a successful save."
+    }
+    $applyFeedbackElement = Get-AutomationElementById $mainWindow.Handle "SettingsFeedbackBar" 3
+    $applyFeedbackVisible = Test-ElementOnScreen $applyFeedbackElement $clientScreenRect
+    if (!$applyFeedbackVisible) {
+        throw "Settings smoke: Apply did not show the saved-and-applied feedback."
+    }
+    $detectionConfigPath = Join-Path $settingsDirectory "detection-config.json"
+    if (!(Test-Path -LiteralPath $detectionConfigPath)) {
+        throw "Settings smoke: Apply did not write the detection config file."
+    }
+    $appliedDetectionConfig = Get-Content -LiteralPath $detectionConfigPath -Raw | ConvertFrom-Json
+    $appliedVoltageMin = $appliedDetectionConfig.V_MIN_THRESHOLD
+    if ($appliedVoltageMin -ne 354) {
+        throw "Settings smoke: Apply wrote V_MIN_THRESHOLD '$appliedVoltageMin', expected 354."
+    }
 
     Select-SettingsCategory $mainWindow.Handle "报告与数据"
+    Start-Sleep -Milliseconds 500
+    $saveAsHiddenOutsideDetection = $false
+    try {
+        $saveAsAfterSwitch = Get-AutomationElementById $mainWindow.Handle "SaveAsDetectionConfigButton" 1
+        $saveAsHiddenOutsideDetection = $saveAsAfterSwitch.Current.IsOffscreen
+    }
+    catch {
+        $saveAsHiddenOutsideDetection = $true
+    }
+    if (!$saveAsHiddenOutsideDetection) {
+        throw "Settings smoke: Save As stayed visible outside the detection category."
+    }
     $reportsSection = Wait-ForAutomationName $mainWindow.Handle "报告" $WaitSeconds
     $logsSection = Wait-ForAutomationName $mainWindow.Handle "运行记录" $WaitSeconds
     $recentLimitControl = Wait-ForAutomationName $mainWindow.Handle "报告历史上限" $WaitSeconds
@@ -1531,6 +1735,30 @@ try {
         }
     }
 
+    # While a run is active the Apply command must be disabled even if the
+    # detector settings are clean.  The generated CSV keeps the run alive long
+    # enough to open Settings and observe the running banner.
+    Send-EscapeToWindow $mainWindow.Handle
+    if (Test-SettingsPageVisible $mainWindow.Handle) {
+        $footerBack = Get-AutomationElementById $mainWindow.Handle "SettingsBackButton" $WaitSeconds
+        $footerBack.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+        Start-Sleep -Milliseconds 900
+    }
+    $runStartElement = Get-AutomationElementByNameAndControlType $mainWindow.Handle "开始检测" "ControlType.Button" $WaitSeconds
+    $runStartElement.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    Start-Sleep -Milliseconds 300
+    $runningSettingsButton = Get-AutomationElementById $mainWindow.Handle "SettingsTitleBarButton" $WaitSeconds
+    $runningSettingsButton.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    [void](Wait-ForAutomationName $mainWindow.Handle "搜索设置" $WaitSeconds)
+    Select-SettingsCategory $mainWindow.Handle "检测"
+    $runningBannerElement = Get-AutomationElementById $mainWindow.Handle "SettingsRunningBanner" 5
+    $runningBannerVisible = Test-ElementOnScreen $runningBannerElement $clientScreenRect
+    $applyDisabledWhileRunning = -not $applySettingsElement.Current.IsEnabled
+    if (!$runningBannerVisible -or !$applyDisabledWhileRunning) {
+        throw "Settings smoke: Apply must be disabled while detection is running (banner=$runningBannerVisible, disabled=$applyDisabledWhileRunning)."
+    }
+    $settingsScreenshots["Running"] = (Save-WindowScreenshot $mainWindow.Handle $outputFull "settings-running" $screenshotTimestamp).Path
+
     $settingsJson = Get-Content -Path $settingsPath -Raw | ConvertFrom-Json
     if ($settingsJson.SettingsVersion -ne 10) {
         throw "Settings smoke failed: SettingsVersion was '$($settingsJson.SettingsVersion)', expected '10'."
@@ -1639,10 +1867,24 @@ try {
         RefreshAboutDiagnosticsButton = $refreshAboutDiagnosticsButton
         RecentLimitControl = $recentLimitControl
         LogLimitControl = $logLimitControl
-        SaveSettingsButton = $saveSettingsButton
+        ApplySettingsButton = $applySettingsButton
+        ApplyInitiallyDisabled = $applyInitiallyDisabled
+        ApplyEditedEnabled = $applyEditedEnabled
+        ApplyRevertedDisabled = $applyRevertedDisabled
+        ApplyAfterSaveDisabled = $applyAfterSaveDisabled
+        ApplyFeedbackVisible = $applyFeedbackVisible
+        AppliedVoltageMin = $appliedVoltageMin
+        ApplyDisabledWhileRunning = $applyDisabledWhileRunning
+        RunningBannerVisible = $runningBannerVisible
+        SaveAsDetectionConfigButton = $saveAsThresholdConfigButton
+        SaveAsVisibleInDetection = $saveAsAboveFooter
+        SaveAsHiddenOutsideDetection = $saveAsHiddenOutsideDetection
         SettingsNavigationNames = $settingsNavigationNames
         SettingsBackButtonBounds = $backBounds
-        SettingsBackButtonIsTopLeft = $backIsTopLeft
+        SettingsBackButtonInFooter = $backInFooter
+        ApplyButtonBounds = $applyBounds
+        SettingsSearchBounds = $settingsSearchBounds
+        SettingsSearchInPane = $settingsSearchInPane
         SettingsSearchVisible = $settingsSearchVisible
         SettingsSearchNoResultsVisible = $settingsSearchNoResultsVisible
         SettingsSearchNoResultsCleared = $settingsSearchNoResultsCleared

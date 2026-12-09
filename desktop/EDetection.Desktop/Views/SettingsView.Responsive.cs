@@ -35,9 +35,6 @@ public sealed partial class SettingsView
         SettingsNavigation.Margin = compact
             ? new Thickness(12, 8, 12, 0)
             : new Thickness(20, 16, 20, 0);
-        SettingsCompactSearchHost.Margin = compact
-            ? new Thickness(12, 0, 12, 6)
-            : new Thickness(20, 0, 20, 10);
         SettingsContentStack.Spacing = compact ? 10 : 14;
         SettingsContentStack.Padding = compact
             ? new Thickness(0, 0, 12, 12)
@@ -70,13 +67,22 @@ public sealed partial class SettingsView
             ? Visibility.Collapsed
             : Visibility.Visible;
 
-        var contentWidth = SettingsScroll.ActualWidth;
+        var contentWidth = SettingsScroll.ViewportWidth;
+        if (contentWidth <= 0 || double.IsNaN(contentWidth))
+        {
+            contentWidth = SettingsScroll.ActualWidth;
+        }
+
         if (contentWidth <= 0)
         {
             return;
         }
 
+        // The scroll viewer removes the vertical scrollbar from its viewport;
+        // matching that value keeps the content stack inside the visible area
+        // so a long settings page never grows a horizontal scrollbar.
         SettingsContentStack.Width = Math.Min(contentWidth, SettingsContentMaxWidth);
+        SettingsContentStack.MinWidth = 0;
 
         var stackActions = contentWidth < StackedActionBreakpoint;
         foreach (var grid in GetResponsiveActionGrids())
@@ -103,62 +109,35 @@ public sealed partial class SettingsView
         var compactHeight = _compactHeight == true;
         SettingsFooter.Padding = compactHeight
             ? new Thickness(12, 8, 12, 8)
-            : stack
-                ? new Thickness(18, 10, 18, 10)
-                : new Thickness(24, 12, 24, 12);
+            : new Thickness(24, 12, 24, 12);
 
+        // The feedback/hint column may stretch, but the two actions keep their
+        // own column: [返回][应用] never reflow into a second row where a
+        // short window could clip them.
         Grid.SetColumn(SettingsFeedbackBar, 0);
         Grid.SetRow(SettingsFeedbackBar, 0);
         SettingsFeedbackBar.HorizontalAlignment = stack ? HorizontalAlignment.Stretch : HorizontalAlignment.Left;
         SettingsFeedbackBar.MaxWidth = stack ? double.PositiveInfinity : 520;
 
-        Grid.SetColumn(SettingsFooterActions, stack ? 0 : 1);
-        Grid.SetRow(SettingsFooterActions, stack ? 1 : 0);
-        SettingsFooterActions.HorizontalAlignment = HorizontalAlignment.Right;
+        Grid.SetColumn(SettingsFooterButtonGrid, 1);
+        Grid.SetRow(SettingsFooterButtonGrid, 0);
+        Grid.SetRowSpan(SettingsFooterButtonGrid, 2);
+        SettingsFooterButtonGrid.HorizontalAlignment = HorizontalAlignment.Right;
 
-        SettingsFooterLayout.ColumnSpacing = stack ? 0 : 16;
-        SettingsFooterLayout.RowSpacing = stack ? (compactHeight ? 8 : 10) : 0;
-        SettingsFooterLayout.ColumnDefinitions[1].Width = stack
-            ? new GridLength(0)
-            : GridLength.Auto;
+        SettingsFooterLayout.ColumnSpacing = 16;
+        SettingsFooterLayout.RowSpacing = compactHeight ? 4 : 6;
+        SettingsFooterLayout.ColumnDefinitions[1].Width = GridLength.Auto;
     }
 
     private void ApplyFooterButtonLayout(bool compact)
     {
-        var columns = SettingsFooterButtonGrid.ColumnDefinitions;
-        var rows = SettingsFooterButtonGrid.RowDefinitions;
-        SettingsFooterButtonGrid.RowSpacing = compact ? 8 : 0;
         SettingsFooterButtonGrid.ColumnSpacing = 8;
+        SettingsFooterButtonGrid.RowSpacing = 0;
 
-        if (compact)
-        {
-            columns[0].Width = GridLength.Auto;
-            columns[1].Width = GridLength.Auto;
-            columns[2].Width = new GridLength(0);
-            rows[0].Height = GridLength.Auto;
-            rows[1].Height = GridLength.Auto;
-
-            PlaceFooterButton(SettingsAboutButton, 0, 0);
-            PlaceFooterButton(SaveAsDetectionConfigButton, 0, 1);
-            PlaceFooterButton(SaveDetectionSettingsButton, 1, 0, columnSpan: 2);
-            SettingsAboutButton.MinWidth = 120;
-            SaveAsDetectionConfigButton.MinWidth = 120;
-            SaveDetectionSettingsButton.MinWidth = 120;
-            return;
-        }
-
-        columns[0].Width = GridLength.Auto;
-        columns[1].Width = GridLength.Auto;
-        columns[2].Width = GridLength.Auto;
-        rows[0].Height = GridLength.Auto;
-        rows[1].Height = new GridLength(0);
-
-        PlaceFooterButton(SettingsAboutButton, 0, 0);
-        PlaceFooterButton(SaveAsDetectionConfigButton, 0, 1);
-        PlaceFooterButton(SaveDetectionSettingsButton, 0, 2);
-        SettingsAboutButton.MinWidth = 0;
-        SaveAsDetectionConfigButton.MinWidth = 0;
-        SaveDetectionSettingsButton.MinWidth = 120;
+        PlaceFooterButton(SettingsBackButton, row: 0, column: 0);
+        PlaceFooterButton(ApplyDetectionSettingsButton, row: 0, column: 1);
+        SettingsBackButton.MinWidth = compact ? 96 : 0;
+        ApplyDetectionSettingsButton.MinWidth = 120;
     }
 
     private static void PlaceFooterButton(FrameworkElement button, int row, int column, int columnSpan = 1)

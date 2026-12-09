@@ -11,76 +11,34 @@
                 BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
                 BorderThickness="0,1,0,1"
                 Padding="24,18">
-            <Grid ColumnSpacing="12">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="*" />
-                </Grid.ColumnDefinitions>
-                <Button x:Name="SettingsBackButton"
-                        Grid.Column="0"
-                        Click="BackButton_Click"
-                        PointerEntered="SettingsBackButton_PointerEntered"
-                        PointerExited="SettingsBackButton_PointerExited"
-                        VerticalAlignment="Center"
-                        AutomationProperties.AutomationId="SettingsBackButton"
-                        AutomationProperties.Name="返回工作台"
-                        ToolTipService.ToolTip="返回工作台（Esc）">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <AnimatedIcon x:Name="SettingsBackAnimatedIcon"
-                                      Width="16"
-                                      Height="16"
-                                      AnimatedIcon.State="Normal"
-                                      AutomationProperties.AccessibilityView="Raw">
-                            <AnimatedIcon.Source>
-                                <animatedvisuals:AnimatedBackVisualSource />
-                            </AnimatedIcon.Source>
-                            <AnimatedIcon.FallbackIconSource>
-                                <FontIconSource FontFamily="Segoe MDL2 Assets" Glyph="&#xE72B;" />
-                            </AnimatedIcon.FallbackIconSource>
-                        </AnimatedIcon>
-                        <TextBlock Text="返回" />
-                    </StackPanel>
-                </Button>
-                <TextBlock x:Name="SettingsPageTitle"
-                           Grid.Column="1"
-                           Text="设置"
-                           FontSize="28"
-                           FontWeight="SemiBold"
-                           Margin="4,0,0,0"
-                           VerticalAlignment="Center"
-                           AutomationProperties.AutomationId="SettingsPageTitle"
-                           AutomationProperties.HeadingLevel="Level1" />
-            </Grid>
+            <TextBlock x:Name="SettingsPageTitle"
+                       Text="设置"
+                       FontSize="28"
+                       FontWeight="SemiBold"
+                       Margin="4,0,0,0"
+                       VerticalAlignment="Center"
+                       AutomationProperties.AutomationId="SettingsPageTitle"
+                       AutomationProperties.HeadingLevel="Level1" />
         </Border>
         <!--
-            The category rail is a native NavigationView: it owns selection,
-            keyboard handling, the compact icon-only collapse and the per-item
-            tooltips a 56 DIP rail needs.
-
-            PaneDisplayMode stays Auto because WinUI maps the explicit Left
-            mode to NavigationViewDisplayMode.Expanded unconditionally, which
-            would make CompactModeThresholdWidth dead code. With Auto the pane
-            collapses below ExpandedModeThresholdWidth: a 1267 DIP window
-            measures ~1227 here (expanded) and the 960 DIP window minimum
-            measures ~920 (compact, 56 DIP icon rail). CompactModeThresholdWidth
-            stays 0 so the Minimal hamburger layout is unreachable, matching
-            IsPaneToggleButtonVisible="False".
+            The category rail is a native NavigationView.  It always stays in
+            the expanded Left layout: the search field and the category labels
+            are part of the navigation, and collapsing to a 56 DIP icon rail
+            would move the search field out of its stable home.  The page
+            provides its own title and back action, so the pane toggle,
+            settings item and back button are all hidden.
         -->
         <NavigationView x:Name="SettingsNavigation"
                         Grid.Row="1"
                         Margin="20,16,20,0"
-                        PaneDisplayMode="Auto"
-                        ExpandedModeThresholdWidth="1080"
-                        CompactModeThresholdWidth="0"
-                        OpenPaneLength="184"
-                        CompactPaneLength="56"
+                        PaneDisplayMode="Left"
+                        OpenPaneLength="216"
                         IsPaneOpen="True"
                         IsSettingsVisible="False"
                         IsBackButtonVisible="Collapsed"
                         IsPaneToggleButtonVisible="False"
                         AlwaysShowHeader="False"
                         SelectionChanged="SettingsNavigation_SelectionChanged"
-                        DisplayModeChanged="SettingsNavigation_DisplayModeChanged"
                         SizeChanged="SettingsNavigation_SizeChanged"
                         AutomationProperties.Name="设置类别">
             <NavigationView.Resources>
@@ -95,8 +53,12 @@
                 <SolidColorBrush x:Key="NavigationViewExpandedPaneBackground" Color="Transparent" />
             </NavigationView.Resources>
             <NavigationView.PaneHeader>
-                <StackPanel x:Name="SettingsSearchPanel" Spacing="6" Margin="12,4,12,10">
-                    <AutoSuggestBox x:Name="SettingsSearchBox" QueryIcon="Find" PlaceholderText="搜索设置" AutomationProperties.Name="搜索设置" AutomationProperties.HelpText="输入关键词，然后从下拉结果中选择设置项。" TextChanged="SettingsSearchBox_TextChanged" SuggestionChosen="SettingsSearchBox_SuggestionChosen" QuerySubmitted="SettingsSearchBox_QuerySubmitted">
+                <StackPanel x:Name="SettingsSearchPanel"
+                            MinWidth="0"
+                            HorizontalAlignment="Stretch"
+                            Spacing="6"
+                            Margin="12,4,12,10">
+                    <AutoSuggestBox x:Name="SettingsSearchBox" MinWidth="0" HorizontalAlignment="Stretch" QueryIcon="Find" PlaceholderText="搜索设置" AutomationProperties.Name="搜索设置" AutomationProperties.HelpText="输入关键词，然后从下拉结果中选择设置项。" TextChanged="SettingsSearchBox_TextChanged" SuggestionChosen="SettingsSearchBox_SuggestionChosen" QuerySubmitted="SettingsSearchBox_QuerySubmitted">
                         <AutoSuggestBox.ItemTemplate>
                             <DataTemplate>
                                 <StackPanel Padding="0,4">
@@ -156,25 +118,23 @@
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
             </NavigationView.MenuItems>
+            <NavigationView.PaneFooter>
+                <Button x:Name="SettingsAboutButton"
+                        Click="AboutButton_Click"
+                        Margin="12,4,12,8"
+                        HorizontalAlignment="Stretch"
+                        AutomationProperties.Name="关于"
+                        AutomationProperties.AutomationId="SettingsAboutButton"
+                        ToolTipService.ToolTip="版本与软件信息；检测设置修改后点击“应用”保存并生效，其他设置自动保存。">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <FontIcon Glyph="&#xE946;" FontSize="14" />
+                        <TextBlock Text="关于" />
+                    </StackPanel>
+                </Button>
+            </NavigationView.PaneFooter>
             <NavigationView.Content>
-                <Grid>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="*" />
-                    </Grid.RowDefinitions>
-                    <!--
-                        Receives SettingsSearchPanel while the pane is compact:
-                        a 56 DIP rail cannot show the search field, and hiding
-                        it outright would strand keyboard users and the smoke
-                        gate that types into it.
-                    -->
-                    <ContentControl x:Name="SettingsCompactSearchHost"
-                                    Grid.Row="0"
-                                    Margin="20,0,20,10"
-                                    HorizontalContentAlignment="Stretch"
-                                    Visibility="Collapsed" />
-                    <ScrollViewer x:Name="SettingsScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto" VerticalScrollMode="Enabled" HorizontalScrollBarVisibility="Disabled" HorizontalScrollMode="Disabled" SizeChanged="SettingsScroll_SizeChanged" AutomationProperties.AutomationId="SettingsScroll">
-                        <StackPanel x:Name="SettingsContentStack" MaxWidth="900" HorizontalAlignment="Stretch" Spacing="14" Padding="0,0,16,20">
+                <ScrollViewer x:Name="SettingsScroll" VerticalScrollBarVisibility="Auto" VerticalScrollMode="Enabled" HorizontalScrollBarVisibility="Disabled" HorizontalScrollMode="Disabled" SizeChanged="SettingsScroll_SizeChanged" AutomationProperties.AutomationId="SettingsScroll">
+                    <StackPanel x:Name="SettingsContentStack" MinWidth="0" HorizontalAlignment="Stretch" Spacing="14" Padding="0,0,16,20">
                             <InfoBar IsOpen="True"
                                      IsClosable="False"
                                      Severity="Informational"
@@ -201,7 +161,22 @@
                             <Grid x:Name="SettingsCategoryPanelCache" Visibility="Collapsed">
                                 <StackPanel x:Name="DetectionCategoryPanel" Spacing="14">
                             <StackPanel x:Name="ThresholdsSection" Spacing="8">
-                                <TextBlock Text="检测设置" Style="{StaticResource SectionTitleTextStyle}" />
+                                <Grid ColumnSpacing="8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="检测设置" Style="{StaticResource SectionTitleTextStyle}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                                    <Button x:Name="SaveAsDetectionConfigButton"
+                                            Grid.Column="1"
+                                            Click="SaveDetectionConfigAs_Click"
+                                            IsEnabled="{Binding CanEditRunConfiguration}"
+                                            AutomationProperties.AutomationId="SaveAsDetectionConfigButton"
+                                            AutomationProperties.Name="另存为检测设置"
+                                            ToolTipService.ToolTip="将当前检测设置另存为新文件">
+                                        <TextBlock Text="另存为…" TextTrimming="CharacterEllipsis" />
+                                    </Button>
+                                </Grid>
                                 <controls:SettingsCard x:Name="ThresholdConfigPathRow" Header="检测设置文件">
                                     <Grid MaxWidth="520"
                                           HorizontalAlignment="Stretch"
@@ -249,32 +224,32 @@
                                             </Grid.RowDefinitions>
                                             <StackPanel x:Name="VoltageMinThresholdRow" Spacing="6">
                                                 <TextBlock Text="电压下限" Style="{StaticResource SettingsRowTitleTextStyle}" />
-                                                <NumberBox Value="{Binding VoltageMinThreshold, Mode=TwoWay}" Minimum="0" Maximum="1000" SmallChange="1" LargeChange="10" SpinButtonPlacementMode="Inline" ValidationMode="InvalidInputOverwritten" HorizontalAlignment="Stretch" IsEnabled="{Binding CanEditRunConfiguration}" AutomationProperties.Name="电压下限" AutomationProperties.HelpText="单位 V，范围 0 到 1000" />
+                                                <NumberBox Value="{Binding VoltageMinThreshold, Mode=TwoWay}" Minimum="0" Maximum="1000" SmallChange="1" LargeChange="10" SpinButtonPlacementMode="Inline" ValidationMode="InvalidInputOverwritten" HorizontalAlignment="Stretch" IsEnabled="{Binding CanEditRunConfiguration}" PreviewKeyDown="DetectionNumberBox_PreviewKeyDown" ValueChanged="DetectionNumberBox_ValueChanged" LostFocus="DetectionNumberBox_LostFocus" AutomationProperties.Name="电压下限" AutomationProperties.HelpText="单位 V，范围 0 到 1000" />
                                                 <TextBlock Text="单位 V · 0-1000" Style="{StaticResource TableHeaderTextStyle}" />
                                             </StackPanel>
                                             <StackPanel x:Name="VoltageMaxThresholdRow" Grid.Column="1" Spacing="6">
                                                 <TextBlock Text="电压上限" Style="{StaticResource SettingsRowTitleTextStyle}" />
-                                                <NumberBox Value="{Binding VoltageMaxThreshold, Mode=TwoWay}" Minimum="0" Maximum="1000" SmallChange="1" LargeChange="10" SpinButtonPlacementMode="Inline" ValidationMode="InvalidInputOverwritten" HorizontalAlignment="Stretch" IsEnabled="{Binding CanEditRunConfiguration}" AutomationProperties.Name="电压上限" AutomationProperties.HelpText="单位 V，范围 0 到 1000" />
+                                                <NumberBox Value="{Binding VoltageMaxThreshold, Mode=TwoWay}" Minimum="0" Maximum="1000" SmallChange="1" LargeChange="10" SpinButtonPlacementMode="Inline" ValidationMode="InvalidInputOverwritten" HorizontalAlignment="Stretch" IsEnabled="{Binding CanEditRunConfiguration}" PreviewKeyDown="DetectionNumberBox_PreviewKeyDown" ValueChanged="DetectionNumberBox_ValueChanged" LostFocus="DetectionNumberBox_LostFocus" AutomationProperties.Name="电压上限" AutomationProperties.HelpText="单位 V，范围 0 到 1000" />
                                                 <TextBlock Text="单位 V · 0-1000" Style="{StaticResource TableHeaderTextStyle}" />
                                             </StackPanel>
                                             <StackPanel x:Name="CurrentMaxThresholdRow" Grid.Row="1" Spacing="6">
                                                 <TextBlock Text="电流上限" Style="{StaticResource SettingsRowTitleTextStyle}" />
-                                                <NumberBox Value="{Binding CurrentMaxThreshold, Mode=TwoWay}" Minimum="0" Maximum="100000" SmallChange="1" LargeChange="100" SpinButtonPlacementMode="Inline" ValidationMode="InvalidInputOverwritten" HorizontalAlignment="Stretch" IsEnabled="{Binding CanEditRunConfiguration}" AutomationProperties.Name="电流上限" AutomationProperties.HelpText="单位 A" />
+                                                <NumberBox Value="{Binding CurrentMaxThreshold, Mode=TwoWay}" Minimum="0" Maximum="100000" SmallChange="1" LargeChange="100" SpinButtonPlacementMode="Inline" ValidationMode="InvalidInputOverwritten" HorizontalAlignment="Stretch" IsEnabled="{Binding CanEditRunConfiguration}" PreviewKeyDown="DetectionNumberBox_PreviewKeyDown" ValueChanged="DetectionNumberBox_ValueChanged" LostFocus="DetectionNumberBox_LostFocus" AutomationProperties.Name="电流上限" AutomationProperties.HelpText="单位 A" />
                                                 <TextBlock Text="单位 A" Style="{StaticResource TableHeaderTextStyle}" />
                                             </StackPanel>
                                             <StackPanel x:Name="PowerFactorThresholdRow" Grid.Row="1" Grid.Column="1" Spacing="6">
                                                 <TextBlock Text="功率因数下限" Style="{StaticResource SettingsRowTitleTextStyle}" />
-                                                <NumberBox Value="{Binding PowerFactorMinThreshold, Mode=TwoWay}" Minimum="0" Maximum="1" SmallChange="0.01" LargeChange="0.05" SpinButtonPlacementMode="Inline" ValidationMode="InvalidInputOverwritten" HorizontalAlignment="Stretch" IsEnabled="{Binding CanEditRunConfiguration}" AutomationProperties.Name="功率因数下限" AutomationProperties.HelpText="比例，范围 0 到 1，例如 0.9 表示 90%" />
+                                                <NumberBox Value="{Binding PowerFactorMinThreshold, Mode=TwoWay}" Minimum="0" Maximum="1" SmallChange="0.01" LargeChange="0.05" SpinButtonPlacementMode="Inline" ValidationMode="InvalidInputOverwritten" HorizontalAlignment="Stretch" IsEnabled="{Binding CanEditRunConfiguration}" PreviewKeyDown="DetectionNumberBox_PreviewKeyDown" ValueChanged="DetectionNumberBox_ValueChanged" LostFocus="DetectionNumberBox_LostFocus" AutomationProperties.Name="功率因数下限" AutomationProperties.HelpText="比例，范围 0 到 1，例如 0.9 表示 90%" />
                                                 <TextBlock Text="比例 · 0-1，例如 0.9 表示 90%" Style="{StaticResource TableHeaderTextStyle}" />
                                             </StackPanel>
                                             <StackPanel x:Name="TemperatureMaxThresholdRow" Grid.Row="2" Spacing="6">
                                                 <TextBlock Text="温度上限" Style="{StaticResource SettingsRowTitleTextStyle}" />
-                                                <NumberBox Value="{Binding TemperatureMaxThreshold, Mode=TwoWay}" Minimum="-50" Maximum="200" SmallChange="1" LargeChange="10" SpinButtonPlacementMode="Inline" ValidationMode="InvalidInputOverwritten" HorizontalAlignment="Stretch" IsEnabled="{Binding CanEditRunConfiguration}" AutomationProperties.Name="温度上限" AutomationProperties.HelpText="单位 ℃，范围 -50 到 200" />
+                                                <NumberBox Value="{Binding TemperatureMaxThreshold, Mode=TwoWay}" Minimum="-50" Maximum="200" SmallChange="1" LargeChange="10" SpinButtonPlacementMode="Inline" ValidationMode="InvalidInputOverwritten" HorizontalAlignment="Stretch" IsEnabled="{Binding CanEditRunConfiguration}" PreviewKeyDown="DetectionNumberBox_PreviewKeyDown" ValueChanged="DetectionNumberBox_ValueChanged" LostFocus="DetectionNumberBox_LostFocus" AutomationProperties.Name="温度上限" AutomationProperties.HelpText="单位 ℃，范围 -50 到 200" />
                                                 <TextBlock Text="单位 ℃ · -50-200" Style="{StaticResource TableHeaderTextStyle}" />
                                             </StackPanel>
                                             <StackPanel x:Name="FreezeCountThresholdRow" Grid.Row="2" Grid.Column="1" Spacing="6">
                                                 <TextBlock Text="连续不变化点数" Style="{StaticResource SettingsRowTitleTextStyle}" />
-                                                <NumberBox Value="{Binding FreezeCountThreshold, Mode=TwoWay}" Minimum="1" Maximum="1000" SmallChange="1" LargeChange="10" SpinButtonPlacementMode="Inline" ValidationMode="InvalidInputOverwritten" HorizontalAlignment="Stretch" IsEnabled="{Binding CanEditRunConfiguration}" AutomationProperties.Name="连续不变化点数" AutomationProperties.HelpText="采样点数，范围 1 到 1000" />
+                                                <NumberBox Value="{Binding FreezeCountThreshold, Mode=TwoWay}" Minimum="1" Maximum="1000" SmallChange="1" LargeChange="10" SpinButtonPlacementMode="Inline" ValidationMode="InvalidInputOverwritten" HorizontalAlignment="Stretch" IsEnabled="{Binding CanEditRunConfiguration}" PreviewKeyDown="DetectionNumberBox_PreviewKeyDown" ValueChanged="DetectionNumberBox_ValueChanged" LostFocus="DetectionNumberBox_LostFocus" AutomationProperties.Name="连续不变化点数" AutomationProperties.HelpText="采样点数，范围 1 到 1000" />
                                                 <TextBlock Text="采样点数 · 1-1000" Style="{StaticResource TableHeaderTextStyle}" />
                                             </StackPanel>
                                         </Grid>
@@ -292,32 +267,32 @@
                                                 </Grid.RowDefinitions>
                                                 <StackPanel x:Name="CurrentUnbalanceThresholdRow" Spacing="6">
                                                     <TextBlock Text="电流不平衡上限" Style="{StaticResource SettingsRowTitleTextStyle}" />
-                                                    <NumberBox Value="{Binding CurrentUnbalanceMaxThreshold, Mode=TwoWay}" Minimum="0" Maximum="1" SmallChange="0.01" LargeChange="0.05" SpinButtonPlacementMode="Inline" ValidationMode="InvalidInputOverwritten" HorizontalAlignment="Stretch" IsEnabled="{Binding CanEditRunConfiguration}" AutomationProperties.Name="电流不平衡上限" AutomationProperties.HelpText="比例，范围 0 到 1，例如 0.15 表示 15%" />
+                                                    <NumberBox Value="{Binding CurrentUnbalanceMaxThreshold, Mode=TwoWay}" Minimum="0" Maximum="1" SmallChange="0.01" LargeChange="0.05" SpinButtonPlacementMode="Inline" ValidationMode="InvalidInputOverwritten" HorizontalAlignment="Stretch" IsEnabled="{Binding CanEditRunConfiguration}" PreviewKeyDown="DetectionNumberBox_PreviewKeyDown" ValueChanged="DetectionNumberBox_ValueChanged" LostFocus="DetectionNumberBox_LostFocus" AutomationProperties.Name="电流不平衡上限" AutomationProperties.HelpText="比例，范围 0 到 1，例如 0.15 表示 15%" />
                                                     <TextBlock Text="比例 · 0-1，例如 0.15 表示 15%" Style="{StaticResource TableHeaderTextStyle}" />
                                                 </StackPanel>
                                                 <StackPanel Grid.Column="1" Spacing="6">
                                                     <TextBlock Text="有功功率下限" Style="{StaticResource SettingsRowTitleTextStyle}" />
-                                                    <NumberBox Value="{Binding ActivePowerMinThreshold, Mode=TwoWay}" SmallChange="1" LargeChange="10" SpinButtonPlacementMode="Inline" ValidationMode="InvalidInputOverwritten" HorizontalAlignment="Stretch" IsEnabled="{Binding CanEditRunConfiguration}" AutomationProperties.Name="有功功率下限" AutomationProperties.HelpText="单位 kW" />
+                                                    <NumberBox Value="{Binding ActivePowerMinThreshold, Mode=TwoWay}" SmallChange="1" LargeChange="10" SpinButtonPlacementMode="Inline" ValidationMode="InvalidInputOverwritten" HorizontalAlignment="Stretch" IsEnabled="{Binding CanEditRunConfiguration}" PreviewKeyDown="DetectionNumberBox_PreviewKeyDown" ValueChanged="DetectionNumberBox_ValueChanged" LostFocus="DetectionNumberBox_LostFocus" AutomationProperties.Name="有功功率下限" AutomationProperties.HelpText="单位 kW" />
                                                     <TextBlock Text="单位 kW" Style="{StaticResource TableHeaderTextStyle}" />
                                                 </StackPanel>
                                                 <StackPanel x:Name="TemperatureMinThresholdRow" Grid.Row="1" Spacing="6">
                                                     <TextBlock Text="温度下限" Style="{StaticResource SettingsRowTitleTextStyle}" />
-                                                    <NumberBox Value="{Binding TemperatureMinThreshold, Mode=TwoWay}" Minimum="-50" Maximum="200" SmallChange="1" LargeChange="10" SpinButtonPlacementMode="Inline" ValidationMode="InvalidInputOverwritten" HorizontalAlignment="Stretch" IsEnabled="{Binding CanEditRunConfiguration}" AutomationProperties.Name="温度下限" AutomationProperties.HelpText="单位 ℃，范围 -50 到 200" />
+                                                    <NumberBox Value="{Binding TemperatureMinThreshold, Mode=TwoWay}" Minimum="-50" Maximum="200" SmallChange="1" LargeChange="10" SpinButtonPlacementMode="Inline" ValidationMode="InvalidInputOverwritten" HorizontalAlignment="Stretch" IsEnabled="{Binding CanEditRunConfiguration}" PreviewKeyDown="DetectionNumberBox_PreviewKeyDown" ValueChanged="DetectionNumberBox_ValueChanged" LostFocus="DetectionNumberBox_LostFocus" AutomationProperties.Name="温度下限" AutomationProperties.HelpText="单位 ℃，范围 -50 到 200" />
                                                     <TextBlock Text="单位 ℃ · -50-200" Style="{StaticResource TableHeaderTextStyle}" />
                                                 </StackPanel>
                                                 <StackPanel x:Name="CurrentActiveMinThresholdRow" Grid.Row="1" Grid.Column="1" Spacing="6">
                                                     <TextBlock Text="电流激活下限" Style="{StaticResource SettingsRowTitleTextStyle}" />
-                                                    <NumberBox Value="{Binding CurrentActiveMinThreshold, Mode=TwoWay}" Minimum="0.001" Maximum="100000" SmallChange="0.1" LargeChange="1" SpinButtonPlacementMode="Inline" ValidationMode="InvalidInputOverwritten" HorizontalAlignment="Stretch" IsEnabled="{Binding CanEditRunConfiguration}" AutomationProperties.Name="电流激活下限" AutomationProperties.HelpText="单位 A" />
+                                                    <NumberBox Value="{Binding CurrentActiveMinThreshold, Mode=TwoWay}" Minimum="0.001" Maximum="100000" SmallChange="0.1" LargeChange="1" SpinButtonPlacementMode="Inline" ValidationMode="InvalidInputOverwritten" HorizontalAlignment="Stretch" IsEnabled="{Binding CanEditRunConfiguration}" PreviewKeyDown="DetectionNumberBox_PreviewKeyDown" ValueChanged="DetectionNumberBox_ValueChanged" LostFocus="DetectionNumberBox_LostFocus" AutomationProperties.Name="电流激活下限" AutomationProperties.HelpText="单位 A" />
                                                     <TextBlock Text="单位 A" Style="{StaticResource TableHeaderTextStyle}" />
                                                 </StackPanel>
                                                 <StackPanel x:Name="FreezeStdThresholdRow" Grid.Row="2" Spacing="6">
                                                     <TextBlock Text="数据波动容差" Style="{StaticResource SettingsRowTitleTextStyle}" />
-                                                    <NumberBox Value="{Binding FreezeStdThreshold, Mode=TwoWay}" Minimum="0" Maximum="1" SmallChange="0.01" LargeChange="0.05" SpinButtonPlacementMode="Inline" ValidationMode="InvalidInputOverwritten" HorizontalAlignment="Stretch" IsEnabled="{Binding CanEditRunConfiguration}" AutomationProperties.Name="数据波动容差" AutomationProperties.HelpText="比例，范围 0 到 1" />
+                                                    <NumberBox Value="{Binding FreezeStdThreshold, Mode=TwoWay}" Minimum="0" Maximum="1" SmallChange="0.01" LargeChange="0.05" SpinButtonPlacementMode="Inline" ValidationMode="InvalidInputOverwritten" HorizontalAlignment="Stretch" IsEnabled="{Binding CanEditRunConfiguration}" PreviewKeyDown="DetectionNumberBox_PreviewKeyDown" ValueChanged="DetectionNumberBox_ValueChanged" LostFocus="DetectionNumberBox_LostFocus" AutomationProperties.Name="数据波动容差" AutomationProperties.HelpText="比例，范围 0 到 1" />
                                                     <TextBlock Text="比例 · 0-1" Style="{StaticResource TableHeaderTextStyle}" />
                                                 </StackPanel>
                                                 <StackPanel Grid.Row="2" Grid.Column="1" Spacing="6">
                                                     <TextBlock Text="相电压不平衡阈值" Style="{StaticResource SettingsRowTitleTextStyle}" />
-                                                    <NumberBox Value="{Binding VoltageImbalanceThreshold, Mode=TwoWay}" Minimum="0.001" Maximum="1" SmallChange="0.01" LargeChange="0.05" SpinButtonPlacementMode="Inline" ValidationMode="InvalidInputOverwritten" HorizontalAlignment="Stretch" IsEnabled="{Binding CanEditRunConfiguration}" AutomationProperties.Name="相电压不平衡阈值" AutomationProperties.HelpText="比例，范围 0.001 到 1" />
+                                                    <NumberBox Value="{Binding VoltageImbalanceThreshold, Mode=TwoWay}" Minimum="0.001" Maximum="1" SmallChange="0.01" LargeChange="0.05" SpinButtonPlacementMode="Inline" ValidationMode="InvalidInputOverwritten" HorizontalAlignment="Stretch" IsEnabled="{Binding CanEditRunConfiguration}" PreviewKeyDown="DetectionNumberBox_PreviewKeyDown" ValueChanged="DetectionNumberBox_ValueChanged" LostFocus="DetectionNumberBox_LostFocus" AutomationProperties.Name="相电压不平衡阈值" AutomationProperties.HelpText="比例，范围 0.001 到 1" />
                                                     <TextBlock Text="比例 · 0.001-1" Style="{StaticResource TableHeaderTextStyle}" />
                                                 </StackPanel>
                                             </Grid>
@@ -786,11 +761,10 @@
                             </Grid>
                         </StackPanel>
                     </ScrollViewer>
-                </Grid>
             </NavigationView.Content>
         </NavigationView>
         <Border x:Name="SettingsFooter" Grid.Row="2" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="0,1,0,0" Padding="24,12">
-            <Grid x:Name="SettingsFooterLayout" ColumnSpacing="16" RowSpacing="10">
+            <Grid x:Name="SettingsFooterLayout" ColumnSpacing="16" RowSpacing="6">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
@@ -800,65 +774,71 @@
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
                 <InfoBar x:Name="SettingsFeedbackBar" IsOpen="{Binding IsSettingsFeedbackOpen, Mode=TwoWay}" Message="{Binding SettingsFeedbackText}" Severity="{Binding SettingsFeedbackSeverity}" IsIconVisible="True" IsClosable="True" MaxWidth="520" HorizontalAlignment="Left" VerticalAlignment="Center" AutomationProperties.AutomationId="SettingsFeedbackBar" AutomationProperties.LiveSetting="Polite" />
-                <StackPanel x:Name="SettingsFooterActions" Grid.Column="1" HorizontalAlignment="Right" Orientation="Horizontal" Spacing="10">
-                    <TextBlock x:Name="SettingsFooterHint"
-                               Text="检测设置需手动保存，其他设置自动保存"
-                               FontSize="12"
-                               VerticalAlignment="Center"
-                               Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                               AutomationProperties.AutomationId="SettingsFooterHint" />
-                    <TextBlock x:Name="SettingsCompactFooterHint"
-                               Text="检测设置需手动保存"
-                               FontSize="12"
-                               VerticalAlignment="Center"
-                               Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                               Visibility="Collapsed"
-                               AutomationProperties.AutomationId="SettingsCompactFooterHint" />
-                    <Grid x:Name="SettingsFooterButtonGrid"
-                          ColumnSpacing="8"
-                          RowSpacing="8"
-                          VerticalAlignment="Center">
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="0" />
-                        </Grid.RowDefinitions>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <Button x:Name="SettingsAboutButton"
-                                Click="AboutButton_Click"
-                                AutomationProperties.Name="关于"
-                                ToolTipService.ToolTip="版本与软件信息；检测设置需手动保存，其他设置自动保存。">
-                            <StackPanel Orientation="Horizontal" Spacing="8">
-                                <FontIcon Glyph="&#xE946;" FontSize="14" />
-                                <TextBlock Text="关于" />
-                            </StackPanel>
-                        </Button>
-                        <Button x:Name="SaveAsDetectionConfigButton"
-                                Grid.Column="1"
-                                Click="SaveDetectionConfigAs_Click"
-                                IsEnabled="{Binding CanEditRunConfiguration}"
-                                AutomationProperties.Name="另存为检测设置"
-                                ToolTipService.ToolTip="将当前检测设置另存为新文件">
-                            <TextBlock Text="另存为…" />
-                        </Button>
-                        <Button x:Name="SaveDetectionSettingsButton"
-                                Grid.Column="2"
-                                IsEnabled="{Binding CanEditRunConfiguration}"
-                                Command="{Binding SaveSettingsFromPageCommand}"
-                                Style="{StaticResource AccentButtonStyle}"
-                                MinWidth="120"
-                                AutomationProperties.Name="保存检测设置"
-                                ToolTipService.ToolTip="校验并保存检测设置；其他设置自动保存。">
-                            <StackPanel Orientation="Horizontal" Spacing="8">
-                                <FontIcon Glyph="&#xE74E;" FontSize="14" />
-                                <TextBlock Text="保存检测设置" />
-                            </StackPanel>
-                        </Button>
-                    </Grid>
-                </StackPanel>
+                <TextBlock x:Name="SettingsFooterHint"
+                           Grid.Row="1"
+                           Text="检测设置修改后点击“应用”保存并生效"
+                           FontSize="12"
+                           VerticalAlignment="Center"
+                           TextWrapping="Wrap"
+                           Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                           AutomationProperties.AutomationId="SettingsFooterHint" />
+                <TextBlock x:Name="SettingsCompactFooterHint"
+                           Grid.Row="1"
+                           Text="检测设置需手动应用"
+                           FontSize="12"
+                           VerticalAlignment="Center"
+                           TextWrapping="Wrap"
+                           Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                           Visibility="Collapsed"
+                           AutomationProperties.AutomationId="SettingsCompactFooterHint" />
+                <Grid x:Name="SettingsFooterButtonGrid"
+                      Grid.Column="1"
+                      Grid.RowSpan="2"
+                      ColumnSpacing="8"
+                      VerticalAlignment="Center">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <Button x:Name="SettingsBackButton"
+                            Click="BackButton_Click"
+                            PointerEntered="SettingsBackButton_PointerEntered"
+                            PointerExited="SettingsBackButton_PointerExited"
+                            VerticalAlignment="Center"
+                            AutomationProperties.AutomationId="SettingsBackButton"
+                            AutomationProperties.Name="返回工作台"
+                            ToolTipService.ToolTip="返回工作台（Esc）">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <AnimatedIcon x:Name="SettingsBackAnimatedIcon"
+                                          Width="16"
+                                          Height="16"
+                                          AnimatedIcon.State="Normal"
+                                          AutomationProperties.AccessibilityView="Raw">
+                                <AnimatedIcon.Source>
+                                    <animatedvisuals:AnimatedBackVisualSource />
+                                </AnimatedIcon.Source>
+                                <AnimatedIcon.FallbackIconSource>
+                                    <FontIconSource FontFamily="Segoe MDL2 Assets" Glyph="&#xE72B;" />
+                                </AnimatedIcon.FallbackIconSource>
+                            </AnimatedIcon>
+                            <TextBlock Text="返回" />
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="ApplyDetectionSettingsButton"
+                            Grid.Column="1"
+                            Click="ApplyDetectionSettings_Click"
+                            Command="{Binding ApplyDetectionSettingsCommand}"
+                            Style="{StaticResource AccentButtonStyle}"
+                            MinWidth="120"
+                            AutomationProperties.AutomationId="ApplyDetectionSettingsButton"
+                            AutomationProperties.Name="应用检测设置"
+                            ToolTipService.ToolTip="校验并保存检测设置；成功后立即生效，其他设置自动保存。">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <FontIcon Glyph="&#xE73E;" FontSize="14" />
+                            <TextBlock Text="应用" />
+                        </StackPanel>
+                    </Button>
+                </Grid>
             </Grid>
         </Border>
     </Grid>

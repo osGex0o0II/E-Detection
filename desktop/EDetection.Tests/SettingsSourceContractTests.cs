@@ -90,7 +90,7 @@ public sealed class SettingsSourceContractTests
         var commands = ReadSource("desktop/EDetection.Desktop/ViewModels/MainViewModel.SettingsCommands.cs");
 
         Assert.Contains("AutomationProperties.Name=\"另存为检测设置\"", xaml);
-        Assert.Contains("<TextBlock Text=\"另存为…\" />", xaml);
+        Assert.Contains("Text=\"另存为…\"", xaml);
         Assert.DoesNotContain("导出检测设置", xaml);
         Assert.Contains("检测设置已另存为指定文件。", commands);
     }
@@ -130,7 +130,7 @@ public sealed class SettingsSourceContractTests
         var responsive = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.Responsive.cs");
 
         Assert.Contains("x:Name=\"SettingsCompactFooterHint\"", xaml);
-        Assert.Contains("Text=\"检测设置需手动保存\"", xaml);
+        Assert.Contains("Text=\"检测设置需手动应用\"", xaml);
         Assert.Contains("SettingsCompactFooterHint.Visibility = showFullFooterHint", responsive);
     }
 
@@ -288,6 +288,151 @@ public sealed class SettingsSourceContractTests
         Assert.Contains("[JsonIgnore]", settingsModel);
         Assert.Contains("public bool EnableUpdateChecks", settingsModel);
         Assert.DoesNotContain("saved.EnableUpdateChecks", viewModel);
+    }
+
+    [Fact]
+    public void NavigationPaneKeepsSearchAndAboutWithoutAContentSearchHost()
+    {
+        var xaml = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.xaml");
+        var navigation = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.Navigation.cs");
+
+        Assert.Contains("PaneDisplayMode=\"Left\"", xaml);
+        Assert.Contains("OpenPaneLength=\"216\"", xaml);
+        Assert.Contains("IsPaneOpen=\"True\"", xaml);
+        Assert.Contains("IsPaneToggleButtonVisible=\"False\"", xaml);
+        Assert.Contains("IsSettingsVisible=\"False\"", xaml);
+        Assert.DoesNotContain("CompactModeThresholdWidth", xaml);
+        Assert.DoesNotContain("ExpandedModeThresholdWidth", xaml);
+        Assert.DoesNotContain("SettingsCompactSearchHost", xaml);
+        Assert.DoesNotContain("SyncSettingsSearchHost", navigation);
+        Assert.DoesNotContain("PlaySearchHostFadeIn", navigation);
+        Assert.Contains("<NavigationView.PaneHeader>", xaml);
+        Assert.Contains("<NavigationView.PaneFooter>", xaml);
+        Assert.DoesNotContain("<NavigationView.FooterMenuItems>", xaml);
+        Assert.Contains("x:Name=\"SettingsAboutButton\"", xaml);
+        Assert.Contains("Glyph=\"&#xE946;\"", xaml);
+        Assert.Contains("AutomationProperties.Name=\"关于\"", xaml);
+        Assert.Contains("检测设置修改后点击“应用”保存并生效", xaml);
+        Assert.Contains("MinWidth=\"0\"", xaml);
+        Assert.Contains("HorizontalAlignment=\"Stretch\"", xaml);
+    }
+
+    [Fact]
+    public void FooterKeepsBackAndApplyInATwoColumnGrid()
+    {
+        var xaml = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.xaml");
+        var footer = Regex.Match(
+            xaml,
+            @"<Grid x:Name=""SettingsFooterButtonGrid""[\s\S]*?</Grid>").Value;
+
+        Assert.NotEmpty(footer);
+        Assert.Equal(2, Regex.Matches(footer, "<ColumnDefinition").Count);
+        Assert.Contains("x:Name=\"SettingsBackButton\"", footer);
+        Assert.Contains("Click=\"BackButton_Click\"", footer);
+        Assert.Contains("x:Name=\"ApplyDetectionSettingsButton\"", footer);
+        Assert.Contains("AutomationProperties.Name=\"应用检测设置\"", footer);
+        Assert.Contains("Style=\"{StaticResource AccentButtonStyle}\"", footer);
+        Assert.Contains("MinWidth=\"120\"", footer);
+        Assert.DoesNotContain("x:Name=\"SaveDetectionSettingsButton\"", xaml);
+        Assert.DoesNotContain("x:Name=\"SettingsFooterActions\"", xaml);
+    }
+
+    [Fact]
+    public void DetectionContentWidthComesFromTheScrollViewportAndDisablesHorizontalScrolling()
+    {
+        var xaml = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.xaml");
+        var responsive = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.Responsive.cs");
+
+        Assert.Contains("HorizontalScrollBarVisibility=\"Disabled\"", xaml);
+        Assert.Contains("HorizontalScrollMode=\"Disabled\"", xaml);
+        Assert.Contains("x:Name=\"SettingsContentStack\" MinWidth=\"0\"", xaml);
+        Assert.DoesNotContain("MaxWidth=\"900\"", xaml);
+        Assert.Contains("SettingsScroll.ViewportWidth", responsive);
+        Assert.Contains("Math.Min(contentWidth, SettingsContentMaxWidth)", responsive);
+        Assert.Contains("SettingsContentStack.MinWidth = 0;", responsive);
+    }
+
+    [Fact]
+    public void ApplyCommandTracksDetectionDirtyStateAndPendingEditorText()
+    {
+        var xaml = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.xaml");
+        var behind = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.xaml.cs");
+        var commands = ReadSource("desktop/EDetection.Desktop/ViewModels/MainViewModel.SettingsCommands.cs");
+        var persistence = ReadSource("desktop/EDetection.Desktop/ViewModels/MainViewModel.SettingsPersistence.cs");
+        var properties = ReadSource("desktop/EDetection.Desktop/ViewModels/MainViewModel.Properties.cs");
+
+        Assert.Contains("PreviewKeyDown=\"DetectionNumberBox_PreviewKeyDown\"", xaml);
+        Assert.Contains("ValueChanged=\"DetectionNumberBox_ValueChanged\"", xaml);
+        Assert.Contains("LostFocus=\"DetectionNumberBox_LostFocus\"", xaml);
+        Assert.Contains("DetectionNumberBox_PreviewKeyDown", behind);
+        Assert.Contains("CanEditRunConfiguration", commands);
+        Assert.Contains("_activeDetectionConfigPath", commands);
+        Assert.Contains("IsDetectionConfigDirty || HasPendingDetectionEdit", commands);
+        Assert.Contains("DetectionConfigSettingsComparer.AreEqual", persistence);
+        Assert.DoesNotContain("JsonSerializer.Serialize(CaptureDetectionConfig())", persistence);
+        Assert.Contains("HasPendingDetectionEdit = false;", persistence);
+        Assert.Contains("检测设置已保存并应用。", commands);
+        Assert.Contains("AddLog(\"设置\", \"检测设置已保存并应用。\")", commands);
+        Assert.Contains("NotifyCanExecuteChangedFor(nameof(ApplyDetectionSettingsCommand))", properties);
+        Assert.Contains("NotifyPropertyChangedFor(nameof(CanApplyDetectionSettings))", properties);
+    }
+
+    [Fact]
+    public void DetectionConfigComparerCoversAllSixteenFieldsAndSpecialDoubles()
+    {
+        var baseline = new EDetection.Desktop.Models.DetectionConfigSettings();
+        var same = new EDetection.Desktop.Models.DetectionConfigSettings();
+        Assert.True(EDetection.Desktop.Models.DetectionConfigSettingsComparer.AreEqual(baseline, same));
+
+        foreach (var propertyName in new[]
+        {
+            "VoltageMinThreshold",
+            "VoltageMaxThreshold",
+            "CurrentMaxThreshold",
+            "CurrentUnbalanceMaxThreshold",
+            "ActivePowerMinThreshold",
+            "PowerFactorMinThreshold",
+            "TemperatureMinThreshold",
+            "TemperatureMaxThreshold",
+            "CurrentActiveMinThreshold",
+            "FreezeCountThreshold",
+            "FreezeStdThreshold",
+            "VoltageImbalanceThreshold",
+        })
+        {
+            var edited = new EDetection.Desktop.Models.DetectionConfigSettings();
+            var property = typeof(EDetection.Desktop.Models.DetectionConfigSettings).GetProperty(propertyName);
+            Assert.NotNull(property);
+            property!.SetValue(edited, (double)property.GetValue(baseline)! + 1);
+            Assert.False(
+                EDetection.Desktop.Models.DetectionConfigSettingsComparer.AreEqual(baseline, edited),
+                propertyName);
+        }
+
+        foreach (var propertyName in new[]
+        {
+            "CurrentOverloadEnabled",
+            "CurrentUnbalanceEnabled",
+            "PowerFactorEnabled",
+            "DetailOutputEnabled",
+        })
+        {
+            var edited = new EDetection.Desktop.Models.DetectionConfigSettings();
+            var property = typeof(EDetection.Desktop.Models.DetectionConfigSettings).GetProperty(propertyName);
+            Assert.NotNull(property);
+            property!.SetValue(edited, !(bool)property.GetValue(baseline)!);
+            Assert.False(
+                EDetection.Desktop.Models.DetectionConfigSettingsComparer.AreEqual(baseline, edited),
+                propertyName);
+        }
+
+        var nanLeft = new EDetection.Desktop.Models.DetectionConfigSettings { FreezeStdThreshold = double.NaN };
+        var nanRight = new EDetection.Desktop.Models.DetectionConfigSettings { FreezeStdThreshold = double.NaN };
+        Assert.True(EDetection.Desktop.Models.DetectionConfigSettingsComparer.AreEqual(nanLeft, nanRight));
+
+        var signedZeroLeft = new EDetection.Desktop.Models.DetectionConfigSettings { ActivePowerMinThreshold = -0.0 };
+        var signedZeroRight = new EDetection.Desktop.Models.DetectionConfigSettings { ActivePowerMinThreshold = 0.0 };
+        Assert.True(EDetection.Desktop.Models.DetectionConfigSettingsComparer.AreEqual(signedZeroLeft, signedZeroRight));
     }
 
     private static string ReadSource(string relativePath)

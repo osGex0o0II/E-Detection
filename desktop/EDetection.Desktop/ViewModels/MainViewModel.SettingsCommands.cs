@@ -20,6 +20,21 @@ public partial class MainViewModel
         INtfyNotificationSettings,
         ILlmAssistantSettings
 {
+    /// <summary>
+    /// True while a detector editor has focus or an uncommitted edit.  The
+    /// NumberBox text is committed on focus loss, so the dirty comparison alone
+    /// would leave Apply disabled during typing.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanApplyDetectionSettings))]
+    [NotifyCanExecuteChangedFor(nameof(ApplyDetectionSettingsCommand))]
+    public partial bool HasPendingDetectionEdit { get; set; }
+
+    public bool CanApplyDetectionSettings =>
+        CanEditRunConfiguration
+        && !string.IsNullOrWhiteSpace(_activeDetectionConfigPath)
+        && (IsDetectionConfigDirty || HasPendingDetectionEdit);
+
     public void ReportPendingDetectionConfigSelected() =>
         ShowSettingsFeedback(
             "已选择检测设置文件；点击“加载”后才会应用。",
@@ -89,6 +104,35 @@ public partial class MainViewModel
         }
     }
 
+    [RelayCommand(CanExecute = nameof(CanApplyDetectionSettings))]
+    private void ApplyDetectionSettings()
+    {
+        if (IsRunning)
+        {
+            return;
+        }
+
+        // A click can arrive after the editor reverted to its saved value; the
+        // pending flag is what kept the button enabled, so consume it instead
+        // of writing an unchanged file.
+        if (!IsDetectionConfigDirty)
+        {
+            HasPendingDetectionEdit = false;
+            return;
+        }
+
+        if (!SaveDetectionConfig())
+        {
+            return;
+        }
+
+        HasPendingDetectionEdit = false;
+        SaveSettings();
+        ShowSettingsFeedback("检测设置已保存并应用。", InfoBarSeverity.Success);
+        AddLog("设置", "检测设置已保存并应用。");
+        NotifyDetectionConfigSessionChanged();
+    }
+
     [RelayCommand(CanExecute = nameof(CanEditRunConfiguration))]
     private void SaveSettingsFromPage()
     {
@@ -116,6 +160,7 @@ public partial class MainViewModel
             return;
         }
 
+        HasPendingDetectionEdit = false;
         ApplySettingsDefaults(_settings.CreateDefault());
         _activeDetectionConfigPath = Path.GetFullPath(DetectionConfigService.ResolveConfigPath(ConfigPath));
         ApplyDetectionConfig(_detectionConfig.CreateDefault());

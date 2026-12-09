@@ -20,7 +20,6 @@ public partial class MainViewModel
         INtfyNotificationSettings,
         ILlmAssistantSettings
 {
-
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShellStatus))]
     public partial TaskbarProgressKind TaskbarProgressKind { get; set; } = TaskbarProgressKind.None;
@@ -103,6 +102,7 @@ public partial class MainViewModel
     [NotifyPropertyChangedFor(nameof(RunSetupReadinessText))]
     [NotifyPropertyChangedFor(nameof(RunSetupReadinessDetailText))]
     [NotifyCanExecuteChangedFor(nameof(StartCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ApplyDetectionSettingsCommand)), NotifyPropertyChangedFor(nameof(CanApplyDetectionSettings))]
     public partial bool IsDetectionConfigDirty { get; set; }
 
     public bool HasPendingConfigPathChange =>
@@ -275,6 +275,7 @@ public partial class MainViewModel
     [NotifyPropertyChangedFor(nameof(SettingsRunningBannerVisibility))]
     [NotifyCanExecuteChangedFor(nameof(StartCommand))]
     [NotifyCanExecuteChangedFor(nameof(SaveSettingsFromPageCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ApplyDetectionSettingsCommand)), NotifyPropertyChangedFor(nameof(CanApplyDetectionSettings))]
     [NotifyCanExecuteChangedFor(nameof(ResetSettingsToDefaultsCommand))]
     [NotifyCanExecuteChangedFor(nameof(CancelCommand))]
     [NotifyCanExecuteChangedFor(nameof(UseSelectedReportDirectoriesCommand))]
