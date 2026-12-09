@@ -13,6 +13,7 @@ public sealed partial class MainViewModel
     private int _poetryRequestQueued;
     private bool _isPoetryPanelVisible = true;
     private bool _poetryConsumedWhileHidden;
+    private bool _poetryStartupSettled;
     private bool _isPoetryRefreshShutdown;
 
     public bool IsPoetryPanelEffectivelyVisible =>
@@ -41,6 +42,14 @@ public sealed partial class MainViewModel
             return;
         }
 
+        // The shell reports a few hidden transitions while it is still being
+        // created.  They must not advance past the line the constructor
+        // already prepared for the first frame.
+        if (!_poetryStartupSettled)
+        {
+            return;
+        }
+
         // Prepare the next line while it is off-screen.  The same flag keeps
         // the tray/settings restore from advancing a second poem before the
         // strip is visible again.
@@ -55,7 +64,8 @@ public sealed partial class MainViewModel
     internal bool ApplyPendingPoetryStatusWhileHidden(bool isHidden)
     {
         if (!PoetryPanelRestorePolicy.CanApplyPendingWhileHidden(isHidden, _isPoetryPanelVisible)
-            || _poetryConsumedWhileHidden)
+            || _poetryConsumedWhileHidden
+            || !_poetryStartupSettled)
         {
             return false;
         }
@@ -87,6 +97,11 @@ public sealed partial class MainViewModel
             return;
         }
 
+        // The first real prefetch starts after the initial activation delay,
+        // once the shell has finished its startup visibility churn.  Before
+        // that, hidden transitions must leave the constructor's cached poem
+        // alone.
+        _poetryStartupSettled = true;
         Interlocked.Exchange(ref _poetryRequestQueued, 0);
         var requestVersion = _poetryVisibleUpdates.Capture(out var configurationRefresh);
         try
