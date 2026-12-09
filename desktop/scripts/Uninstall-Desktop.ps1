@@ -220,6 +220,28 @@ function Invoke-InnoUninstallerIfAvailable {
 }
 
 if (Invoke-InnoUninstallerIfAvailable) {
+    # The Windows setup uninstaller only knows about program files.  Honor
+    # -RemoveSettings here after it returns so a setup-wizard install can still
+    # delete the per-user settings directory on explicit request.
+    if ($RemoveSettings -and (Test-Path $settingsDirectory)) {
+        if ($PSCmdlet.ShouldProcess($settingsDirectory, "Remove user settings")) {
+            Remove-Item -LiteralPath $settingsDirectory -Recurse -Force
+        }
+    }
+
+    if ($RemoveSettings -and (Test-Path $settingsDirectory)) {
+        throw "Uninstall failed: user settings were not removed at $settingsDirectory"
+    }
+
+    if (!$Quiet) {
+        if ($RemoveSettings) {
+            Write-Host "$productName uninstalled and user settings were removed."
+        }
+        else {
+            Write-Host "$productName uninstalled; user settings were kept at $settingsDirectory"
+        }
+    }
+
     return
 }
 

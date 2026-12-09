@@ -11,6 +11,7 @@ if ([string]::IsNullOrWhiteSpace($InstallerScriptPath)) {
 }
 
 $installerScriptFull = [System.IO.Path]::GetFullPath((Resolve-Path $InstallerScriptPath).Path)
+$installerDirectory = Split-Path -Parent $installerScriptFull
 $content = Get-Content -LiteralPath $installerScriptFull -Raw
 
 function Assert-ContainsLiteral([string]$Text, [string]$Expected, [string]$Message) {
@@ -25,14 +26,43 @@ function Assert-MatchesRegex([string]$Text, [string]$Pattern, [string]$Message) 
     }
 }
 
+function Assert-DoesNotMatch([string]$Text, [string]$Pattern, [string]$Message) {
+    if ($Text -match $Pattern) {
+        throw "Installer static check failed: $Message"
+    }
+}
+
 $requiredLiterals = @(
     @{ Text = "#ifndef UnsafeInstallRootOverride"; Message = "UnsafeInstallRootOverride must be overrideable by installer smoke." },
     @{ Text = "#define UnsafeInstallRootOverride"; Message = "UnsafeInstallRootOverride preprocessor variable is required for installer smoke safety checks." },
     @{ Text = '#define UnsafeInstallRootOverride ""'; Message = "UnsafeInstallRootOverride default must be empty for production installers." },
+    @{ Text = "AppId={{0EAA42D9-6459-480D-9EB8-5FA69C9BADBB}"; Message = "The existing AppId must stay stable so updates and uninstall recognize previous installs." },
+    @{ Text = '#define AppDisplayName "E-Detection"'; Message = "The user-facing product display name must be E-Detection." },
     @{ Text = 'DefaultDirName={localappdata}\Programs\EDetection'; Message = "Installer must default to the per-user LocalAppData app directory." },
     @{ Text = "PrivilegesRequired=lowest"; Message = "Installer must remain per-user and avoid elevation by default." },
+    @{ Text = "DisableDirPage=no"; Message = "The install directory page must stay available." },
+    @{ Text = "UsePreviousAppDir=yes"; Message = "Updates must reuse the previous install directory." },
     @{ Text = "LicenseFile={#SourceDir}\LICENSE"; Message = "Installer must display the bundled MIT license before installation." },
+    @{ Text = "InfoBeforeFile=feature-highlights.zh-CN.txt"; Message = "Installer must show the Simplified Chinese feature highlights page." },
+    @{ Text = "ShowLanguageDialog=no"; Message = "The installer ships one Simplified Chinese language and must not ask for a language." },
+    @{ Text = "WizardStyle=modern dynamic windows11"; Message = "Installer must use the modern dynamic Windows 11 wizard style." },
+    @{ Text = "WizardSizePercent=120"; Message = "Installer wizard must use 120 percent sizing." },
+    @{ Text = "WizardKeepAspectRatio=yes"; Message = "Installer wizard must keep its aspect ratio while resizing." },
+    @{ Text = "UninstallDisplayName={#AppDisplayName}"; Message = "Windows Installed apps must show the E-Detection display name." },
+    @{ Text = "Uninstallable=yes"; Message = "The product must remain uninstallable from Windows." },
+    @{ Text = "UninstallDisplayIcon={app}\{#AppExeName}"; Message = "The uninstall entry must keep the application icon." },
+    @{ Text = "VersionInfoVersion={#AppVersion}.0"; Message = "Setup executable must carry a four-part version resource." },
+    @{ Text = "VersionInfoCompany=E-Detection OSS"; Message = "Setup executable must carry the publisher name." },
+    @{ Text = "VersionInfoDescription={#AppDisplayName} 安装程序"; Message = "Setup executable must carry a Chinese description." },
+    @{ Text = "VersionInfoProductName={#AppDisplayName}"; Message = "Setup executable must carry the product name." },
+    @{ Text = "VersionInfoProductVersion={#AppVersion}"; Message = "Setup executable must carry the product version." },
+    @{ Text = "VersionInfoTextVersion={#AppVersion}"; Message = "Setup executable must carry the text version." },
+    @{ Text = "VersionInfoCopyright=Copyright (C) E-Detection OSS"; Message = "Setup executable must carry the copyright notice." },
+    @{ Text = "CloseApplications=yes"; Message = "Setup must keep the standard close-applications behavior." },
+    @{ Text = "RestartApplications=no"; Message = "Setup must not silently restart the application." },
     @{ Text = "OutputBaseFilename=EDetection-Setup-{#RuntimeIdentifier}"; Message = "Output filename must use the stable native runtime name." },
+    @{ Text = "[Languages]"; Message = "The installer must declare its Simplified Chinese language." },
+    @{ Text = 'Name: "chinesesimplified"; MessagesFile: "compiler:Languages\ChineseSimplified.isl"'; Message = "The installer must use the built-in Simplified Chinese language file." },
     @{ Text = "[InstallDelete]"; Message = "InstallDelete section is required to clean stale product directories." },
     @{ Text = 'Type: filesandordirs; Name: "{app}\core"; Check: ShouldCleanExistingProductDirectory'; Message = "InstallDelete must remove the retired core directory on upgrade." },
     @{ Text = 'Type: filesandordirs; Name: "{app}\e_detection"; Check: ShouldCleanExistingProductDirectory'; Message = "InstallDelete must remove the retired implementation directory on upgrade." },
@@ -52,7 +82,16 @@ $requiredLiterals = @(
     @{ Text = "function IsSafeInstallManifestPath"; Message = "Manifest cleanup must validate relative paths." },
     @{ Text = "function ShouldPreserveInstallMarker"; Message = "Manifest cleanup must preserve product markers and uninstaller files." },
     @{ Text = "procedure CurStepChanged"; Message = "Installer must hook install-step cleanup." },
-    @{ Text = "DeletePreviousInstallManifestFiles;"; Message = "Install step must run manifest-based cleanup." }
+    @{ Text = "DeletePreviousInstallManifestFiles;"; Message = "Install step must run manifest-based cleanup." },
+    @{ Text = "MaintenancePage: TInputOptionWizardPage"; Message = "Maintenance page variable is required." },
+    @{ Text = "CreateInputOptionPage("; Message = "Installed users must get a maintenance/repair page." },
+    @{ Text = "'修复或重新安装（保留设置与报告）'"; Message = "Maintenance page must offer a repair option." },
+    @{ Text = "'卸载 E-Detection（默认保留设置）'"; Message = "Maintenance page must offer an uninstall option." },
+    @{ Text = "MaintenancePage.SelectedValueIndex = 1"; Message = "Maintenance uninstall option must be handled explicitly." },
+    @{ Text = "function ShouldSkipPage"; Message = "Maintenance page must be skippable on first install and silent runs." },
+    @{ Text = "WizardSilent or (not IsProductInstalled)"; Message = "Maintenance page must only appear for installed, interactive runs." },
+    @{ Text = "function UninstallExistingProduct"; Message = "Maintenance uninstall must invoke the standard uninstaller." },
+    @{ Text = "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LANG=chinesesimplified"; Message = "Maintenance uninstall must run silently in Simplified Chinese." }
 )
 
 foreach ($required in $requiredLiterals) {
@@ -94,6 +133,15 @@ Assert-MatchesRegex `
     "procedure\s+DeletePreviousInstallManifestFiles[\s\S]*?IsSafeInstallManifestPath\(RelativePath\)[\s\S]*?not ShouldPreserveInstallMarker\(RelativePath\)[\s\S]*?DeleteFile\(TargetPath\)" `
     "Manifest cleanup must validate paths, preserve markers, and delete stale files."
 
+Assert-MatchesRegex `
+    $content `
+    "function\s+NextButtonClick[\s\S]*?CurPageID\s*=\s*MaintenancePage\.ID[\s\S]*?MaintenancePage\.SelectedValueIndex\s*=\s*1[\s\S]*?UninstallExistingProduct[\s\S]*?Abort" `
+    "Maintenance uninstall must run the standard uninstaller and abort setup without reinstalling."
+
+# The installer must keep the stable per-user AppId and must not introduce a
+# second-instance mutex that would block repairs while the app is running.
+Assert-DoesNotMatch $content "(?m)^\s*AppMutex\s*=" "Installer must not add an AppMutex."
+
 $installDeleteSection = [regex]::Match($content, "(?ms)^\[InstallDelete\]\s*(?<body>.*?)(?=^\[)")
 if (!$installDeleteSection.Success) {
     throw "Installer static check failed: InstallDelete section could not be parsed."
@@ -108,8 +156,72 @@ if ($unprotectedInstallDeleteLines.Count -gt 0) {
     throw "Installer static check failed: every InstallDelete entry must be protected by ShouldCleanExistingProductDirectory. $($unprotectedInstallDeleteLines -join '; ')"
 }
 
+$languagesSection = [regex]::Match($content, "(?ms)^\[Languages\]\s*(?<body>.*?)(?=^\[)")
+if (!$languagesSection.Success) {
+    throw "Installer static check failed: Languages section could not be parsed."
+}
+
+$languageNames = @(
+    [regex]::Matches($languagesSection.Groups["body"].Value, '(?m)^\s*Name:\s*"(?<name>[^"]+)"') |
+        ForEach-Object { $_.Groups["name"].Value }
+)
+if ($languageNames.Count -ne 1 -or $languageNames[0] -ne "chinesesimplified") {
+    throw "Installer static check failed: expected exactly one Simplified Chinese language, found: $($languageNames -join ', ')"
+}
+
+# The feature highlights page is a separate UTF-8 (BOM) text file so Chinese
+# renders correctly in Inno Setup's InfoBeforeFile page.
+$featureHighlightsPath = Join-Path $installerDirectory "feature-highlights.zh-CN.txt"
+if (!(Test-Path -LiteralPath $featureHighlightsPath)) {
+    throw "Installer static check failed: feature highlights were not found at $featureHighlightsPath"
+}
+
+$featureHighlightsBytes = [System.IO.File]::ReadAllBytes($featureHighlightsPath)
+if ($featureHighlightsBytes.Length -lt 3 -or
+    $featureHighlightsBytes[0] -ne 0xEF -or
+    $featureHighlightsBytes[1] -ne 0xBB -or
+    $featureHighlightsBytes[2] -ne 0xBF) {
+    throw "Installer static check failed: $featureHighlightsPath must start with a UTF-8 BOM."
+}
+
+$strictUtf8 = [System.Text.UTF8Encoding]::new($false, $true)
+try {
+    $featureHighlights = $strictUtf8.GetString($featureHighlightsBytes, 3, $featureHighlightsBytes.Length - 3)
+}
+catch {
+    throw "Installer static check failed: $featureHighlightsPath is not valid UTF-8. $($_.Exception.Message)"
+}
+
+if ($featureHighlights -match [char]0xFFFD) {
+    throw "Installer static check failed: $featureHighlightsPath contains replacement characters."
+}
+if ($featureHighlights -notmatch '软件特色' -or $featureHighlights -notmatch '原生检测核心') {
+    throw "Installer static check failed: feature highlights must contain Simplified Chinese product highlights."
+}
+
+# Uninstall behavior: the setup uninstaller runs the cleanup-only script and
+# must preserve user settings by default.  Uninstall-Desktop.ps1 owns the
+# explicit -RemoveSettings switch and must honor it even when it delegates to
+# the Inno uninstaller.
+$uninstallScriptPath = Join-Path $scriptDir "..\desktop\scripts\Uninstall-Desktop.ps1"
+$uninstallScript = Get-Content -LiteralPath $uninstallScriptPath -Raw
+Assert-ContainsLiteral $uninstallScript '[switch]$RemoveSettings' "Uninstall-Desktop.ps1 must expose -RemoveSettings."
+Assert-ContainsLiteral $uninstallScript 'Remove-Item -LiteralPath $settingsDirectory -Recurse -Force' "Uninstall-Desktop.ps1 must delete the settings directory when -RemoveSettings is set."
+$uninstallDelegationPattern = 'if\s*\(Invoke-InnoUninstallerIfAvailable\)\s*\{[\s\S]*?\$RemoveSettings[\s\S]*?Remove-Item -LiteralPath \$settingsDirectory'
+Assert-MatchesRegex `
+    $uninstallScript `
+    $uninstallDelegationPattern `
+    "Uninstall-Desktop.ps1 must delete user settings after delegating to the Inno uninstaller."
+Assert-DoesNotMatch $content "Parameters:.*-RemoveSettings" "Normal setup uninstall must preserve user settings; -RemoveSettings belongs to the script."
+Assert-MatchesRegex `
+    $content `
+    "(?ms)^\[UninstallRun\].*?-CleanupOnly -Quiet" `
+    "Normal setup uninstall must run the cleanup-only script without deleting settings."
+
 $result = [pscustomobject]@{
     InstallerScriptPath = $installerScriptFull
+    FeatureHighlightsPath = $featureHighlightsPath
+    Language = $languageNames[0]
     CheckedAt = (Get-Date).ToString("o")
     Passed = $true
 }

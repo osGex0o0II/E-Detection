@@ -1,4 +1,5 @@
 #define AppName "EDetection"
+#define AppDisplayName "E-Detection"
 #define AppExeName "EDetection.exe"
 #ifndef AppVersion
 #define AppVersion "0.1.0"
@@ -19,6 +20,7 @@
 [Setup]
 AppId={{0EAA42D9-6459-480D-9EB8-5FA69C9BADBB}
 AppName={#AppName}
+AppVerName={#AppDisplayName} {#AppVersion}
 AppVersion={#AppVersion}
 AppPublisher=E-Detection OSS
 AppPublisherURL=https://github.com/osGex0o0II/E-Detection
@@ -29,13 +31,18 @@ DefaultGroupName=E-Detection
 AllowNoIcons=yes
 DisableDirPage=no
 DisableProgramGroupPage=no
+UsePreviousAppDir=yes
 OutputDir={#OutputDir}
 OutputBaseFilename=EDetection-Setup-{#RuntimeIdentifier}
 SetupIconFile={#SourceDir}\Assets\Icons\app.ico
 UninstallDisplayIcon={app}\{#AppExeName}
+UninstallDisplayName={#AppDisplayName}
+Uninstallable=yes
 Compression=lzma2
 SolidCompression=yes
-WizardStyle=modern
+WizardStyle=modern dynamic windows11
+WizardSizePercent=120
+WizardKeepAspectRatio=yes
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
@@ -43,6 +50,18 @@ CloseApplications=yes
 RestartApplications=no
 CloseApplicationsFilter={#AppExeName},EDetection.Desktop.exe
 LicenseFile={#SourceDir}\LICENSE
+InfoBeforeFile=feature-highlights.zh-CN.txt
+ShowLanguageDialog=no
+VersionInfoVersion={#AppVersion}.0
+VersionInfoCompany=E-Detection OSS
+VersionInfoDescription={#AppDisplayName} 安装程序
+VersionInfoProductName={#AppDisplayName}
+VersionInfoProductVersion={#AppVersion}
+VersionInfoTextVersion={#AppVersion}
+VersionInfoCopyright=Copyright (C) E-Detection OSS
+
+[Languages]
+Name: "chinesesimplified"; MessagesFile: "compiler:Languages\ChineseSimplified.isl"
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
@@ -70,10 +89,16 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\App Paths\{#AppEx
 [Run]
 Filename: "{app}\{#AppExeName}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent
 
+; User settings under %LOCALAPPDATA%\E-Detection\Desktop are intentionally
+; preserved by a normal uninstall.  Run Uninstall-Desktop.ps1 -RemoveSettings
+; (or unins000.exe followed by the script with -RemoveSettings) to delete them.
 [UninstallRun]
 Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\Uninstall-Desktop.ps1"" -InstallDirectory ""{app}"" -CleanupOnly -Quiet"; Flags: runhidden waituntilterminated; RunOnceId: "CleanupUserStartupEntries"
 
 [Code]
+var
+  MaintenancePage: TInputOptionWizardPage;
+
 function IsSamePath(PathA: string; PathB: string): Boolean;
 begin
   Result := CompareText(RemoveBackslashUnlessRoot(ExpandFileName(PathA)), RemoveBackslashUnlessRoot(ExpandFileName(PathB))) = 0;
@@ -225,9 +250,83 @@ begin
   Result := '请选择空文件夹或现有 EDetection 安装目录。安装向导不会安装到已经包含其他文件的普通文件夹，以避免覆盖或清理用户文件。';
 end;
 
+function IsProductInstalled: Boolean;
+begin
+  Result :=
+    FileExists(AddBackslash(ExpandConstant('{app}')) + 'unins000.exe') or
+    FileExists(AddBackslash(ExpandConstant('{app}')) + 'install-manifest.json');
+end;
+
+function UninstallExistingProduct: Boolean;
+var
+  Uninstaller: string;
+  Arguments: string;
+  ResultCode: Integer;
+begin
+  Result := False;
+  Uninstaller := AddBackslash(ExpandConstant('{app}')) + 'unins000.exe';
+  if not FileExists(Uninstaller) then
+  begin
+    MsgBox('未找到 E-Detection 的卸载程序，无法执行卸载。请使用 Windows“已安装的应用”或安装目录中的 unins000.exe。', mbError, MB_OK);
+    exit;
+  end;
+
+  Arguments := '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LANG=chinesesimplified';
+  if not Exec(Uninstaller, Arguments, '', SW_SHOW, ewWaitUntilTerminated, ResultCode) then
+  begin
+    MsgBox('无法启动 E-Detection 卸载程序。请关闭正在运行的应用后重试。', mbError, MB_OK);
+    exit;
+  end;
+
+  if ResultCode <> 0 then
+  begin
+    MsgBox('E-Detection 卸载程序返回错误，卸载未完成。请使用 Windows“已安装的应用”重试。', mbError, MB_OK);
+    exit;
+  end;
+
+  Result := True;
+end;
+
+procedure InitializeWizard;
+begin
+  MaintenancePage := CreateInputOptionPage(
+    wpLicense,
+    '维护 ' + '{#AppDisplayName}',
+    '检测到已安装的版本',
+    '请选择维护操作。修复会重新写入程序文件并保留设置；卸载会打开标准卸载程序，默认保留用户设置与报告。',
+    True,
+    False);
+  MaintenancePage.Add('修复或重新安装（保留设置与报告）');
+  MaintenancePage.Add('卸载 E-Detection（默认保留设置）');
+end;
+
+function ShouldSkipPage(PageID: Integer): Boolean;
+begin
+  Result := False;
+  if PageID = MaintenancePage.ID then
+  begin
+    Result := WizardSilent or (not IsProductInstalled);
+  end;
+end;
+
 function NextButtonClick(CurPageID: Integer): Boolean;
 begin
   Result := True;
+  if CurPageID = MaintenancePage.ID then
+  begin
+    if MaintenancePage.SelectedValueIndex = 1 then
+    begin
+      if UninstallExistingProduct then
+      begin
+        MsgBox('E-Detection 已卸载。默认保留了用户设置与报告；如需彻底删除，请运行安装目录中的 Uninstall-Desktop.ps1 -RemoveSettings。', mbInformation, MB_OK);
+        Abort;
+      end;
+
+      Result := False;
+      exit;
+    end;
+  end;
+
   if CurPageID = wpSelectDir then
   begin
     if IsUnsafeInstallDirectory(WizardDirValue) then

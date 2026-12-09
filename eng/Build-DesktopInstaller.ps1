@@ -85,6 +85,19 @@ if (!(Test-Path $installerScript)) {
     throw "Installer build failed: Inno script was not found at $installerScript"
 }
 
+$featureHighlightsPath = Join-Path (Split-Path -Parent $installerScript) "feature-highlights.zh-CN.txt"
+if (!(Test-Path $featureHighlightsPath)) {
+    throw "Installer build failed: Simplified Chinese feature highlights were not found at $featureHighlightsPath"
+}
+
+$featureHighlightsBytes = [System.IO.File]::ReadAllBytes($featureHighlightsPath)
+if ($featureHighlightsBytes.Length -lt 3 -or
+    $featureHighlightsBytes[0] -ne 0xEF -or
+    $featureHighlightsBytes[1] -ne 0xBB -or
+    $featureHighlightsBytes[2] -ne 0xBF) {
+    throw "Installer build failed: $featureHighlightsPath must be UTF-8 with a BOM so Inno Setup renders Chinese text correctly."
+}
+
 $healthScript = Join-Path $sourceFull "Test-DesktopPackageHealth.ps1"
 if (!(Test-Path $healthScript)) {
     throw "Installer build failed: Test-DesktopPackageHealth.ps1 was not found in $sourceFull"

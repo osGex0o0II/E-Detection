@@ -7,7 +7,7 @@ C# / .NET 11 / WinUI 3 桌面应用。检测核心 `EDetection.NativeCore` 不�
 - Windows 10（1809 及以上）或 Windows 11（x64）
 - .NET SDK `11.0.100`
 - PowerShell 7（`pwsh`）
-- Inno Setup 7.1.1（仅构建安装器时需要，兼容 Inno Setup 6）
+- Inno Setup 7.1.1（构建安装器必需；脚本使用 Inno 7 的 dynamic/windows11 向导样式）
 
 Windows App SDK 由 NuGet 还原。发布使用 `WindowsPackageType=None` 与 `WindowsAppSDKSelfContained=true`。
 
@@ -30,6 +30,8 @@ dotnet format .\desktop\EDetection.Desktop.slnx --verify-no-changes --no-restore
 dotnet test .\desktop\EDetection.Tests\EDetection.Tests.csproj -c Debug --no-build
 pwsh -File .\eng\Test-DesktopArchitecture.ps1 -NoBuild
 pwsh -File .\eng\Test-DesktopNativeBackendSmoke.ps1 -NoBuild
+pwsh -File .\desktop\scripts\Test-DesktopSettingsSmoke.ps1 -PackagePath .\artifacts\desktop\win-x64\publish -Width 960 -Height 520
+pwsh -File .\desktop\scripts\Test-DesktopSettingsTextScaleSmoke.ps1 -PackagePath .\artifacts\desktop\win-x64\publish -Width 960 -Height 520 -TextScalePercent 200
 ```
 
 检查见 [Windows CI 工作流](../.github/workflows/desktop.yml)；UI 检查需 Windows 桌面会话，`-PackagePath` 可指向本地 `desktop\EDetection.Desktop\bin\Debug\net11.0-windows10.0.26100.0\win-x64` 或发布目录。
@@ -52,7 +54,7 @@ pwsh -File .\eng\Test-DesktopInstallerSmoke.ps1 -InstallerPath .\artifacts\deskt
 
 产物位于 `artifacts/desktop/win-x64/`：`publish/`、`EDetection-win-x64.zip` 与 `installer/EDetection-Setup-win-x64.exe`。
 
-安装器按用户安装，默认路径 `%LOCALAPPDATA%\Programs\EDetection`；卸载默认保留设置，`-RemoveSettings` 才清理。
+安装器按用户安装，默认路径 `%LOCALAPPDATA%\Programs\EDetection`。向导为简体中文，使用现代动态 Windows 11 样式，并提供中文软件特色页；检测到已安装版本时显示维护页，可修复/重新安装或卸载。卸载默认保留 `%LOCALAPPDATA%\E-Detection\Desktop` 中的设置与报告，运行 `Uninstall-Desktop.ps1 -RemoveSettings` 才会删除。
 
 签名状态以 Release 为准；未签名安装包可能触发“未知发布者”或 SmartScreen。SHA-256 仅验证文件完整性，不能验证发布者身份。
 
