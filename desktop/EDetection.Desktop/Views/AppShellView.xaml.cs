@@ -25,11 +25,12 @@ public sealed partial class AppShellView : UserControl
     private bool _isSettingsPageVisible;
     private bool _applyingTitleBarInset;
     private const double StackedStatusWidth = 1008;
-    private const double CompactShellWidth = 1080;
+    private const double CompactShellWidth = 900;
     private const double ComfortableShellWidth = 1100;
     private const double CompactHeightThreshold = 620;
     private const double CompactContentHeightThreshold = 560;
     private const double FallbackTitleBarHeight = 48;
+    private const string WindowTitle = "E-Detection";
     private const double CompactSetupRowWeight = 0.45;
     private const double CompactWorkbenchRowWeight = 0.55;
     private const double StatusPanelEntranceOffset = 6;
@@ -62,6 +63,11 @@ public sealed partial class AppShellView : UserControl
         ConfigureKeyboardShortcuts();
         Loaded += AppShellView_Loaded;
         DataContextChanged += AppShellView_DataContextChanged;
+        // TitleBar.Title is intentionally empty: the branded text lives in
+        // LeftHeader so the shell never renders a second "E-Detection".  Keep
+        // the native window title (taskbar, Alt+Tab, Narrator) in sync here
+        // once the window exists.
+        DispatcherQueue.TryEnqueue(ApplyWindowTitle);
         AppTitleBar.SizeChanged += (_, _) => QueueTitleBarInsetCorrection();
         AppTitleBar.LayoutUpdated += (_, _) => ApplyTitleBarInsetCorrection();
         ShellSettings.BackRequested += (_, _) => ShowWorkbench();
@@ -449,11 +455,25 @@ public sealed partial class AppShellView : UserControl
 
     private void AppShellView_Loaded(object sender, RoutedEventArgs e)
     {
+        ApplyWindowTitle();
         QueueTitleBarInsetCorrection();
         ApplyResponsiveLayout(Root.ActualWidth, Root.ActualHeight);
         if (Root.ActualWidth < CompactShellWidth)
         {
             QueueCompactScrollReset();
+        }
+    }
+
+    /// <summary>
+    /// Keeps the native window title (taskbar, Alt+Tab, Narrator) separate from
+    /// the XAML TitleBar.Title, which now stays empty because the brand text is
+    /// part of the left header.
+    /// </summary>
+    private static void ApplyWindowTitle()
+    {
+        if (App.CurrentWindow is { } window)
+        {
+            window.AppWindow.Title = WindowTitle;
         }
     }
 
@@ -515,7 +535,7 @@ public sealed partial class AppShellView : UserControl
                 : new Thickness(24, 8, 24, 8);
         WorkbenchLayout.Padding = compactHeight
             ? new Thickness(12)
-            : compact
+            : compact || reduced
                 ? new Thickness(16)
                 : new Thickness(24);
         WorkbenchLayout.ColumnSpacing = compactHeight ? 12 : reduced ? 16 : 20;

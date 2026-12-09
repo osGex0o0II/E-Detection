@@ -505,8 +505,8 @@
                             </Grid.RowDefinitions>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition x:Name="DetailSearchColumn" Width="*" />
-                                <ColumnDefinition x:Name="DetailSeverityColumn" Width="132" />
-                                <ColumnDefinition x:Name="DetailIssueColumn" Width="150" />
+                                <ColumnDefinition x:Name="DetailSeverityColumn" Width="Auto" MinWidth="56" />
+                                <ColumnDefinition x:Name="DetailIssueColumn" Width="Auto" />
                             </Grid.ColumnDefinitions>
                             <TextBox x:Name="DetailSearchBox"
                                      Text="{Binding DetailSearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
@@ -588,7 +588,7 @@
                                 <Grid x:Name="DetailHeaderGrid"
                                       ColumnSpacing="12">
                                     <Grid.ColumnDefinitions>
-                                        <ColumnDefinition x:Name="DetailHeaderSeverityColumn" Width="46" />
+                                        <ColumnDefinition x:Name="DetailHeaderSeverityColumn" Width="56" />
                                         <ColumnDefinition x:Name="DetailHeaderDeviceColumn" Width="1.2*" />
                                         <ColumnDefinition x:Name="DetailHeaderIssueColumn" Width="1.8*" />
                                         <ColumnDefinition x:Name="DetailHeaderValueColumn" Width="{Binding DetailValueColumnWidth}" />
@@ -703,7 +703,7 @@
                                         <DataTemplate>
                                             <Grid ColumnSpacing="12" Padding="12,6">
                                                 <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="46" />
+                                                    <ColumnDefinition Width="56" />
                                                     <ColumnDefinition Width="1.2*" />
                                                     <ColumnDefinition Width="1.8*" />
                                                     <ColumnDefinition Width="{Binding DataContext.DetailValueColumnWidth, ElementName=DetailTable}" />

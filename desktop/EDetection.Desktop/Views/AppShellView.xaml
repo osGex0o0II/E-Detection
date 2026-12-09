@@ -34,8 +34,7 @@
                 IsHitTestVisible="False" />
 
         <views:AppTitleBar x:Name="AppTitleBar"
-                          Grid.Row="0"
-                          Title="E-Detection">
+                          Grid.Row="0">
             <views:AppTitleBar.Resources>
                 <!--
                     The default TitleBar template reserves 48 DIP between the
@@ -49,18 +48,41 @@
                 <VerticalAlignment x:Key="TitleBarRightHeaderVerticalAlignment">Top</VerticalAlignment>
             </views:AppTitleBar.Resources>
             <views:AppTitleBar.LeftHeader>
-                <Viewbox Width="22" Height="22" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw">
-                    <Canvas Width="160" Height="160">
-                        <Path Data="M30,90 L54,90 L73,48 L91,110 L106,74 L116,90 L132,90"
-                              Fill="Transparent"
-                              Stroke="{ThemeResource TextFillColorPrimaryBrush}"
-                              StrokeThickness="11"
-                              StrokeStartLineCap="Round"
-                              StrokeEndLineCap="Round"
-                              StrokeLineJoin="Round" />
-                        <Ellipse Canvas.Left="123" Canvas.Top="53" Width="16" Height="16" Fill="#D13438" />
-                    </Canvas>
-                </Viewbox>
+                <!--
+                    The header content starts at the client edge, so the 16 DIP
+                    left margin is set here to line the logo up with the page
+                    padding.  The brand text is the only visible title;
+                    TitleBar.Title stays empty so the shell does not render a
+                    second "E-Detection".
+                -->
+                <StackPanel Orientation="Horizontal"
+                            Spacing="8"
+                            Margin="16,0,0,0"
+                            VerticalAlignment="Center">
+                    <Viewbox Width="28"
+                             Height="28"
+                             VerticalAlignment="Center"
+                             AutomationProperties.AccessibilityView="Raw">
+                        <Canvas Width="160" Height="160">
+                            <Path Data="M30,90 L54,90 L73,48 L91,110 L106,74 L116,90 L132,90"
+                                  Fill="Transparent"
+                                  Stroke="{ThemeResource TextFillColorPrimaryBrush}"
+                                  StrokeThickness="11"
+                                  StrokeStartLineCap="Round"
+                                  StrokeEndLineCap="Round"
+                                  StrokeLineJoin="Round" />
+                            <Ellipse Canvas.Left="123" Canvas.Top="53" Width="16" Height="16" Fill="#D13438" />
+                        </Canvas>
+                    </Viewbox>
+                    <TextBlock x:Name="AppTitleBarBrandText"
+                               Text="E-Detection"
+                               FontSize="14"
+                               FontWeight="SemiBold"
+                               MaxLines="1"
+                               TextTrimming="CharacterEllipsis"
+                               VerticalAlignment="Center"
+                               AutomationProperties.AutomationId="AppTitleBarBrand" />
+                </StackPanel>
             </views:AppTitleBar.LeftHeader>
             <views:AppTitleBar.RightHeader>
                 <Button x:Name="SettingsTitleBarButton"

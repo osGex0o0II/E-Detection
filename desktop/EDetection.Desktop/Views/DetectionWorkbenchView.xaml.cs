@@ -292,8 +292,10 @@ public sealed partial class DetectionWorkbenchView : UserControl
         DetailFilterGrid.RowDefinitions[1].Height = GridLength.Auto;
         DetailFilterGrid.RowDefinitions[2].Height = compact ? GridLength.Auto : new GridLength(0);
         DetailSearchColumn.Width = new GridLength(1, GridUnitType.Star);
-        DetailSeverityColumn.Width = compact ? new GridLength(1, GridUnitType.Star) : new GridLength(132);
-        DetailIssueColumn.Width = compact ? new GridLength(1, GridUnitType.Star) : new GridLength(150);
+        // Content-sized filters keep their full label at 200% text scaling;
+        // fixed 132/150 DIP columns clipped "全部等级"/long issue names.
+        DetailSeverityColumn.Width = GridLength.Auto;
+        DetailIssueColumn.Width = GridLength.Auto;
         Place(DetailSearchBox, 0, 0, compact ? 3 : 1);
         Place(SeverityFilter, compact ? 1 : 0, compact ? 0 : 1);
         Place(IssueTypeFilter, compact ? 1 : 0, compact ? 1 : 2);

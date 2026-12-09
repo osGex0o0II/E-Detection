@@ -98,6 +98,9 @@ public static class DesktopSmokeNative
     public static extern IntPtr GetForegroundWindow();
 
     [DllImport("user32.dll")]
+    public static extern IntPtr SendMessage(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
+
+    [DllImport("user32.dll")]
     public static extern bool PrintWindow(IntPtr hwnd, IntPtr hdcBlt, uint nFlags);
 
     [DllImport("user32.dll")]
@@ -156,6 +159,8 @@ $SWP_NOACTIVATE = 0x0010
 $SWP_SHOWWINDOW = 0x0040
 $DWMWA_EXTENDED_FRAME_BOUNDS = 9
 $PW_RENDERFULLCONTENT = 0x00000002
+$WM_NCHITTEST = 0x0084
+$HT_CAPTION = 2
 
 function Get-MainWindowHandle([System.Diagnostics.Process]$Process, [int]$TimeoutSeconds) {
     $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
@@ -501,6 +506,7 @@ try {
 
     $startElement = Find-AutomationElementById $handle "RunStartButton" $WaitSeconds
     $settingsElement = Find-AutomationElementById $handle "SettingsTitleBarButton" $WaitSeconds
+    $brandElement = Find-AutomationElementById $handle "AppTitleBarBrand" $WaitSeconds
     $processedMetricElement = Wait-ForAutomationElement $handle "文件" $WaitSeconds
     $metricElement = Wait-ForAutomationElement $handle "异常文件" $WaitSeconds
     $anomalyRecordsMetricElement = Wait-ForAutomationElement $handle "异常记录" $WaitSeconds
@@ -585,8 +591,56 @@ try {
         -and $settingsCaptionGapDip -le 6 `
         -and [Math]::Abs($settingsCaptionTopOffsetDip) -le 2
     $settingsButtonWidthDip = $settingsBounds.Width / $scale
+    $settingsHeightDip = $settingsBounds.Height / $scale
     $settingsLabelExpected = $false
     $settingsLabelVisibleByWidth = $settingsButtonWidthDip -le 52
+    $settingsHitAreaOk = $settingsVisible `
+        -and $settingsButtonWidthDip -ge 40 `
+        -and $settingsButtonWidthDip -le 52 `
+        -and $settingsHeightDip -ge 30
+    $settingsInvokable = $false
+    try {
+        $settingsInvokePattern = [System.Windows.Automation.InvokePattern]$settingsElement.GetCurrentPattern(
+            [System.Windows.Automation.InvokePattern]::Pattern)
+        $settingsInvokable = $null -ne $settingsInvokePattern
+    }
+    catch {
+        $settingsInvokable = $false
+    }
+
+    $brandVisible = Test-ElementOnScreen $brandElement $clientScreenRect
+    $brandBounds = Get-ElementBounds $brandElement
+    if ($brandBounds.ControlType -ne "ControlType.Text") {
+        throw "Visual smoke failed: expected the title-bar brand text, found $($brandBounds.ControlType)."
+    }
+
+    $brandLeftDip = ($brandBounds.X - $clientScreenRect.Left) / $scale
+    $brandCenterYDip = (($brandBounds.Y + ($brandBounds.Height / 2)) - $clientScreenRect.Top) / $scale
+    $brandHeightDip = $brandBounds.Height / $scale
+    $brandWidthDip = $brandBounds.Width / $scale
+    # 16 DIP title-bar inset + 28 DIP logo + 8 DIP gap = 52 DIP.  The +-2 DIP
+    # window absorbs layout rounding at non-100% rasterization scales.
+    $expectedBrandLeftDip = 52
+    $brandLeftOk = $brandVisible `
+        -and $brandLeftDip -ge ($expectedBrandLeftDip - 2) `
+        -and $brandLeftDip -le ($expectedBrandLeftDip + 2)
+    $brandCenterOk = [Math]::Abs($brandCenterYDip - 24) -le 3
+    $brandSizeOk = $brandHeightDip -ge 14 -and $brandHeightDip -le 42 -and $brandWidthDip -ge 60
+    $brandMetricsOk = $brandLeftOk -and $brandCenterOk -and $brandSizeOk
+
+    # The brand text must stay left of the caption controls and the settings
+    # button must not be covered by the drag region.
+    $brandNotOverlappingSettings = ($brandBounds.X + $brandBounds.Width) -lt $settingsBounds.X
+
+    $titleBarDragX = [int]($clientScreenRect.Left + (($clientScreenRect.Right - $clientScreenRect.Left) / 2))
+    $titleBarDragY = [int]($clientScreenRect.Top + (24 * $scale))
+    $titleBarDragLParam = (($titleBarDragY -band 0xFFFF) -shl 16) -bor ($titleBarDragX -band 0xFFFF)
+    $titleBarHitTest = ([DesktopSmokeNative]::SendMessage(
+        $handle,
+        $WM_NCHITTEST,
+        [IntPtr]::Zero,
+        [IntPtr]$titleBarDragLParam)).ToInt64()
+    $titleBarDraggable = $titleBarHitTest -eq $HT_CAPTION
 
     $rootAutomationElement = [System.Windows.Automation.AutomationElement]::FromHandle($handle)
     $logoNameCondition = New-Object System.Windows.Automation.PropertyCondition(
@@ -634,6 +688,20 @@ try {
     $expectedMetricLayout = if ($workbenchWidthDip -ge 700) { "4-across" } else { "2x2" }
     $metricLayoutMatches = $metricLayout -eq $expectedMetricLayout
     $workbenchPaneVisible = Test-ElementOnScreen $workbenchScrollElement $clientScreenRect
+    $workbenchPaneWidthDip = $workbenchBounds.Width / $scale
+
+    # At 960 DIP the shell keeps the setup rail and the workbench side by side;
+    # the right column is roughly 584 DIP in the exact 960x520 DIP client.
+    $setupBounds = Get-ElementBounds $setupScrollElement
+    $setupColumnsGapDip = (($workbenchBounds.X - $setupBounds.X) / $scale) - ($setupBounds.Width / $scale)
+    $setupToWorkbenchOffsetDip = ($workbenchBounds.X - $setupBounds.X) / $scale
+    $columnsSideBySide = [Math]::Abs($setupBounds.Y - $workbenchBounds.Y) -le (16 * $scale) `
+        -and $setupToWorkbenchOffsetDip -ge 250
+    $expectedSideBySide = $actualClientWidthDip -ge 900
+    $columnsLayoutMatches = $columnsSideBySide -eq $expectedSideBySide
+    $paneWidthExpected = $actualClientWidthDip -ge 930 -and $actualClientWidthDip -le 980
+    $paneWidthMatches = -not $paneWidthExpected `
+        -or ($workbenchPaneWidthDip -ge 550 -and $workbenchPaneWidthDip -le 600)
 
     $highRiskVisible = Test-ElementOnScreen $highRiskElement $clientScreenRect
     $highRiskBounds = Get-ElementBounds $highRiskElement
@@ -679,6 +747,10 @@ try {
 
     $workbenchScrollState = Get-AutomationScrollState $workbenchScrollElement
     $workbenchScrollable = $workbenchScrollState -ne $null -and $workbenchScrollState.VerticallyScrollable
+    $workbenchNoHorizontalScroll = $workbenchScrollState -ne $null `
+        -and -not $workbenchScrollState.HorizontalScrollable
+    $setupNoHorizontalScroll = $setupScrollState -ne $null `
+        -and -not $setupScrollState.HorizontalScrollable
     if ($workbenchScrollable) {
         [void](Set-AutomationScrollPercent $workbenchScrollElement 100)
         Start-Sleep -Milliseconds 600
@@ -698,6 +770,9 @@ try {
     $filterLayout = if ($filterYSpread -le (12 * $scale)) { "one-row" } else { "wrapped" }
     $expectedFilterLayout = if ($workbenchWidthDip -ge 720) { "one-row" } else { "wrapped" }
     $filterLayoutMatches = $filterLayout -eq $expectedFilterLayout
+    $filterFitsHorizontally = $detailSearchBounds.X -ge ($workbenchBounds.X - 1) `
+        -and ($severityFilterBounds.X + $severityFilterBounds.Width) -le ($workbenchBounds.X + $workbenchBounds.Width + 1) `
+        -and ($issueTypeFilterBounds.X + $issueTypeFilterBounds.Width) -le ($workbenchBounds.X + $workbenchBounds.Width + 1)
 
     $noDetailCondition = New-Object System.Windows.Automation.PropertyCondition(
         [System.Windows.Automation.AutomationElement]::NameProperty,
@@ -780,6 +855,11 @@ try {
         -and $settingsInCaptionRegion `
         -and $settingsCaptionAligned `
         -and $settingsLabelVisibleByWidth `
+        -and $settingsHitAreaOk `
+        -and $settingsInvokable `
+        -and $brandMetricsOk `
+        -and $brandNotOverlappingSettings `
+        -and $titleBarDraggable `
         -and ($logoGroupCount -eq 0) `
         -and ($logoTextCount -ge 1) `
         -and $accessibleNamesOk `
@@ -787,9 +867,14 @@ try {
         -and $startClickable `
         -and $metricVisible `
         -and $workbenchPaneVisible `
+        -and $columnsLayoutMatches `
+        -and $paneWidthMatches `
         -and $metricLayoutMatches `
         -and $riskLayoutMatches `
         -and $filterLayoutMatches `
+        -and $filterFitsHorizontally `
+        -and $workbenchNoHorizontalScroll `
+        -and $setupNoHorizontalScroll `
         -and $detailEmptyStateOk `
         -and $reportHistoryEmptyStateOk `
         -and $sortStateOk `
@@ -838,6 +923,21 @@ try {
         SettingsCaptionAligned = $settingsCaptionAligned
         SettingsLabelExpected = $settingsLabelExpected
         SettingsLabelVisibleByWidth = $settingsLabelVisibleByWidth
+        SettingsButtonHeightDip = [Math]::Round($settingsHeightDip, 1)
+        SettingsHitAreaOk = $settingsHitAreaOk
+        SettingsInvokable = $settingsInvokable
+        BrandBounds = $brandBounds
+        BrandLeftDip = [Math]::Round($brandLeftDip, 1)
+        BrandCenterYDip = [Math]::Round($brandCenterYDip, 1)
+        BrandWidthDip = [Math]::Round($brandWidthDip, 1)
+        BrandHeightDip = [Math]::Round($brandHeightDip, 1)
+        BrandLeftOk = $brandLeftOk
+        BrandCenterOk = $brandCenterOk
+        BrandSizeOk = $brandSizeOk
+        BrandMetricsOk = $brandMetricsOk
+        BrandNotOverlappingSettings = $brandNotOverlappingSettings
+        TitleBarDragHitTest = $titleBarHitTest
+        TitleBarDraggable = $titleBarDraggable
         LogoNameGroupCount = $logoGroupCount
         LogoNameTextCount = $logoTextCount
         ReportHistoryEmptyStateRequired = $reportHistoryEmptyRequired
@@ -852,7 +952,18 @@ try {
         SortDefault = $sortDefault
         SortStateOk = $sortStateOk
         WorkbenchWidthDip = [Math]::Round($workbenchWidthDip, 1)
+        WorkbenchPaneWidthDip = [Math]::Round($workbenchPaneWidthDip, 1)
         WorkbenchPaneVisible = $workbenchPaneVisible
+        ColumnsSideBySide = $columnsSideBySide
+        ExpectedSideBySide = $expectedSideBySide
+        ColumnsLayoutMatches = $columnsLayoutMatches
+        PaneWidthExpected = $paneWidthExpected
+        PaneWidthMatches = $paneWidthMatches
+        SetupBounds = $setupBounds
+        SetupColumnsGapDip = [Math]::Round($setupColumnsGapDip, 1)
+        SetupToWorkbenchOffsetDip = [Math]::Round($setupToWorkbenchOffsetDip, 1)
+        WorkbenchNoHorizontalScroll = $workbenchNoHorizontalScroll
+        SetupNoHorizontalScroll = $setupNoHorizontalScroll
         MetricVisible = $metricVisible
         MetricLayout = $metricLayout
         ExpectedMetricLayout = $expectedMetricLayout
@@ -863,6 +974,7 @@ try {
         FilterLayout = $filterLayout
         ExpectedFilterLayout = $expectedFilterLayout
         FilterLayoutMatches = $filterLayoutMatches
+        FilterFitsHorizontally = $filterFitsHorizontally
         DetailSearchBounds = $detailSearchBounds
         SeverityFilterBounds = $severityFilterBounds
         IssueTypeFilterBounds = $issueTypeFilterBounds
@@ -910,6 +1022,42 @@ try {
 
     if (!$filterLayoutMatches) {
         throw "Visual smoke failed: detail filters use '$filterLayout' at $([Math]::Round($workbenchWidthDip, 1)) DIP width, expected '$expectedFilterLayout'."
+    }
+
+    if (!$filterFitsHorizontally) {
+        throw "Visual smoke failed: the detail filters overflow the workbench pane horizontally."
+    }
+
+    if (!$brandMetricsOk) {
+        throw "Visual smoke failed: the title-bar brand is misplaced (left=$([Math]::Round($brandLeftDip, 1)) DIP expected $expectedBrandLeftDip, centerY=$([Math]::Round($brandCenterYDip, 1)) DIP expected 24, size=$([Math]::Round($brandWidthDip, 1))x$([Math]::Round($brandHeightDip, 1)) DIP)."
+    }
+
+    if (!$brandNotOverlappingSettings) {
+        throw "Visual smoke failed: the title-bar brand overlaps the Settings button."
+    }
+
+    if (!$titleBarDraggable) {
+        throw "Visual smoke failed: the empty title-bar area is not draggable (WM_NCHITTEST=$titleBarHitTest, expected $HT_CAPTION)."
+    }
+
+    if (!$settingsHitAreaOk) {
+        throw "Visual smoke failed: the title-bar Settings hit area is $([Math]::Round($settingsButtonWidthDip, 1))x$([Math]::Round($settingsHeightDip, 1)) DIP."
+    }
+
+    if (!$settingsInvokable) {
+        throw "Visual smoke failed: the title-bar Settings button does not expose InvokePattern."
+    }
+
+    if (!$columnsLayoutMatches) {
+        throw "Visual smoke failed: the shell columns are not $(if ($expectedSideBySide) { 'side-by-side' } else { 'stacked' }) at $([Math]::Round($actualClientWidthDip, 1)) DIP client width (sideBySide=$columnsSideBySide, setup-to-workbench=$([Math]::Round($setupToWorkbenchOffsetDip, 1)) DIP)."
+    }
+
+    if (!$paneWidthMatches) {
+        throw "Visual smoke failed: the workbench column is $([Math]::Round($workbenchPaneWidthDip, 1)) DIP at $([Math]::Round($actualClientWidthDip, 1)) DIP client width, expected about 584 DIP."
+    }
+
+    if (!$workbenchNoHorizontalScroll -or !$setupNoHorizontalScroll) {
+        throw "Visual smoke failed: a pane allows horizontal scrolling (workbench=$workbenchNoHorizontalScroll, setup=$setupNoHorizontalScroll)."
     }
 
     if (!$settingsInCaptionRegion) {
