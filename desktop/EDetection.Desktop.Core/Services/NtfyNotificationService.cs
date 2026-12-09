@@ -45,7 +45,7 @@ public sealed class NtfyNotificationService : IDisposable
             Content = new StringContent(body, Encoding.UTF8, "text/plain"),
         };
 
-        message.Headers.TryAddWithoutValidation("Title", DiagnosticsRedactor.Redact(request.Title));
+        message.Headers.TryAddWithoutValidation("Title", BuildTitleHeader(request.Title));
         message.Headers.TryAddWithoutValidation("Priority", BuildPriority(settings.SelectedNtfyPriorityIndex));
         message.Headers.TryAddWithoutValidation("Tags", BuildTags(request.Kind));
         if (request.Kind is DesktopNotificationKind.Update && !string.IsNullOrWhiteSpace(request.ActionUrl))
@@ -65,6 +65,20 @@ public sealed class NtfyNotificationService : IDisposable
     }
 
     public void Dispose() => _client.Dispose();
+
+    // HTTP header values are ASCII on the wire.  ntfy documents RFC 2047
+    // encoded words for non-ASCII titles; without this the server is never
+    // reached because HttpClient rejects the header before sending.
+    private static string BuildTitleHeader(string title)
+    {
+        var redacted = DiagnosticsRedactor.Redact(title);
+        if (redacted.All(static character => character <= 0x7F))
+        {
+            return redacted;
+        }
+
+        return $"=?UTF-8?B?{Convert.ToBase64String(Encoding.UTF8.GetBytes(redacted))}?=";
+    }
 
     // Remote bodies are built only from fixed copy and the validated action URL.
     // Free-form local text (including exception details) must never be forwarded

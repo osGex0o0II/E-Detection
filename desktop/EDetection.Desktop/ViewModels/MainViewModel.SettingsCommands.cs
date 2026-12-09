@@ -20,6 +20,11 @@ public partial class MainViewModel
         INtfyNotificationSettings,
         ILlmAssistantSettings
 {
+    public void ReportPendingDetectionConfigSelected() =>
+        ShowSettingsFeedback(
+            "已选择检测设置文件；点击“加载”后才会应用。",
+            InfoBarSeverity.Informational);
+
     public bool TryLoadPendingDetectionConfig(bool discardUnsavedChanges)
     {
         if (IsRunning)
@@ -74,7 +79,7 @@ public partial class MainViewModel
             AcceptDetectionConfigAsSaved();
             SaveSettings();
             NotifyDetectionConfigSessionChanged();
-            ShowSettingsFeedback("检测设置已导出。", InfoBarSeverity.Success);
+            ShowSettingsFeedback("检测设置已另存为指定文件。", InfoBarSeverity.Success);
             return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
@@ -202,6 +207,33 @@ public partial class MainViewModel
     private void ClearBarkDeviceKey()
     {
         ClearSecureSecret(_credentials.ClearBarkDeviceKey, () => _credentials.HasBarkDeviceKey, "Bark 设备密钥已清除。");
+    }
+
+    [RelayCommand(CanExecute = nameof(HasAnySavedSecret))]
+    private void ClearAllSavedSecrets()
+    {
+        try
+        {
+            _credentials.ClearLlmApiKey();
+            _credentials.ClearNtfyToken();
+            _credentials.ClearBarkDeviceKey();
+            RefreshSecureCredentialStatus();
+            if (HasAnySavedSecret)
+            {
+                ShowSettingsFeedback("未能清除全部已保存的密钥，请稍后重试。", InfoBarSeverity.Warning);
+                return;
+            }
+
+            PendingLlmApiKey = "";
+            PendingNtfyToken = "";
+            PendingBarkDeviceKey = "";
+            ShowSettingsFeedback("已清除保存的密钥。", InfoBarSeverity.Success);
+            AddLog("安全", "已清除保存的 LLM、ntfy 与 Bark 密钥。");
+        }
+        catch (Exception ex)
+        {
+            ShowSettingsFeedback($"清除保存的密钥失败: {ex.Message}", InfoBarSeverity.Warning);
+        }
     }
 
     [RelayCommand]
@@ -430,6 +462,8 @@ public partial class MainViewModel
         HasLlmApiKey = _credentials.HasLlmApiKey;
         HasNtfyToken = _credentials.HasNtfyToken;
         HasBarkDeviceKey = _credentials.HasBarkDeviceKey;
+        OnPropertyChanged(nameof(HasAnySavedSecret));
+        ClearAllSavedSecretsCommand.NotifyCanExecuteChanged();
     }
 
 }

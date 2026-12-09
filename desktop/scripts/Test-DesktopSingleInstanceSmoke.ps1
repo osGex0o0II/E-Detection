@@ -138,6 +138,7 @@ $primary = $null
 $backgroundDuplicate = $null
 $normalDuplicate = $null
 $legacyDuplicate = $null
+$visiblePrimary = $null
 
 try {
     New-Item -ItemType Directory -Force -Path $settingsDirectory | Out-Null
@@ -147,7 +148,7 @@ try {
         ConfigPath = "config.json"
         WriteReport = $true
         CloseToTrayOnClose = $false
-        StartMinimizedToTray = $false
+        StartMinimizedToTray = $true
         AutoStartOnSignIn = $false
         EnableDesktopNotifications = $false
         SelectedThemeIndex = 0
@@ -212,6 +213,40 @@ try {
     }
     $legacyRestoredBounds = Assert-WindowVisibleInWorkArea $mainWindow.Handle
 
+    # --background-startup is used by the login registration, but it must not
+    # override the saved "start hidden in tray" preference.  With the
+    # preference off, the same argument must leave the first window visible.
+    Stop-Process -Id $primary.Id -Force
+    Wait-ForProcessExit $primary 10
+    [pscustomobject]@{
+        InputDirectory = ""
+        OutputDirectory = ""
+        ConfigPath = "config.json"
+        WriteReport = $true
+        CloseToTrayOnClose = $false
+        StartMinimizedToTray = $false
+        AutoStartOnSignIn = $false
+        EnableDesktopNotifications = $false
+        SelectedThemeIndex = 0
+        SelectedBackdropIndex = 0
+        WindowLeft = -32000
+        WindowTop = -32000
+        WindowWidth = 4096
+        WindowHeight = 2304
+        IsWindowMaximized = $false
+        RecentReports = @()
+    } | ConvertTo-Json | Set-Content -Path $settingsPath -Encoding UTF8
+
+    $visiblePrimary = Start-Process -FilePath $appFull `
+        -WorkingDirectory (Split-Path -Parent $appFull) `
+        -ArgumentList "--background-startup" `
+        -PassThru
+    $visibleWindow = Wait-ForWindowTitle $visiblePrimary.Id "*E-Detection*" $WaitSeconds
+    $backgroundStartupShowsWhenPreferenceOff = $visibleWindow -ne $null
+    if (!$backgroundStartupShowsWhenPreferenceOff) {
+        throw "Single-instance smoke failed: --background-startup ignored StartMinimizedToTray=false."
+    }
+
     $timestamp = Get-Date -Format "yyyyMMdd-HHmmss"
     $resultPath = Join-Path $outputFull "single-instance-smoke-$timestamp.json"
     [pscustomobject]@{
@@ -231,6 +266,8 @@ try {
         LegacyDuplicateStartupArgument = "--startup-minimized"
         HiddenOnStartup = $true
         BackgroundDuplicateKeptHidden = $true
+        BackgroundStartupHidesWhenTrayPreferenceOn = $true
+        BackgroundStartupShowsWhenTrayPreferenceOff = $backgroundStartupShowsWhenPreferenceOff
         RestoredByNormalLaunch = $true
         RestoredByLegacyStartupMinimizedLaunch = $true
         Passed = $true
@@ -240,6 +277,14 @@ try {
     Write-Host "Single-instance smoke passed: $resultPath"
 }
 finally {
+    if ($visiblePrimary -ne $null -and !$visiblePrimary.HasExited) {
+        $visiblePrimary.CloseMainWindow() | Out-Null
+        Start-Sleep -Seconds 2
+        if (!$visiblePrimary.HasExited) {
+            Stop-Process -Id $visiblePrimary.Id -Force
+        }
+    }
+
     if ($legacyDuplicate -ne $null -and !$legacyDuplicate.HasExited) {
         Stop-Process -Id $legacyDuplicate.Id -Force
     }

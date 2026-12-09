@@ -13,7 +13,7 @@ public sealed partial class SettingsView
         {
             if (!await ConfirmActionAsync(
                     "重置设置？",
-                    "将恢复检测设置、目录、窗口和通知设置。已保存的密钥不会删除。",
+                    "将恢复检测阈值、检测设置文件路径、输入/输出目录、报告生成、窗口与托盘、主题与背景、诗词、通知开关与 ntfy/Bark 地址、更新检查方式、日志与报告历史上限的默认值。已保存的 LLM、ntfy 与 Bark 密钥不会被删除；如需清除请使用“清除已保存的密钥”。",
                     "重置设置"))
             {
                 return;
@@ -57,6 +57,26 @@ public sealed partial class SettingsView
         }
     }
 
+    private async void ClearSavedSecrets_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            if (!await ConfirmActionAsync(
+                    "清除已保存的密钥？",
+                    "将从 Windows 凭据管理器删除已保存的 LLM、ntfy 与 Bark 密钥，并让使用这些密钥的测试与远程推送停止工作。其他设置和运行记录不会改变。",
+                    "清除密钥"))
+            {
+                return;
+            }
+
+            ViewModel?.ClearAllSavedSecretsCommand.Execute(null);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or System.Runtime.InteropServices.COMException)
+        {
+            PickerFailureFeedback.ReportInSettings(ViewModel, "无法显示清除密钥确认对话框", ex);
+        }
+    }
+
     private async Task<bool> ConfirmActionAsync(string title, string content, string primaryButtonText) =>
         await ConfirmationDialog.ConfirmDestructiveActionAsync(
             XamlRoot,
@@ -85,8 +105,11 @@ public sealed partial class SettingsView
 
         if (file is not null && ViewModel is not null)
         {
+            // Selecting a file only fills the pending path.  Loading stays a
+            // separate, explicit action so a browse cannot replace the active
+            // detection settings by accident.
             ViewModel.PendingConfigPath = file.Path;
-            await LoadPendingConfigWithConfirmationAsync();
+            ViewModel.ReportPendingDetectionConfigSelected();
         }
     }
 

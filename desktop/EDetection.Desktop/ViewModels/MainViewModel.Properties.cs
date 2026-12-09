@@ -154,6 +154,7 @@ public partial class MainViewModel
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(ClearLlmApiKeyCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ClearAllSavedSecretsCommand))]
     public partial bool HasLlmApiKey { get; set; }
 
     [ObservableProperty]
@@ -181,6 +182,7 @@ public partial class MainViewModel
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(ClearNtfyTokenCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ClearAllSavedSecretsCommand))]
     public partial bool HasNtfyToken { get; set; }
 
     [ObservableProperty]
@@ -205,7 +207,13 @@ public partial class MainViewModel
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(ClearBarkDeviceKeyCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ClearAllSavedSecretsCommand))]
     public partial bool HasBarkDeviceKey { get; set; }
+
+    /// <summary>
+    /// Drives the single cleanup entry for secrets kept outside settings.json.
+    /// </summary>
+    public bool HasAnySavedSecret => HasLlmApiKey || HasNtfyToken || HasBarkDeviceKey;
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(SendTestBarkNotificationCommand))]

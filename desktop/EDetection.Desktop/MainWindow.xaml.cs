@@ -387,9 +387,18 @@ public sealed partial class MainWindow : Window
         object? sender,
         DesktopNotificationRequest e)
     {
-        var shown = _desktopNotifications.Show(e);
-        ViewModel.ReportDesktopNotificationResult(e, shown);
-        if (!e.ForwardToRemoteNotifications)
+        var plan = NotificationDeliveryPolicy.Resolve(
+            e,
+            ViewModel.EnableDesktopNotifications,
+            ViewModel.EnableNtfyNotifications,
+            ViewModel.EnableBarkNotifications);
+        if (plan.ShowDesktop)
+        {
+            var shown = _desktopNotifications.Show(e);
+            ViewModel.ReportDesktopNotificationResult(e, shown);
+        }
+
+        if (!plan.ForwardToRemote)
         {
             return;
         }

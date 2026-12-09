@@ -46,9 +46,9 @@ public partial class App : Application
             var host = AppHost.Build();
             _host = host;
             var savedSettings = host.Services.GetRequiredService<SettingsService>().Load();
-            var startMinimized = commandLineBackgroundStartup
-                || commandLineStartupMinimized
-                || savedSettings.StartMinimizedToTray;
+            var startMinimized = StartupLaunchPolicy.ShouldStartHidden(
+                commandLineStartupMinimized,
+                savedSettings.StartMinimizedToTray);
             CurrentWindow = host.Services.GetRequiredService<MainWindow>();
             CurrentWindow.Closed += (_, _) =>
             {

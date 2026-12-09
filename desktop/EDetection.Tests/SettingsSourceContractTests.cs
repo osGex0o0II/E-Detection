@@ -51,6 +51,115 @@ public sealed class SettingsSourceContractTests
     }
 
     [Fact]
+    public void RunningBannerLockMessageMatchesDisabledThresholdAndRuleEditors()
+    {
+        var settings = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.xaml");
+        var rules = ReadSource("desktop/EDetection.Desktop/Views/Settings/DetectionRulesSettingsSection.xaml");
+
+        Assert.Contains("检测正在运行：检测阈值、检测规则与报告生成设置暂时锁定", settings);
+        Assert.Contains(
+            "SpinButtonPlacementMode=\"Inline\" ValidationMode=\"InvalidInputOverwritten\" HorizontalAlignment=\"Stretch\" IsEnabled=\"{Binding CanEditRunConfiguration}\"",
+            settings);
+        Assert.Contains(
+            "x:Name=\"MoreThresholdsExpander\" Header=\"更多阈值\" HorizontalAlignment=\"Stretch\" HorizontalContentAlignment=\"Stretch\" Expanding=\"SettingsExpander_Expanding\" IsEnabled=\"{Binding CanEditRunConfiguration}\"",
+            settings);
+        Assert.Contains(
+            "IsOn=\"{Binding CurrentOverloadEnabled, Mode=TwoWay}\" IsEnabled=\"{Binding CanEditRunConfiguration}\"",
+            rules);
+    }
+
+    [Fact]
+    public void BrowsingDetectionConfigOnlyFillsThePendingPath()
+    {
+        var source = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.Actions.cs");
+        var browseMethod = Regex.Match(
+            source,
+            @"private async void BrowseConfigPath_Click.*?\n    }\n",
+            RegexOptions.Singleline);
+
+        Assert.True(browseMethod.Success, "BrowseConfigPath_Click was not found.");
+        Assert.Contains("ViewModel.PendingConfigPath = file.Path;", browseMethod.Value);
+        Assert.DoesNotContain("LoadPendingConfigWithConfirmationAsync", browseMethod.Value);
+        Assert.Contains("ReportPendingDetectionConfigSelected", browseMethod.Value);
+    }
+
+    [Fact]
+    public void SaveAsCopyAndAutomationNamesDescribeTheRealAction()
+    {
+        var xaml = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.xaml");
+        var commands = ReadSource("desktop/EDetection.Desktop/ViewModels/MainViewModel.SettingsCommands.cs");
+
+        Assert.Contains("AutomationProperties.Name=\"另存为检测设置\"", xaml);
+        Assert.Contains("<TextBlock Text=\"另存为…\" />", xaml);
+        Assert.DoesNotContain("导出检测设置", xaml);
+        Assert.Contains("检测设置已另存为指定文件。", commands);
+    }
+
+    [Fact]
+    public void ResetConfirmationNamesTheRealScopeAndSecretsHaveTheirOwnCleanupEntry()
+    {
+        var actions = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.Actions.cs");
+        var xaml = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.xaml");
+        var commands = ReadSource("desktop/EDetection.Desktop/ViewModels/MainViewModel.SettingsCommands.cs");
+
+        foreach (var scope in new[]
+        {
+            "检测阈值",
+            "检测设置文件路径",
+            "主题与背景",
+            "诗词",
+            "更新检查方式",
+            "日志与报告历史上限",
+            "已保存的 LLM、ntfy 与 Bark 密钥",
+        })
+        {
+            Assert.Contains(scope, actions);
+        }
+
+        Assert.Contains("AutomationProperties.Name=\"清除已保存的密钥\"", xaml);
+        Assert.Contains("ClearAllSavedSecretsCommand", actions);
+        Assert.Contains("_credentials.ClearLlmApiKey();", commands);
+        Assert.Contains("_credentials.ClearNtfyToken();", commands);
+        Assert.Contains("_credentials.ClearBarkDeviceKey();", commands);
+    }
+
+    [Fact]
+    public void CompactLayoutKeepsAShortManualSaveHint()
+    {
+        var xaml = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.xaml");
+        var responsive = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.Responsive.cs");
+
+        Assert.Contains("x:Name=\"SettingsCompactFooterHint\"", xaml);
+        Assert.Contains("Text=\"检测设置需手动保存\"", xaml);
+        Assert.Contains("SettingsCompactFooterHint.Visibility = showFullFooterHint", responsive);
+    }
+
+    [Fact]
+    public void DesktopToastSwitchDoesNotGateRemoteForwarding()
+    {
+        var persistence = ReadSource("desktop/EDetection.Desktop/ViewModels/MainViewModel.SettingsPersistence.cs");
+        var window = ReadSource("desktop/EDetection.Desktop/MainWindow.xaml.cs");
+        var requestMethod = Regex.Match(
+            persistence,
+            @"private void RequestDesktopNotification.*?\n    }\n",
+            RegexOptions.Singleline);
+
+        Assert.True(requestMethod.Success, "RequestDesktopNotification was not found.");
+        Assert.DoesNotContain("if (!EnableDesktopNotifications)", requestMethod.Value);
+        Assert.Contains("NotificationDeliveryPolicy.Resolve", window);
+    }
+
+    [Fact]
+    public void BackgroundStartupArgumentDoesNotOverrideTheTrayPreference()
+    {
+        var app = ReadSource("desktop/EDetection.Desktop/App.xaml.cs");
+
+        Assert.Contains("StartupLaunchPolicy.ShouldStartHidden(", app);
+        Assert.Contains("commandLineStartupMinimized,", app);
+        Assert.DoesNotContain("commandLineBackgroundStartup\n                ||", app);
+    }
+
+    [Fact]
     public void DetailFlyout_UsesViewCommandHandlersRatherThanUnboundFlyoutDataContext()
     {
         var xaml = ReadSource("desktop/EDetection.Desktop/Views/DetectionWorkbenchView.xaml");

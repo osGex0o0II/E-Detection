@@ -42,7 +42,8 @@ public sealed class NtfyNotificationServiceTests
 
         Assert.True(sent);
         Assert.Equal("https://ntfy.sh/edetection-smoke", handler.RequestUri?.ToString());
-        Assert.Equal("E-Detection 测试推送", handler.Title);
+        Assert.True(handler.Title?.StartsWith("=?UTF-8?B?", StringComparison.Ordinal));
+        Assert.Equal("E-Detection 测试推送", DecodeRfc2047(handler.Title!));
         Assert.Equal("3", handler.Priority);
         Assert.Equal("white_check_mark", handler.Tags);
         Assert.Equal("Bearer secret-token", handler.Authorization);
@@ -135,6 +136,49 @@ public sealed class NtfyNotificationServiceTests
         await service.TrySendAsync(CreateRequest(), new FakeSettings(), TestContext.Current.CancellationToken);
 
         Assert.Equal(2, handler.CallCount);
+    }
+
+    [Fact]
+    public async Task TrySendAsync_LeavesAsciiTitleReadable()
+    {
+        var handler = new CapturingHandler();
+        using var service = new NtfyNotificationService(new FakeCredentialStore(), handler);
+
+        var sent = await service.TrySendAsync(
+            new DesktopNotificationRequest(DesktopNotificationKind.Success, "Build finished", "ok"),
+            new FakeSettings(),
+            TestContext.Current.CancellationToken);
+
+        Assert.True(sent);
+        Assert.Equal("Build finished", handler.Title);
+    }
+
+    [Fact]
+    public async Task TrySendAsync_EncodesNonAsciiTitleAsRfc2047()
+    {
+        var handler = new CapturingHandler();
+        using var service = new NtfyNotificationService(new FakeCredentialStore(), handler);
+        const string title = "检测成功 · E-Detection";
+
+        var sent = await service.TrySendAsync(
+            new DesktopNotificationRequest(DesktopNotificationKind.Success, title, "ok"),
+            new FakeSettings(),
+            TestContext.Current.CancellationToken);
+
+        Assert.True(sent);
+        Assert.StartsWith("=?UTF-8?B?", handler.Title, StringComparison.Ordinal);
+        Assert.EndsWith("?=", handler.Title, StringComparison.Ordinal);
+        Assert.Equal(title, DecodeRfc2047(handler.Title!));
+    }
+
+    private static string DecodeRfc2047(string value)
+    {
+        const string prefix = "=?UTF-8?B?";
+        const string suffix = "?=";
+        Assert.StartsWith(prefix, value, StringComparison.Ordinal);
+        Assert.EndsWith(suffix, value, StringComparison.Ordinal);
+        var base64 = value[prefix.Length..^suffix.Length];
+        return System.Text.Encoding.UTF8.GetString(Convert.FromBase64String(base64));
     }
 
     private static DesktopNotificationRequest CreateRequest() =>

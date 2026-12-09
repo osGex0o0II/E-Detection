@@ -49,11 +49,9 @@ public partial class MainViewModel
             return;
         }
 
-        if (!EnableDesktopNotifications)
-        {
-            return;
-        }
-
+        // The desktop switch gates only the local toast.  MainWindow applies
+        // that gate together with the independent ntfy/Bark switches, so
+        // turning the toast off must not suppress remote forwarding.
         _desktopNotificationSent = true;
         DesktopNotificationRequested?.Invoke(
             this,

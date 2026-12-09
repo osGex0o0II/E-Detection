@@ -1030,6 +1030,24 @@ try {
         throw "Settings smoke: key settings controls are not on-screen at $([Math]::Round($actualClientWidthDip, 1))x$([Math]::Round($actualClientHeightDip, 1)) DIP."
     }
 
+    $fullFooterHint = $null
+    $compactFooterHint = $null
+    try {
+        $fullFooterHint = Get-AutomationElementById $mainWindow.Handle "SettingsFooterHint" 1
+    }
+    catch {
+    }
+    try {
+        $compactFooterHint = Get-AutomationElementById $mainWindow.Handle "SettingsCompactFooterHint" 1
+    }
+    catch {
+    }
+    $settingsFooterHintVisible = (Test-ElementOnScreen $fullFooterHint $clientScreenRect) -or
+        (Test-ElementOnScreen $compactFooterHint $clientScreenRect)
+    if (!$settingsFooterHintVisible) {
+        throw "Settings smoke: neither the full nor the compact manual-save hint is visible."
+    }
+
     $defaultsSection = Wait-ForAutomationName $mainWindow.Handle "检测" $WaitSeconds
     $openThresholdSettingsButton = Wait-ForAutomationName $mainWindow.Handle "打开阈值设置" $WaitSeconds
     $openDetectionRulesButton = Wait-ForAutomationName $mainWindow.Handle "打开检测规则" $WaitSeconds
@@ -1037,7 +1055,7 @@ try {
     $thresholdConfigControl = Wait-ForAutomationName $mainWindow.Handle "检测设置文件" $WaitSeconds
     $browseThresholdConfigButton = Wait-ForAutomationName $mainWindow.Handle "选择检测设置文件" $WaitSeconds
     $loadThresholdConfigButton = Wait-ForAutomationName $mainWindow.Handle "载入检测设置" $WaitSeconds
-    $saveAsThresholdConfigButton = Wait-ForAutomationName $mainWindow.Handle "导出检测设置" $WaitSeconds
+    $saveAsThresholdConfigButton = Wait-ForAutomationName $mainWindow.Handle "另存为检测设置" $WaitSeconds
     $rulesSection = Wait-ForAutomationName $mainWindow.Handle "检测规则" $WaitSeconds
     $voltageMinThreshold = Wait-ForAutomationName $mainWindow.Handle "电压下限" $WaitSeconds
     $voltageMaxThreshold = Wait-ForAutomationName $mainWindow.Handle "电压上限" $WaitSeconds
@@ -1134,6 +1152,7 @@ try {
         throw "Settings smoke: Bark status row is named '$($barkStatusElement.Current.Name)'."
     }
     $barkStatusName = $barkStatusElement.Current.Name
+    $clearSavedSecretsButton = Wait-ForAutomationName $mainWindow.Handle "清除已保存的密钥" $WaitSeconds
     $settingsScreenshots["Notifications"] = (Save-WindowScreenshot $mainWindow.Handle $outputFull "settings-notifications" $screenshotTimestamp).Path
 
     # Category navigation must dismiss feedback raised by an action in the
@@ -1590,6 +1609,7 @@ try {
         BarkDeviceKeyControl = $barkDeviceKeyControl
         BarkTestButton = $barkTestButton
         BarkStatusName = $barkStatusName
+        ClearSavedSecretsButton = $clearSavedSecretsButton.Current.Name
         DiagnosticsSection = $diagnosticsSection
         DiagnosticsExpander = $diagnosticsExpander
         UpdatesSection = $updatesSection
@@ -1627,6 +1647,7 @@ try {
         WorkbenchAccessibleNames = $workbenchAccessibleNames
         SettingsSaveVisible = $settingsSaveVisible
         SettingsResetVisible = $settingsResetVisible
+        SettingsFooterHintVisible = $settingsFooterHintVisible
         SettingsClosedBySearchEscape = $settingsClosedBySearchEscape
         FocusRestoredAfterSearchEscape = $focusRestoredAfterSearchEscape
         StuckEscapePopupBeforeSearchEscape = $stuckEscBeforeSearchEscape

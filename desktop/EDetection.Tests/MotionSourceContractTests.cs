@@ -329,10 +329,12 @@ public sealed class MotionSourceContractTests
         Assert.Contains("PoetrySourceRow.Height = compactHeight", shell);
         Assert.Contains("PoetrySourceColumn.Width = compactHeight", shell);
 
-        // The footer hint moves to the About tooltip/dialog and the four
-        // primary actions form a 2x2 grid at compact height.  At 200% text
-        // scaling the hint must yield before the save action can be clipped.
-        Assert.Contains("SettingsFooterHint.Visibility = compact", settingsResponsive);
+        // The footer keeps a short manual-save hint when the full sentence
+        // does not fit, and the four primary actions form a 2x2 grid at
+        // compact height.  At 200% text scaling the full hint must yield
+        // before the save action can be clipped.
+        Assert.Contains("var showFullFooterHint = !compactHeight", settingsResponsive);
+        Assert.Contains("SettingsCompactFooterHint.Visibility = showFullFooterHint", settingsResponsive);
         Assert.Contains("ApplyFooterButtonLayout(compact)", settingsResponsive);
         Assert.Contains("FooterHintMinimumWidth = 1120", settingsResponsive);
         Assert.Contains("availableWidth >= FooterHintMinimumWidth", settingsResponsive);

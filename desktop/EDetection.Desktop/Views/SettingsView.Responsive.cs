@@ -42,9 +42,6 @@ public sealed partial class SettingsView
         SettingsContentStack.Padding = compact
             ? new Thickness(0, 0, 12, 12)
             : new Thickness(0, 0, 16, 20);
-        SettingsFooterHint.Visibility = compact
-            ? Visibility.Collapsed
-            : Visibility.Visible;
         ApplyFooterButtonLayout(compact);
         ApplySectionTitleFontSize(compact);
         ApplySettingsCardPadding(compact);
@@ -61,10 +58,17 @@ public sealed partial class SettingsView
 
         var compactHeight = _compactHeight == true;
         UpdateFooterLayout(availableWidth < StackedFooterBreakpoint || compactHeight);
-        SettingsFooterHint.Visibility = !compactHeight
-            && availableWidth >= FooterHintMinimumWidth
+        var showFullFooterHint = !compactHeight
+            && availableWidth >= FooterHintMinimumWidth;
+        SettingsFooterHint.Visibility = showFullFooterHint
             ? Visibility.Visible
             : Visibility.Collapsed;
+        // The full sentence does not fit beside the primary actions in the
+        // compact/narrow layout.  Keep a short hint instead of hiding the
+        // manual-save model entirely.
+        SettingsCompactFooterHint.Visibility = showFullFooterHint
+            ? Visibility.Collapsed
+            : Visibility.Visible;
 
         var contentWidth = SettingsScroll.ActualWidth;
         if (contentWidth <= 0)

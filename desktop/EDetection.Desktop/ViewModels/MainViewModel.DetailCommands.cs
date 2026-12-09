@@ -292,29 +292,33 @@ public partial class MainViewModel
             return;
         }
 
-        if (!EnableDesktopNotifications)
-        {
-            return;
-        }
-
         if (!IsOfficialReleaseUrl(result.ReleaseUrl))
         {
-            AddLog("更新提醒", $"非官方更新通道发现版本 {result.LatestVersion}，已跳过桌面通知跳转。");
+            AddLog("更新提醒", $"非官方更新通道发现版本 {result.LatestVersion}，已跳过通知跳转。");
             return;
         }
 
-        _lastNotifiedUpdateVersion = result.LatestVersion;
         var targetUrl = string.IsNullOrWhiteSpace(result.ReleaseUrl)
             ? UpdateFeedUrl
             : result.ReleaseUrl;
         var message = $"可更新到 {result.LatestVersion} · 打开下载页面获取更新程序";
-        DesktopNotificationRequested?.Invoke(
-            this,
-            new DesktopNotificationRequest(
-                DesktopNotificationKind.Update,
-                "发现 E-Detection 新版本",
-                message,
-                ActionUrl: targetUrl));
+        var notification = new DesktopNotificationRequest(
+            DesktopNotificationKind.Update,
+            "发现 E-Detection 新版本",
+            message,
+            ActionUrl: targetUrl);
+        var plan = NotificationDeliveryPolicy.Resolve(
+            notification,
+            EnableDesktopNotifications,
+            EnableNtfyNotifications,
+            EnableBarkNotifications);
+        if (!plan.ShowDesktop && !plan.ForwardToRemote)
+        {
+            return;
+        }
+
+        _lastNotifiedUpdateVersion = result.LatestVersion;
+        DesktopNotificationRequested?.Invoke(this, notification);
     }
 
     private string GetPreferredUpdateActionUrl()
