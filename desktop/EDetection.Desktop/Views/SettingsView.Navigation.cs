@@ -208,6 +208,7 @@ public sealed partial class SettingsView
             "NotificationsSection" => NotificationsCategoryPanel,
             "LlmSection" => IntegrationsCategoryPanel,
             "UpdatesSection" => MaintenanceCategoryPanel,
+            "AboutSection" => AboutCategoryPanel,
             _ => DetectionCategoryPanel,
         };
 }

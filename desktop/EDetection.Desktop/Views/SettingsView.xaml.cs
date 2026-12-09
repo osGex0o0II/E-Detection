@@ -13,7 +13,6 @@ public sealed partial class SettingsView : UserControl
     private const double SettingsContentMaxWidth = 900;
     private const double CompactContentBreakpoint = 720;
     private const double StackedActionBreakpoint = CompactContentBreakpoint;
-    private const double StackedFooterBreakpoint = 820;
     private const double StackedThresholdBreakpoint = 640;
     private static readonly TimeSpan PageEnterDuration = TimeSpan.FromMilliseconds(250);
     private static readonly TimeSpan PageExitDuration = TimeSpan.FromMilliseconds(167);
@@ -35,6 +34,7 @@ public sealed partial class SettingsView : UserControl
         _settingsSearchTimer.IsRepeating = false;
         _settingsSearchTimer.Tick += SettingsSearchTimer_Tick;
         _motionSettings.AnimationsEnabledChanged += MotionSettings_AnimationsEnabledChanged;
+        _uiSettings.TextScaleFactorChanged += UiSettings_TextScaleFactorChanged;
         _suppressCategoryScroll = true;
         SettingsNavigation.SelectedItem = SettingsNavigation.MenuItems[0];
         _suppressCategoryScroll = false;
@@ -42,8 +42,6 @@ public sealed partial class SettingsView : UserControl
     }
 
     public event EventHandler? BackRequested;
-
-    public event EventHandler? AboutRequested;
 
     public void FocusSearchOrNavigation()
     {
@@ -59,9 +57,6 @@ public sealed partial class SettingsView : UserControl
             SettingsNavigation.Focus(FocusState.Programmatic);
         });
     }
-
-    private void AboutButton_Click(object sender, RoutedEventArgs e) =>
-        AboutRequested?.Invoke(this, EventArgs.Empty);
 
     private MainViewModel? ViewModel => DataContext as MainViewModel;
 
@@ -153,8 +148,14 @@ public sealed partial class SettingsView : UserControl
         _settingsSearchTimer.Stop();
         _settingsSearchTimer.Tick -= SettingsSearchTimer_Tick;
         _motionSettings.AnimationsEnabledChanged -= MotionSettings_AnimationsEnabledChanged;
+        _uiSettings.TextScaleFactorChanged -= UiSettings_TextScaleFactorChanged;
         _motionSettings.Dispose();
     }
+
+    private void UiSettings_TextScaleFactorChanged(
+        Windows.UI.ViewManagement.UISettings sender,
+        object args) =>
+        DispatcherQueue.TryEnqueue(UpdateResponsiveLayout);
 
     private void MotionSettings_AnimationsEnabledChanged(object? sender, EventArgs e)
     {

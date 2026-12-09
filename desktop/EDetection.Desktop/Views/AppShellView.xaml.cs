@@ -71,7 +71,6 @@ public sealed partial class AppShellView : UserControl
         AppTitleBar.SizeChanged += (_, _) => QueueTitleBarInsetCorrection();
         AppTitleBar.LayoutUpdated += (_, _) => ApplyTitleBarInsetCorrection();
         ShellSettings.BackRequested += (_, _) => ShowWorkbench();
-        ShellSettings.AboutRequested += (_, _) => AboutRequested?.Invoke(this, EventArgs.Empty);
     }
 
     /// <summary>
@@ -146,8 +145,6 @@ public sealed partial class AppShellView : UserControl
         OpaquePageSurface.Visibility = isBackdropActive
             ? Visibility.Collapsed
             : Visibility.Visible;
-
-    public event EventHandler? AboutRequested;
 
     private void SettingsButton_Click(object sender, RoutedEventArgs e) =>
         ShowSettingsPage();

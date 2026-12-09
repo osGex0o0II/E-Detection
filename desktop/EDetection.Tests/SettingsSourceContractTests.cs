@@ -22,6 +22,7 @@ public sealed class SettingsSourceContractTests
             ["NotificationsSection"] = "通知",
             ["LlmSection"] = "智能助手",
             ["UpdatesSection"] = "应用更新",
+            ["AboutSection"] = "关于",
         };
         var entries = Regex.Matches(source,
             "new\\(\"([^\"\\r\\n]+)\",\\s*\"([^\"\\r\\n]+)\",\\s*\"[^\"\\r\\n]*\",\\s*\"([^\"\\r\\n]+)\"");
@@ -38,16 +39,20 @@ public sealed class SettingsSourceContractTests
     }
 
     [Fact]
-    public void SettingsBindings_DoNotEditActivePathOrKeepStaleAccessibilityNames()
+    public void DetectionConfigPathAndLegacyActionsStayOffTheSettingsSurface()
     {
         var xaml = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.xaml");
-        Assert.Contains("Text=\"{Binding PendingConfigPathDisplay, Mode=TwoWay", xaml);
-        Assert.Contains("ToolTipService.ToolTip=\"{Binding PendingConfigPath}\"", xaml);
-        Assert.DoesNotContain("Text=\"{Binding ConfigPath, Mode=TwoWay", xaml);
+        Assert.DoesNotContain("PendingConfigPathDisplay", xaml);
+        Assert.DoesNotContain("PendingConfigPath", xaml);
+        Assert.DoesNotContain("ConfigPath, Mode=TwoWay", xaml);
+        Assert.DoesNotContain("Click=\"LoadDetectionConfig_Click\"", xaml);
+        Assert.DoesNotContain("Click=\"SaveDetectionConfigAs_Click\"", xaml);
+        Assert.DoesNotContain("x:Name=\"ThresholdConfigPathRow\"", xaml);
+        Assert.DoesNotContain("x:Name=\"SaveAsDetectionConfigButton\"", xaml);
         Assert.Contains("AutomationProperties.Name=\"报告历史上限\"", xaml);
         Assert.Contains("AutomationProperties.Name=\"运行记录上限\"", xaml);
-        Assert.Contains("Click=\"LoadDetectionConfig_Click\"", xaml);
-        Assert.Contains("Click=\"SaveDetectionConfigAs_Click\"", xaml);
+        Assert.Contains("x:Name=\"ImportDetectionConfigButton\"", xaml);
+        Assert.Contains("x:Name=\"ExportDetectionConfigButton\"", xaml);
     }
 
     [Fact]
@@ -84,15 +89,20 @@ public sealed class SettingsSourceContractTests
     }
 
     [Fact]
-    public void SaveAsCopyAndAutomationNamesDescribeTheRealAction()
+    public void ImportAndExportDetectionConfigAreVisiblePlaceholdersWithoutCommands()
     {
         var xaml = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.xaml");
-        var commands = ReadSource("desktop/EDetection.Desktop/ViewModels/MainViewModel.SettingsCommands.cs");
+        var search = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.Search.cs");
 
-        Assert.Contains("AutomationProperties.Name=\"另存为检测设置\"", xaml);
-        Assert.Contains("Text=\"另存为…\"", xaml);
-        Assert.DoesNotContain("导出检测设置", xaml);
-        Assert.Contains("检测设置已另存为指定文件。", commands);
+        Assert.Contains("AutomationProperties.Name=\"导入检测设置\"", xaml);
+        Assert.Contains("AutomationProperties.Name=\"导出检测设置\"", xaml);
+        Assert.DoesNotContain("另存为", xaml);
+        Assert.DoesNotContain("Click=\"ImportDetectionConfig_Click\"", xaml);
+        Assert.DoesNotContain("Click=\"ExportDetectionConfig_Click\"", xaml);
+        Assert.DoesNotContain("ImportDetectionConfigCommand", xaml);
+        Assert.DoesNotContain("ExportDetectionConfigCommand", xaml);
+        Assert.Contains("new(\"导入检测设置\", \"检测\"", search);
+        Assert.Contains("new(\"导出检测设置\", \"检测\"", search);
     }
 
     [Fact]
@@ -172,6 +182,44 @@ public sealed class SettingsSourceContractTests
     }
 
     [Fact]
+    public void AboutIsTheSeventhSelectableNavigationItemWithSearchEntries()
+    {
+        var xaml = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.xaml");
+        var search = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.Search.cs");
+        var menu = Regex.Match(
+            xaml,
+            @"<NavigationView.MenuItems>[\s\S]*?</NavigationView.MenuItems>").Value;
+
+        Assert.NotEmpty(menu);
+        Assert.Equal(7, Regex.Matches(menu, "<NavigationViewItem ").Count);
+        var expectedOrder = new[]
+        {
+            "DefaultsSection",
+            "ReportsSection",
+            "WindowSection",
+            "NotificationsSection",
+            "LlmSection",
+            "UpdatesSection",
+            "AboutSection",
+        };
+        var lastIndex = -1;
+        foreach (var tag in expectedOrder)
+        {
+            var index = menu.IndexOf($"Tag=\"{tag}\"", StringComparison.Ordinal);
+            Assert.True(index > lastIndex, $"Navigation item '{tag}' is missing or out of order.");
+            lastIndex = index;
+        }
+
+        Assert.Contains("AutomationProperties.AutomationId=\"SettingsNav_About\"", menu);
+        Assert.Contains("Glyph=\"&#xE946;\"", menu);
+        Assert.Contains("x:Name=\"AboutCategoryPanel\"", xaml);
+        foreach (var title in new[] { "关于", "电脑配置", "构建信息", "仓库地址" })
+        {
+            Assert.Contains($"new(\"{title}\", \"关于\"", search);
+        }
+    }
+
+    [Fact]
     public void SettingsNavigation_ExposesStableUiAutomationIdentifiers()
     {
         var xaml = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.xaml");
@@ -191,12 +239,15 @@ public sealed class SettingsSourceContractTests
             Assert.Contains($"\"{id}\"", smoke);
         }
 
+        // The About navigation item is part of the pane now; the interactive
+        // smoke's About coverage is updated with the About page implementation.
+        Assert.Contains("AutomationProperties.AutomationId=\"SettingsNav_About\"", xaml);
         Assert.Contains("AutomationIdProperty", smoke);
         Assert.Contains("SelectionItemPattern", smoke);
     }
 
     [Fact]
-    public void DetectionCategory_StartsWithTheConfigFileAndHasNoJumpCard()
+    public void DetectionCategory_StartsWithThresholdsAndHasNoLegacyFileRow()
     {
         var settings = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.xaml");
         var codeBehind = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.xaml.cs");
@@ -204,6 +255,8 @@ public sealed class SettingsSourceContractTests
 
         Assert.Contains("x:Name=\"ThresholdsSection\"", settings);
         Assert.Contains("Text=\"检测设置\"", settings);
+        Assert.DoesNotContain("x:Name=\"ThresholdConfigPathRow\"", settings);
+        Assert.DoesNotContain("PendingConfigPathDisplay", settings);
         Assert.DoesNotContain("x:Name=\"DefaultsSection\"", settings);
         Assert.DoesNotContain("打开阈值设置", settings);
         Assert.DoesNotContain("打开检测规则", settings);
@@ -212,18 +265,21 @@ public sealed class SettingsSourceContractTests
     }
 
     [Fact]
-    public void MaintenanceCategoryOnlyKeepsUpdatesAndDiagnosticsLiveInAbout()
+    public void MaintenanceCategoryOnlyKeepsUpdatesAndAboutHasItsOwnSection()
     {
         var settings = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.xaml");
         var window = ReadSource("desktop/EDetection.Desktop/MainWindow.xaml.cs");
+        var about = ReadSource("desktop/EDetection.Desktop/Views/Settings/AboutSettingsSection.xaml");
 
         Assert.DoesNotContain("x:Name=\"AdvancedSection\"", settings);
         Assert.Contains("x:Name=\"UpdatesSection\"", settings);
         Assert.Contains("Content=\"应用更新\"", settings);
         Assert.Contains("Content=\"智能助手\"", settings);
-        Assert.Contains("Header = \"诊断\"", window);
-        Assert.Contains("AboutDiagnosticsExpander", window);
-        Assert.Contains("DesktopHealth.SummaryText", window);
+        Assert.Contains("x:Name=\"AboutCategoryPanel\"", settings);
+        Assert.Contains("x:Name=\"AboutSection\"", settings);
+        Assert.Contains("Text=\"关于\"", about);
+        Assert.DoesNotContain("ShowAboutDialog", window);
+        Assert.DoesNotContain("AboutRequested", window);
     }
 
     [Fact]
@@ -291,7 +347,7 @@ public sealed class SettingsSourceContractTests
     }
 
     [Fact]
-    public void NavigationPaneKeepsSearchAndAboutWithoutAContentSearchHost()
+    public void NavigationPaneKeepsSearchAndMovesAboutIntoTheMenuItems()
     {
         var xaml = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.xaml");
         var navigation = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.Navigation.cs");
@@ -307,20 +363,23 @@ public sealed class SettingsSourceContractTests
         Assert.DoesNotContain("SyncSettingsSearchHost", navigation);
         Assert.DoesNotContain("PlaySearchHostFadeIn", navigation);
         Assert.Contains("<NavigationView.PaneHeader>", xaml);
-        Assert.Contains("<NavigationView.PaneFooter>", xaml);
+        Assert.DoesNotContain("<NavigationView.PaneFooter>", xaml);
         Assert.DoesNotContain("<NavigationView.FooterMenuItems>", xaml);
-        Assert.Contains("x:Name=\"SettingsAboutButton\"", xaml);
+        Assert.DoesNotContain("x:Name=\"SettingsAboutButton\"", xaml);
+        Assert.Contains("Tag=\"AboutSection\" Content=\"关于\"", xaml);
         Assert.Contains("Glyph=\"&#xE946;\"", xaml);
         Assert.Contains("AutomationProperties.Name=\"关于\"", xaml);
         Assert.Contains("检测设置修改后点击“应用”保存并生效", xaml);
         Assert.Contains("MinWidth=\"0\"", xaml);
         Assert.Contains("HorizontalAlignment=\"Stretch\"", xaml);
+        Assert.Contains("\"AboutSection\" => AboutCategoryPanel", navigation);
     }
 
     [Fact]
-    public void FooterKeepsBackAndApplyInATwoColumnGrid()
+    public void FooterUsesMinimumSizesAndWrapsWithoutFixedDimensions()
     {
         var xaml = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.xaml");
+        var responsive = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.Responsive.cs");
         var footer = Regex.Match(
             xaml,
             @"<Grid x:Name=""SettingsFooterButtonGrid""[\s\S]*?</Grid>").Value;
@@ -332,7 +391,36 @@ public sealed class SettingsSourceContractTests
         Assert.Contains("x:Name=\"ApplyDetectionSettingsButton\"", footer);
         Assert.Contains("AutomationProperties.Name=\"应用检测设置\"", footer);
         Assert.Contains("Style=\"{StaticResource AccentButtonStyle}\"", footer);
-        Assert.Contains("MinWidth=\"120\"", footer);
+
+        var backButton = Regex.Match(
+            footer,
+            "<Button x:Name=\"SettingsBackButton\"[\\s\\S]*?>").Value;
+        var applyButton = Regex.Match(
+            footer,
+            "<Button x:Name=\"ApplyDetectionSettingsButton\"[\\s\\S]*?>").Value;
+        Assert.NotEmpty(backButton);
+        Assert.NotEmpty(applyButton);
+        Assert.DoesNotContain(" Width=\"", backButton);
+        Assert.DoesNotContain(" Height=\"", backButton);
+        Assert.DoesNotContain(" Width=\"", applyButton);
+        Assert.DoesNotContain(" Height=\"", applyButton);
+        Assert.Contains("MinWidth=\"96\"", backButton);
+        Assert.Contains("MinWidth=\"120\"", applyButton);
+        Assert.Contains("MinHeight=\"32\"", backButton);
+        Assert.Contains("MinHeight=\"32\"", applyButton);
+        Assert.Contains("Padding=\"12,6\"", backButton);
+        Assert.Contains("Padding=\"12,6\"", applyButton);
+        Assert.True(
+            Regex.Matches(footer, "IsTextScaleFactorEnabled=\"False\"").Count >= 1,
+            "Footer glyph icons must not grow with the system text scale factor.");
+
+        // Narrow widths and 200% text put the hint on a full-width row and the
+        // actions on a right-aligned second row; no per-width MinWidth switch.
+        Assert.Contains("Grid.SetRow(SettingsFooterButtonGrid, 2)", responsive);
+        Assert.Contains("Grid.SetColumnSpan(SettingsFooterButtonGrid, 2)", responsive);
+        Assert.Contains("FooterStackedBreakpoint", responsive);
+        Assert.Contains("GetTextScaleFactor", responsive);
+        Assert.DoesNotContain(".MinWidth = compact", responsive);
         Assert.DoesNotContain("x:Name=\"SaveDetectionSettingsButton\"", xaml);
         Assert.DoesNotContain("x:Name=\"SettingsFooterActions\"", xaml);
     }

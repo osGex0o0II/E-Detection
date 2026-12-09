@@ -117,21 +117,12 @@
                         <FontIcon Glyph="&#xE895;" FontSize="16" AutomationProperties.AccessibilityView="Raw" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
+                <NavigationViewItem Tag="AboutSection" Content="关于" AutomationProperties.AutomationId="SettingsNav_About" AutomationProperties.Name="关于">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE946;" FontSize="16" AutomationProperties.AccessibilityView="Raw" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
             </NavigationView.MenuItems>
-            <NavigationView.PaneFooter>
-                <Button x:Name="SettingsAboutButton"
-                        Click="AboutButton_Click"
-                        Margin="12,4,12,8"
-                        HorizontalAlignment="Stretch"
-                        AutomationProperties.Name="关于"
-                        AutomationProperties.AutomationId="SettingsAboutButton"
-                        ToolTipService.ToolTip="版本与软件信息；检测设置修改后点击“应用”保存并生效，其他设置自动保存。">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <FontIcon Glyph="&#xE946;" FontSize="14" />
-                        <TextBlock Text="关于" />
-                    </StackPanel>
-                </Button>
-            </NavigationView.PaneFooter>
             <NavigationView.Content>
                 <ScrollViewer x:Name="SettingsScroll" VerticalScrollBarVisibility="Auto" VerticalScrollMode="Enabled" HorizontalScrollBarVisibility="Disabled" HorizontalScrollMode="Disabled" SizeChanged="SettingsScroll_SizeChanged" AutomationProperties.AutomationId="SettingsScroll">
                     <StackPanel x:Name="SettingsContentStack" MinWidth="0" HorizontalAlignment="Stretch" Spacing="14" Padding="0,0,16,20">
@@ -161,44 +152,7 @@
                             <Grid x:Name="SettingsCategoryPanelCache" Visibility="Collapsed">
                                 <StackPanel x:Name="DetectionCategoryPanel" Spacing="14">
                             <StackPanel x:Name="ThresholdsSection" Spacing="8">
-                                <Grid ColumnSpacing="8">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="Auto" />
-                                    </Grid.ColumnDefinitions>
-                                    <TextBlock Text="检测设置" Style="{StaticResource SectionTitleTextStyle}" TextWrapping="Wrap" VerticalAlignment="Center" />
-                                    <Button x:Name="SaveAsDetectionConfigButton"
-                                            Grid.Column="1"
-                                            Click="SaveDetectionConfigAs_Click"
-                                            IsEnabled="{Binding CanEditRunConfiguration}"
-                                            AutomationProperties.AutomationId="SaveAsDetectionConfigButton"
-                                            AutomationProperties.Name="另存为检测设置"
-                                            ToolTipService.ToolTip="将当前检测设置另存为新文件">
-                                        <TextBlock Text="另存为…" TextTrimming="CharacterEllipsis" />
-                                    </Button>
-                                </Grid>
-                                <controls:SettingsCard x:Name="ThresholdConfigPathRow" Header="检测设置文件">
-                                    <Grid MaxWidth="520"
-                                          HorizontalAlignment="Stretch"
-                                          ColumnSpacing="8">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="Auto" />
-                                            <ColumnDefinition Width="Auto" />
-                                        </Grid.ColumnDefinitions>
-                                        <TextBox Text="{Binding PendingConfigPathDisplay, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" IsEnabled="{Binding CanEditRunConfiguration}" PlaceholderText="选择或输入检测设置文件，然后点击加载" AutomationProperties.Name="检测设置文件" AutomationProperties.HelpText="{Binding PendingConfigPath}" ToolTipService.ToolTip="{Binding PendingConfigPath}" />
-                                        <Button Grid.Column="1" Click="BrowseConfigPath_Click" IsEnabled="{Binding CanEditRunConfiguration}" Style="{StaticResource UtilityIconButtonStyle}" AutomationProperties.Name="选择检测设置文件" ToolTipService.ToolTip="选择检测设置文件">
-                                            <FontIcon Glyph="&#xE8A5;" FontSize="14" />
-                                        </Button>
-                                        <Button Grid.Column="2"
-                                                Click="LoadDetectionConfig_Click"
-                                                IsEnabled="{Binding CanEditRunConfiguration}"
-                                                AutomationProperties.Name="载入检测设置"
-                                                ToolTipService.ToolTip="校验并载入检测设置">
-                                            <TextBlock Text="加载" />
-                                        </Button>
-                                    </Grid>
-                                </controls:SettingsCard>
+                                <TextBlock Text="检测设置" Style="{StaticResource SectionTitleTextStyle}" TextWrapping="Wrap" />
                                 <!--
                                     The threshold editors are a dense two-column grid,
                                     not rows, so they keep one shared group surface
@@ -301,6 +255,39 @@
                                 </Border>
                             </StackPanel>
                             <settings:DetectionRulesSettingsSection x:Name="DetectionRulesSection" />
+                            <StackPanel Spacing="8">
+                                <TextBlock Text="检测设置文件" Style="{StaticResource SectionTitleTextStyle}" TextWrapping="Wrap" />
+                                <StackPanel Spacing="2">
+                                    <controls:SettingsCard Header="导入检测设置"
+                                                           Description="从检测设置文件载入阈值与规则；文件内容会先校验，普通界面不显示文件路径。">
+                                        <Button x:Name="ImportDetectionConfigButton"
+                                                IsEnabled="{Binding CanEditRunConfiguration}"
+                                                HorizontalAlignment="Stretch"
+                                                AutomationProperties.AutomationId="ImportDetectionConfigButton"
+                                                AutomationProperties.Name="导入检测设置"
+                                                ToolTipService.ToolTip="从检测设置文件导入阈值与规则">
+                                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                                <FontIcon Glyph="&#xE8B5;" FontSize="14" IsTextScaleFactorEnabled="False" />
+                                                <TextBlock Text="导入检测设置" />
+                                            </StackPanel>
+                                        </Button>
+                                    </controls:SettingsCard>
+                                    <controls:SettingsCard Header="导出检测设置"
+                                                           Description="将当前检测阈值与规则保存为文件，不改变当前生效设置。">
+                                        <Button x:Name="ExportDetectionConfigButton"
+                                                IsEnabled="{Binding CanEditRunConfiguration}"
+                                                HorizontalAlignment="Stretch"
+                                                AutomationProperties.AutomationId="ExportDetectionConfigButton"
+                                                AutomationProperties.Name="导出检测设置"
+                                                ToolTipService.ToolTip="将当前检测设置导出为文件">
+                                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                                <FontIcon Glyph="&#xE74E;" FontSize="14" IsTextScaleFactorEnabled="False" />
+                                                <TextBlock Text="导出检测设置" />
+                                            </StackPanel>
+                                        </Button>
+                                    </controls:SettingsCard>
+                                </StackPanel>
+                            </StackPanel>
                                 </StackPanel>
                                 <StackPanel x:Name="ReportsCategoryPanel" Spacing="14">
                             <StackPanel x:Name="ReportsSection" Spacing="8">
@@ -758,6 +745,9 @@
                                 </StackPanel>
                             </StackPanel>
                                 </StackPanel>
+                                <StackPanel x:Name="AboutCategoryPanel" Spacing="14">
+                                    <settings:AboutSettingsSection x:Name="AboutSection" />
+                                </StackPanel>
                             </Grid>
                         </StackPanel>
                     </ScrollViewer>
@@ -766,6 +756,7 @@
         <Border x:Name="SettingsFooter" Grid.Row="2" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="0,1,0,0" Padding="24,12">
             <Grid x:Name="SettingsFooterLayout" ColumnSpacing="16" RowSpacing="6">
                 <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
@@ -804,6 +795,9 @@
                             Click="BackButton_Click"
                             PointerEntered="SettingsBackButton_PointerEntered"
                             PointerExited="SettingsBackButton_PointerExited"
+                            MinWidth="96"
+                            MinHeight="32"
+                            Padding="12,6"
                             VerticalAlignment="Center"
                             AutomationProperties.AutomationId="SettingsBackButton"
                             AutomationProperties.Name="返回工作台"
@@ -830,11 +824,13 @@
                             Command="{Binding ApplyDetectionSettingsCommand}"
                             Style="{StaticResource AccentButtonStyle}"
                             MinWidth="120"
+                            MinHeight="32"
+                            Padding="12,6"
                             AutomationProperties.AutomationId="ApplyDetectionSettingsButton"
                             AutomationProperties.Name="应用检测设置"
                             ToolTipService.ToolTip="校验并保存检测设置；成功后立即生效，其他设置自动保存。">
                         <StackPanel Orientation="Horizontal" Spacing="8">
-                            <FontIcon Glyph="&#xE73E;" FontSize="14" />
+                            <FontIcon Glyph="&#xE73E;" FontSize="14" IsTextScaleFactorEnabled="False" />
                             <TextBlock Text="应用" />
                         </StackPanel>
                     </Button>

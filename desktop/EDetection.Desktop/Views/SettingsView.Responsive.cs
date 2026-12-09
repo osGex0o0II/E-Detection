@@ -9,9 +9,11 @@ public sealed partial class SettingsView
     private const double CompactSettingsTitleFontSize = 24;
     private const double CompactSectionTitleFontSize = 14;
     // At 200% text scaling the hint plus the four primary actions need about
-    // 1060 DIP.  Below this width the hint is dropped (the About dialog and
-    // tooltip keep the same sentence) so the save action can never be clipped.
+    // 1060 DIP.  Below this width the hint is dropped in favour of the compact
+    // manual-save hint so the save action can never be clipped.
     private const double FooterHintMinimumWidth = 1120;
+    private const double FooterStackedBreakpoint = 820;
+    private readonly Windows.UI.ViewManagement.UISettings _uiSettings = new();
     private bool? _compactHeight;
 
     /// <summary>
@@ -54,7 +56,13 @@ public sealed partial class SettingsView
         }
 
         var compactHeight = _compactHeight == true;
-        UpdateFooterLayout(availableWidth < StackedFooterBreakpoint || compactHeight);
+        // Text scaling enlarges both the hint and the button labels without
+        // changing the window width.  Comparing the width in unscaled DIP keeps
+        // the footer from clipping the actions at 200% text; the stacked state
+        // then gives the hint its own full-width row and moves the buttons to a
+        // right-aligned second row.
+        var unscaledWidth = availableWidth / GetTextScaleFactor();
+        UpdateFooterLayout(compactHeight || unscaledWidth < FooterStackedBreakpoint);
         var showFullFooterHint = !compactHeight
             && availableWidth >= FooterHintMinimumWidth;
         SettingsFooterHint.Visibility = showFullFooterHint
@@ -111,41 +119,58 @@ public sealed partial class SettingsView
             ? new Thickness(12, 8, 12, 8)
             : new Thickness(24, 12, 24, 12);
 
-        // The feedback/hint column may stretch, but the two actions keep their
-        // own column: [返回][应用] never reflow into a second row where a
-        // short window could clip them.
-        Grid.SetColumn(SettingsFeedbackBar, 0);
-        Grid.SetRow(SettingsFeedbackBar, 0);
-        SettingsFeedbackBar.HorizontalAlignment = stack ? HorizontalAlignment.Stretch : HorizontalAlignment.Left;
-        SettingsFeedbackBar.MaxWidth = stack ? double.PositiveInfinity : 520;
-
-        Grid.SetColumn(SettingsFooterButtonGrid, 1);
-        Grid.SetRow(SettingsFooterButtonGrid, 0);
-        Grid.SetRowSpan(SettingsFooterButtonGrid, 2);
-        SettingsFooterButtonGrid.HorizontalAlignment = HorizontalAlignment.Right;
-
         SettingsFooterLayout.ColumnSpacing = 16;
         SettingsFooterLayout.RowSpacing = compactHeight ? 4 : 6;
         SettingsFooterLayout.ColumnDefinitions[1].Width = GridLength.Auto;
+
+        // Compact height or scaled text gives the hint its own full-width row,
+        // then moves [返回][应用] to a right-aligned second row.  The buttons
+        // keep their minimum sizes instead of clipping, and the footer never
+        // scrolls horizontally.
+        Grid.SetColumn(SettingsFeedbackBar, 0);
+        Grid.SetRow(SettingsFeedbackBar, 0);
+        Grid.SetColumnSpan(SettingsFeedbackBar, stack ? 2 : 1);
+        SettingsFeedbackBar.HorizontalAlignment = stack
+            ? HorizontalAlignment.Stretch
+            : HorizontalAlignment.Left;
+        SettingsFeedbackBar.MaxWidth = stack ? double.PositiveInfinity : 520;
+
+        foreach (var hint in new[] { SettingsFooterHint, SettingsCompactFooterHint })
+        {
+            Grid.SetColumn(hint, 0);
+            Grid.SetRow(hint, 1);
+            Grid.SetColumnSpan(hint, stack ? 2 : 1);
+        }
+
+        if (stack)
+        {
+            Grid.SetColumn(SettingsFooterButtonGrid, 0);
+            Grid.SetRow(SettingsFooterButtonGrid, 2);
+            Grid.SetColumnSpan(SettingsFooterButtonGrid, 2);
+            Grid.SetRowSpan(SettingsFooterButtonGrid, 1);
+        }
+        else
+        {
+            Grid.SetColumn(SettingsFooterButtonGrid, 1);
+            Grid.SetRow(SettingsFooterButtonGrid, 0);
+            Grid.SetColumnSpan(SettingsFooterButtonGrid, 1);
+            Grid.SetRowSpan(SettingsFooterButtonGrid, 2);
+        }
+
+        SettingsFooterButtonGrid.HorizontalAlignment = HorizontalAlignment.Right;
+        SettingsFooterButtonGrid.VerticalAlignment = VerticalAlignment.Center;
     }
 
     private void ApplyFooterButtonLayout(bool compact)
     {
+        // The buttons keep their XAML minimum sizes at every window width and
+        // text scale.  Only the density gap follows the compact-height state.
         SettingsFooterButtonGrid.ColumnSpacing = 8;
-        SettingsFooterButtonGrid.RowSpacing = 0;
-
-        PlaceFooterButton(SettingsBackButton, row: 0, column: 0);
-        PlaceFooterButton(ApplyDetectionSettingsButton, row: 0, column: 1);
-        SettingsBackButton.MinWidth = compact ? 96 : 0;
-        ApplyDetectionSettingsButton.MinWidth = 120;
+        SettingsFooterButtonGrid.RowSpacing = compact ? 4 : 0;
     }
 
-    private static void PlaceFooterButton(FrameworkElement button, int row, int column, int columnSpan = 1)
-    {
-        Grid.SetRow(button, row);
-        Grid.SetColumn(button, column);
-        Grid.SetColumnSpan(button, columnSpan);
-    }
+    private double GetTextScaleFactor() =>
+        Math.Max(1, _uiSettings.TextScaleFactor);
 
     private void ApplySectionTitleFontSize(bool compact)
     {

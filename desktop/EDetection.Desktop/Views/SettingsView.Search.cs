@@ -164,10 +164,10 @@ public sealed partial class SettingsView
         new("顶部诗词", "常规", "诗词 poetry palemoky 顶部 信息栏 来源", "AppearanceSection", TargetName: "PoetryOptionsExpander", ExpanderName: "PoetryOptionsExpander"),
         new("诗词体裁", "常规", "诗词 体裁 类型 唐诗 宋词 五代词 元曲 诗经 论语 楚辞 四书五经 genre poetry type", "AppearanceSection", TargetName: "PoetryGenreRow", ExpanderName: "PoetryOptionsExpander"),
         new("检测设置", "检测", "检测 参数 阈值 设置 规则", "ThresholdsSection", TargetName: "ThresholdsSection"),
-        new("另存为检测设置", "检测", "另存为 导出 保存 检测设置 文件 json 路径", "ThresholdsSection", TargetName: "SaveAsDetectionConfigButton"),
+        new("导入检测设置", "检测", "导入 检测设置 文件 json 配置 阈值 规则", "ThresholdsSection", TargetName: "ImportDetectionConfigButton"),
+        new("导出检测设置", "检测", "导出 检测设置 文件 json 配置 保存 阈值 规则", "ThresholdsSection", TargetName: "ExportDetectionConfigButton"),
         new("应用检测设置", "检测", "应用 保存 检测设置 立即生效", "ThresholdsSection", TargetName: "ApplyDetectionSettingsButton"),
         new("阈值设置", "检测", "阈值 电压 电流 功率 温度 数据不变化 不平衡", "ThresholdsSection"),
-        new("检测设置文件", "检测", "阈值 配置 文件 json config 路径", "ThresholdsSection", TargetName: "ThresholdConfigPathRow"),
         new("电压阈值", "检测", "阈值 电压 下限 上限 不平衡", "ThresholdsSection", TargetName: "VoltageMinThresholdRow"),
         new("电流阈值", "检测", "阈值 电流 上限 不平衡 激活", "ThresholdsSection", true, "CurrentMaxThresholdRow"),
         new("功率因数阈值", "检测", "阈值 功率 因数 下限", "ThresholdsSection", TargetName: "PowerFactorThresholdRow"),
@@ -201,6 +201,10 @@ public sealed partial class SettingsView
         new("软件更新", "应用更新", "更新 版本 检查 通道 更新源 release", "UpdatesSection"),
         new("更新检查方式", "应用更新", "更新 自动检查 手动检查", "UpdatesSection", TargetName: "UpdateChannelRow"),
         new("更新通道地址", "应用更新", "更新源 feed release github", "UpdatesSection", TargetName: "UpdateFeedRow", ExpanderName: "AdvancedUpdateExpander"),
+        new("关于", "关于", "版本 软件信息 诊断 电脑配置 构建信息 仓库地址", "AboutSection", TargetName: "AboutSection"),
+        new("电脑配置", "关于", "电脑 配置 系统 处理器 内存 设备 诊断", "AboutSection", TargetName: "AboutSection"),
+        new("构建信息", "关于", "构建 版本 运行时 架构 提交 commit", "AboutSection", TargetName: "AboutSection"),
+        new("仓库地址", "关于", "仓库 github 项目 地址 链接", "AboutSection", TargetName: "AboutSection"),
     ];
 
     private sealed record SettingsSearchEntry(
