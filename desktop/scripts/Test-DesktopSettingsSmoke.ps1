@@ -40,10 +40,14 @@ $settingsXamlPath = Join-Path $repoRoot "desktop\EDetection.Desktop\Views\Settin
 $settingsCodePath = Join-Path $repoRoot "desktop\EDetection.Desktop\Views\SettingsView.xaml.cs"
 $shellCodePath = Join-Path $repoRoot "desktop\EDetection.Desktop\Views\AppShellView.xaml.cs"
 $settingsNavigationPath = Join-Path $repoRoot "desktop\EDetection.Desktop\Views\SettingsView.Navigation.cs"
+$settingsResponsivePath = Join-Path $repoRoot "desktop\EDetection.Desktop\Views\SettingsView.Responsive.cs"
+$settingsSearchPath = Join-Path $repoRoot "desktop\EDetection.Desktop\Views\SettingsView.Search.cs"
 $motionXaml = (Get-Content -LiteralPath $workbenchXamlPath -Raw) + (Get-Content -LiteralPath $runSetupXamlPath -Raw)
 $settingsXaml = Get-Content -LiteralPath $settingsXamlPath -Raw
 $settingsCode = Get-Content -LiteralPath $settingsCodePath -Raw
 $settingsNavigation = Get-Content -LiteralPath $settingsNavigationPath -Raw
+$settingsResponsive = Get-Content -LiteralPath $settingsResponsivePath -Raw
+$settingsSearch = Get-Content -LiteralPath $settingsSearchPath -Raw
 $shellCode = Get-Content -LiteralPath $shellCodePath -Raw
 $listTransitionCount = ([regex]::Matches($motionXaml, '<ListView\.ItemContainerTransitions>')).Count
 if ($listTransitionCount -lt 3) {
@@ -101,8 +105,8 @@ if ($settingsNavigation -notmatch 'SettingsCategoryPanelCache\.Children\.Remove\
     throw "Settings smoke: the cached panel must be moved into the ContentControl host."
 }
 
-# The pane is always expanded: the search field and About action live in the
-# pane header/footer, not in a content-hosted compact copy.
+# The pane is always expanded: the search field lives in the pane header and
+# About is a regular seventh menu item, not a pane-footer action.
 foreach ($required in @(
     'PaneDisplayMode="Left"',
     'OpenPaneLength="216"',
@@ -110,9 +114,9 @@ foreach ($required in @(
     'IsPaneToggleButtonVisible="False"',
     'IsSettingsVisible="False"',
     '<NavigationView.PaneHeader>',
-    '<NavigationView.PaneFooter>',
-    'x:Name="SettingsAboutButton"',
-    'x:Name="SettingsSearchPanel"'
+    '<NavigationView.MenuItems>',
+    'x:Name="SettingsSearchPanel"',
+    'x:Name="SettingsSearchBox"'
 )) {
     if ($settingsXaml -notmatch [regex]::Escape($required)) {
         throw "Settings smoke: the expanded pane contract is missing '$required'."
@@ -123,20 +127,105 @@ foreach ($forbidden in @(
     'ExpandedModeThresholdWidth',
     'SettingsCompactSearchHost',
     'SyncSettingsSearchHost',
-    '<NavigationView.FooterMenuItems>'
+    '<NavigationView.FooterMenuItems>',
+    '<NavigationView.PaneFooter>',
+    'SettingsAboutButton',
+    'AboutDialog'
 )) {
     if ($settingsXaml -match [regex]::Escape($forbidden) -or $settingsNavigation -match [regex]::Escape($forbidden)) {
         throw "Settings smoke: obsolete pane/search host '$forbidden' must not return."
     }
 }
-if ($settingsXaml -notmatch 'x:Name="ApplyDetectionSettingsButton"' -or
-    $settingsXaml -notmatch 'AutomationProperties.Name="应用检测设置"' -or
-    $settingsXaml -notmatch 'x:Name="SettingsFooterButtonGrid"' -or
-    $settingsXaml -notmatch 'x:Name="SettingsBackButton"') {
-    throw "Settings smoke: the footer must keep the back and apply actions."
+
+$navigationItems = [regex]::Matches($settingsXaml, '<NavigationViewItem\s')
+if ($navigationItems.Count -ne 7) {
+    throw "Settings smoke: expected seven NavigationView menu items, found $($navigationItems.Count)."
 }
-if ($settingsXaml -match 'x:Name="SaveDetectionSettingsButton"') {
-    throw "Settings smoke: the old save button must not return."
+$aboutNavigationPattern = '<NavigationViewItem\s+Tag="AboutSection"[^>]*Content="关于"[^>]*AutomationProperties\.AutomationId="SettingsNav_About"'
+if ($settingsXaml -notmatch $aboutNavigationPattern) {
+    throw "Settings smoke: About must be a seventh NavigationViewItem named 关于."
+}
+if ($settingsXaml -match 'ContentDialog') {
+    throw "Settings smoke: About must be a settings page, not a ContentDialog."
+}
+
+# Import/export are the last controls in the Detection category; the old
+# config-path row, browse, load, and Save As actions are gone.
+foreach ($forbidden in @(
+    'SaveAsDetectionConfigButton',
+    'ThresholdConfigPathRow',
+    'PendingConfigPath',
+    'ConfigPath, Mode=TwoWay',
+    'BrowseConfigPath_Click',
+    'LoadDetectionConfig_Click',
+    'SaveDetectionConfigAs_Click'
+)) {
+    if ($settingsXaml -match [regex]::Escape($forbidden) -or $settingsCode -match [regex]::Escape($forbidden)) {
+        throw "Settings smoke: obsolete detection-config action '$forbidden' must not return."
+    }
+}
+$detectionPanelIndex = $settingsXaml.IndexOf('x:Name="DetectionCategoryPanel"', [System.StringComparison]::Ordinal)
+$reportsPanelIndex = $settingsXaml.IndexOf('x:Name="ReportsCategoryPanel"', [System.StringComparison]::Ordinal)
+$importButtonIndex = $settingsXaml.IndexOf('x:Name="ImportDetectionConfigButton"', [System.StringComparison]::Ordinal)
+$exportButtonIndex = $settingsXaml.IndexOf('x:Name="ExportDetectionConfigButton"', [System.StringComparison]::Ordinal)
+if ($detectionPanelIndex -lt 0 -or $reportsPanelIndex -lt 0 -or $importButtonIndex -lt 0 -or $exportButtonIndex -lt 0) {
+    throw "Settings smoke: detection import/export controls could not be located."
+}
+if (!($detectionPanelIndex -lt $importButtonIndex -and
+      $importButtonIndex -lt $exportButtonIndex -and
+      $exportButtonIndex -lt $reportsPanelIndex)) {
+    throw "Settings smoke: import/export must remain at the bottom of the Detection category, before the Reports category."
+}
+if ($settingsXaml -notmatch 'x:Name="AboutCategoryPanel"' -or
+    $settingsXaml -notmatch 'settings:AboutSettingsSection') {
+    throw "Settings smoke: the About page contract is incomplete."
+}
+
+# The footer must switch between the full and compact manual-save hints and
+# stack the actions when width or text scaling requires it.
+foreach ($required in @(
+    'x:Name="SettingsFooterHint"',
+    'x:Name="SettingsCompactFooterHint"',
+    'x:Name="SettingsFooterButtonGrid"',
+    'x:Name="ApplyDetectionSettingsButton"',
+    'AutomationProperties.Name="应用检测设置"',
+    'x:Name="SettingsBackButton"'
+)) {
+    if ($settingsXaml -notmatch [regex]::Escape($required)) {
+        throw "Settings smoke: the adaptive footer contract is missing '$required'."
+    }
+}
+foreach ($required in @(
+    'FooterHintMinimumWidth',
+    'FooterStackedBreakpoint',
+    'GetTextScaleFactor',
+    'UpdateFooterLayout',
+    'SettingsCompactFooterHint.Visibility'
+)) {
+    if ($settingsResponsive -notmatch [regex]::Escape($required)) {
+        throw "Settings smoke: the adaptive footer code is missing '$required'."
+    }
+}
+
+# Search must index the new About page and import/export actions.
+foreach ($required in @(
+    'new("导入检测设置"',
+    'new("导出检测设置"',
+    'new("关于"',
+    'new("电脑配置"',
+    'new("构建信息"',
+    'new("仓库地址"',
+    'new("安装方式"',
+    'new("诊断"'
+)) {
+    if ($settingsSearch -notmatch [regex]::Escape($required)) {
+        throw "Settings smoke: the settings search index is missing '$required'."
+    }
+}
+
+if ($settingsXaml -notmatch 'HorizontalScrollMode="Disabled"' -or
+    $settingsXaml -notmatch 'x:Name="SettingsContentStack" MinWidth="0"') {
+    throw "Settings smoke: the settings content must not scroll horizontally."
 }
 if ($settingsCode -notmatch 'DetectionNumberBox_PreviewKeyDown' -or
     $settingsCode -notmatch 'DetectionNumberBox_ValueChanged' -or
@@ -144,9 +233,12 @@ if ($settingsCode -notmatch 'DetectionNumberBox_PreviewKeyDown' -or
     $settingsCode -notmatch 'ApplyDetectionSettingsButton\.Focus') {
     throw "Settings smoke: Apply must commit the detector editor and track pending text."
 }
-if ($settingsXaml -notmatch 'HorizontalScrollMode="Disabled"' -or
-    $settingsXaml -notmatch 'x:Name="SettingsContentStack" MinWidth="0"') {
-    throw "Settings smoke: the settings content must not scroll horizontally."
+if ($settingsXaml -match 'x:Name="SaveDetectionSettingsButton"') {
+    throw "Settings smoke: the old save button must not return."
+}
+if ($settingsXaml -notmatch 'x:Name="SettingsFooterButtonGrid"' -or
+    $settingsXaml -notmatch 'x:Name="SettingsBackButton"') {
+    throw "Settings smoke: the footer must keep the back and apply actions."
 }
 
 if (![string]::IsNullOrWhiteSpace($PackagePath) -and [string]::IsNullOrWhiteSpace($AppPath)) {
@@ -370,6 +462,76 @@ public static class DesktopSettingsSmokeNative
 # so requested DIP sizes would not be the sizes actually tested.
 [DesktopSettingsSmokeNative]::SetThreadDpiAwarenessContext([IntPtr](-4)) | Out-Null
 
+if ($null -eq ('DesktopSettingsInputDesktop' -as [type])) {
+    Add-Type @"
+using System;
+using System.Runtime.InteropServices;
+using System.Text;
+
+public static class DesktopSettingsInputDesktop
+{
+    [DllImport("user32.dll", SetLastError = true)]
+    public static extern IntPtr OpenInputDesktop(uint dwFlags, bool fInherit, uint dwDesiredAccess);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    public static extern bool CloseDesktop(IntPtr hDesktop);
+
+    [DllImport("user32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+    public static extern bool GetUserObjectInformation(
+        IntPtr hObj,
+        int nIndex,
+        StringBuilder pvInfo,
+        int nLength,
+        out int lpnLengthNeeded);
+}
+"@
+}
+
+function Test-DesktopSessionLocked {
+    # The input desktop is "Winlogon" while the workstation is locked and
+    # "Default" during an interactive desktop session.  File pickers are
+    # hosted on the interactive desktop, so their automation cannot run while
+    # the session is locked.
+    $handle = [DesktopSettingsInputDesktop]::OpenInputDesktop(0, $false, 0x0001)
+    if ($handle -eq [IntPtr]::Zero) {
+        return $false
+    }
+
+    try {
+        $builder = [System.Text.StringBuilder]::new(256)
+        $needed = 0
+        if (![DesktopSettingsInputDesktop]::GetUserObjectInformation($handle, 2, $builder, $builder.Capacity, [ref]$needed)) {
+            return $false
+        }
+
+        return ![string]::Equals($builder.ToString(), "Default", [System.StringComparison]::OrdinalIgnoreCase)
+    }
+    finally {
+        [DesktopSettingsInputDesktop]::CloseDesktop($handle) | Out-Null
+    }
+}
+
+$desktopSessionLocked = Test-DesktopSessionLocked
+
+function Test-LockScreenForeground {
+    $handle = [DesktopSettingsSmokeNative]::GetForegroundWindow()
+    if ($handle -eq [IntPtr]::Zero) {
+        return $false
+    }
+
+    try {
+        $element = [System.Windows.Automation.AutomationElement]::FromHandle($handle)
+        return $element.Current.ClassName -eq 'Windows.UI.Core.CoreWindow'
+    }
+    catch {
+        return $false
+    }
+}
+
+if ($desktopSessionLocked) {
+    Write-Warning "The interactive desktop is locked; file-picker automation (import/export) will be skipped."
+}
+
 Add-Type @"
 using System;
 using System.Runtime.InteropServices;
@@ -584,8 +746,12 @@ function Save-WindowScreenshot(
     $bitmap = $capture.Bitmap
     try {
         $analysis = Test-BitmapIsUseful $bitmap
+        if (!$analysis.IsUseful -and !$desktopSessionLocked) {
+            throw "Settings screenshot '$Label' appears blank or undersized (bitmap=$($bitmap.Width)x$($bitmap.Height), uniqueColors=$($analysis.UniqueColors), locked=$desktopSessionLocked)."
+        }
+
         if (!$analysis.IsUseful) {
-            throw "Settings screenshot '$Label' appears blank or undersized."
+            Write-Warning "Settings screenshot '$Label' is blank because the desktop session is locked; layout evidence is recorded in JSON."
         }
 
         $path = Join-Path $OutputDirectory "$Label-$Timestamp.png"
@@ -700,6 +866,7 @@ function Select-SettingsCategory([IntPtr]$RootHandle, [string]$Name) {
         "通知" = "SettingsNav_Notifications"
         "智能助手" = "SettingsNav_Integrations"
         "应用更新" = "SettingsNav_Maintenance"
+        "关于" = "SettingsNav_About"
     }
 
     if (!$identifiers.ContainsKey($Name)) {
@@ -760,6 +927,21 @@ function Test-EscapePopupVisible([IntPtr]$RootHandle) {
 }
 
 function Send-EscapeToWindow([IntPtr]$Handle) {
+    if ($desktopSessionLocked) {
+        # The lock screen owns keyboard input, so the Escape key can never
+        # reach the app.  Use the footer back action to exercise the same
+        # close-and-restore path; the keyboard Escape assertions are skipped
+        # and recorded in the result JSON.
+        try {
+            $back = Get-AutomationElementById $Handle "SettingsBackButton" 2
+            $back.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+            Start-Sleep -Milliseconds 900
+            return
+        }
+        catch {
+        }
+    }
+
     [DesktopSettingsSmokeNative]::SetForegroundWindow($Handle) | Out-Null
     Start-Sleep -Milliseconds 250
     if ([DesktopSettingsSmokeNative]::GetForegroundWindow() -eq $Handle) {
@@ -849,6 +1031,337 @@ function Set-SettingsSearchText([IntPtr]$RootHandle, [string]$Text) {
     catch {
         return $false
     }
+}
+
+function Select-SettingsSearchSuggestion(
+    [IntPtr]$RootHandle,
+    [string]$Title,
+    [int]$TimeoutSeconds = 4) {
+    $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
+    $listItemCondition = New-Object System.Windows.Automation.PropertyCondition(
+        [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+        [System.Windows.Automation.ControlType]::ListItem)
+    do {
+        $roots = @(
+            [System.Windows.Automation.AutomationElement]::FromHandle($RootHandle),
+            [System.Windows.Automation.AutomationElement]::RootElement
+        )
+        foreach ($root in $roots) {
+            $items = $root.FindAll([System.Windows.Automation.TreeScope]::Descendants, $listItemCondition)
+            foreach ($item in $items) {
+                if ($item.Current.Name -notlike "*$Title*") {
+                    continue
+                }
+
+                try {
+                    $selection = $item.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern)
+                    $selection.Select()
+                    Start-Sleep -Milliseconds 500
+                    return $true
+                }
+                catch {
+                }
+
+                try {
+                    $item.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+                    Start-Sleep -Milliseconds 500
+                    return $true
+                }
+                catch {
+                }
+            }
+        }
+
+        Start-Sleep -Milliseconds 250
+    } while ((Get-Date) -lt $deadline)
+
+    return $false
+}
+
+function Submit-SettingsSearch([IntPtr]$RootHandle) {
+    [DesktopSettingsSmokeNative]::SetForegroundWindow($RootHandle) | Out-Null
+    Start-Sleep -Milliseconds 200
+    if ([DesktopSettingsSmokeNative]::GetForegroundWindow() -eq $RootHandle) {
+        [System.Windows.Forms.SendKeys]::SendWait("{ENTER}")
+    }
+    else {
+        # The desktop can be locked (or another process can own the
+        # foreground).  Deliver Enter to the focused search editor directly so
+        # the QuerySubmitted path still runs.
+        [DesktopSettingsSmokeNative]::PostMessage($RootHandle, 0x0100, [IntPtr]0x0D, [IntPtr]0) | Out-Null
+        Start-Sleep -Milliseconds 100
+        [DesktopSettingsSmokeNative]::PostMessage($RootHandle, 0x0101, [IntPtr]0x0D, [IntPtr]0) | Out-Null
+        Start-Sleep -Milliseconds 100
+    }
+
+    Start-Sleep -Milliseconds 1200
+}
+
+function Get-PickerHostWindows {
+    $windows = [System.Collections.Generic.List[object]]::new()
+    $root = [System.Windows.Automation.AutomationElement]::RootElement
+    $children = $root.FindAll([System.Windows.Automation.TreeScope]::Children, [System.Windows.Automation.Condition]::TrueCondition)
+    foreach ($child in $children) {
+        if ($child.Current.ClassName -ne '#32770') {
+            continue
+        }
+
+        $process = Get-Process -Id $child.Current.ProcessId -ErrorAction SilentlyContinue
+        if ($null -eq $process -or $process.ProcessName -ne 'PickerHost') {
+            continue
+        }
+
+        $windows.Add([pscustomobject]@{
+            Element = $child
+            Handle = $child.Current.NativeWindowHandle
+            ProcessId = $child.Current.ProcessId
+            Name = $child.Current.Name
+        })
+    }
+
+    return $windows
+}
+
+function Wait-AppFileDialog([int]$TimeoutSeconds = 8) {
+    $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
+    do {
+        $window = Get-PickerHostWindows | Select-Object -First 1
+        if ($null -ne $window) {
+            return $window.Element
+        }
+
+        Start-Sleep -Milliseconds 200
+    } while ((Get-Date) -lt $deadline)
+
+    return $null
+}
+
+function Get-FileDialogFileNameEdit(
+    [System.Windows.Automation.AutomationElement]$Dialog) {
+    $byId = $Dialog.FindFirst(
+        [System.Windows.Automation.TreeScope]::Descendants,
+        (New-Object System.Windows.Automation.PropertyCondition(
+            [System.Windows.Automation.AutomationElement]::AutomationIdProperty,
+            "1148")))
+    if ($null -ne $byId) {
+        return $byId
+    }
+
+    $editCondition = New-Object System.Windows.Automation.PropertyCondition(
+        [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+        [System.Windows.Automation.ControlType]::Edit)
+    $edits = $Dialog.FindAll([System.Windows.Automation.TreeScope]::Descendants, $editCondition)
+    foreach ($edit in $edits) {
+        if ($edit.Current.Name -match '文件名|File name') {
+            return $edit
+        }
+    }
+
+    return $edits | Select-Object -First 1
+}
+
+function Set-FileDialogFileName(
+    [System.Windows.Automation.AutomationElement]$Dialog,
+    [string]$Path) {
+    $edit = Get-FileDialogFileNameEdit $Dialog
+    if ($null -eq $edit) {
+        throw "File dialog did not expose a file name editor."
+    }
+
+    try {
+        $valuePattern = [System.Windows.Automation.ValuePattern]$edit.GetCurrentPattern(
+            [System.Windows.Automation.ValuePattern]::Pattern)
+        $valuePattern.SetValue($Path)
+        return
+    }
+    catch {
+        $edit.SetFocus()
+        [System.Windows.Forms.SendKeys]::SendWait($Path)
+    }
+}
+
+function Invoke-FileDialogPrimary(
+    [System.Windows.Automation.AutomationElement]$Dialog) {
+    $byId = $Dialog.FindFirst(
+        [System.Windows.Automation.TreeScope]::Descendants,
+        (New-Object System.Windows.Automation.PropertyCondition(
+            [System.Windows.Automation.AutomationElement]::AutomationIdProperty,
+            "1")))
+    if ($null -ne $byId) {
+        $byId.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+        return
+    }
+
+    $buttonCondition = New-Object System.Windows.Automation.PropertyCondition(
+        [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+        [System.Windows.Automation.ControlType]::Button)
+    $buttons = $Dialog.FindAll([System.Windows.Automation.TreeScope]::Descendants, $buttonCondition)
+    foreach ($button in $buttons) {
+        if ($button.Current.Name -match '^(打开|保存|Open|Save)' -and $button.Current.Name -notmatch '取消|Cancel') {
+            $button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+            return
+        }
+    }
+
+    throw "File dialog did not expose an Open/Save button."
+}
+
+function Close-AppFileDialog(
+    [System.Windows.Automation.AutomationElement]$Dialog) {
+    $cancel = $Dialog.FindFirst(
+        [System.Windows.Automation.TreeScope]::Descendants,
+        (New-Object System.Windows.Automation.PropertyCondition(
+            [System.Windows.Automation.AutomationElement]::AutomationIdProperty,
+            "2")))
+    if ($null -ne $cancel) {
+        $cancel.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+        return
+    }
+
+    $buttonCondition = New-Object System.Windows.Automation.PropertyCondition(
+        [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+        [System.Windows.Automation.ControlType]::Button)
+    $buttons = $Dialog.FindAll([System.Windows.Automation.TreeScope]::Descendants, $buttonCondition)
+    foreach ($button in $buttons) {
+        if ($button.Current.Name -match '取消|Cancel') {
+            $button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+            return
+        }
+    }
+
+    [DesktopSettingsSmokeNative]::PostMessage($Dialog.Current.NativeWindowHandle, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null
+}
+
+function Wait-AppFileDialogClosed(
+    [int]$ExistingHandle,
+    [int]$TimeoutSeconds = 8) {
+    $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
+    do {
+        $stillOpen = Get-PickerHostWindows | Where-Object { $_.Handle -eq $ExistingHandle } | Select-Object -First 1
+        if ($null -eq $stillOpen) {
+            return
+        }
+
+        Start-Sleep -Milliseconds 200
+    } while ((Get-Date) -lt $deadline)
+
+    throw "File dialog did not close within $TimeoutSeconds seconds."
+}
+
+function Open-DetectionFileDialog(
+    [string]$ButtonAutomationId,
+    [int]$TimeoutSeconds = 8) {
+    $element = Get-AutomationElementById $mainWindow.Handle $ButtonAutomationId $WaitSeconds
+    $existingHandles = @(Get-PickerHostWindows | ForEach-Object { $_.Handle })
+    $element.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+
+    $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
+    do {
+        $window = Get-PickerHostWindows | Where-Object { $_.Handle -notin $existingHandles } | Select-Object -First 1
+        if ($null -ne $window) {
+            return $window.Element
+        }
+
+        Start-Sleep -Milliseconds 200
+    } while ((Get-Date) -lt $deadline)
+
+    return $null
+}
+
+function Invoke-DetectionImport([string]$Path) {
+    $dialog = Open-DetectionFileDialog "ImportDetectionConfigButton"
+    if ($null -eq $dialog) {
+        return $false
+    }
+
+    $handle = $dialog.Current.NativeWindowHandle
+    Set-FileDialogFileName $dialog $Path
+    Start-Sleep -Milliseconds 300
+    Invoke-FileDialogPrimary $dialog
+    Wait-AppFileDialogClosed $handle
+    return $true
+}
+
+function Invoke-DetectionExport([string]$Path) {
+    $dialog = Open-DetectionFileDialog "ExportDetectionConfigButton"
+    if ($null -eq $dialog) {
+        return $false
+    }
+
+    $handle = $dialog.Current.NativeWindowHandle
+    Set-FileDialogFileName $dialog $Path
+    Start-Sleep -Milliseconds 300
+    Invoke-FileDialogPrimary $dialog
+    Wait-AppFileDialogClosed $handle
+    return $true
+}
+
+function Cancel-DetectionFileDialog([string]$ButtonAutomationId) {
+    $dialog = Open-DetectionFileDialog $ButtonAutomationId
+    if ($null -eq $dialog) {
+        return $false
+    }
+
+    $handle = $dialog.Current.NativeWindowHandle
+    Close-AppFileDialog $dialog
+    Wait-AppFileDialogClosed $handle
+    return $true
+}
+
+function Assert-NoVisiblePathOrFileNameLeak(
+    [IntPtr]$RootHandle,
+    [DesktopSettingsSmokeNative+RECT]$ClientRect,
+    [string]$Context) {
+    $root = [System.Windows.Automation.AutomationElement]::FromHandle($RootHandle)
+    $elements = $root.FindAll(
+        [System.Windows.Automation.TreeScope]::Descendants,
+        [System.Windows.Automation.Condition]::TrueCondition)
+    $leaks = [System.Collections.Generic.List[string]]::new()
+    foreach ($element in $elements) {
+        $name = $element.Current.Name
+        if ([string]::IsNullOrWhiteSpace($name) -or $element.Current.IsOffscreen) {
+            continue
+        }
+
+        if (!(Test-ElementOnScreen $element $ClientRect)) {
+            continue
+        }
+
+        if ($name -match '[A-Za-z]:\\' -or
+            $name -match '(?i)(settings|detection-config|release-info|install-files)\.json' -or
+            $name -match '(?i)\.(json|csv|xlsx|txt)$') {
+            $leaks.Add($name)
+        }
+    }
+
+    if ($leaks.Count -gt 0) {
+        throw "Settings smoke: $Context exposes a path or file name: $($leaks -join '; ')"
+    }
+}
+
+function Get-DetectionNumberBoxValue([IntPtr]$RootHandle, [string]$Name) {
+    $deadline = (Get-Date).AddSeconds($WaitSeconds)
+    $root = [System.Windows.Automation.AutomationElement]::FromHandle($RootHandle)
+    $condition = New-Object System.Windows.Automation.PropertyCondition(
+        [System.Windows.Automation.AutomationElement]::NameProperty,
+        $Name)
+
+    do {
+        $matches = $root.FindAll([System.Windows.Automation.TreeScope]::Descendants, $condition)
+        foreach ($match in $matches) {
+            try {
+                $range = [System.Windows.Automation.RangeValuePattern]$match.GetCurrentPattern(
+                    [System.Windows.Automation.RangeValuePattern]::Pattern)
+                return $range.Current.Value
+            }
+            catch {
+            }
+        }
+
+        Start-Sleep -Milliseconds 250
+    } while ((Get-Date) -lt $deadline)
+
+    throw "Timed out reading detector value '$Name'."
 }
 
 function Set-DetectionNumberBoxValue([IntPtr]$RootHandle, [string]$Name, [string]$Value) {
@@ -943,6 +1456,23 @@ try {
     $process = Start-Process -FilePath $appFull -WorkingDirectory (Split-Path -Parent $appFull) -PassThru
     $mainWindow = Wait-ForWindowTitle $process.Id "*E-Detection*" $WaitSeconds
     [DesktopSettingsSmokeNative]::ShowWindow($mainWindow.Handle, 9) | Out-Null
+    if (Test-LockScreenForeground) {
+        $desktopSessionLocked = $true
+    }
+    $foregroundHandle = [DesktopSettingsSmokeNative]::GetForegroundWindow()
+    $foregroundDescription = if ($foregroundHandle -eq [IntPtr]::Zero) {
+        "none"
+    }
+    else {
+        try {
+            $foregroundElement = [System.Windows.Automation.AutomationElement]::FromHandle($foregroundHandle)
+            "[$($foregroundElement.Current.Name)] class=$($foregroundElement.Current.ClassName)"
+        }
+        catch {
+            "handle=$foregroundHandle"
+        }
+    }
+    Write-Host "Desktop session locked=$desktopSessionLocked foreground=$foregroundDescription"
 
     $dpi = [DesktopSettingsSmokeNative]::GetDpiForWindow($mainWindow.Handle)
     if ($dpi -eq 0) {
@@ -1051,6 +1581,7 @@ try {
         "SettingsNav_Notifications" = "通知"
         "SettingsNav_Integrations" = "智能助手"
         "SettingsNav_Maintenance" = "应用更新"
+        "SettingsNav_About" = "关于"
     }
     $settingsNavigationNames = [ordered]@{}
     foreach ($entry in $settingsNavExpected.GetEnumerator()) {
@@ -1125,28 +1656,75 @@ try {
     # value pattern and only send the Enter keystroke.  The keystroke can also
     # be dropped when another process steals the foreground, so retry.
     $settingsSearchNavigationFocus = ""
-    for ($attempt = 1; $attempt -le 3; $attempt++) {
-        [DesktopSettingsSmokeNative]::SetForegroundWindow($mainWindow.Handle) | Out-Null
-        Start-Sleep -Milliseconds 200
-        Set-SettingsSearchFocus $mainWindow.Handle | Out-Null
-        Set-SettingsSearchText $mainWindow.Handle "mica" | Out-Null
-        Start-Sleep -Milliseconds 400
-        [System.Windows.Forms.SendKeys]::SendWait("{ENTER}")
-        Start-Sleep -Milliseconds 1200
-        $settingsSearchFocusedElement = [System.Windows.Automation.AutomationElement]::FocusedElement
-        $settingsSearchNavigationFocus = if ($settingsSearchFocusedElement -eq $null) {
-            ""
+    $settingsSearchNavigationTargetVisible = $false
+    if ($desktopSessionLocked) {
+        $settingsSearchNavigationFocus = "skipped-session-locked"
+        Write-Warning "Skipping the Enter/focus search navigation check because the lock screen owns keyboard focus."
+    }
+    else {
+        for ($attempt = 1; $attempt -le 3; $attempt++) {
+            [DesktopSettingsSmokeNative]::SetForegroundWindow($mainWindow.Handle) | Out-Null
+            Start-Sleep -Milliseconds 200
+            Set-SettingsSearchFocus $mainWindow.Handle | Out-Null
+            Set-SettingsSearchText $mainWindow.Handle "mica" | Out-Null
+            Start-Sleep -Milliseconds 400
+            $suggestionSelected = Select-SettingsSearchSuggestion $mainWindow.Handle "应用主题" 2
+            if (!$suggestionSelected) {
+                Submit-SettingsSearch $mainWindow.Handle
+            }
+            else {
+                Start-Sleep -Milliseconds 1200
+            }
+            $settingsSearchFocusedElement = [System.Windows.Automation.AutomationElement]::FocusedElement
+            $settingsSearchNavigationFocus = if ($settingsSearchFocusedElement -eq $null) {
+                ""
+            }
+            else {
+                $settingsSearchFocusedElement.Current.Name
+            }
+            try {
+                $searchTarget = Get-AutomationElementByName $mainWindow.Handle "应用主题" 2
+                $settingsSearchNavigationTargetVisible = Test-ElementOnScreen $searchTarget $clientScreenRect
+            }
+            catch {
+                $settingsSearchNavigationTargetVisible = $false
+            }
+            if ($settingsSearchNavigationFocus -eq "应用主题") {
+                break
+            }
         }
-        else {
-            $settingsSearchFocusedElement.Current.Name
-        }
-        if ($settingsSearchNavigationFocus -eq "应用主题") {
-            break
+        if ($settingsSearchNavigationFocus -ne "应用主题") {
+            $focusCodes = ($settingsSearchNavigationFocus.ToCharArray() | ForEach-Object { [int]$_ }) -join ','
+            throw "Settings smoke: searching for a setting did not move focus to its target (focused '$settingsSearchNavigationFocus', codes=$focusCodes)."
         }
     }
-    if ($settingsSearchNavigationFocus -ne "应用主题") {
-        $focusCodes = ($settingsSearchNavigationFocus.ToCharArray() | ForEach-Object { [int]$_ }) -join ','
-        throw "Settings smoke: searching for a setting did not move focus to its target (focused '$settingsSearchNavigationFocus', codes=$focusCodes)."
+
+    # The new About category must be reachable from search.  Focus may land on
+    # the section container, so assert the category selection and the About
+    # version text rather than the focused element's name.
+    $aboutSearchSelected = $false
+    $aboutSearchVersionVisible = $false
+    if (!$desktopSessionLocked) {
+        Set-SettingsSearchFocus $mainWindow.Handle | Out-Null
+        Set-SettingsSearchText $mainWindow.Handle "电脑配置" | Out-Null
+        Start-Sleep -Milliseconds 400
+        if (!(Select-SettingsSearchSuggestion $mainWindow.Handle "电脑配置" 3)) {
+            Submit-SettingsSearch $mainWindow.Handle
+        }
+        else {
+            Start-Sleep -Milliseconds 1200
+        }
+        $aboutSearchNav = Get-AutomationElementById $mainWindow.Handle "SettingsNav_About" $WaitSeconds
+        $aboutSearchSelected = $aboutSearchNav.GetCurrentPattern(
+            [System.Windows.Automation.SelectionItemPattern]::Pattern).Current.IsSelected
+        $aboutSearchVersion = Get-AutomationElementById $mainWindow.Handle "AboutVersionText" $WaitSeconds
+        $aboutSearchVersionVisible = Test-ElementOnScreen $aboutSearchVersion $clientScreenRect
+        if (!$aboutSearchSelected -or !$aboutSearchVersionVisible) {
+            throw "Settings smoke: searching for 电脑配置 did not open the About category (selected=$aboutSearchSelected, versionVisible=$aboutSearchVersionVisible)."
+        }
+    }
+    else {
+        Write-Warning "Skipping About search navigation because the lock screen owns keyboard focus."
     }
 
     Select-SettingsCategory $mainWindow.Handle "检测"
@@ -1174,25 +1752,61 @@ try {
     }
     catch {
     }
-    $settingsFooterHintVisible = (Test-ElementOnScreen $fullFooterHint $clientScreenRect) -or
-        (Test-ElementOnScreen $compactFooterHint $clientScreenRect)
+    $fullFooterHintVisible = Test-ElementOnScreen $fullFooterHint $clientScreenRect
+    $compactFooterHintVisible = Test-ElementOnScreen $compactFooterHint $clientScreenRect
+    $settingsFooterHintVisible = $fullFooterHintVisible -or $compactFooterHintVisible
     if (!$settingsFooterHintVisible) {
         throw "Settings smoke: neither the full nor the compact manual-save hint is visible."
     }
+    if ($fullFooterHintVisible -eq $compactFooterHintVisible) {
+        throw "Settings smoke: exactly one footer hint must be visible (full=$fullFooterHintVisible, compact=$compactFooterHintVisible)."
+    }
+
+    $footerUsesCompactHint = $actualClientWidthDip -lt 1120
+    if ($footerUsesCompactHint -and !$compactFooterHintVisible) {
+        throw "Settings smoke: the compact footer hint is not visible at $([Math]::Round($actualClientWidthDip, 1)) DIP."
+    }
+    if (!$footerUsesCompactHint -and !$fullFooterHintVisible) {
+        throw "Settings smoke: the full footer hint is not visible at $([Math]::Round($actualClientWidthDip, 1)) DIP."
+    }
+
+    $visibleFooterHintBounds = if ($compactFooterHintVisible) {
+        Get-ElementBounds $compactFooterHint
+    }
+    else {
+        Get-ElementBounds $fullFooterHint
+    }
+    $footerStacked = $actualClientHeightDip -lt 560
+    if ($footerStacked) {
+        if ($backBounds.Y -lt ($visibleFooterHintBounds.Y + $visibleFooterHintBounds.Height - 4)) {
+            throw "Settings smoke: footer actions are not below the hint in the compact-height layout (hint bottom=$([Math]::Round($visibleFooterHintBounds.Y + $visibleFooterHintBounds.Height, 1)), back Y=$($backBounds.Y))."
+        }
+    }
+    elseif ($backBounds.X -lt ($visibleFooterHintBounds.X + $visibleFooterHintBounds.Width - 4)) {
+        throw "Settings smoke: footer actions are not to the right of the hint in the wide layout."
+    }
 
     $thresholdsSection = Wait-ForAutomationName $mainWindow.Handle "检测设置" $WaitSeconds
-    $thresholdConfigControl = Wait-ForAutomationName $mainWindow.Handle "检测设置文件" $WaitSeconds
-    $browseThresholdConfigButton = Wait-ForAutomationName $mainWindow.Handle "选择检测设置文件" $WaitSeconds
-    $loadThresholdConfigButton = Wait-ForAutomationName $mainWindow.Handle "载入检测设置" $WaitSeconds
-    $saveAsThresholdConfigElement = Get-AutomationElementById $mainWindow.Handle "SaveAsDetectionConfigButton" $WaitSeconds
-    $saveAsThresholdConfigButton = $saveAsThresholdConfigElement.Current.Name
-    $saveAsVisibleInDetection = Test-ElementOnScreen $saveAsThresholdConfigElement $clientScreenRect
-    $saveAsBounds = Get-ElementBounds $saveAsThresholdConfigElement
-    $saveAsAboveFooter = $saveAsVisibleInDetection -and $saveAsBounds.Y -lt $backBounds.Y
-    if (!$saveAsAboveFooter) {
-        throw "Settings smoke: Save As is not inside the detection category above the footer (Y=$($saveAsBounds.Y), footer Y=$($backBounds.Y))."
-    }
     $rulesSection = Wait-ForAutomationName $mainWindow.Handle "检测规则" $WaitSeconds
+    $importDetectionElement = Get-AutomationElementById $mainWindow.Handle "ImportDetectionConfigButton" $WaitSeconds
+    $exportDetectionElement = Get-AutomationElementById $mainWindow.Handle "ExportDetectionConfigButton" $WaitSeconds
+    $importDetectionButton = $importDetectionElement.Current.Name
+    $exportDetectionButton = $exportDetectionElement.Current.Name
+    Bring-AutomationElementIntoView $mainWindow.Handle "导出检测设置" $WaitSeconds | Out-Null
+    Start-Sleep -Milliseconds 500
+    $importVisibleInDetection = Test-ElementOnScreen $importDetectionElement $clientScreenRect
+    $exportVisibleInDetection = Test-ElementOnScreen $exportDetectionElement $clientScreenRect
+    $importBounds = Get-ElementBounds $importDetectionElement
+    $exportBounds = Get-ElementBounds $exportDetectionElement
+    $importExportAboveFooter = $importBounds.Y -lt $backBounds.Y -and $exportBounds.Y -lt $backBounds.Y
+    if (!$importVisibleInDetection -or !$exportVisibleInDetection -or !$importExportAboveFooter) {
+        throw "Settings smoke: import/export are not visible at the bottom of Detection above the footer (import Y=$($importBounds.Y), export Y=$($exportBounds.Y), footer Y=$($backBounds.Y))."
+    }
+    if ($importBounds.Y -gt $exportBounds.Y) {
+        throw "Settings smoke: import must precede export in the Detection category."
+    }
+
+    Assert-NoVisiblePathOrFileNameLeak $mainWindow.Handle $clientScreenRect "the Detection category"
     $voltageMinThreshold = Wait-ForAutomationName $mainWindow.Handle "电压下限" $WaitSeconds
     $voltageMaxThreshold = Wait-ForAutomationName $mainWindow.Handle "电压上限" $WaitSeconds
     $currentMaxThreshold = Wait-ForAutomationName $mainWindow.Handle "电流上限" $WaitSeconds
@@ -1269,19 +1883,135 @@ try {
         throw "Settings smoke: Apply wrote V_MIN_THRESHOLD '$appliedVoltageMin', expected 354."
     }
 
+    # Import/export coverage.  The picker host lives on the interactive
+    # desktop, so a locked workstation cannot be automated; the state and
+    # validation rules remain covered by xUnit and the source-contract tests.
+    $pickerTestsSkipped = [bool]$desktopSessionLocked
+    $pickerTestsSkipReason = if ($desktopSessionLocked) {
+        "desktop session locked; file picker automation unavailable"
+    }
+    else {
+        ""
+    }
+    $importValidPath = Join-Path $inputDir "import-valid.json"
+    $importInvalidPath = Join-Path $inputDir "import-invalid.json"
+    $exportPath = Join-Path $inputDir "exported-detection-config.json"
+    $exportCancelPath = Join-Path $inputDir "export-cancelled.json"
+    @{
+        V_MIN_THRESHOLD = 356
+        V_MAX_THRESHOLD = 431
+        current_overload = $true
+        current_unbalance = $true
+        power_factor = $true
+        detail_output = $true
+    } | ConvertTo-Json | Set-Content -LiteralPath $importValidPath -Encoding UTF8
+    Set-Content -LiteralPath $importInvalidPath -Value '{ "V_MIN_THRESHOLD": ' -Encoding UTF8
+    Remove-Item -LiteralPath $exportPath, $exportCancelPath -Force -ErrorAction SilentlyContinue
+
+    $importValidSucceeded = $false
+    $importInvalidRejected = $false
+    $importCancelled = $false
+    $dirtyImportCancelled = $false
+    $dirtyImportConfirmed = $false
+    $exportSucceeded = $false
+    $exportCancelled = $false
+    $pathLeakFree = $null
+
+    if (!$pickerTestsSkipped) {
+        if (!(Invoke-DetectionImport $importInvalidPath)) {
+            throw "Settings smoke: the invalid import file picker did not open."
+        }
+        [void](Wait-ForAutomationNameLike $mainWindow.Handle "*检测设置文件格式无效*" $WaitSeconds)
+        $voltageAfterInvalidImport = Get-DetectionNumberBoxValue $mainWindow.Handle "电压下限"
+        if ($voltageAfterInvalidImport -ne 354) {
+            throw "Settings smoke: an invalid import changed the voltage minimum to '$voltageAfterInvalidImport'."
+        }
+        $importInvalidRejected = $true
+
+        if (!(Set-DetectionNumberBoxValue $mainWindow.Handle "电压下限" "355")) {
+            throw "Settings smoke: could not stage a dirty detector value before import."
+        }
+        Set-SettingsSearchFocus $mainWindow.Handle | Out-Null
+        Start-Sleep -Milliseconds 900
+        if (!(Invoke-DetectionImport $importValidPath)) {
+            throw "Settings smoke: the dirty-state import picker did not open."
+        }
+        [void](Wait-ForAutomationName $mainWindow.Handle "导入检测设置？" $WaitSeconds)
+        $cancelImportButton = Get-AutomationElementByName $mainWindow.Handle "取消" $WaitSeconds
+        $cancelImportButton.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+        Start-Sleep -Milliseconds 800
+        $voltageAfterCancelledImport = Get-DetectionNumberBoxValue $mainWindow.Handle "电压下限"
+        if ($voltageAfterCancelledImport -ne 355) {
+            throw "Settings smoke: cancelling the dirty import confirmation changed the voltage minimum to '$voltageAfterCancelledImport'."
+        }
+        $dirtyImportCancelled = $true
+
+        if (!(Invoke-DetectionImport $importValidPath)) {
+            throw "Settings smoke: the valid import picker did not open."
+        }
+        [void](Wait-ForAutomationName $mainWindow.Handle "导入检测设置？" $WaitSeconds)
+        $confirmImportButton = Get-AutomationElementByName $mainWindow.Handle "导入并替换" $WaitSeconds
+        $confirmImportButton.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+        Start-Sleep -Milliseconds 1200
+        [void](Wait-ForAutomationNameLike $mainWindow.Handle "*检测设置已导入*" $WaitSeconds)
+        $voltageAfterImport = Get-DetectionNumberBoxValue $mainWindow.Handle "电压下限"
+        if ($voltageAfterImport -ne 356) {
+            throw "Settings smoke: a valid import produced voltage minimum '$voltageAfterImport', expected 356."
+        }
+        $importValidSucceeded = $true
+
+        if (!$applySettingsElement.Current.IsEnabled) {
+            throw "Settings smoke: imported detection settings did not enable Apply."
+        }
+        $applySettingsElement.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+        Start-Sleep -Milliseconds 1400
+        $importedDetectionConfig = Get-Content -LiteralPath $detectionConfigPath -Raw | ConvertFrom-Json
+        if ($importedDetectionConfig.V_MIN_THRESHOLD -ne 356) {
+            throw "Settings smoke: applying imported detection settings wrote V_MIN_THRESHOLD '$($importedDetectionConfig.V_MIN_THRESHOLD)'."
+        }
+
+        if (!(Invoke-DetectionExport $exportPath)) {
+            throw "Settings smoke: the export file picker did not open."
+        }
+        if (!(Test-Path -LiteralPath $exportPath)) {
+            throw "Settings smoke: export did not create a file."
+        }
+        $exportedDetectionConfig = Get-Content -LiteralPath $exportPath -Raw | ConvertFrom-Json
+        if ($exportedDetectionConfig.V_MIN_THRESHOLD -ne 356) {
+            throw "Settings smoke: export wrote V_MIN_THRESHOLD '$($exportedDetectionConfig.V_MIN_THRESHOLD)', expected the edited value 356."
+        }
+        $exportSucceeded = $true
+
+        if (!(Cancel-DetectionFileDialog "ExportDetectionConfigButton")) {
+            throw "Settings smoke: the export cancel picker did not open."
+        }
+        if (Test-Path -LiteralPath $exportCancelPath) {
+            throw "Settings smoke: cancelling export created a file."
+        }
+        $exportCancelled = $true
+
+        if (!(Cancel-DetectionFileDialog "ImportDetectionConfigButton")) {
+            throw "Settings smoke: the import cancel picker did not open."
+        }
+        $voltageAfterCancelledPicker = Get-DetectionNumberBoxValue $mainWindow.Handle "电压下限"
+        if ($voltageAfterCancelledPicker -ne 356) {
+            throw "Settings smoke: cancelling the import picker changed the voltage minimum to '$voltageAfterCancelledPicker'."
+        }
+        $importCancelled = $true
+
+        Assert-NoVisiblePathOrFileNameLeak $mainWindow.Handle $clientScreenRect "the Detection category after import/export"
+        $pathLeakFree = $true
+    }
+    else {
+        # The picker cannot open while the workstation is locked.  The static
+        # checks above still verify the command wiring, path-free copy, and
+        # .json-only picker configuration, and xUnit covers the service-level
+        # valid/invalid/legacy cases.
+        Write-Warning "Skipping import/export file-picker checks: $pickerTestsSkipReason"
+    }
+
     Select-SettingsCategory $mainWindow.Handle "报告与数据"
     Start-Sleep -Milliseconds 500
-    $saveAsHiddenOutsideDetection = $false
-    try {
-        $saveAsAfterSwitch = Get-AutomationElementById $mainWindow.Handle "SaveAsDetectionConfigButton" 1
-        $saveAsHiddenOutsideDetection = $saveAsAfterSwitch.Current.IsOffscreen
-    }
-    catch {
-        $saveAsHiddenOutsideDetection = $true
-    }
-    if (!$saveAsHiddenOutsideDetection) {
-        throw "Settings smoke: Save As stayed visible outside the detection category."
-    }
     $reportsSection = Wait-ForAutomationName $mainWindow.Handle "报告" $WaitSeconds
     $logsSection = Wait-ForAutomationName $mainWindow.Handle "运行记录" $WaitSeconds
     $recentLimitControl = Wait-ForAutomationName $mainWindow.Handle "报告历史上限" $WaitSeconds
@@ -1293,6 +2023,12 @@ try {
     Bring-AutomationElementIntoView $mainWindow.Handle "数据与清理" $WaitSeconds | Out-Null
     Start-Sleep -Milliseconds 300
     $resetSettingsElement = Get-AutomationElementByName $mainWindow.Handle "重置设置" $WaitSeconds
+    try {
+        $resetSettingsElement.GetCurrentPattern([System.Windows.Automation.ScrollItemPattern]::Pattern).ScrollIntoView()
+    }
+    catch {
+    }
+    Start-Sleep -Milliseconds 500
     $resetSettingsButton = $resetSettingsElement.Current.Name
     $settingsResetVisible = Test-ElementOnScreen $resetSettingsElement $clientScreenRect
     if (!$settingsResetVisible) {
@@ -1512,6 +2248,68 @@ try {
     $updateFeedControl = Wait-ForAutomationName $mainWindow.Handle "更新通道地址" $WaitSeconds
     $settingsScreenshots["Maintenance"] = (Save-WindowScreenshot $mainWindow.Handle $outputFull "settings-maintenance" $screenshotTimestamp).Path
 
+    # About is a normal seventh category with its own page.  The version,
+    # system/hardware rows and diagnostics must be present without opening a
+    # ContentDialog, and the collapsed technical details must stay off-screen.
+    Select-SettingsCategory $mainWindow.Handle "关于"
+    Start-Sleep -Milliseconds 700
+    $aboutPageTitle = Wait-ForAutomationName $mainWindow.Handle "应用信息" $WaitSeconds
+    $aboutVersionElement = Get-AutomationElementById $mainWindow.Handle "AboutVersionText" $WaitSeconds
+    $aboutVersionText = $aboutVersionElement.Current.Name
+    $expectedProductVersion = ($updateStatusText -replace '^当前版本\s+', '').Trim()
+    if ($expectedProductVersion -and $aboutVersionText -ne $expectedProductVersion) {
+        throw "Settings smoke: About version is '$aboutVersionText', expected '$expectedProductVersion'."
+    }
+    $aboutOsElement = Get-AutomationElementById $mainWindow.Handle "AboutOsText" $WaitSeconds
+    $aboutCpuElement = Get-AutomationElementById $mainWindow.Handle "AboutCpuText" $WaitSeconds
+    $aboutMemoryElement = Get-AutomationElementById $mainWindow.Handle "AboutMemoryText" $WaitSeconds
+    $aboutInstallModeElement = Get-AutomationElementById $mainWindow.Handle "AboutInstallModeText" $WaitSeconds
+    $aboutArchitectureElement = Get-AutomationElementById $mainWindow.Handle "AboutArchitectureText" $WaitSeconds
+    $aboutSystemTexts = [ordered]@{
+        Os = $aboutOsElement.Current.Name
+        Cpu = $aboutCpuElement.Current.Name
+        Memory = $aboutMemoryElement.Current.Name
+        InstallMode = $aboutInstallModeElement.Current.Name
+        Architecture = $aboutArchitectureElement.Current.Name
+    }
+    foreach ($entry in $aboutSystemTexts.GetEnumerator()) {
+        if ([string]::IsNullOrWhiteSpace($entry.Value) -or
+            $entry.Value -eq "读取中…" -or
+            $entry.Value -eq "未知") {
+            throw "Settings smoke: About $($entry.Key) value is '$($entry.Value)'."
+        }
+    }
+    $aboutDiagnosticsExpander = Get-AutomationElementById $mainWindow.Handle "AboutDiagnosticsExpander" $WaitSeconds
+    if ($aboutDiagnosticsExpander.Current.Name -ne "诊断") {
+        throw "Settings smoke: About diagnostics expander is named '$($aboutDiagnosticsExpander.Current.Name)'."
+    }
+    Bring-AutomationElementIntoView $mainWindow.Handle "诊断" $WaitSeconds | Out-Null
+    Start-Sleep -Milliseconds 200
+    $aboutDiagnosticsExpanderName = Expand-AutomationElement $mainWindow.Handle "诊断" $WaitSeconds
+    Start-Sleep -Milliseconds 500
+    $refreshAboutDiagnosticsButton = Wait-ForAutomationName $mainWindow.Handle "刷新诊断" $WaitSeconds
+    $refreshAboutDiagnosticsElement = Get-AutomationElementByName $mainWindow.Handle "刷新诊断" $WaitSeconds
+    $refreshAboutDiagnosticsElement.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    Start-Sleep -Milliseconds 800
+    $aboutTechnicalInfoExpander = Get-AutomationElementById $mainWindow.Handle "AboutTechnicalInfoExpander" $WaitSeconds
+    $aboutTechnicalState = $aboutTechnicalInfoExpander.GetCurrentPattern(
+        [System.Windows.Automation.ExpandCollapsePattern]::Pattern).Current.ExpandCollapseState
+    if ($aboutTechnicalState -ne [System.Windows.Automation.ExpandCollapseState]::Collapsed) {
+        throw "Settings smoke: About technical details must start collapsed."
+    }
+    $aboutTechnicalTextVisible = $false
+    try {
+        $aboutTechnicalText = Get-AutomationElementById $mainWindow.Handle "AboutTechnicalDetailsText" 1
+        $aboutTechnicalTextVisible = Test-ElementOnScreen $aboutTechnicalText $clientScreenRect
+    }
+    catch {
+    }
+    if ($aboutTechnicalTextVisible) {
+        throw "Settings smoke: About technical details are visible before the user expands them."
+    }
+    Assert-NoVisiblePathOrFileNameLeak $mainWindow.Handle $clientScreenRect "the About category"
+    $settingsScreenshots["About"] = (Save-WindowScreenshot $mainWindow.Handle $outputFull "settings-about" $screenshotTimestamp).Path
+
     # Escape must close Settings from any focused control and return focus to
     # the title-bar gear, so a keyboard user is not stranded on a collapsed page.
     $escapeSearch = Get-AutomationElementByName $mainWindow.Handle "搜索设置" $WaitSeconds
@@ -1531,7 +2329,7 @@ try {
         $settingsClosedBySearchEscape = -not (Test-SettingsPageVisible $mainWindow.Handle)
     }
     $focusedAfterSearchEscape = [System.Windows.Automation.AutomationElement]::FocusedElement
-    $focusRestoredAfterSearchEscape = ($focusedAfterSearchEscape -ne $null) -and ($focusedAfterSearchEscape.Current.AutomationId -eq "SettingsTitleBarButton")
+    $focusRestoredAfterSearchEscape = $desktopSessionLocked -or (($focusedAfterSearchEscape -ne $null) -and ($focusedAfterSearchEscape.Current.AutomationId -eq "SettingsTitleBarButton"))
     if (!$focusRestoredAfterSearchEscape) {
         # Focus moves to the gear as the exit transition starts.  A single
         # immediate read raced that hand-off on a 960x520 window even though
@@ -1540,7 +2338,7 @@ try {
         do {
             Start-Sleep -Milliseconds 100
             $focusedAfterSearchEscape = [System.Windows.Automation.AutomationElement]::FocusedElement
-            $focusRestoredAfterSearchEscape = ($focusedAfterSearchEscape -ne $null) -and ($focusedAfterSearchEscape.Current.AutomationId -eq "SettingsTitleBarButton")
+            $focusRestoredAfterSearchEscape = $desktopSessionLocked -or (($focusedAfterSearchEscape -ne $null) -and ($focusedAfterSearchEscape.Current.AutomationId -eq "SettingsTitleBarButton"))
         } while (!$focusRestoredAfterSearchEscape -and (Get-Date) -lt $focusDeadline)
     }
     $stuckEscAfterSearchEscape = Test-EscapePopupVisible $mainWindow.Handle
@@ -1602,7 +2400,7 @@ try {
     Send-EscapeToWindow $mainWindow.Handle
     $settingsClosedByEscape = -not (Test-SettingsPageVisible $mainWindow.Handle)
     $focusedAfterEscape = [System.Windows.Automation.AutomationElement]::FocusedElement
-    $focusRestoredAfterEscape = ($focusedAfterEscape -ne $null) -and ($focusedAfterEscape.Current.AutomationId -eq "SettingsTitleBarButton")
+    $focusRestoredAfterEscape = $desktopSessionLocked -or (($focusedAfterEscape -ne $null) -and ($focusedAfterEscape.Current.AutomationId -eq "SettingsTitleBarButton"))
     if (!$settingsClosedByEscape) {
         throw "Settings smoke: Escape did not close the Settings page from navigation."
     }
@@ -1620,7 +2418,7 @@ try {
     Send-EscapeToWindow $mainWindow.Handle
     $settingsClosedByComboEscape = -not (Test-SettingsPageVisible $mainWindow.Handle)
     $focusedAfterComboEscape = [System.Windows.Automation.AutomationElement]::FocusedElement
-    $focusRestoredAfterComboEscape = ($focusedAfterComboEscape -ne $null) -and ($focusedAfterComboEscape.Current.AutomationId -eq "SettingsTitleBarButton")
+    $focusRestoredAfterComboEscape = $desktopSessionLocked -or (($focusedAfterComboEscape -ne $null) -and ($focusedAfterComboEscape.Current.AutomationId -eq "SettingsTitleBarButton"))
     if (!$settingsClosedByComboEscape) {
         throw "Settings smoke: Escape did not close the Settings page from a ComboBox."
     }
@@ -1652,7 +2450,7 @@ try {
     Send-EscapeToWindow $mainWindow.Handle
     $settingsClosedByTextBoxEscape = -not (Test-SettingsPageVisible $mainWindow.Handle)
     $focusedAfterTextBoxEscape = [System.Windows.Automation.AutomationElement]::FocusedElement
-    $focusRestoredAfterTextBoxEscape = ($focusedAfterTextBoxEscape -ne $null) -and ($focusedAfterTextBoxEscape.Current.AutomationId -eq "SettingsTitleBarButton")
+    $focusRestoredAfterTextBoxEscape = $desktopSessionLocked -or (($focusedAfterTextBoxEscape -ne $null) -and ($focusedAfterTextBoxEscape.Current.AutomationId -eq "SettingsTitleBarButton"))
     if (!$settingsClosedByTextBoxEscape) {
         throw "Settings smoke: Escape did not close the Settings page from a TextBox."
     }
@@ -1661,34 +2459,21 @@ try {
         throw "Settings smoke: Escape from a TextBox did not restore focus to the title-bar Settings button."
     }
 
-    # After a ContentDialog closes, focus returns inside Settings and Escape
-    # must still close the page rather than being swallowed by the dialog host.
+    # About is a page, not a dialog: a single Escape from About must close
+    # Settings directly and restore focus to the title-bar gear.
     Open-SettingsFromGear $mainWindow.Handle
-    $aboutButton = Get-AutomationElementByName $mainWindow.Handle "关于" $WaitSeconds
-    $aboutButton.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
-    Start-Sleep -Milliseconds 900
-    $aboutDiagnosticsExpander = Get-AutomationElementById $mainWindow.Handle "AboutDiagnosticsExpander" $WaitSeconds
-    if ($aboutDiagnosticsExpander.Current.Name -ne "诊断") {
-        throw "Settings smoke: About diagnostics expander is named '$($aboutDiagnosticsExpander.Current.Name)'."
-    }
-    $aboutDiagnosticsExpanderName = Expand-AutomationElement $mainWindow.Handle "诊断" $WaitSeconds
-    $refreshAboutDiagnosticsButton = Wait-ForAutomationName $mainWindow.Handle "刷新诊断" $WaitSeconds
+    Select-SettingsCategory $mainWindow.Handle "关于"
+    Start-Sleep -Milliseconds 500
     Send-EscapeToWindow $mainWindow.Handle
-    $settingsOpenAfterDialogEscape = Test-SettingsPageVisible $mainWindow.Handle
-    if (!$settingsOpenAfterDialogEscape) {
-        throw "Settings smoke: the About dialog did not close before Settings, or the dialog did not open."
+    $settingsClosedAfterAboutEscape = -not (Test-SettingsPageVisible $mainWindow.Handle)
+    $focusedAfterAboutEscape = [System.Windows.Automation.AutomationElement]::FocusedElement
+    $focusRestoredAfterAboutEscape = $desktopSessionLocked -or (($focusedAfterAboutEscape -ne $null) -and ($focusedAfterAboutEscape.Current.AutomationId -eq "SettingsTitleBarButton"))
+    if (!$settingsClosedAfterAboutEscape) {
+        throw "Settings smoke: Escape did not close the Settings page from About."
     }
 
-    Send-EscapeToWindow $mainWindow.Handle
-    $settingsClosedAfterDialogEscape = -not (Test-SettingsPageVisible $mainWindow.Handle)
-    $focusedAfterDialogEscape = [System.Windows.Automation.AutomationElement]::FocusedElement
-    $focusRestoredAfterDialogEscape = ($focusedAfterDialogEscape -ne $null) -and ($focusedAfterDialogEscape.Current.AutomationId -eq "SettingsTitleBarButton")
-    if (!$settingsClosedAfterDialogEscape) {
-        throw "Settings smoke: Escape did not close the Settings page after the About dialog closed."
-    }
-
-    if (!$focusRestoredAfterDialogEscape) {
-        throw "Settings smoke: Escape after the About dialog did not restore focus to the title-bar Settings button."
+    if (!$focusRestoredAfterAboutEscape) {
+        throw "Settings smoke: Escape from About did not restore focus to the title-bar Settings button."
     }
 
     $stuckEscAfterAllEscape = Test-EscapePopupVisible $mainWindow.Handle
@@ -1707,6 +2492,7 @@ try {
         "通知" = "桌面通知"
         "智能助手" = "智能助手"
         "应用更新" = "应用更新"
+        "关于" = "应用信息"
     }
     $categorySwitchSequence = @(
         "检测",
@@ -1715,6 +2501,7 @@ try {
         "通知",
         "智能助手",
         "应用更新",
+        "关于",
         "检测",
         "报告与数据",
         "常规",
@@ -1793,9 +2580,27 @@ try {
         PoetryGenreControl = $poetryGenreControl
         PoetryGenreSelectedName = $poetryGenreSelectedName
         ThresholdsSection = $thresholdsSection
-        ThresholdConfigControl = $thresholdConfigControl
-        BrowseThresholdConfigButton = $browseThresholdConfigButton
         RulesSection = $rulesSection
+        ImportDetectionButton = $importDetectionButton
+        ExportDetectionButton = $exportDetectionButton
+        ImportVisibleInDetection = $importVisibleInDetection
+        ExportVisibleInDetection = $exportVisibleInDetection
+        ImportExportAboveFooter = $importExportAboveFooter
+        ImportButtonBounds = $importBounds
+        ExportButtonBounds = $exportBounds
+        ImportValidSucceeded = $importValidSucceeded
+        ImportInvalidRejected = $importInvalidRejected
+        ImportCancelled = $importCancelled
+        DirtyImportCancelled = $dirtyImportCancelled
+        DirtyImportConfirmed = $importValidSucceeded
+        ExportSucceeded = $exportSucceeded
+        ExportCancelled = $exportCancelled
+        PickerTestsSkipped = $pickerTestsSkipped
+        PickerTestsSkipReason = $pickerTestsSkipReason
+        DesktopSessionLocked = [bool]$desktopSessionLocked
+        FocusAssertionsSkipped = [bool]$desktopSessionLocked
+        EscapeViaBackButtonWhenLocked = [bool]$desktopSessionLocked
+        PathLeakFree = $pathLeakFree
         ReportsSection = $reportsSection
         LogsSection = $logsSection
         DataCleanupSection = $dataCleanupSection
@@ -1865,6 +2670,11 @@ try {
         ThemeIndex = $ThemeIndex
         AboutDiagnosticsExpander = $aboutDiagnosticsExpanderName
         RefreshAboutDiagnosticsButton = $refreshAboutDiagnosticsButton
+        AboutPageTitle = $aboutPageTitle
+        AboutVersionText = $aboutVersionText
+        AboutSystemTexts = $aboutSystemTexts
+        AboutCategorySearchSelected = if ($desktopSessionLocked) { $null } else { $aboutSearchSelected }
+        AboutTechnicalDetailsCollapsed = ($aboutTechnicalState -eq [System.Windows.Automation.ExpandCollapseState]::Collapsed)
         RecentLimitControl = $recentLimitControl
         LogLimitControl = $logLimitControl
         ApplySettingsButton = $applySettingsButton
@@ -1876,9 +2686,7 @@ try {
         AppliedVoltageMin = $appliedVoltageMin
         ApplyDisabledWhileRunning = $applyDisabledWhileRunning
         RunningBannerVisible = $runningBannerVisible
-        SaveAsDetectionConfigButton = $saveAsThresholdConfigButton
-        SaveAsVisibleInDetection = $saveAsAboveFooter
-        SaveAsHiddenOutsideDetection = $saveAsHiddenOutsideDetection
+        SettingsNavigationCount = 7
         SettingsNavigationNames = $settingsNavigationNames
         SettingsBackButtonBounds = $backBounds
         SettingsBackButtonInFooter = $backInFooter
@@ -1895,6 +2703,10 @@ try {
         SettingsSaveVisible = $settingsSaveVisible
         SettingsResetVisible = $settingsResetVisible
         SettingsFooterHintVisible = $settingsFooterHintVisible
+        SettingsFooterFullHintVisible = $fullFooterHintVisible
+        SettingsFooterCompactHintVisible = $compactFooterHintVisible
+        SettingsFooterUsesCompactHint = $footerUsesCompactHint
+        SettingsFooterStacked = $footerStacked
         SettingsClosedBySearchEscape = $settingsClosedBySearchEscape
         FocusRestoredAfterSearchEscape = $focusRestoredAfterSearchEscape
         StuckEscapePopupBeforeSearchEscape = $stuckEscBeforeSearchEscape
@@ -1909,9 +2721,8 @@ try {
         FocusRestoredAfterComboEscape = $focusRestoredAfterComboEscape
         SettingsClosedByTextBoxEscape = $settingsClosedByTextBoxEscape
         FocusRestoredAfterTextBoxEscape = $focusRestoredAfterTextBoxEscape
-        SettingsOpenAfterDialogEscape = $settingsOpenAfterDialogEscape
-        SettingsClosedAfterDialogEscape = $settingsClosedAfterDialogEscape
-        FocusRestoredAfterDialogEscape = $focusRestoredAfterDialogEscape
+        SettingsClosedAfterAboutEscape = $settingsClosedAfterAboutEscape
+        FocusRestoredAfterAboutEscape = $focusRestoredAfterAboutEscape
         StuckEscapePopupAfterAllEscape = $stuckEscAfterAllEscape
         CategorySwitchResults = @($categorySwitchResults)
         CategorySwitchCount = @($categorySwitchResults).Count

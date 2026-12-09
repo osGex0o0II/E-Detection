@@ -107,6 +107,7 @@ $commonDeliveryScripts = @(
     "Test-DesktopRunCompletionSmoke.ps1",
     "Test-DesktopNativeRunReportSmoke.ps1",
     "Test-DesktopSettingsSmoke.ps1",
+    "Test-DesktopSettingsTextScaleSmoke.ps1",
     "Test-DesktopStartupIntegrationSmoke.ps1",
     "Test-DesktopInstallSmoke.ps1",
     "Test-DesktopDiagnosticsRedactionSmoke.ps1",
@@ -152,6 +153,7 @@ $requiredWinUIResources = @(
     "Views\DetectionWorkbenchView.xbf",
     "Views\RunSetupView.xbf",
     "Views\SettingsView.xbf",
+    "Views\Settings\AboutSettingsSection.xbf",
     "Views\Settings\DetectionRulesSettingsSection.xbf"
 )
 

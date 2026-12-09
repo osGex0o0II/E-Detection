@@ -296,6 +296,7 @@ reportDetails（按严重等级排序的全部明细）
 - `WindowsPackageType=None`：未打包 WinUI 3 应用。
 - `WindowsAppSDKSelfContained=true`：发布包包含 Windows App SDK 运行时。
 - `PublishSingleFile=false`、`PublishTrimmed=false`：保留 WinUI 资源和依赖文件。
+- 安装器为简体中文单语言，使用现代动态 Windows 11 向导与中文软件特色页；检测到已安装版本时提供修复/卸载维护页，卸载默认保留用户设置。
 - Windows CI 验证构建、测试、包健康与安装器；交互式 UI 烟测默认跳过。
 
 详细命令、产物路径和故障处理见 [桌面开发指南](../desktop/README.md)。签名状态以对应 Release 为准；SHA-256 仅验证文件完整性，不能验证发布者身份。

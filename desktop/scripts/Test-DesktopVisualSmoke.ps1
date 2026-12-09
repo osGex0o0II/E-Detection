@@ -499,6 +499,18 @@ try {
     Start-Sleep -Seconds 2
     $foreground = [DesktopSmokeNative]::GetForegroundWindow()
     $foregroundTitle = if ($foreground -eq [IntPtr]::Zero) { "" } else { Get-WindowTitle $foreground }
+    $desktopSessionLocked = $false
+    if ($foreground -ne [IntPtr]::Zero -and $foreground -ne $handle) {
+        try {
+            $foregroundElement = [System.Windows.Automation.AutomationElement]::FromHandle($foreground)
+            $desktopSessionLocked = $foregroundElement.Current.ClassName -eq 'Windows.UI.Core.CoreWindow'
+        }
+        catch {
+        }
+    }
+    if ($desktopSessionLocked) {
+        Write-Warning "The interactive desktop is locked; screenshot pixels cannot be validated. UIA layout checks still run."
+    }
 
     $startAction = Wait-ForAutomationName $handle "开始检测" $WaitSeconds
     $settingsAction = Wait-ForAutomationName $handle "设置" $WaitSeconds
@@ -851,7 +863,7 @@ try {
     $screenshotPath = Join-Path $outputFull "main-window-$timestamp.png"
     $bitmap.Save($screenshotPath, [System.Drawing.Imaging.ImageFormat]::Png)
 
-    $layoutChecksPassed = $analysis.IsUseful `
+    $layoutChecksPassed = ($analysis.IsUseful -or $desktopSessionLocked) `
         -and $settingsInCaptionRegion `
         -and $settingsCaptionAligned `
         -and $settingsLabelVisibleByWidth `
@@ -888,6 +900,9 @@ try {
         WindowTitle = $windowTitle
         ForegroundTitle = $foregroundTitle
         WasForeground = ($foreground -eq $handle)
+        DesktopSessionLocked = $desktopSessionLocked
+        ScreenshotUseful = $analysis.IsUseful
+        ScreenshotValidationSkipped = $desktopSessionLocked
         CaptureMethod = $capture.Method
         ScreenshotPath = $screenshotPath
         SetupBottomScreenshotPath = $setupBottomScreenshotPath

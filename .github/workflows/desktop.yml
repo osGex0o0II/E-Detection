@@ -245,10 +245,20 @@ jobs:
         shell: pwsh
         run: ./artifacts/desktop/win-x64/publish/Test-DesktopSingleInstanceSmoke.ps1 -PackagePath ./artifacts/desktop/win-x64/publish -OutputDirectory ./artifacts/desktop/single-instance-smoke
 
-      - name: Settings page smoke
+      - name: Settings page smoke (960x520)
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_desktop_ui_smoke == true }}
         shell: pwsh
-        run: ./artifacts/desktop/win-x64/publish/Test-DesktopSettingsSmoke.ps1 -PackagePath ./artifacts/desktop/win-x64/publish -OutputDirectory ./artifacts/desktop/settings-smoke
+        run: ./artifacts/desktop/win-x64/publish/Test-DesktopSettingsSmoke.ps1 -PackagePath ./artifacts/desktop/win-x64/publish -OutputDirectory ./artifacts/desktop/settings-smoke-960x520 -Width 960 -Height 520
+
+      - name: Settings page smoke (960x700)
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_desktop_ui_smoke == true }}
+        shell: pwsh
+        run: ./artifacts/desktop/win-x64/publish/Test-DesktopSettingsSmoke.ps1 -PackagePath ./artifacts/desktop/win-x64/publish -OutputDirectory ./artifacts/desktop/settings-smoke-960x700 -Width 960 -Height 700
+
+      - name: Settings page 200% text smoke
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_desktop_ui_smoke == true }}
+        shell: pwsh
+        run: ./artifacts/desktop/win-x64/publish/Test-DesktopSettingsTextScaleSmoke.ps1 -PackagePath ./artifacts/desktop/win-x64/publish -OutputDirectory ./artifacts/desktop/settings-textscale-smoke -Width 960 -Height 520 -TextScalePercent 200
 
       - name: Visual smoke
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_desktop_ui_smoke == true }}
@@ -268,6 +278,9 @@ jobs:
           path: |
             artifacts/desktop/single-instance-smoke/**
             artifacts/desktop/settings-smoke/**
+            artifacts/desktop/settings-smoke-960x520/**
+            artifacts/desktop/settings-smoke-960x700/**
+            artifacts/desktop/settings-textscale-smoke/**
             artifacts/desktop/visual-smoke/**
           if-no-files-found: warn
           retention-days: 14
@@ -564,6 +577,7 @@ jobs:
               ""
               "推荐大多数用户下载并运行 EDetection-Setup-win-x64.exe。"
               "同一个安装向导支持安装、覆盖更新、选择安装位置和标准 Windows 卸载。"
+              "安装向导为简体中文；检测到已安装版本时可选择修复/重新安装或卸载，卸载默认保留用户设置。"
               $signatureLine
               "便携版供高级用户使用：EDetection-win-x64.zip"
               ""
