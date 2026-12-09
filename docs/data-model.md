@@ -350,7 +350,7 @@ $env:EDETECTION_NATIVE_PARITY_TRACE = "<本地随机密钥>"
 
 ### 检测阈值：`DetectionConfigSettings`
 
-默认路径 `%LOCALAPPDATA%\E-Detection\Desktop\detection-config.json`。首次启动且用户配置不存在时，从发布目录的 `config.json` 复制；`ConfigPath` 指向捆绑的 `config.json` 时重定向到用户配置路径。
+默认路径 `%LOCALAPPDATA%\E-Detection\Desktop\detection-config.json`。首次启动且用户配置不存在时，从发布目录的 `config.json` 复制；`ConfigPath` 指向捆绑的 `config.json` 时重定向到用户配置路径。导入/导出的 `.json` 使用同一检测设置格式：导入只替换当前编辑值，不改变 `ConfigPath`（空路径回退默认用户配置），需点击“应用”才写入；导出读取当前编辑值写副本，不改变活动路径。旧文件中的 `current` 布尔键仍会展开为电流过载/不平衡开关。检测设置文件本身不带 `SettingsVersion`；应用偏好的 `SettingsVersion` 保持 10。
 
 | 属性 | 配置键 | 默认值 | 归一化范围/说明 |
 | --- | --- | --- | --- |

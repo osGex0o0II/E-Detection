@@ -164,8 +164,8 @@ public sealed partial class SettingsView
         new("顶部诗词", "常规", "诗词 poetry palemoky 顶部 信息栏 来源", "AppearanceSection", TargetName: "PoetryOptionsExpander", ExpanderName: "PoetryOptionsExpander"),
         new("诗词体裁", "常规", "诗词 体裁 类型 唐诗 宋词 五代词 元曲 诗经 论语 楚辞 四书五经 genre poetry type", "AppearanceSection", TargetName: "PoetryGenreRow", ExpanderName: "PoetryOptionsExpander"),
         new("检测设置", "检测", "检测 参数 阈值 设置 规则", "ThresholdsSection", TargetName: "ThresholdsSection"),
-        new("导入检测设置", "检测", "导入 检测设置 文件 json 配置 阈值 规则", "ThresholdsSection", TargetName: "ImportDetectionConfigButton"),
-        new("导出检测设置", "检测", "导出 检测设置 文件 json 配置 保存 阈值 规则", "ThresholdsSection", TargetName: "ExportDetectionConfigButton"),
+        new("导入检测设置", "检测", "导入 检测设置 文件 json 配置 阈值 规则 替换", "ThresholdsSection", TargetName: "ImportDetectionConfigButton"),
+        new("导出检测设置", "检测", "导出 检测设置 文件 json 配置 保存 副本 阈值 规则", "ThresholdsSection", TargetName: "ExportDetectionConfigButton"),
         new("应用检测设置", "检测", "应用 保存 检测设置 立即生效", "ThresholdsSection", TargetName: "ApplyDetectionSettingsButton"),
         new("阈值设置", "检测", "阈值 电压 电流 功率 温度 数据不变化 不平衡", "ThresholdsSection"),
         new("电压阈值", "检测", "阈值 电压 下限 上限 不平衡", "ThresholdsSection", TargetName: "VoltageMinThresholdRow"),
@@ -204,7 +204,12 @@ public sealed partial class SettingsView
         new("关于", "关于", "版本 软件信息 诊断 电脑配置 构建信息 仓库地址", "AboutSection", TargetName: "AboutSection"),
         new("电脑配置", "关于", "电脑 配置 系统 处理器 内存 设备 诊断", "AboutSection", TargetName: "AboutSection"),
         new("构建信息", "关于", "构建 版本 运行时 架构 提交 commit", "AboutSection", TargetName: "AboutSection"),
-        new("仓库地址", "关于", "仓库 github 项目 地址 链接", "AboutSection", TargetName: "AboutSection"),
+        new("仓库地址", "关于", "仓库 github 项目 地址 链接 issues releases", "AboutSection", TargetName: "AboutSection"),
+        new("操作系统", "关于", "操作系统 Windows 版本 内部版本 UBR 系统", "AboutSection", TargetName: "AboutOsText"),
+        new("处理器", "关于", "处理器 CPU 核心 硬件", "AboutSection", TargetName: "AboutCpuText"),
+        new("内存", "关于", "内存 RAM 容量 硬件", "AboutSection", TargetName: "AboutMemoryText"),
+        new("安装方式", "关于", "安装 安装版 便携版 包", "AboutSection", TargetName: "AboutInstallModeText"),
+        new("诊断", "关于", "诊断 状态 刷新 复制 应用文件 通知 启动", "AboutSection", TargetName: "AboutDiagnosticsExpander"),
     ];
 
     private sealed record SettingsSearchEntry(

@@ -74,35 +74,56 @@ public sealed class SettingsSourceContractTests
     }
 
     [Fact]
-    public void BrowsingDetectionConfigOnlyFillsThePendingPath()
+    public void ImportAndExportUseCommandsAndRemoveTheLegacyBrowseLoadSaveAsHandlers()
     {
-        var source = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.Actions.cs");
-        var browseMethod = Regex.Match(
-            source,
-            @"private async void BrowseConfigPath_Click.*?\n    }\n",
-            RegexOptions.Singleline);
+        var xaml = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.xaml");
+        var actions = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.Actions.cs");
 
-        Assert.True(browseMethod.Success, "BrowseConfigPath_Click was not found.");
-        Assert.Contains("ViewModel.PendingConfigPath = file.Path;", browseMethod.Value);
-        Assert.DoesNotContain("LoadPendingConfigWithConfirmationAsync", browseMethod.Value);
-        Assert.Contains("ReportPendingDetectionConfigSelected", browseMethod.Value);
+        Assert.Contains("Command=\"{Binding ImportDetectionConfigCommand}\"", xaml);
+        Assert.Contains("Command=\"{Binding ExportDetectionConfigCommand}\"", xaml);
+        Assert.Contains("AutomationProperties.Name=\"导入检测设置\"", xaml);
+        Assert.Contains("AutomationProperties.Name=\"导出检测设置\"", xaml);
+        Assert.Contains("DataContextChanged=\"SettingsRoot_DataContextChanged\"", xaml);
+        Assert.Contains("ViewModel_ImportDetectionConfigRequested", actions);
+        Assert.Contains("ViewModel_ExportDetectionConfigRequested", actions);
+        Assert.Contains("导入并替换", actions);
+        Assert.Contains("FileOpenPicker", actions);
+        Assert.Contains("FileSavePicker", actions);
+        Assert.Contains("检测设置文件", actions);
+        Assert.Contains("[\".json\"]", actions);
+
+        foreach (var legacy in new[]
+                 {
+                     "BrowseConfigPath_Click",
+                     "LoadDetectionConfig_Click",
+                     "SaveDetectionConfigAs_Click",
+                     "LoadPendingConfigWithConfirmationAsync",
+                     "ReportPendingDetectionConfigSelected",
+                 })
+        {
+            Assert.DoesNotContain(legacy, actions);
+            Assert.DoesNotContain(legacy, xaml);
+        }
     }
 
     [Fact]
-    public void ImportAndExportDetectionConfigAreVisiblePlaceholdersWithoutCommands()
+    public void DetectionConfigStatusOnlyUsesTheFourPathFreeStates()
     {
-        var xaml = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.xaml");
-        var search = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.Search.cs");
+        var commands = ReadSource("desktop/EDetection.Desktop/ViewModels/MainViewModel.SettingsCommands.cs");
+        var status = Regex.Match(
+            commands,
+            @"public string DetectionConfigStatusText[\s\S]*?;\s*\n",
+            RegexOptions.Singleline).Value;
 
-        Assert.Contains("AutomationProperties.Name=\"导入检测设置\"", xaml);
-        Assert.Contains("AutomationProperties.Name=\"导出检测设置\"", xaml);
-        Assert.DoesNotContain("另存为", xaml);
-        Assert.DoesNotContain("Click=\"ImportDetectionConfig_Click\"", xaml);
-        Assert.DoesNotContain("Click=\"ExportDetectionConfig_Click\"", xaml);
-        Assert.DoesNotContain("ImportDetectionConfigCommand", xaml);
-        Assert.DoesNotContain("ExportDetectionConfigCommand", xaml);
-        Assert.Contains("new(\"导入检测设置\", \"检测\"", search);
-        Assert.Contains("new(\"导出检测设置\", \"检测\"", search);
+        Assert.NotEmpty(status);
+        Assert.Contains("检测设置尚未载入", status);
+        Assert.Contains("导入尚未应用", status);
+        Assert.Contains("有未保存修改", status);
+        Assert.Contains("检测设置已载入", status);
+        Assert.DoesNotContain("FormatPathLeaf", status);
+        Assert.DoesNotContain("当前文件", status);
+        Assert.DoesNotContain("待选择", status);
+        Assert.DoesNotContain("另存为", status);
     }
 
     [Fact]

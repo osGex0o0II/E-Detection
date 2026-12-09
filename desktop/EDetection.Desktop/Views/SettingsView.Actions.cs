@@ -1,3 +1,4 @@
+using EDetection.Desktop.ViewModels;
 using Microsoft.UI.Xaml;
 using Windows.Storage;
 using Windows.Storage.Pickers;
@@ -85,8 +86,31 @@ public sealed partial class SettingsView
             content,
             primaryButtonText);
 
-    private async void BrowseConfigPath_Click(object sender, RoutedEventArgs e)
+    private MainViewModel? _subscribedViewModel;
+
+    private void SettingsRoot_DataContextChanged(FrameworkElement sender, DataContextChangedEventArgs args)
     {
+        if (_subscribedViewModel is not null)
+        {
+            _subscribedViewModel.ImportDetectionConfigRequested -= ViewModel_ImportDetectionConfigRequested;
+            _subscribedViewModel.ExportDetectionConfigRequested -= ViewModel_ExportDetectionConfigRequested;
+        }
+
+        _subscribedViewModel = args.NewValue as MainViewModel;
+        if (_subscribedViewModel is not null)
+        {
+            _subscribedViewModel.ImportDetectionConfigRequested += ViewModel_ImportDetectionConfigRequested;
+            _subscribedViewModel.ExportDetectionConfigRequested += ViewModel_ExportDetectionConfigRequested;
+        }
+    }
+
+    private async void ViewModel_ImportDetectionConfigRequested(object? sender, EventArgs e)
+    {
+        if (ViewModel is null || ViewModel.IsRunning)
+        {
+            return;
+        }
+
         StorageFile? file;
         try
         {
@@ -94,7 +118,7 @@ public sealed partial class SettingsView
         }
         catch (OperationCanceledException)
         {
-            // The user dismissed the picker; keep the existing paths unchanged.
+            // The user dismissed the picker; cancellation stays silent.
             return;
         }
         catch (Exception ex)
@@ -103,39 +127,24 @@ public sealed partial class SettingsView
             return;
         }
 
-        if (file is not null && ViewModel is not null)
-        {
-            // Selecting a file only fills the pending path.  Loading stays a
-            // separate, explicit action so a browse cannot replace the active
-            // detection settings by accident.
-            ViewModel.PendingConfigPath = file.Path;
-            ViewModel.ReportPendingDetectionConfigSelected();
-        }
-    }
-
-    private async void LoadDetectionConfig_Click(object sender, RoutedEventArgs e) =>
-        await LoadPendingConfigWithConfirmationAsync();
-
-    private async Task LoadPendingConfigWithConfirmationAsync()
-    {
-        if (ViewModel is null || ViewModel.IsRunning)
+        if (file is null)
         {
             return;
         }
 
         if (ViewModel.IsDetectionConfigDirty
             && !await ConfirmActionAsync(
-                "放弃未保存的检测设置？",
-                "载入另一份检测设置会替换当前尚未保存的内容；原文件不会因此被覆盖。",
-                "放弃修改并载入"))
+                "导入检测设置？",
+                "导入会替换当前尚未保存的检测设置；原文件不会被修改。导入后可检查结果并点击“应用”保存。",
+                "导入并替换"))
         {
             return;
         }
 
-        ViewModel.TryLoadPendingDetectionConfig(discardUnsavedChanges: true);
+        ViewModel.TryImportDetectionConfig(file.Path);
     }
 
-    private async void SaveDetectionConfigAs_Click(object sender, RoutedEventArgs e)
+    private async void ViewModel_ExportDetectionConfigRequested(object? sender, EventArgs e)
     {
         if (ViewModel is null || ViewModel.IsRunning)
         {
@@ -160,7 +169,7 @@ public sealed partial class SettingsView
         }
         catch (OperationCanceledException)
         {
-            // The user dismissed the picker; keep the existing paths unchanged.
+            // The user dismissed the picker; cancellation stays silent.
             return;
         }
         catch (Exception ex)
@@ -171,7 +180,7 @@ public sealed partial class SettingsView
 
         if (file is not null)
         {
-            ViewModel.TrySaveDetectionConfigAs(file.Path);
+            ViewModel.TryExportDetectionConfig(file.Path);
         }
     }
 

@@ -145,24 +145,48 @@
                                       HorizontalAlignment="Stretch"
                                       IsExpanded="False">
                                 <StackPanel Spacing="10">
-                                    <StackPanel Orientation="Horizontal"
-                                                Spacing="8">
-                                        <Button Command="{Binding RefreshDiagnosticsCommand}"
+                                    <Grid x:Name="DiagnosticsActionGrid"
+                                          ColumnSpacing="8"
+                                          RowSpacing="8">
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="0" />
+                                        </Grid.RowDefinitions>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <Button x:Name="RefreshDiagnosticsButton"
+                                                Command="{Binding RefreshDiagnosticsCommand}"
+                                                HorizontalAlignment="Stretch"
+                                                HorizontalContentAlignment="Stretch"
                                                 AutomationProperties.Name="重新检查"
                                                 ToolTipService.ToolTip="重新检查状态">
-                                            <StackPanel Orientation="Horizontal" Spacing="6">
-                                                <FontIcon Glyph="&#xE895;" FontSize="14" />
-                                                <TextBlock Text="重新检查" />
-                                            </StackPanel>
+                                            <Grid ColumnSpacing="6">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto" />
+                                                    <ColumnDefinition Width="*" />
+                                                </Grid.ColumnDefinitions>
+                                                <FontIcon Glyph="&#xE895;" FontSize="14" VerticalAlignment="Center" />
+                                                <TextBlock Grid.Column="1" Text="重新检查" TextWrapping="WrapWholeWords" VerticalAlignment="Center" />
+                                            </Grid>
                                         </Button>
-                                        <Button Command="{Binding CopyDiagnosticsCommand}"
+                                        <Button x:Name="CopyDiagnosticsButton"
+                                                Grid.Column="1"
+                                                Command="{Binding CopyDiagnosticsCommand}"
+                                                HorizontalAlignment="Stretch"
+                                                HorizontalContentAlignment="Stretch"
                                                 AutomationProperties.Name="复制状态详情" ToolTipService.ToolTip="复制状态详情">
-                                            <StackPanel Orientation="Horizontal" Spacing="6">
-                                                <FontIcon Glyph="&#xE8C8;" FontSize="14" />
-                                                <TextBlock Text="复制详情" />
-                                            </StackPanel>
+                                            <Grid ColumnSpacing="6">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto" />
+                                                    <ColumnDefinition Width="*" />
+                                                </Grid.ColumnDefinitions>
+                                                <FontIcon Glyph="&#xE8C8;" FontSize="14" VerticalAlignment="Center" />
+                                                <TextBlock Grid.Column="1" Text="复制详情" TextWrapping="WrapWholeWords" VerticalAlignment="Center" />
+                                            </Grid>
                                         </Button>
-                                    </StackPanel>
+                                    </Grid>
                                     <Expander Header="状态详情"
                                               HorizontalAlignment="Stretch"
                                               IsExpanded="False">
@@ -231,8 +255,9 @@
                                    Style="{StaticResource SectionTitleTextStyle}" />
                         <TextBlock Grid.Column="1"
                                    Text="{Binding ReportHistory.StatusText}"
-                                   MaxWidth="150"
-                                   TextTrimming="CharacterEllipsis"
+                                   MinWidth="80"
+                                   MaxWidth="180"
+                                   TextWrapping="WrapWholeWords"
                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                    AutomationProperties.LiveSetting="Polite" />
                     </Grid>
@@ -246,7 +271,7 @@
                         </Grid.RowDefinitions>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition x:Name="ReportSearchColumn" Width="*" />
-                            <ColumnDefinition x:Name="ReportFilterColumn" Width="118" />
+                            <ColumnDefinition x:Name="ReportFilterColumn" Width="Auto" MinWidth="118" />
                         </Grid.ColumnDefinitions>
                         <TextBox x:Name="ReportSearchBox"
                                  Text="{Binding ReportHistory.SearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
@@ -273,6 +298,8 @@
                                   Height="160"
                                   Visibility="{Binding ReportHistory.ListVisibility}"
                                   SelectionMode="Single"
+                                  ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                  ScrollViewer.HorizontalScrollMode="Disabled"
                                   AutomationProperties.Name="报告历史列表"
                                   AutomationProperties.AutomationId="ReportHistoryList">
                             <ListView.ItemContainerTransitions>
@@ -307,8 +334,9 @@
                                         </StackPanel>
                                         <TextBlock Grid.Column="1"
                                                    Text="{Binding StatusText}"
-                                                   MaxWidth="80"
-                                                   TextTrimming="CharacterEllipsis"
+                                                   MinWidth="64"
+                                                   MaxWidth="120"
+                                                   TextWrapping="WrapWholeWords"
                                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                                    VerticalAlignment="Top"
                                                    ToolTipService.ToolTip="{Binding StatusText}" />
@@ -347,20 +375,30 @@
                         <Button Grid.Column="0"
                                 Command="{Binding OpenSelectedReportCommand}"
                                 HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Stretch"
                                 AutomationProperties.Name="打开选中报告">
-                            <StackPanel Orientation="Horizontal" Spacing="6">
-                                <FontIcon Glyph="&#xE8A5;" FontSize="14" />
-                                <TextBlock Text="打开报告" />
-                            </StackPanel>
+                            <Grid ColumnSpacing="6">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <FontIcon Glyph="&#xE8A5;" FontSize="14" VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="1" Text="打开报告" TextWrapping="WrapWholeWords" VerticalAlignment="Center" />
+                            </Grid>
                         </Button>
                         <Button Grid.Column="1"
                                 Command="{Binding OpenSelectedReportFolderCommand}"
                                 HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Stretch"
                                 AutomationProperties.Name="打开选中报告所在目录">
-                            <StackPanel Orientation="Horizontal" Spacing="6">
-                                <FontIcon Glyph="&#xE8B7;" FontSize="14" />
-                                <TextBlock Text="所在目录" />
-                            </StackPanel>
+                            <Grid ColumnSpacing="6">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <FontIcon Glyph="&#xE8B7;" FontSize="14" VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="1" Text="所在目录" TextWrapping="WrapWholeWords" VerticalAlignment="Center" />
+                            </Grid>
                         </Button>
                     </Grid>
 
@@ -373,22 +411,32 @@
                         <Button Grid.Column="0"
                                 Command="{Binding UseSelectedReportDirectoriesCommand}"
                                 HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Stretch"
                                 AutomationProperties.Name="复用选中报告的目录">
-                            <StackPanel Orientation="Horizontal" Spacing="6">
-                                <FontIcon Glyph="&#xE72C;" FontSize="14" />
-                                <TextBlock Text="复用目录" />
-                            </StackPanel>
+                            <Grid ColumnSpacing="6">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <FontIcon Glyph="&#xE72C;" FontSize="14" VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="1" Text="复用目录" TextWrapping="WrapWholeWords" VerticalAlignment="Center" />
+                            </Grid>
                         </Button>
                         <Button Grid.Column="1"
                                 Click="RemoveSelectedReport_Click"
                                 IsEnabled="{Binding HasSelectedReport}"
                                 HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Stretch"
                                 AutomationProperties.Name="从历史移除选中报告"
                                 ToolTipService.ToolTip="仅从历史列表中移除，不会删除磁盘上的报告文件">
-                            <StackPanel Orientation="Horizontal" Spacing="6">
-                                <FontIcon Glyph="&#xE74D;" FontSize="14" />
-                                <TextBlock Text="移除" />
-                            </StackPanel>
+                            <Grid ColumnSpacing="6">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <FontIcon Glyph="&#xE74D;" FontSize="14" VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="1" Text="移除" TextWrapping="WrapWholeWords" VerticalAlignment="Center" />
+                            </Grid>
                         </Button>
                         <Button Grid.Column="2"
                                 Click="ClearRecentReports_Click"
@@ -423,24 +471,34 @@
                             Command="{Binding StartCommand}"
                             Style="{StaticResource AccentButtonStyle}"
                             HorizontalAlignment="Stretch"
+                            HorizontalContentAlignment="Stretch"
                             AutomationProperties.Name="开始检测"
                             ToolTipService.ToolTip="开始检测">
-                        <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
-                            <FontIcon Glyph="&#xE768;" FontSize="14" />
-                            <TextBlock Text="开始检测" />
-                        </StackPanel>
+                        <Grid ColumnSpacing="8" HorizontalAlignment="Center">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <FontIcon Glyph="&#xE768;" FontSize="14" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="1" Text="开始检测" TextWrapping="WrapWholeWords" VerticalAlignment="Center" />
+                        </Grid>
                     </Button>
                     <Button x:Name="RunCancelButton"
                             Grid.Column="1"
                             Command="{Binding CancelCommand}"
                             Visibility="{Binding CancelCommandVisibility}"
                             HorizontalAlignment="Stretch"
+                            HorizontalContentAlignment="Stretch"
                             AutomationProperties.Name="{Binding CancelButtonText}"
                             ToolTipService.ToolTip="{Binding CancelButtonText}">
-                        <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
-                            <FontIcon Glyph="&#xE711;" FontSize="14" />
-                            <TextBlock Text="{Binding CancelButtonText}" />
-                        </StackPanel>
+                        <Grid ColumnSpacing="8" HorizontalAlignment="Center">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <FontIcon Glyph="&#xE711;" FontSize="14" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="1" Text="{Binding CancelButtonText}" TextWrapping="WrapWholeWords" VerticalAlignment="Center" />
+                        </Grid>
                     </Button>
                 </Grid>
             </Border>

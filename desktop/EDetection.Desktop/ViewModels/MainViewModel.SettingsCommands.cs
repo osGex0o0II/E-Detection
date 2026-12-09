@@ -21,6 +21,27 @@ public partial class MainViewModel
         ILlmAssistantSettings
 {
     /// <summary>
+    /// About data is created with the shell but performs no registry, memory or
+    /// file queries until the About category calls EnsureLoadedAsync.
+    /// </summary>
+    public AboutViewModel About { get; } = new();
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(DetectionConfigStatusText))]
+    public partial bool HasPendingImportedDetectionConfig { get; set; }
+
+    // The settings surface never prints a path or file name.  These four
+    // states are also the only status copy the regular UI shows.
+    public string DetectionConfigStatusText =>
+        string.IsNullOrWhiteSpace(_activeDetectionConfigPath)
+            ? "检测设置尚未载入"
+            : HasPendingImportedDetectionConfig
+                ? "导入尚未应用"
+                : IsDetectionConfigDirty
+                    ? "有未保存修改"
+                    : "检测设置已载入";
+
+    /// <summary>
     /// True while a detector editor has focus or an uncommitted edit.  The
     /// NumberBox text is committed on focus loss, so the dirty comparison alone
     /// would leave Apply disabled during typing.
@@ -35,48 +56,83 @@ public partial class MainViewModel
         && !string.IsNullOrWhiteSpace(_activeDetectionConfigPath)
         && (IsDetectionConfigDirty || HasPendingDetectionEdit);
 
-    public void ReportPendingDetectionConfigSelected() =>
-        ShowSettingsFeedback(
-            "已选择检测设置文件；点击“加载”后才会应用。",
-            InfoBarSeverity.Informational);
+    public event EventHandler? ImportDetectionConfigRequested;
 
-    public bool TryLoadPendingDetectionConfig(bool discardUnsavedChanges)
+    public event EventHandler? ExportDetectionConfigRequested;
+
+    [RelayCommand(CanExecute = nameof(CanEditRunConfiguration))]
+    private void ImportDetectionConfig()
     {
         if (IsRunning)
         {
-            ShowSettingsFeedback("检测运行中不可切换检测设置。", InfoBarSeverity.Warning);
-            return false;
+            return;
         }
 
-        if (IsDetectionConfigDirty && !discardUnsavedChanges)
+        ImportDetectionConfigRequested?.Invoke(this, EventArgs.Empty);
+    }
+
+    [RelayCommand(CanExecute = nameof(CanEditRunConfiguration))]
+    private void ExportDetectionConfig()
+    {
+        if (IsRunning)
         {
-            ShowSettingsFeedback("当前检测设置尚未保存，请先保存或确认丢弃。", InfoBarSeverity.Warning);
-            return false;
+            return;
         }
 
-        if (!_detectionConfig.TryLoadValidated(PendingConfigPath, out var config, out var error))
+        ExportDetectionConfigRequested?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>
+    /// Validates an imported file and replaces the edited values in one step.
+    /// The persisted active path stays untouched; an empty active path falls
+    /// back to the default user config so Apply still has a valid target.
+    /// Imported values remain unsaved until Apply, which is what the
+    /// "导入尚未应用" status communicates.
+    /// </summary>
+    public bool TryImportDetectionConfig(string path)
+    {
+        if (IsRunning)
         {
-            ShowSettingsFeedback(error ?? "检测设置无法载入。", InfoBarSeverity.Warning);
+            ShowSettingsFeedback("检测运行中不可导入检测设置。", InfoBarSeverity.Warning);
             return false;
         }
 
-        var path = Path.GetFullPath(DetectionConfigService.ResolveConfigPath(PendingConfigPath));
-        _activeDetectionConfigPath = path;
-        ConfigPath = path;
+        if (!_detectionConfig.TryLoadValidated(path, out var config, out var error))
+        {
+            ShowSettingsFeedback(error ?? "检测设置无法导入。", InfoBarSeverity.Warning);
+            AddLog("设置警告", "检测设置导入失败。");
+            return false;
+        }
+
+        if (string.IsNullOrWhiteSpace(_activeDetectionConfigPath))
+        {
+            _activeDetectionConfigPath = Path.GetFullPath(DetectionConfigService.DefaultUserConfigPath);
+        }
+
         ApplyDetectionConfig(config);
-        AcceptDetectionConfigAsSaved();
-        SaveSettings();
+        HasPendingImportedDetectionConfig = !DetectionConfigSettingsComparer.AreEqual(
+            config,
+            _loadedDetectionConfig);
+        RefreshDetectionConfigDirty();
         NotifyDetectionConfigSessionChanged();
         RefreshLocalDiagnostics();
-        ShowSettingsFeedback("检测设置已载入。", InfoBarSeverity.Success);
+        ShowSettingsFeedback(
+            HasPendingImportedDetectionConfig
+                ? "检测设置已导入，尚未应用。"
+                : "检测设置已载入。",
+            InfoBarSeverity.Success);
         return true;
     }
 
-    public bool TrySaveDetectionConfigAs(string path)
+    /// <summary>
+    /// Writes a copy of the values currently in the editors.  It never changes
+    /// the active path, the saved baseline, or the settings.json ConfigPath.
+    /// </summary>
+    public bool TryExportDetectionConfig(string path)
     {
         if (IsRunning)
         {
-            ShowSettingsFeedback("检测运行中不可保存检测设置。", InfoBarSeverity.Warning);
+            ShowSettingsFeedback("检测运行中不可导出检测设置。", InfoBarSeverity.Warning);
             return false;
         }
 
@@ -87,21 +143,30 @@ public partial class MainViewModel
                 throw new ArgumentException("请选择支持的检测设置文件。", nameof(path));
             }
 
-            var target = Path.GetFullPath(DetectionConfigService.ResolveConfigPath(path));
-            _detectionConfig.Save(target, CaptureDetectionConfig());
-            _activeDetectionConfigPath = target;
-            ConfigPath = target;
-            AcceptDetectionConfigAsSaved();
-            SaveSettings();
-            NotifyDetectionConfigSessionChanged();
-            ShowSettingsFeedback("检测设置已另存为指定文件。", InfoBarSeverity.Success);
+            _detectionConfig.Save(path, CaptureDetectionConfig());
+            ShowSettingsFeedback("检测设置已导出。", InfoBarSeverity.Success);
             return true;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        catch (Exception ex) when (ex is IOException
+                                   or UnauthorizedAccessException
+                                   or ArgumentException
+                                   or NotSupportedException
+                                   or System.Security.SecurityException)
         {
-            ShowSettingsFeedback($"另存为失败: {ex.Message}", InfoBarSeverity.Warning);
+            // Exception messages can contain the chosen path; the settings
+            // surface stays path-free and only the generic failure is shown.
+            ShowSettingsFeedback("检测设置导出失败。", InfoBarSeverity.Warning);
+            AddLog("设置警告", "检测设置导出失败。");
             return false;
         }
+    }
+
+    [RelayCommand]
+    private void RefreshAboutDiagnostics()
+    {
+        RefreshDiagnostics();
+        RefreshDesktopHealth();
+        About.Refresh();
     }
 
     [RelayCommand(CanExecute = nameof(CanApplyDetectionSettings))]
@@ -118,6 +183,7 @@ public partial class MainViewModel
         if (!IsDetectionConfigDirty)
         {
             HasPendingDetectionEdit = false;
+            HasPendingImportedDetectionConfig = false;
             return;
         }
 
@@ -127,6 +193,7 @@ public partial class MainViewModel
         }
 
         HasPendingDetectionEdit = false;
+        HasPendingImportedDetectionConfig = false;
         SaveSettings();
         ShowSettingsFeedback("检测设置已保存并应用。", InfoBarSeverity.Success);
         AddLog("设置", "检测设置已保存并应用。");
@@ -146,6 +213,7 @@ public partial class MainViewModel
         RefreshLocalDiagnostics();
         if (thresholdsSaved)
         {
+            HasPendingImportedDetectionConfig = false;
             SaveSettings();
             ShowSettingsFeedback("检测设置已保存。", InfoBarSeverity.Success);
             AddLog("设置", "设置已保存。");
@@ -161,6 +229,7 @@ public partial class MainViewModel
         }
 
         HasPendingDetectionEdit = false;
+        HasPendingImportedDetectionConfig = false;
         ApplySettingsDefaults(_settings.CreateDefault());
         _activeDetectionConfigPath = Path.GetFullPath(DetectionConfigService.ResolveConfigPath(ConfigPath));
         ApplyDetectionConfig(_detectionConfig.CreateDefault());

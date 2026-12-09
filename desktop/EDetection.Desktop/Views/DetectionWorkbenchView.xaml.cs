@@ -12,6 +12,7 @@ public sealed partial class DetectionWorkbenchView : UserControl
     private static readonly TimeSpan TabContentFadeDuration = TimeSpan.FromMilliseconds(167);
 
     private readonly MotionSettings _motionSettings = new();
+    private readonly Windows.UI.ViewManagement.UISettings _uiSettings = new();
     private int _tabContentFadeGeneration;
     private bool? _lastCompactHeight;
     // The workbench is sized by its own pane, not by the shell.  These
@@ -235,12 +236,19 @@ public sealed partial class DetectionWorkbenchView : UserControl
 
     private void ApplyResponsiveLayout(double width)
     {
-        ApplyMetricState(width >= WideMetricsWidth);
-        ApplyTelemetryLayout(width < WideTelemetryWidth);
-        ApplyActionLayouts(width < WideTelemetryWidth);
-        ApplyRiskLayout(width < WideRiskWidth);
-        ApplyDetailFilterLayout(width < WideFilterWidth);
+        // Text scaling grows labels without changing the window width, so
+        // compare the unscaled width.  At 200% the dense rows switch to their
+        // stacked form before any label would clip.
+        var effectiveWidth = width / GetTextScaleFactor();
+        var stackButtons = effectiveWidth < 520;
+        ApplyMetricState(effectiveWidth >= WideMetricsWidth);
+        ApplyTelemetryLayout(effectiveWidth < WideTelemetryWidth);
+        ApplyActionLayouts(effectiveWidth < WideTelemetryWidth, stackButtons);
+        ApplyRiskLayout(effectiveWidth < WideRiskWidth);
+        ApplyDetailFilterLayout(effectiveWidth < WideFilterWidth, stackButtons);
     }
+
+    private double GetTextScaleFactor() => Math.Max(1, _uiSettings.TextScaleFactor);
 
     private void ApplyMetricState(bool wide)
     {
@@ -258,18 +266,23 @@ public sealed partial class DetectionWorkbenchView : UserControl
         PlaceCompactOrWide(TelemetryRemainingPanel, compact, 1, 1, 3);
     }
 
-    private void ApplyActionLayouts(bool compact)
+    private void ApplyActionLayouts(bool compact, bool stackButtons)
     {
         ApplyTwoColumnActionLayout(
             CompletionActionsLayout,
             CompletionButtonPanel,
             CompletionButtonColumn,
-            compact);
+            compact,
+            stackButtons);
         ApplyTwoColumnActionLayout(
             FailureActionsLayout,
             FailureButtonPanel,
             FailureButtonColumn,
-            compact);
+            compact,
+            stackButtons);
+        ReportActionsPanel.Orientation = stackButtons
+            ? Orientation.Vertical
+            : Orientation.Horizontal;
     }
 
     private void ApplyRiskLayout(bool compact)
@@ -287,10 +300,12 @@ public sealed partial class DetectionWorkbenchView : UserControl
         Grid.SetColumnSpan(IssueRankPanel, compact ? 2 : 1);
     }
 
-    private void ApplyDetailFilterLayout(bool compact)
+    private void ApplyDetailFilterLayout(bool compact, bool stackActions)
     {
         DetailFilterGrid.RowDefinitions[1].Height = GridLength.Auto;
-        DetailFilterGrid.RowDefinitions[2].Height = compact ? GridLength.Auto : new GridLength(0);
+        DetailFilterGrid.RowDefinitions[2].Height = stackActions
+            ? GridLength.Auto
+            : new GridLength(0);
         DetailSearchColumn.Width = new GridLength(1, GridUnitType.Star);
         // Content-sized filters keep their full label at 200% text scaling;
         // fixed 132/150 DIP columns clipped "全部等级"/long issue names.
@@ -299,7 +314,12 @@ public sealed partial class DetectionWorkbenchView : UserControl
         Place(DetailSearchBox, 0, 0, compact ? 3 : 1);
         Place(SeverityFilter, compact ? 1 : 0, compact ? 0 : 1);
         Place(IssueTypeFilter, compact ? 1 : 0, compact ? 1 : 2);
-        Place(DetailActionsPanel, compact ? 2 : 1, 0, 3);
+        // At 200% the row cannot hold four separate actions side by side, so
+        // the detail action row stacks instead of growing a horizontal scroll.
+        Place(DetailActionsPanel, stackActions || compact ? 2 : 1, 0, 3);
+        DetailActionsPanel.Orientation = stackActions
+            ? Orientation.Vertical
+            : Orientation.Horizontal;
     }
 
     private static void SetFourColumnGrid(
@@ -321,7 +341,8 @@ public sealed partial class DetectionWorkbenchView : UserControl
         Grid layout,
         StackPanel buttonPanel,
         ColumnDefinition buttonColumn,
-        bool compact)
+        bool compact,
+        bool stackButtons)
     {
         layout.RowDefinitions[1].Height = compact ? GridLength.Auto : new GridLength(0);
         buttonColumn.Width = compact ? new GridLength(0) : GridLength.Auto;
@@ -329,6 +350,9 @@ public sealed partial class DetectionWorkbenchView : UserControl
         Grid.SetColumn(buttonPanel, compact ? 0 : 1);
         Grid.SetColumnSpan(buttonPanel, compact ? 2 : 1);
         buttonPanel.HorizontalAlignment = compact ? HorizontalAlignment.Left : HorizontalAlignment.Right;
+        buttonPanel.Orientation = stackButtons
+            ? Orientation.Vertical
+            : Orientation.Horizontal;
     }
 
     private static void PlaceWide(FrameworkElement element, int column) =>

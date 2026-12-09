@@ -5,8 +5,8 @@ using Microsoft.UI.Xaml.Controls;
 namespace EDetection.Desktop.Controls;
 
 /// <summary>
-/// Fixed-height status line for a network operation.  The ProgressRing is a
-/// raw, non-live visual; only the status text is announced.
+/// Growable status line for a network operation.  The ProgressRing is a raw,
+/// non-live visual; only the status text is announced.
 /// </summary>
 public sealed partial class InlineStatusRow : UserControl
 {

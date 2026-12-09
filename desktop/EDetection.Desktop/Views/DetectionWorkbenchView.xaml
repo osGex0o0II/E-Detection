@@ -254,52 +254,83 @@
                                     Spacing="8"
                                     VerticalAlignment="Center">
                             <Button Command="{Binding CopyCompletionSummaryCommand}"
+                                    HorizontalContentAlignment="Stretch"
                                     AutomationProperties.Name="复制检测完成摘要" ToolTipService.ToolTip="复制检测完成摘要">
-                                <StackPanel Orientation="Horizontal" Spacing="6">
-                                    <FontIcon Glyph="&#xE8C8;" FontSize="14" />
-                                    <TextBlock Text="复制摘要" />
-                                </StackPanel>
+                                <Grid ColumnSpacing="6">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <FontIcon Glyph="&#xE8C8;" FontSize="14" VerticalAlignment="Center" />
+                                    <TextBlock Grid.Column="1" Text="复制摘要" TextWrapping="WrapWholeWords" VerticalAlignment="Center" />
+                                </Grid>
                             </Button>
                             <Button Command="{Binding OpenCurrentReportCommand}"
+                                    HorizontalContentAlignment="Stretch"
                                     AutomationProperties.Name="打开最新报告" ToolTipService.ToolTip="打开最新报告">
-                                <StackPanel Orientation="Horizontal" Spacing="6">
-                                    <FontIcon Glyph="&#xE8A5;" FontSize="14" />
-                                    <TextBlock Text="打开报告" />
-                                </StackPanel>
+                                <Grid ColumnSpacing="6">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <FontIcon Glyph="&#xE8A5;" FontSize="14" VerticalAlignment="Center" />
+                                    <TextBlock Grid.Column="1" Text="打开报告" TextWrapping="WrapWholeWords" VerticalAlignment="Center" />
+                                </Grid>
                             </Button>
                             <Button Command="{Binding OpenCurrentReportFolderCommand}"
+                                    HorizontalContentAlignment="Stretch"
                                     AutomationProperties.Name="打开报告所在目录" ToolTipService.ToolTip="打开报告所在目录">
-                                <StackPanel Orientation="Horizontal" Spacing="6">
-                                    <FontIcon Glyph="&#xE8B7;" FontSize="14" />
-                                    <TextBlock Text="所在目录" />
-                                </StackPanel>
+                                <Grid ColumnSpacing="6">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <FontIcon Glyph="&#xE8B7;" FontSize="14" VerticalAlignment="Center" />
+                                    <TextBlock Grid.Column="1" Text="所在目录" TextWrapping="WrapWholeWords" VerticalAlignment="Center" />
+                                </Grid>
                             </Button>
                             <Button Command="{Binding OpenFirstAnomalySourceCommand}"
+                                    HorizontalContentAlignment="Stretch"
                                     AutomationProperties.Name="定位首个异常源文件" ToolTipService.ToolTip="定位首个异常源文件">
-                                <StackPanel Orientation="Horizontal" Spacing="6">
-                                    <FontIcon Glyph="&#xE838;" FontSize="14" />
-                                    <TextBlock Text="定位首个异常" />
-                                </StackPanel>
+                                <Grid ColumnSpacing="6">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <FontIcon Glyph="&#xE838;" FontSize="14" VerticalAlignment="Center" />
+                                    <TextBlock Grid.Column="1" Text="定位首个异常" TextWrapping="WrapWholeWords" VerticalAlignment="Center" />
+                                </Grid>
                             </Button>
                         </StackPanel>
                     </Grid>
                 </Border>
-                <StackPanel Orientation="Horizontal"
+                <StackPanel x:Name="ReportActionsPanel"
+                            Orientation="Horizontal"
                             Spacing="8"
                             Visibility="{Binding ReportActionsVisibility}">
                     <Button Command="{Binding OpenCurrentReportCommand}"
+                            HorizontalContentAlignment="Stretch"
                             AutomationProperties.Name="{Binding WorkbenchReportButtonText}">
-                        <StackPanel Orientation="Horizontal" Spacing="6">
-                            <FontIcon Glyph="&#xE8A5;" FontSize="14" />
-                            <TextBlock Text="{Binding WorkbenchReportButtonText}" />
-                        </StackPanel>
+                        <Grid ColumnSpacing="6">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <FontIcon Glyph="&#xE8A5;" FontSize="14" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="1" Text="{Binding WorkbenchReportButtonText}" TextWrapping="WrapWholeWords" VerticalAlignment="Center" />
+                        </Grid>
                     </Button>
                     <Button Command="{Binding OpenCurrentReportFolderCommand}"
+                            HorizontalContentAlignment="Stretch"
                             AutomationProperties.Name="{Binding WorkbenchReportFolderButtonText}">
-                        <StackPanel Orientation="Horizontal" Spacing="6">
-                            <FontIcon Glyph="&#xE8B7;" FontSize="14" />
-                            <TextBlock Text="{Binding WorkbenchReportFolderButtonText}" />
-                        </StackPanel>
+                        <Grid ColumnSpacing="6">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <FontIcon Glyph="&#xE8B7;" FontSize="14" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="1" Text="{Binding WorkbenchReportFolderButtonText}" TextWrapping="WrapWholeWords" VerticalAlignment="Center" />
+                        </Grid>
                     </Button>
                     <Button Command="{Binding CopyCurrentReportPathCommand}"
                             Style="{StaticResource UtilityIconButtonStyle}"
@@ -308,11 +339,16 @@
                     </Button>
                     <Button Command="{Binding ShowCurrentRunCommand}"
                             Visibility="{Binding SnapshotActionsVisibility}"
+                            HorizontalContentAlignment="Stretch"
                             AutomationProperties.Name="返回当前检测状态">
-                        <StackPanel Orientation="Horizontal" Spacing="6">
-                            <FontIcon Glyph="&#xE72B;" FontSize="14" />
-                            <TextBlock Text="返回当前状态" />
-                        </StackPanel>
+                        <Grid ColumnSpacing="6">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <FontIcon Glyph="&#xE72B;" FontSize="14" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="1" Text="返回当前状态" TextWrapping="WrapWholeWords" VerticalAlignment="Center" />
+                        </Grid>
                     </Button>
                 </StackPanel>
                 <Border x:Name="FailureActionsPanel"
@@ -342,11 +378,16 @@
                                     Spacing="8"
                                     VerticalAlignment="Center">
                             <Button Command="{Binding RefreshDiagnosticsCommand}"
+                                    HorizontalContentAlignment="Stretch"
                                     AutomationProperties.Name="检查状态" ToolTipService.ToolTip="检查状态">
-                                <StackPanel Orientation="Horizontal" Spacing="6">
-                                    <FontIcon Glyph="&#xE895;" FontSize="14" />
-                                    <TextBlock Text="检查状态" />
-                                </StackPanel>
+                                <Grid ColumnSpacing="6">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <FontIcon Glyph="&#xE895;" FontSize="14" VerticalAlignment="Center" />
+                                    <TextBlock Grid.Column="1" Text="检查状态" TextWrapping="WrapWholeWords" VerticalAlignment="Center" />
+                                </Grid>
                             </Button>
                             <Button Command="{Binding CopyDiagnosticsCommand}"
                                     Style="{StaticResource UtilityIconButtonStyle}"
@@ -483,12 +524,16 @@
                                        Style="{StaticResource SectionTitleTextStyle}" />
                             <TextBlock Grid.Column="1"
                                        Margin="0,0,12,0"
+                                       MinWidth="80"
                                        Text="{Binding WorkbenchDetailPreviewStatusText}"
+                                       TextWrapping="WrapWholeWords"
                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                        AutomationProperties.LiveSetting="Polite"
                                        ToolTipService.ToolTip="{Binding WorkbenchDetailPreviewStatusText}" />
                             <TextBlock Grid.Column="2"
+                                       MinWidth="80"
                                        Text="{Binding DetailSortStatusText}"
+                                       TextWrapping="WrapWholeWords"
                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                        AutomationProperties.AutomationId="DetailSortStatus"
                                        AutomationProperties.LiveSetting="Polite" />
@@ -506,7 +551,7 @@
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition x:Name="DetailSearchColumn" Width="*" />
                                 <ColumnDefinition x:Name="DetailSeverityColumn" Width="Auto" MinWidth="56" />
-                                <ColumnDefinition x:Name="DetailIssueColumn" Width="Auto" />
+                                <ColumnDefinition x:Name="DetailIssueColumn" Width="Auto" MinWidth="120" />
                             </Grid.ColumnDefinitions>
                             <TextBox x:Name="DetailSearchBox"
                                      Text="{Binding DetailSearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
@@ -536,21 +581,31 @@
                                  </Button>
                                 <Button x:Name="OpenSelectedDetailSourceButton"
                                          Command="{Binding OpenSelectedDetailSourceCommand}"
+                                         HorizontalContentAlignment="Stretch"
                                          AutomationProperties.Name="定位源文件" ToolTipService.ToolTip="定位源文件">
-                                <StackPanel Orientation="Horizontal" Spacing="6">
-                                                     <FontIcon Glyph="&#xE838;" FontSize="14" />
-                                            <TextBlock Text="定位源文件" />
-                                        </StackPanel>
+                                <Grid ColumnSpacing="6">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <FontIcon Glyph="&#xE838;" FontSize="14" VerticalAlignment="Center" />
+                                    <TextBlock Grid.Column="1" Text="定位源文件" TextWrapping="WrapWholeWords" VerticalAlignment="Center" />
+                                </Grid>
                                  </Button>
                                 <Button x:Name="CopySelectedDetailButton"
                                          Command="{Binding CopySelectedDetailCommand}"
+                                         HorizontalContentAlignment="Stretch"
                                          AutomationProperties.Name="复制选中明细" ToolTipService.ToolTip="复制选中明细">
-                                <StackPanel Orientation="Horizontal" Spacing="6">
-                                                     <FontIcon Glyph="&#xE8C8;" FontSize="14" />
-                                            <TextBlock Text="复制明细" />
-                                        </StackPanel>
+                                <Grid ColumnSpacing="6">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <FontIcon Glyph="&#xE8C8;" FontSize="14" VerticalAlignment="Center" />
+                                    <TextBlock Grid.Column="1" Text="复制明细" TextWrapping="WrapWholeWords" VerticalAlignment="Center" />
+                                </Grid>
                                  </Button>
-                                <Button AutomationProperties.Name="更多明细操作" ToolTipService.ToolTip="更多明细操作">
+                                <Button HorizontalContentAlignment="Stretch" AutomationProperties.Name="更多明细操作" ToolTipService.ToolTip="更多明细操作">
                                     <Button.Flyout>
                                         <MenuFlyout Opening="DetailActionsFlyout_Opening">
                                             <MenuFlyoutItem x:Name="CopyDetailPathMenuItem"
@@ -567,10 +622,14 @@
                                                             ToolTipService.ToolTip="需要选中一条异常，并先在设置中启用智能助手" />
                                         </MenuFlyout>
                                     </Button.Flyout>
-                                    <StackPanel Orientation="Horizontal" Spacing="6">
-                                                 <FontIcon Glyph="&#xE712;" FontSize="14" />
-                                        <TextBlock Text="更多" />
-                                    </StackPanel>
+                                    <Grid ColumnSpacing="6">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <FontIcon Glyph="&#xE712;" FontSize="14" VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="1" Text="更多" TextWrapping="WrapWholeWords" VerticalAlignment="Center" />
+                                    </Grid>
                                      </Button>
                             </StackPanel>
                         </Grid>
@@ -588,67 +647,67 @@
                                 <Grid x:Name="DetailHeaderGrid"
                                       ColumnSpacing="12">
                                     <Grid.ColumnDefinitions>
-                                        <ColumnDefinition x:Name="DetailHeaderSeverityColumn" Width="56" />
-                                        <ColumnDefinition x:Name="DetailHeaderDeviceColumn" Width="1.2*" />
-                                        <ColumnDefinition x:Name="DetailHeaderIssueColumn" Width="1.8*" />
-                                        <ColumnDefinition x:Name="DetailHeaderValueColumn" Width="{Binding DetailValueColumnWidth}" />
-                                        <ColumnDefinition x:Name="DetailHeaderActionColumn" Width="1.4*" />
+                                        <ColumnDefinition x:Name="DetailHeaderSeverityColumn" Width="Auto" MinWidth="56" />
+                                        <ColumnDefinition x:Name="DetailHeaderDeviceColumn" Width="1.2*" MinWidth="96" />
+                                        <ColumnDefinition x:Name="DetailHeaderIssueColumn" Width="1.8*" MinWidth="120" />
+                                        <ColumnDefinition x:Name="DetailHeaderValueColumn" Width="Auto" MinWidth="72" />
+                                        <ColumnDefinition x:Name="DetailHeaderActionColumn" Width="1.4*" MinWidth="120" />
                                     </Grid.ColumnDefinitions>
                                     <Button Padding="0"
                                             Background="Transparent"
                                             BorderThickness="0"
-                                            HorizontalAlignment="Left"
+                                            HorizontalAlignment="Stretch"
                                             Command="{Binding SortDetailsCommand}"
                                             CommandParameter="severity"
                                             AutomationProperties.Name="按等级排序"
                                             AutomationProperties.HelpText="切换等级列的升序、降序与默认顺序">
-                                        <TextBlock Text="{Binding DetailSeverityHeaderText}" Style="{StaticResource TableHeaderTextStyle}" />
+                                        <TextBlock Text="{Binding DetailSeverityHeaderText}" Style="{StaticResource TableHeaderTextStyle}" TextWrapping="WrapWholeWords" />
                                     </Button>
                                     <Button Grid.Column="1"
                                             Padding="0"
                                             Background="Transparent"
                                             BorderThickness="0"
-                                            HorizontalAlignment="Left"
+                                            HorizontalAlignment="Stretch"
                                             Command="{Binding SortDetailsCommand}"
                                             CommandParameter="device"
                                             AutomationProperties.Name="按设备排序"
                                             AutomationProperties.HelpText="切换设备列的升序、降序与默认顺序">
-                                        <TextBlock Text="{Binding DetailDeviceHeaderText}" Style="{StaticResource TableHeaderTextStyle}" />
+                                        <TextBlock Text="{Binding DetailDeviceHeaderText}" Style="{StaticResource TableHeaderTextStyle}" TextWrapping="WrapWholeWords" />
                                     </Button>
                                     <Button Grid.Column="2"
                                             Padding="0"
                                             Background="Transparent"
                                             BorderThickness="0"
-                                            HorizontalAlignment="Left"
+                                            HorizontalAlignment="Stretch"
                                             Command="{Binding SortDetailsCommand}"
                                             CommandParameter="issue"
                                             AutomationProperties.Name="按异常排序"
                                             AutomationProperties.HelpText="切换异常列的升序、降序与默认顺序">
-                                        <TextBlock Text="{Binding DetailIssueHeaderText}" Style="{StaticResource TableHeaderTextStyle}" />
+                                        <TextBlock Text="{Binding DetailIssueHeaderText}" Style="{StaticResource TableHeaderTextStyle}" TextWrapping="WrapWholeWords" />
                                     </Button>
                                     <Button x:Name="DetailHeaderValueButton"
                                             Grid.Column="3"
                                             Padding="0"
                                             Background="Transparent"
                                             BorderThickness="0"
-                                            HorizontalAlignment="Left"
+                                            HorizontalAlignment="Stretch"
                                             Command="{Binding SortDetailsCommand}"
                                             CommandParameter="value"
                                             Visibility="{Binding DetailValueColumnVisibility}"
                                             AutomationProperties.Name="按异常值排序"
                                             AutomationProperties.HelpText="切换异常值列的升序、降序与默认顺序">
-                                        <TextBlock Text="{Binding DetailValueHeaderText}" Style="{StaticResource TableHeaderTextStyle}" />
+                                        <TextBlock Text="{Binding DetailValueHeaderText}" Style="{StaticResource TableHeaderTextStyle}" TextWrapping="WrapWholeWords" />
                                     </Button>
                                     <Button Grid.Column="4"
                                             Padding="0"
                                             Background="Transparent"
                                             BorderThickness="0"
-                                            HorizontalAlignment="Left"
+                                            HorizontalAlignment="Stretch"
                                             Command="{Binding SortDetailsCommand}"
                                             CommandParameter="recommendation"
                                             AutomationProperties.Name="按建议排序"
                                             AutomationProperties.HelpText="切换建议列的升序、降序与默认顺序">
-                                        <TextBlock Text="{Binding DetailRecommendationHeaderText}" Style="{StaticResource TableHeaderTextStyle}" />
+                                        <TextBlock Text="{Binding DetailRecommendationHeaderText}" Style="{StaticResource TableHeaderTextStyle}" TextWrapping="WrapWholeWords" />
                                     </Button>
                                 </Grid>
                             </Border>
@@ -694,6 +753,8 @@
                                           MaxHeight="420"
                                           Loaded="DetailTable_Loaded"
                                           SizeChanged="DetailTable_SizeChanged"
+                                          ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                          ScrollViewer.HorizontalScrollMode="Disabled"
                                           AutomationProperties.Name="异常明细表"
                                           AutomationProperties.AutomationId="DetailTable">
                                     <ListView.ItemContainerTransitions>
@@ -703,14 +764,15 @@
                                         <DataTemplate>
                                             <Grid ColumnSpacing="12" Padding="12,6">
                                                 <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="56" />
-                                                    <ColumnDefinition Width="1.2*" />
-                                                    <ColumnDefinition Width="1.8*" />
-                                                    <ColumnDefinition Width="{Binding DataContext.DetailValueColumnWidth, ElementName=DetailTable}" />
-                                                    <ColumnDefinition Width="1.4*" />
+                                                    <ColumnDefinition Width="Auto" MinWidth="56" />
+                                                    <ColumnDefinition Width="1.2*" MinWidth="96" />
+                                                    <ColumnDefinition Width="1.8*" MinWidth="120" />
+                                                    <ColumnDefinition Width="Auto" MinWidth="72" />
+                                                    <ColumnDefinition Width="1.4*" MinWidth="120" />
                                                 </Grid.ColumnDefinitions>
                                                 <TextBlock Text="{Binding Severity}"
                                                            FontWeight="SemiBold"
+                                                           TextWrapping="WrapWholeWords"
                                                            VerticalAlignment="Top"
                                                            ToolTipService.ToolTip="{Binding Severity}" />
                                                 <StackPanel Grid.Column="1" Spacing="1">
@@ -789,7 +851,9 @@
                             <TextBlock Text="运行记录"
                                        Style="{StaticResource SectionTitleTextStyle}" />
                             <TextBlock Grid.Column="1"
+                                       MinWidth="80"
                                        Text="{Binding RuntimeLogs.StatusText}"
+                                       TextWrapping="WrapWholeWords"
                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                         </Grid>
                         <Grid Grid.Row="1"
@@ -825,6 +889,8 @@
                                   ItemsSource="{Binding RuntimeLogs.FilteredLogItems}"
                                   SelectionMode="None"
                                   ItemContainerStyle="{StaticResource DenseListViewItemStyle}"
+                                  ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                  ScrollViewer.HorizontalScrollMode="Disabled"
                                   AutomationProperties.Name="运行记录列表">
                             <ListView.ItemContainerTransitions>
                                 <TransitionCollection />
@@ -833,14 +899,16 @@
                                 <DataTemplate>
                                     <Grid ColumnSpacing="12" Padding="0,6">
                                         <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="76" />
-                                            <ColumnDefinition Width="92" />
+                                            <ColumnDefinition Width="Auto" MinWidth="76" />
+                                            <ColumnDefinition Width="Auto" MinWidth="72" />
                                             <ColumnDefinition Width="*" />
                                         </Grid.ColumnDefinitions>
                                         <TextBlock Text="{Binding TimeText}"
+                                                   TextWrapping="WrapWholeWords"
                                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                                         <TextBlock Grid.Column="1"
                                                    Text="{Binding Kind}"
+                                                   TextWrapping="WrapWholeWords"
                                                    FontWeight="SemiBold" />
                                         <TextBlock Grid.Column="2"
                                                    Text="{Binding Message}"

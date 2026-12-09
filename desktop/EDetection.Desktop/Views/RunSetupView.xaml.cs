@@ -4,6 +4,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Windows.Storage;
 using Windows.Storage.Pickers;
+using Windows.UI.ViewManagement;
 using WinRT.Interop;
 
 namespace EDetection.Desktop.Views;
@@ -15,6 +16,7 @@ public sealed partial class RunSetupView : UserControl
     // Stay below the narrowest wide-shell column (340 DIP).
     private const double CompactSetupPaneWidth = 320;
 
+    private readonly UISettings _uiSettings = new();
     private bool? _lastCompactLayout;
     private bool? _lastCompactHeight;
 
@@ -45,7 +47,10 @@ public sealed partial class RunSetupView : UserControl
 
     private void RunSetupRoot_SizeChanged(object sender, SizeChangedEventArgs e)
     {
-        var compact = e.NewSize.Width < CompactSetupPaneWidth;
+        // At 200% text the pane's effective width is halved.  Compare the
+        // unscaled width so paths, filters and run commands stack before the
+        // labels have to clip.
+        var compact = e.NewSize.Width / GetTextScaleFactor() < CompactSetupPaneWidth;
         if (_lastCompactLayout == compact)
         {
             return;
@@ -54,6 +59,8 @@ public sealed partial class RunSetupView : UserControl
         _lastCompactLayout = compact;
         SetCompactLayout(compact);
     }
+
+    private double GetTextScaleFactor() => Math.Max(1, _uiSettings.TextScaleFactor);
 
     public void SetCompactLayout(bool compact)
     {
@@ -73,6 +80,7 @@ public sealed partial class RunSetupView : UserControl
             compact);
         ApplyRunCommandLayout(compact);
         ApplyReportFilterLayout(compact);
+        ApplyDiagnosticsActionLayout(compact);
     }
 
     public void ResetScroll() =>
@@ -215,7 +223,9 @@ public sealed partial class RunSetupView : UserControl
     {
         ReportHistoryFilterGrid.RowDefinitions[1].Height = compact ? GridLength.Auto : new GridLength(0);
         ReportSearchColumn.Width = new GridLength(1, GridUnitType.Star);
-        ReportFilterColumn.Width = compact ? new GridLength(0) : new GridLength(118);
+        // Auto + MinWidth keeps the filter label complete at 200% text; a
+        // fixed 118 DIP column clipped “全部/有异常/可打开/缺失”.
+        ReportFilterColumn.Width = compact ? new GridLength(0) : GridLength.Auto;
         Grid.SetRow(ReportSearchBox, 0);
         Grid.SetColumn(ReportSearchBox, 0);
         Grid.SetColumnSpan(ReportSearchBox, compact ? 2 : 1);
@@ -224,6 +234,19 @@ public sealed partial class RunSetupView : UserControl
         Grid.SetColumnSpan(ReportFilterComboBox, compact ? 2 : 1);
         ReportFilterComboBox.MaxWidth = double.PositiveInfinity;
         ReportFilterComboBox.HorizontalAlignment = HorizontalAlignment.Stretch;
+    }
+
+    private void ApplyDiagnosticsActionLayout(bool compact)
+    {
+        DiagnosticsActionGrid.RowDefinitions[1].Height = compact
+            ? GridLength.Auto
+            : new GridLength(0);
+        Grid.SetRow(RefreshDiagnosticsButton, 0);
+        Grid.SetColumn(RefreshDiagnosticsButton, 0);
+        Grid.SetColumnSpan(RefreshDiagnosticsButton, compact ? 2 : 1);
+        Grid.SetRow(CopyDiagnosticsButton, compact ? 1 : 0);
+        Grid.SetColumn(CopyDiagnosticsButton, compact ? 0 : 1);
+        Grid.SetColumnSpan(CopyDiagnosticsButton, compact ? 2 : 1);
     }
 
     private void ApplyRunCommandLayout(bool compact)

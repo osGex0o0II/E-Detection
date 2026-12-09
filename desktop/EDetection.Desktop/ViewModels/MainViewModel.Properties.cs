@@ -108,15 +108,6 @@ public partial class MainViewModel
     public bool HasPendingConfigPathChange =>
         !string.Equals(ConfigPath, PendingConfigPath, StringComparison.OrdinalIgnoreCase);
 
-    public string DetectionConfigStatusText =>
-        string.IsNullOrWhiteSpace(_activeDetectionConfigPath)
-            ? $"检测设置尚未载入，请载入有效文件或另存为。待选择：{FormatPathLeaf(PendingConfigPath, "未选择")}"
-            : IsDetectionConfigDirty
-            ? $"检测设置有未保存的修改。当前文件：{FormatPathLeaf(ConfigPath, "检测设置文件")}"
-            : HasPendingConfigPathChange
-                ? $"待载入文件尚未生效。当前文件：{FormatPathLeaf(ConfigPath, "检测设置文件")}"
-                : $"当前生效文件：{FormatPathLeaf(ConfigPath, "检测设置文件")}";
-
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(StartCommand))]
     public partial bool WriteReport { get; set; } = true;
@@ -277,6 +268,8 @@ public partial class MainViewModel
     [NotifyCanExecuteChangedFor(nameof(SaveSettingsFromPageCommand))]
     [NotifyCanExecuteChangedFor(nameof(ApplyDetectionSettingsCommand)), NotifyPropertyChangedFor(nameof(CanApplyDetectionSettings))]
     [NotifyCanExecuteChangedFor(nameof(ResetSettingsToDefaultsCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ImportDetectionConfigCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ExportDetectionConfigCommand))]
     [NotifyCanExecuteChangedFor(nameof(CancelCommand))]
     [NotifyCanExecuteChangedFor(nameof(UseSelectedReportDirectoriesCommand))]
     [NotifyCanExecuteChangedFor(nameof(CopyCompletionSummaryCommand))]

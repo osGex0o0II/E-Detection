@@ -150,7 +150,9 @@ public sealed class DetectionConfigService
             var resolvedPath = ResolveConfigPath(path);
             if (!File.Exists(resolvedPath))
             {
-                return $"检测设置文件不存在: {Path.GetFileName(resolvedPath)}";
+                // Import feedback is shown on the regular settings surface,
+                // so it never reveals a path or a file name.
+                return "检测设置文件不存在。";
             }
 
             using var document = JsonDocument.Parse(File.ReadAllText(resolvedPath));
@@ -207,9 +209,9 @@ public sealed class DetectionConfigService
             settings = parsed;
             return null;
         }
-        catch (JsonException ex)
+        catch (JsonException)
         {
-            return $"检测设置文件无法读取: {ex.Message}";
+            return "检测设置文件格式无效。";
         }
         catch (Exception ex) when (ex is IOException
                                    or UnauthorizedAccessException
@@ -217,7 +219,7 @@ public sealed class DetectionConfigService
                                    or NotSupportedException
                                    or PathTooLongException)
         {
-            return $"检测设置文件无法读取: {ex.Message}";
+            return "检测设置文件无法读取。";
         }
     }
 

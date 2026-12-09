@@ -49,6 +49,14 @@ public sealed partial class SettingsView
 
     private void UpdateResponsiveLayout()
     {
+        // About data is lazy: registry and memory queries must not run during
+        // startup.  Selecting the category puts its panel into the host and
+        // then calls this method; EnsureLoaded is idempotent.
+        if (ReferenceEquals(SettingsCategoryHost.Content, AboutCategoryPanel))
+        {
+            AboutSection.EnsureLoaded();
+        }
+
         var availableWidth = SettingsRoot.ActualWidth;
         if (availableWidth <= 0)
         {
