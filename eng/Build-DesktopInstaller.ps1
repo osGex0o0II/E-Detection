@@ -45,16 +45,28 @@ function Resolve-IsccPath {
         return $env:ISCC_PATH
     }
 
+    # Prefer Inno Setup 7 explicitly.  CI runners can have an Inno Setup 6
+    # Chocolatey shim earlier on PATH; the localized script uses Inno 7
+    # directives and the built-in ChineseSimplified.isl.
+    $localPrograms = Join-Path ([Environment]::GetFolderPath("LocalApplicationData")) "Programs"
+    $candidates = @(
+        (Join-Path $localPrograms "Inno Setup 7\ISCC.exe"),
+        "C:\Program Files\Inno Setup 7\ISCC.exe",
+        "C:\Program Files (x86)\Inno Setup 7\ISCC.exe"
+    )
+
+    foreach ($candidate in $candidates) {
+        if (Test-Path $candidate) {
+            return $candidate
+        }
+    }
+
     $command = Get-Command iscc.exe -ErrorAction SilentlyContinue
     if ($null -ne $command) {
         return $command.Source
     }
 
-    $localPrograms = Join-Path ([Environment]::GetFolderPath("LocalApplicationData")) "Programs"
     $candidates = @(
-        (Join-Path $localPrograms "Inno Setup 7\ISCC.exe"),
-        "C:\Program Files\Inno Setup 7\ISCC.exe",
-        "C:\Program Files (x86)\Inno Setup 7\ISCC.exe",
         (Join-Path $localPrograms "Inno Setup 6\ISCC.exe"),
         "C:\Program Files\Inno Setup 6\ISCC.exe",
         "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
@@ -66,7 +78,7 @@ function Resolve-IsccPath {
         }
     }
 
-    throw "Inno Setup compiler ISCC.exe was not found. Install Inno Setup 7 (recommended) or Inno Setup 6, or pass -IsccPath."
+    throw "Inno Setup compiler ISCC.exe was not found. Install Inno Setup 7, or pass -IsccPath."
 }
 
 $sourceFull = [System.IO.Path]::GetFullPath((Resolve-Path $SourcePath).Path)
@@ -116,6 +128,15 @@ Get-ChildItem -LiteralPath $outputFull -Force | Remove-Item -Recurse -Force
 $isccFull = Resolve-IsccPath $IsccPath
 if (!(Test-Path $isccFull)) {
     throw "Inno Setup compiler was not found at $isccFull"
+}
+
+$isccVersionOutput = (& $isccFull /? 2>&1 | Out-String)
+if ($isccVersionOutput -notmatch 'Inno Setup (?<major>\d+)') {
+    throw "Could not determine the Inno Setup version from $isccFull. Inno Setup 7 is required."
+}
+$isccMajorVersion = [int]$Matches['major']
+if ($isccMajorVersion -lt 7) {
+    throw "Inno Setup 7 is required to build this installer, but $isccFull reports Inno Setup $isccMajorVersion. Install Inno Setup 7 or pass -IsccPath to Inno 7."
 }
 
 [xml]$project = Get-Content -Path $projectPath
