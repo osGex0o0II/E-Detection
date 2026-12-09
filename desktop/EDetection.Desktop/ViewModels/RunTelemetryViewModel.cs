@@ -11,7 +11,7 @@ public sealed partial class RunTelemetryViewModel(
     public partial string CurrentFileText { get; set; } = "";
 
     [ObservableProperty]
-    public partial string ElapsedText { get; set; } = "00:00";
+    public partial string ElapsedText { get; set; } = RunDurationFormatter.Zero;
 
     [ObservableProperty]
     public partial string SpeedText { get; set; } = "计算中";

@@ -11,7 +11,7 @@ public sealed class RunTelemetryService
         int totalFiles,
         double progressPercent)
     {
-        var elapsedText = FormatDuration(elapsed);
+        var elapsedText = RunDurationFormatter.Format(elapsed);
         var seconds = Math.Max(elapsed.TotalSeconds, 0.001);
         var speed = processedFiles > 0 ? processedFiles / seconds : 0;
         var speedText = speed > 0
@@ -21,12 +21,12 @@ public sealed class RunTelemetryService
         string remainingText;
         if (totalFiles > 0 && processedFiles >= totalFiles)
         {
-            remainingText = "0秒";
+            remainingText = RunDurationFormatter.Zero;
         }
         else if (totalFiles > 0 && speed > 0)
         {
             var remainingSeconds = Math.Max(0, (totalFiles - processedFiles) / speed);
-            remainingText = $"约 {FormatDuration(TimeSpan.FromSeconds(remainingSeconds))}";
+            remainingText = $"约 {RunDurationFormatter.Format(TimeSpan.FromSeconds(remainingSeconds))}";
         }
         else
         {
@@ -49,29 +49,14 @@ public sealed class RunTelemetryService
     }
 
     public RunTelemetrySnapshot InitialSnapshot { get; } = new(
-        "0秒",
+        RunDurationFormatter.Zero,
         "计算中",
         "计算中",
         "等待文件事件");
 
     public RunTelemetrySnapshot ResetSnapshot { get; } = new(
-        "0秒",
+        RunDurationFormatter.Zero,
         "计算中",
         "计算中",
         "尚未开始");
-
-    private static string FormatDuration(TimeSpan duration)
-    {
-        if (duration.TotalHours >= 1)
-        {
-            return $"{(int)duration.TotalHours}小时 {duration.Minutes}分";
-        }
-
-        if (duration.TotalMinutes >= 1)
-        {
-            return $"{(int)duration.TotalMinutes}分 {duration.Seconds}秒";
-        }
-
-        return $"{Math.Max(0, (int)Math.Round(duration.TotalSeconds))}秒";
-    }
 }
