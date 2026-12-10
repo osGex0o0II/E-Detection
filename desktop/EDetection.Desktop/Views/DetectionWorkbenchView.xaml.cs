@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using EDetection.Desktop.Infrastructure;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -22,6 +23,8 @@ public sealed partial class DetectionWorkbenchView : UserControl
     private const double WideRiskWidth = 900;
     private const double WideFilterWidth = 720;
     private const double WideTelemetryWidth = 800;
+    private const double WideDetailWidth = 620;
+    private bool? _lastDetailCardLayout;
 
     private EDetection.Desktop.ViewModels.MainViewModel? ViewModel =>
         DataContext as EDetection.Desktop.ViewModels.MainViewModel;
@@ -49,6 +52,58 @@ public sealed partial class DetectionWorkbenchView : UserControl
     {
         var command = ViewModel?.ExplainSelectedDetailCommand;
         if (command?.CanExecute(null) == true) command.Execute(null);
+    }
+
+    private async void ClearRecentReports_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            if (ViewModel?.ClearRecentReportsCommand.CanExecute(null) != true)
+            {
+                return;
+            }
+
+            if (await ConfirmationDialog.ConfirmDestructiveActionAsync(
+                    XamlRoot,
+                    this,
+                    "清空报告历史？",
+                    "将清除历史列表，不会删除磁盘上的 Excel 报告。",
+                    "清空历史"))
+            {
+                ViewModel?.ClearRecentReportsCommand.Execute(null);
+            }
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or COMException)
+        {
+            // A second dialog or a torn-down XamlRoot must not crash the shell.
+            PickerFailureFeedback.Report(ViewModel, "无法显示清空确认对话框", ex);
+        }
+    }
+
+    private async void RemoveSelectedReport_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            if (ViewModel?.RemoveSelectedReportCommand.CanExecute(null) != true)
+            {
+                return;
+            }
+
+            // Removing an entry is not undoable, so it asks first.
+            if (await ConfirmationDialog.ConfirmDestructiveActionAsync(
+                    XamlRoot,
+                    this,
+                    "移除选中报告？",
+                    "只会从历史列表中移除该条目，不会删除磁盘上的 Excel 报告。",
+                    "移除"))
+            {
+                ViewModel?.RemoveSelectedReportCommand.Execute(null);
+            }
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or COMException)
+        {
+            PickerFailureFeedback.Report(ViewModel, "无法显示移除确认对话框", ex);
+        }
     }
 
     public DetectionWorkbenchView()
@@ -229,6 +284,7 @@ public sealed partial class DetectionWorkbenchView : UserControl
         RiskLayout.ColumnSpacing = compact ? 12 : 18;
         RiskLayout.RowSpacing = compact ? 8 : 14;
         DetailTable.MaxHeight = compact ? 280 : 420;
+        ReportHistoryList.MaxHeight = compact ? 280 : 420;
     }
 
     private void Root_SizeChanged(object sender, SizeChangedEventArgs e) =>
@@ -241,11 +297,14 @@ public sealed partial class DetectionWorkbenchView : UserControl
         // stacked form before any label would clip.
         var effectiveWidth = width / GetTextScaleFactor();
         var stackButtons = effectiveWidth < 520;
+        var cardDetail = effectiveWidth < WideDetailWidth;
         ApplyMetricState(effectiveWidth >= WideMetricsWidth);
         ApplyTelemetryLayout(effectiveWidth < WideTelemetryWidth);
         ApplyActionLayouts(effectiveWidth < WideTelemetryWidth, stackButtons);
         ApplyRiskLayout(effectiveWidth < WideRiskWidth);
         ApplyDetailFilterLayout(effectiveWidth < WideFilterWidth, stackButtons);
+        ApplyDetailLayout(cardDetail);
+        ApplyReportHistoryLayout(effectiveWidth < WideFilterWidth, stackButtons);
     }
 
     private double GetTextScaleFactor() => Math.Max(1, _uiSettings.TextScaleFactor);
@@ -307,10 +366,17 @@ public sealed partial class DetectionWorkbenchView : UserControl
             ? GridLength.Auto
             : new GridLength(0);
         DetailSearchColumn.Width = new GridLength(1, GridUnitType.Star);
-        // Content-sized filters keep their full label at 200% text scaling;
-        // fixed 132/150 DIP columns clipped "全部等级"/long issue names.
-        DetailSeverityColumn.Width = GridLength.Auto;
-        DetailIssueColumn.Width = GridLength.Auto;
+        // Content-sized filters keep their full label at normal text scale.
+        // In the narrow form both filters share the row so a long issue name
+        // clips inside its ComboBox instead of widening the pane past it.
+        DetailSeverityColumn.Width = compact
+            ? new GridLength(1, GridUnitType.Star)
+            : GridLength.Auto;
+        DetailSeverityColumn.MinWidth = compact ? 0 : 56;
+        DetailIssueColumn.Width = compact
+            ? new GridLength(1, GridUnitType.Star)
+            : GridLength.Auto;
+        DetailIssueColumn.MinWidth = compact ? 0 : 120;
         Place(DetailSearchBox, 0, 0, compact ? 3 : 1);
         Place(SeverityFilter, compact ? 1 : 0, compact ? 0 : 1);
         Place(IssueTypeFilter, compact ? 1 : 0, compact ? 1 : 2);
@@ -320,6 +386,91 @@ public sealed partial class DetectionWorkbenchView : UserControl
         DetailActionsPanel.Orientation = stackActions
             ? Orientation.Vertical
             : Orientation.Horizontal;
+    }
+
+    private void ApplyDetailLayout(bool card)
+    {
+        ApplyDetailHeaderLayout(card);
+        if (_lastDetailCardLayout == card)
+        {
+            return;
+        }
+
+        _lastDetailCardLayout = card;
+        DetailTable.ItemTemplate = (DataTemplate)Resources[
+            card ? "CompactDetailItemTemplate" : "WideDetailItemTemplate"];
+    }
+
+    /// <summary>
+    /// Five sort headers at their normal minimum widths need roughly 560 DIP.
+    /// In the card layout they reflow into three columns over two rows so every
+    /// sort key stays reachable without a horizontal scrollbar.
+    /// </summary>
+    private void ApplyDetailHeaderLayout(bool card)
+    {
+        DetailHeaderSecondRow.Height = card ? GridLength.Auto : new GridLength(0);
+        DetailHeaderGrid.ColumnSpacing = card ? 8 : 12;
+
+        DetailHeaderSeverityColumn.Width = card
+            ? new GridLength(1, GridUnitType.Star)
+            : GridLength.Auto;
+        DetailHeaderSeverityColumn.MinWidth = card ? 0 : 56;
+        DetailHeaderDeviceColumn.Width = card
+            ? new GridLength(1, GridUnitType.Star)
+            : new GridLength(1.2, GridUnitType.Star);
+        DetailHeaderDeviceColumn.MinWidth = card ? 0 : 96;
+        DetailHeaderIssueColumn.Width = card
+            ? new GridLength(1, GridUnitType.Star)
+            : new GridLength(1.8, GridUnitType.Star);
+        DetailHeaderIssueColumn.MinWidth = card ? 0 : 120;
+        DetailHeaderValueColumn.Width = card
+            ? new GridLength(1, GridUnitType.Star)
+            : GridLength.Auto;
+        DetailHeaderValueColumn.MinWidth = card ? 0 : 72;
+        DetailHeaderActionColumn.Width = card
+            ? new GridLength(0)
+            : new GridLength(1.4, GridUnitType.Star);
+        DetailHeaderActionColumn.MinWidth = card ? 0 : 120;
+
+        if (card)
+        {
+            Place(DetailHeaderSeverityButton, 0, 0);
+            Place(DetailHeaderIssueButton, 0, 1);
+            Place(DetailHeaderValueButton, 0, 2);
+            Place(DetailHeaderDeviceButton, 1, 0);
+            Place(DetailHeaderRecommendationButton, 1, 1);
+            return;
+        }
+
+        Place(DetailHeaderSeverityButton, 0, 0);
+        Place(DetailHeaderDeviceButton, 0, 1);
+        Place(DetailHeaderIssueButton, 0, 2);
+        Place(DetailHeaderValueButton, 0, 3);
+        Place(DetailHeaderRecommendationButton, 0, 4);
+    }
+
+    private void ApplyReportHistoryLayout(bool wrapFilters, bool stackActions)
+    {
+        ReportHistoryFilterGrid.RowDefinitions[1].Height = wrapFilters
+            ? GridLength.Auto
+            : new GridLength(0);
+        ReportSearchColumn.Width = new GridLength(1, GridUnitType.Star);
+        ReportFilterColumn.Width = wrapFilters
+            ? new GridLength(0)
+            : GridLength.Auto;
+        Place(ReportSearchBox, 0, 0, wrapFilters ? 2 : 1);
+        Place(ReportFilterComboBox, wrapFilters ? 1 : 0, wrapFilters ? 0 : 1, wrapFilters ? 2 : 1);
+
+        ReportHistoryPrimaryActions.RowDefinitions[1].Height = stackActions
+            ? GridLength.Auto
+            : new GridLength(0);
+        ReportHistorySecondaryActions.RowDefinitions[1].Height = stackActions
+            ? GridLength.Auto
+            : new GridLength(0);
+        Place(OpenSelectedReportButton, 0, 0, stackActions ? 2 : 1);
+        Place(OpenSelectedReportFolderButton, stackActions ? 1 : 0, stackActions ? 0 : 1, stackActions ? 2 : 1);
+        Place(ReuseSelectedReportButton, 0, 0, stackActions ? 2 : 1);
+        Place(RemoveSelectedReportButton, stackActions ? 1 : 0, stackActions ? 0 : 1, stackActions ? 2 : 1);
     }
 
     private static void SetFourColumnGrid(

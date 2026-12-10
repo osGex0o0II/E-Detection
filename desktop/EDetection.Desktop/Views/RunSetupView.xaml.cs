@@ -1,4 +1,3 @@
-using System.Runtime.InteropServices;
 using EDetection.Desktop.ViewModels;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -28,9 +27,8 @@ public sealed partial class RunSetupView : UserControl
     private MainViewModel? ViewModel => DataContext as MainViewModel;
 
     /// <summary>
-    /// The setup pane is one half of a 520 DIP workbench.  Shrinking the
-    /// report history list keeps its surrounding controls and the scrollable
-    /// footer reachable without a nested fixed-height wall.
+    /// The setup pane is one half of a 520 DIP workbench.  Report history now
+    /// lives in the workbench tabs, so only the setup spacing tightens here.
     /// </summary>
     public void SetCompactHeight(bool compact)
     {
@@ -42,7 +40,6 @@ public sealed partial class RunSetupView : UserControl
         _lastCompactHeight = compact;
         RunSetupRoot.RowSpacing = compact ? 8 : 12;
         SetupContentStack.Spacing = compact ? 8 : 12;
-        ReportHistoryList.Height = compact ? 120 : 160;
     }
 
     private void RunSetupRoot_SizeChanged(object sender, SizeChangedEventArgs e)
@@ -65,7 +62,6 @@ public sealed partial class RunSetupView : UserControl
     public void SetCompactLayout(bool compact)
     {
         ApplyRunCommandLayout(compact);
-        ApplyReportFilterLayout(compact);
         ApplyDiagnosticsActionLayout(compact);
     }
 
@@ -121,58 +117,6 @@ public sealed partial class RunSetupView : UserControl
         }
     }
 
-    private async void ClearRecentReports_Click(object sender, RoutedEventArgs e)
-    {
-        try
-        {
-            if (ViewModel?.ClearRecentReportsCommand.CanExecute(null) != true)
-            {
-                return;
-            }
-
-            if (await ConfirmationDialog.ConfirmDestructiveActionAsync(
-                    XamlRoot,
-                    this,
-                    "清空报告历史？",
-                    "将清除历史列表，不会删除磁盘上的 Excel 报告。",
-                    "清空历史"))
-            {
-                ViewModel?.ClearRecentReportsCommand.Execute(null);
-            }
-        }
-        catch (Exception ex) when (ex is InvalidOperationException or COMException)
-        {
-            // A second dialog or a torn-down XamlRoot must not crash the shell.
-            PickerFailureFeedback.Report(ViewModel, "无法显示清空确认对话框", ex);
-        }
-    }
-
-    private async void RemoveSelectedReport_Click(object sender, RoutedEventArgs e)
-    {
-        try
-        {
-            if (ViewModel?.RemoveSelectedReportCommand.CanExecute(null) != true)
-            {
-                return;
-            }
-
-            // Removing an entry is not undoable, so it asks first.
-            if (await ConfirmationDialog.ConfirmDestructiveActionAsync(
-                    XamlRoot,
-                    this,
-                    "移除选中报告？",
-                    "只会从历史列表中移除该条目，不会删除磁盘上的 Excel 报告。",
-                    "移除"))
-            {
-                ViewModel?.RemoveSelectedReportCommand.Execute(null);
-            }
-        }
-        catch (Exception ex) when (ex is InvalidOperationException or COMException)
-        {
-            PickerFailureFeedback.Report(ViewModel, "无法显示移除确认对话框", ex);
-        }
-    }
-
     private static async Task<StorageFolder?> PickFolderAsync()
     {
         var picker = new FolderPicker();
@@ -183,23 +127,6 @@ public sealed partial class RunSetupView : UserControl
         }
 
         return await picker.PickSingleFolderAsync();
-    }
-
-    private void ApplyReportFilterLayout(bool compact)
-    {
-        ReportHistoryFilterGrid.RowDefinitions[1].Height = compact ? GridLength.Auto : new GridLength(0);
-        ReportSearchColumn.Width = new GridLength(1, GridUnitType.Star);
-        // Auto + MinWidth keeps the filter label complete at 200% text; a
-        // fixed 118 DIP column clipped “全部/有异常/可打开/缺失”.
-        ReportFilterColumn.Width = compact ? new GridLength(0) : GridLength.Auto;
-        Grid.SetRow(ReportSearchBox, 0);
-        Grid.SetColumn(ReportSearchBox, 0);
-        Grid.SetColumnSpan(ReportSearchBox, compact ? 2 : 1);
-        Grid.SetRow(ReportFilterComboBox, compact ? 1 : 0);
-        Grid.SetColumn(ReportFilterComboBox, compact ? 0 : 1);
-        Grid.SetColumnSpan(ReportFilterComboBox, compact ? 2 : 1);
-        ReportFilterComboBox.MaxWidth = double.PositiveInfinity;
-        ReportFilterComboBox.HorizontalAlignment = HorizontalAlignment.Stretch;
     }
 
     private void ApplyDiagnosticsActionLayout(bool compact)

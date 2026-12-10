@@ -330,6 +330,7 @@ public sealed class SettingsSourceContractTests
         var settings = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.xaml");
         var search = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.Search.cs");
         var runSetup = ReadSource("desktop/EDetection.Desktop/Views/RunSetupView.xaml");
+        var workbench = ReadSource("desktop/EDetection.Desktop/Views/DetectionWorkbenchView.xaml");
 
         Assert.Contains("x:Name=\"DataCleanupSection\"", settings);
         Assert.Contains("x:Name=\"ClearRuntimeLogCard\"", settings);
@@ -337,7 +338,11 @@ public sealed class SettingsSourceContractTests
         // card and a second search target would duplicate that decision.
         Assert.DoesNotContain("x:Name=\"ClearReportHistoryCard\"", settings);
         Assert.DoesNotContain("ClearRecentReports_Click", settings);
-        Assert.Contains("AutomationProperties.AutomationId=\"ClearRecentReportsButton\"", runSetup);
+        // Report history is a result surface, so it lives in the workbench's
+        // third tab instead of competing with the run inputs.
+        Assert.Contains("AutomationProperties.AutomationId=\"ClearRecentReportsButton\"", workbench);
+        Assert.Contains("Header=\"报告历史\"", workbench);
+        Assert.DoesNotContain("ReportHistory", runSetup);
         Assert.Contains("x:Name=\"ClearSavedSecretsCard\"", settings);
         Assert.Contains("x:Name=\"ResetSettingsCard\"", settings);
         Assert.Contains("x:Name=\"AboutMaintenanceSection\"", settings);

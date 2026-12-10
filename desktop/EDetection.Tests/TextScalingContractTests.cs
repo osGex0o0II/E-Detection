@@ -63,6 +63,41 @@ public sealed class TextScalingContractTests
     }
 
     [Fact]
+    public void WorkbenchReportHistoryTabAndCompactDetailStayWithinThePane()
+    {
+        var runSetup = ReadSource("desktop/EDetection.Desktop/Views/RunSetupView.xaml");
+        var workbench = ReadSource("desktop/EDetection.Desktop/Views/DetectionWorkbenchView.xaml");
+        var behind = ReadSource("desktop/EDetection.Desktop/Views/DetectionWorkbenchView.xaml.cs");
+
+        // Report history is a result tab, not an input: it keeps search,
+        // filter, empty state, open/locate/remove/clear and stable UIA ids.
+        Assert.Contains("Header=\"报告历史\"", workbench);
+        Assert.Contains("AutomationProperties.AutomationId=\"ReportHistoryTab\"", workbench);
+        Assert.Contains("AutomationProperties.AutomationId=\"ReportHistorySearchBox\"", workbench);
+        Assert.Contains("AutomationProperties.AutomationId=\"ReportHistoryFilterComboBox\"", workbench);
+        Assert.Contains("AutomationProperties.AutomationId=\"ReportHistoryList\"", workbench);
+        Assert.Contains("AutomationProperties.AutomationId=\"ReportHistoryEmptyState\"", workbench);
+        Assert.Contains("Click=\"ClearRecentReports_Click\"", workbench);
+        Assert.Contains("Click=\"RemoveSelectedReport_Click\"", workbench);
+        Assert.DoesNotContain("ReportHistory", runSetup);
+
+        // Two row templates keep the five columns from clipping at 200% text;
+        // the header reflows instead of growing a horizontal scrollbar.
+        Assert.Contains("x:Key=\"WideDetailItemTemplate\"", workbench);
+        Assert.Contains("x:Key=\"CompactDetailItemTemplate\"", workbench);
+        Assert.Contains("x:Name=\"DetailHeaderSecondRow\"", workbench);
+        Assert.Contains("DetailTable.ItemTemplate = (DataTemplate)Resources[", behind);
+        Assert.Contains("ApplyDetailLayout(cardDetail)", behind);
+        Assert.Contains("ApplyReportHistoryLayout(effectiveWidth < WideFilterWidth, stackButtons)", behind);
+        Assert.Contains("private async void ClearRecentReports_Click", behind);
+        Assert.Contains("private async void RemoveSelectedReport_Click", behind);
+
+        // Runtime log search owns a full row and the type filter wraps below it.
+        Assert.Contains("x:Name=\"RuntimeLogFilterGrid\"", workbench);
+        Assert.Contains("Place(ReportFilterComboBox, wrapFilters ? 1 : 0", behind);
+    }
+
+    [Fact]
     public void LongButtonLabelsUseWrappingGridsInsteadOfHorizontalStacks()
     {
         var settings = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.xaml");
@@ -83,14 +118,17 @@ public sealed class TextScalingContractTests
     public void SetupPaneKeepsContentSizedColumnsAndInlinePathRows()
     {
         var runSetup = ReadSource("desktop/EDetection.Desktop/Views/RunSetupView.xaml");
+        var workbench = ReadSource("desktop/EDetection.Desktop/Views/DetectionWorkbenchView.xaml");
         var behind = ReadSource("desktop/EDetection.Desktop/Views/RunSetupView.xaml.cs");
         var shell = ReadSource("desktop/EDetection.Desktop/Views/AppShellView.xaml.cs");
 
-        Assert.Contains("x:Name=\"ReportFilterColumn\" Width=\"Auto\" MinWidth=\"118\"", runSetup);
-        Assert.Contains("MinWidth=\"64\"", runSetup);
-        Assert.Contains("MaxWidth=\"120\"", runSetup);
+        // Report history moved to the workbench; the input rail no longer
+        // carries its filter row or bounded list.
+        Assert.DoesNotContain("ReportHistoryFilterGrid", runSetup);
+        Assert.DoesNotContain("ReportHistoryList", runSetup);
+        Assert.Contains("x:Name=\"ReportFilterColumn\" Width=\"Auto\" MinWidth=\"118\"", workbench);
+        Assert.Contains("x:Name=\"ReportHistoryList\"", workbench);
         Assert.Contains("TextWrapping=\"WrapWholeWords\"", runSetup);
-        Assert.Contains("ReportFilterColumn.Width = compact ? new GridLength(0) : GridLength.Auto;", behind);
         Assert.Contains("e.NewSize.Width / GetTextScaleFactor() < CompactSetupPaneWidth", behind);
 
         var inputGrid = Regex.Match(
@@ -179,9 +217,9 @@ public sealed class TextScalingContractTests
         var runSetup = ReadSource("desktop/EDetection.Desktop/Views/RunSetupView.xaml");
         var workbench = ReadSource("desktop/EDetection.Desktop/Views/DetectionWorkbenchView.xaml");
 
-        Assert.Contains("ScrollViewer.HorizontalScrollBarVisibility=\"Disabled\"", runSetup);
+        Assert.Contains("HorizontalScrollBarVisibility=\"Disabled\"", runSetup);
         Assert.Contains("ScrollViewer.HorizontalScrollBarVisibility=\"Disabled\"", workbench);
-        Assert.Contains("ScrollViewer.HorizontalScrollMode=\"Disabled\"", runSetup);
+        Assert.Contains("HorizontalScrollMode=\"Disabled\"", runSetup);
         Assert.Contains("ScrollViewer.HorizontalScrollMode=\"Disabled\"", workbench);
     }
 

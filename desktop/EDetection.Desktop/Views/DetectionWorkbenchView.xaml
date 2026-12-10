@@ -8,6 +8,111 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d">
 
+    <UserControl.Resources>
+        <!--
+            The five-column row needs about 600 DIP to keep its headers and
+            cells aligned.  At 200% text the workbench content only has half
+            that effective width, so the narrow form turns each row into a
+            short card instead of clipping the right-most columns.
+        -->
+        <DataTemplate x:Key="WideDetailItemTemplate">
+            <Grid ColumnSpacing="12" Padding="12,6">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" MinWidth="56" />
+                    <ColumnDefinition Width="1.2*" MinWidth="96" />
+                    <ColumnDefinition Width="1.8*" MinWidth="120" />
+                    <ColumnDefinition Width="Auto" MinWidth="72" />
+                    <ColumnDefinition Width="1.4*" MinWidth="120" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="{Binding Severity}"
+                           FontWeight="SemiBold"
+                           TextWrapping="WrapWholeWords"
+                           VerticalAlignment="Top"
+                           ToolTipService.ToolTip="{Binding Severity}" />
+                <StackPanel Grid.Column="1" Spacing="1">
+                    <TextBlock Text="{Binding LocationText}"
+                               FontWeight="SemiBold"
+                               TextTrimming="CharacterEllipsis"
+                               ToolTipService.ToolTip="{Binding LocationText}" />
+                    <TextBlock Text="{Binding TimeText}"
+                               FontSize="12"
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                               TextTrimming="CharacterEllipsis"
+                               ToolTipService.ToolTip="{Binding TimeText}" />
+                </StackPanel>
+                <TextBlock Grid.Column="2"
+                           Text="{Binding IssueText}"
+                           TextWrapping="WrapWholeWords"
+                           MaxLines="2"
+                           FontSize="13"
+                           ToolTipService.ToolTip="{Binding IssueText}" />
+                <TextBlock Grid.Column="3"
+                           Text="{Binding ValueText}"
+                           Visibility="{Binding DataContext.DetailValueColumnVisibility, ElementName=DetailTable}"
+                           TextTrimming="CharacterEllipsis"
+                           FontSize="13"
+                           ToolTipService.ToolTip="{Binding ValueText}" />
+                <TextBlock Grid.Column="4"
+                           Text="{Binding RecommendedAction}"
+                           TextWrapping="WrapWholeWords"
+                           MaxLines="2"
+                           FontSize="13"
+                           ToolTipService.ToolTip="{Binding RecommendedAction}" />
+            </Grid>
+        </DataTemplate>
+        <DataTemplate x:Key="CompactDetailItemTemplate">
+            <Grid RowSpacing="2" Padding="12,6">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <Grid ColumnSpacing="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="{Binding Severity}"
+                               FontWeight="SemiBold"
+                               TextWrapping="WrapWholeWords"
+                               ToolTipService.ToolTip="{Binding Severity}" />
+                    <TextBlock Grid.Column="1"
+                               Text="{Binding LocationText}"
+                               FontWeight="SemiBold"
+                               TextTrimming="CharacterEllipsis"
+                               ToolTipService.ToolTip="{Binding LocationText}" />
+                </Grid>
+                <TextBlock Grid.Row="1"
+                           Text="{Binding TimeText}"
+                           FontSize="12"
+                           Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                           TextTrimming="CharacterEllipsis"
+                           ToolTipService.ToolTip="{Binding TimeText}" />
+                <TextBlock Grid.Row="2"
+                           Text="{Binding IssueText}"
+                           TextWrapping="WrapWholeWords"
+                           MaxLines="3"
+                           FontSize="13"
+                           ToolTipService.ToolTip="{Binding IssueText}" />
+                <TextBlock Grid.Row="3"
+                           Text="{Binding ValueText}"
+                           Visibility="{Binding DataContext.DetailValueColumnVisibility, ElementName=DetailTable}"
+                           TextWrapping="WrapWholeWords"
+                           FontSize="13"
+                           ToolTipService.ToolTip="{Binding ValueText}" />
+                <TextBlock Grid.Row="4"
+                           Text="{Binding RecommendedAction}"
+                           TextWrapping="WrapWholeWords"
+                           MaxLines="2"
+                           FontSize="13"
+                           Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                           ToolTipService.ToolTip="{Binding RecommendedAction}" />
+            </Grid>
+        </DataTemplate>
+    </UserControl.Resources>
+
     <Grid x:Name="Root"
           Background="Transparent"
           RowSpacing="12"
@@ -505,6 +610,7 @@
                      CanReorderTabs="False"
                      SelectionChanged="WorkbenchTabs_SelectionChanged">
                 <TabViewItem Header="异常明细"
+                             AutomationProperties.AutomationId="DetailTab"
                              IsClosable="False">
                     <Grid RowSpacing="10">
                         <Grid.RowDefinitions>
@@ -555,7 +661,8 @@
                             </Grid.ColumnDefinitions>
                             <TextBox x:Name="DetailSearchBox"
                                      Text="{Binding DetailSearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                     PlaceholderText="搜索建筑、文件、异常或建议" AutomationProperties.Name="搜索异常明细" />
+                                     PlaceholderText="搜索建筑、文件、异常或建议" AutomationProperties.Name="搜索异常明细"
+                                     AutomationProperties.AutomationId="DetailSearchBox" />
                             <ComboBox x:Name="SeverityFilter"
                                       Grid.Column="1"
                                       SelectedIndex="{Binding SelectedSeverityFilterIndex, Mode=TwoWay}"
@@ -645,7 +752,12 @@
                                     BorderThickness="0,0,0,1"
                                     Padding="12,0,12,6">
                                 <Grid x:Name="DetailHeaderGrid"
-                                      ColumnSpacing="12">
+                                      ColumnSpacing="12"
+                                      RowSpacing="4">
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition x:Name="DetailHeaderSecondRow" Height="0" />
+                                    </Grid.RowDefinitions>
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition x:Name="DetailHeaderSeverityColumn" Width="Auto" MinWidth="56" />
                                         <ColumnDefinition x:Name="DetailHeaderDeviceColumn" Width="1.2*" MinWidth="96" />
@@ -653,7 +765,8 @@
                                         <ColumnDefinition x:Name="DetailHeaderValueColumn" Width="Auto" MinWidth="72" />
                                         <ColumnDefinition x:Name="DetailHeaderActionColumn" Width="1.4*" MinWidth="120" />
                                     </Grid.ColumnDefinitions>
-                                    <Button Padding="0"
+                                    <Button x:Name="DetailHeaderSeverityButton"
+                                            Padding="0"
                                             Background="Transparent"
                                             BorderThickness="0"
                                             HorizontalAlignment="Stretch"
@@ -663,7 +776,8 @@
                                             AutomationProperties.HelpText="切换等级列的升序、降序与默认顺序">
                                         <TextBlock Text="{Binding DetailSeverityHeaderText}" Style="{StaticResource TableHeaderTextStyle}" TextWrapping="WrapWholeWords" />
                                     </Button>
-                                    <Button Grid.Column="1"
+                                    <Button x:Name="DetailHeaderDeviceButton"
+                                            Grid.Column="1"
                                             Padding="0"
                                             Background="Transparent"
                                             BorderThickness="0"
@@ -674,7 +788,8 @@
                                             AutomationProperties.HelpText="切换设备列的升序、降序与默认顺序">
                                         <TextBlock Text="{Binding DetailDeviceHeaderText}" Style="{StaticResource TableHeaderTextStyle}" TextWrapping="WrapWholeWords" />
                                     </Button>
-                                    <Button Grid.Column="2"
+                                    <Button x:Name="DetailHeaderIssueButton"
+                                            Grid.Column="2"
                                             Padding="0"
                                             Background="Transparent"
                                             BorderThickness="0"
@@ -698,7 +813,8 @@
                                             AutomationProperties.HelpText="切换异常值列的升序、降序与默认顺序">
                                         <TextBlock Text="{Binding DetailValueHeaderText}" Style="{StaticResource TableHeaderTextStyle}" TextWrapping="WrapWholeWords" />
                                     </Button>
-                                    <Button Grid.Column="4"
+                                    <Button x:Name="DetailHeaderRecommendationButton"
+                                            Grid.Column="4"
                                             Padding="0"
                                             Background="Transparent"
                                             BorderThickness="0"
@@ -751,6 +867,7 @@
                                           SelectionMode="Single"
                                           ItemContainerStyle="{StaticResource DenseListViewItemStyle}"
                                           MaxHeight="420"
+                                          ItemTemplate="{StaticResource WideDetailItemTemplate}"
                                           Loaded="DetailTable_Loaded"
                                           SizeChanged="DetailTable_SizeChanged"
                                           ScrollViewer.HorizontalScrollBarVisibility="Disabled"
@@ -760,54 +877,6 @@
                                     <ListView.ItemContainerTransitions>
                                         <TransitionCollection />
                                     </ListView.ItemContainerTransitions>
-                                    <ListView.ItemTemplate>
-                                        <DataTemplate>
-                                            <Grid ColumnSpacing="12" Padding="12,6">
-                                                <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="Auto" MinWidth="56" />
-                                                    <ColumnDefinition Width="1.2*" MinWidth="96" />
-                                                    <ColumnDefinition Width="1.8*" MinWidth="120" />
-                                                    <ColumnDefinition Width="Auto" MinWidth="72" />
-                                                    <ColumnDefinition Width="1.4*" MinWidth="120" />
-                                                </Grid.ColumnDefinitions>
-                                                <TextBlock Text="{Binding Severity}"
-                                                           FontWeight="SemiBold"
-                                                           TextWrapping="WrapWholeWords"
-                                                           VerticalAlignment="Top"
-                                                           ToolTipService.ToolTip="{Binding Severity}" />
-                                                <StackPanel Grid.Column="1" Spacing="1">
-                                                    <TextBlock Text="{Binding LocationText}"
-                                                               FontWeight="SemiBold"
-                                                               TextTrimming="CharacterEllipsis"
-                                                               ToolTipService.ToolTip="{Binding LocationText}" />
-                                                    <TextBlock Text="{Binding TimeText}"
-                                                               FontSize="12"
-                                                               Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                                               TextTrimming="CharacterEllipsis"
-                                                               ToolTipService.ToolTip="{Binding TimeText}" />
-                                                </StackPanel>
-                                                <TextBlock Grid.Column="2"
-                                                           Text="{Binding IssueText}"
-                                                           TextWrapping="WrapWholeWords"
-                                                           MaxLines="2"
-                                                           FontSize="13"
-                                                           ToolTipService.ToolTip="{Binding IssueText}" />
-                                                <TextBlock x:Name="DetailValueCellText"
-                                                           Grid.Column="3"
-                                                           Text="{Binding ValueText}"
-                                                           Visibility="{Binding DataContext.DetailValueColumnVisibility, ElementName=DetailTable}"
-                                                           TextTrimming="CharacterEllipsis"
-                                                           FontSize="13"
-                                                           ToolTipService.ToolTip="{Binding ValueText}" />
-                                                <TextBlock Grid.Column="4"
-                                                           Text="{Binding RecommendedAction}"
-                                                           TextWrapping="WrapWholeWords"
-                                                           MaxLines="2"
-                                                           FontSize="13"
-                                                           ToolTipService.ToolTip="{Binding RecommendedAction}" />
-                                            </Grid>
-                                        </DataTemplate>
-                                    </ListView.ItemTemplate>
                                 </ListView>
                                 <StackPanel x:Name="DetailEmptyState"
                                             HorizontalAlignment="Center"
@@ -836,6 +905,7 @@
                 </TabViewItem>
 
                 <TabViewItem Header="运行记录"
+                             AutomationProperties.AutomationId="RuntimeLogTab"
                              IsClosable="False">
                     <Grid RowSpacing="10">
                         <Grid.RowDefinitions>
@@ -856,29 +926,48 @@
                                        TextWrapping="WrapWholeWords"
                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                         </Grid>
-                        <Grid Grid.Row="1"
-                              ColumnSpacing="8">
+                        <!--
+                            Search keeps its own row.  Packing the search box,
+                            the kind filter and two icon buttons into one row
+                            clipped the filter at 200% text on a 960 DIP
+                            window, so the controls wrap under the search.
+                        -->
+                        <Grid x:Name="RuntimeLogFilterGrid"
+                              Grid.Row="1"
+                              ColumnSpacing="8"
+                              RowSpacing="8">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition x:Name="RuntimeLogFilterColumn" Width="*" />
                                 <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <TextBox Text="{Binding RuntimeLogs.SearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                            <TextBox Grid.Row="0"
+                                     Grid.ColumnSpan="3"
+                                     Text="{Binding RuntimeLogs.SearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                      PlaceholderText="搜索运行记录"
+                                     AutomationProperties.AutomationId="RuntimeLogSearchBox"
                                      AutomationProperties.Name="搜索运行记录" />
-                            <ComboBox Grid.Column="1"
-                                      MinWidth="120"
+                            <ComboBox x:Name="RuntimeLogKindFilter"
+                                      Grid.Row="1"
+                                      Grid.Column="0"
+                                      HorizontalAlignment="Stretch"
                                       ItemsSource="{Binding RuntimeLogs.LogKindFilters}"
                                       SelectedIndex="{Binding RuntimeLogs.SelectedKindFilterIndex, Mode=TwoWay}"
+                                      AutomationProperties.AutomationId="RuntimeLogKindFilter"
                                       AutomationProperties.Name="筛选运行记录类型" />
-                            <Button Grid.Column="2"
+                            <Button Grid.Row="1"
+                                    Grid.Column="1"
                                     Command="{Binding CopyFilteredLogsCommand}"
                                     AutomationProperties.Name="复制运行记录"
                                     ToolTipService.ToolTip="复制当前筛选结果">
                                 <FontIcon Glyph="&#xE8C8;" FontSize="14" />
                             </Button>
-                            <Button Grid.Column="3"
+                            <Button Grid.Row="1"
+                                    Grid.Column="2"
                                     Command="{Binding ClearLogFiltersCommand}"
                                     AutomationProperties.Name="清除运行记录筛选"
                                     ToolTipService.ToolTip="清除搜索与类型筛选">
@@ -917,6 +1006,248 @@
                                 </DataTemplate>
                             </ListView.ItemTemplate>
                         </ListView>
+                    </Grid>
+                </TabViewItem>
+
+                <TabViewItem Header="报告历史"
+                             AutomationProperties.AutomationId="ReportHistoryTab"
+                             IsClosable="False">
+                    <Grid x:Name="ReportHistoryTabRoot" RowSpacing="10">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Spacing="2">
+                                <TextBlock Text="报告历史"
+                                           Style="{StaticResource SectionTitleTextStyle}"
+                                           TextTrimming="CharacterEllipsis" />
+                                <TextBlock Text="{Binding ReportHistory.StatusText}"
+                                           FontSize="12"
+                                           TextWrapping="WrapWholeWords"
+                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                           AutomationProperties.LiveSetting="Polite" />
+                            </StackPanel>
+                            <Button x:Name="ClearRecentReportsButton"
+                                    Grid.Column="1"
+                                    Click="ClearRecentReports_Click"
+                                    IsEnabled="{Binding ReportHistory.HasReports}"
+                                    Style="{StaticResource UtilityIconButtonStyle}"
+                                    AutomationProperties.AutomationId="ClearRecentReportsButton"
+                                    AutomationProperties.Name="清空报告历史"
+                                    ToolTipService.ToolTip="清空报告历史">
+                                <FontIcon Glyph="&#xE74D;" FontSize="14" />
+                            </Button>
+                        </Grid>
+
+                        <Grid x:Name="ReportHistoryFilterGrid"
+                              Grid.Row="1"
+                              ColumnSpacing="8"
+                              RowSpacing="8">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="0" />
+                            </Grid.RowDefinitions>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition x:Name="ReportSearchColumn" Width="*" />
+                                <ColumnDefinition x:Name="ReportFilterColumn" Width="Auto" MinWidth="118" />
+                            </Grid.ColumnDefinitions>
+                            <TextBox x:Name="ReportSearchBox"
+                                     Text="{Binding ReportHistory.SearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                     PlaceholderText="搜索报告、目录或时间"
+                                     AutomationProperties.Name="搜索报告历史"
+                                     AutomationProperties.AutomationId="ReportHistorySearchBox" />
+                            <ComboBox x:Name="ReportFilterComboBox"
+                                      Grid.Column="1"
+                                      SelectedIndex="{Binding ReportHistory.SelectedFilterIndex, Mode=TwoWay}"
+                                      HorizontalAlignment="Stretch"
+                                      AutomationProperties.Name="筛选报告历史"
+                                      AutomationProperties.AutomationId="ReportHistoryFilterComboBox">
+                                <ComboBoxItem Content="全部" />
+                                <ComboBoxItem Content="有异常" />
+                                <ComboBoxItem Content="可打开" />
+                                <ComboBoxItem Content="缺失" />
+                            </ComboBox>
+                        </Grid>
+
+                        <Grid Grid.Row="2" MinHeight="180">
+                            <ListView x:Name="ReportHistoryList"
+                                      ItemsSource="{Binding ReportHistory.FilteredRecentReports}"
+                                      SelectedItem="{Binding ReportHistory.SelectedReport, Mode=TwoWay}"
+                                      MaxHeight="420"
+                                      Visibility="{Binding ReportHistory.ListVisibility}"
+                                      SelectionMode="Single"
+                                      ItemContainerStyle="{StaticResource DenseListViewItemStyle}"
+                                      ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                      ScrollViewer.HorizontalScrollMode="Disabled"
+                                      AutomationProperties.Name="报告历史列表"
+                                      AutomationProperties.AutomationId="ReportHistoryList">
+                                <ListView.ItemContainerTransitions>
+                                    <TransitionCollection />
+                                </ListView.ItemContainerTransitions>
+                                <ListView.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid ColumnSpacing="10" Padding="0,7" AutomationProperties.Name="{Binding FileName}">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel Spacing="3">
+                                                <TextBlock Text="{Binding FileName}"
+                                                           FontWeight="SemiBold"
+                                                           TextTrimming="CharacterEllipsis"
+                                                           ToolTipService.ToolTip="{Binding FileName}" />
+                                                <TextBlock Text="{Binding Summary}"
+                                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                                           TextTrimming="CharacterEllipsis"
+                                                           ToolTipService.ToolTip="{Binding Summary}" />
+                                                <TextBlock Text="{Binding SourceText}"
+                                                           FontSize="12"
+                                                           Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                                                           TextTrimming="CharacterEllipsis"
+                                                           ToolTipService.ToolTip="{Binding InputDirectory}" />
+                                                <TextBlock Text="{Binding RunMetaText}"
+                                                           FontSize="12"
+                                                           Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                                                           TextTrimming="CharacterEllipsis"
+                                                           ToolTipService.ToolTip="{Binding RunMetaText}" />
+                                            </StackPanel>
+                                            <TextBlock Grid.Column="1"
+                                                       Text="{Binding StatusText}"
+                                                       MinWidth="64"
+                                                       MaxWidth="120"
+                                                       TextWrapping="WrapWholeWords"
+                                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                                       VerticalAlignment="Top"
+                                                       ToolTipService.ToolTip="{Binding StatusText}" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ListView.ItemTemplate>
+                            </ListView>
+                            <StackPanel x:Name="ReportHistoryEmptyState"
+                                        HorizontalAlignment="Center"
+                                        VerticalAlignment="Center"
+                                        Spacing="4"
+                                        IsHitTestVisible="False"
+                                        Visibility="{Binding ReportHistory.EmptyStateVisibility}">
+                                <FontIcon Glyph="&#xE9F9;"
+                                          FontSize="22"
+                                          Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                                          AutomationProperties.AccessibilityView="Raw" />
+                                <TextBlock Text="{Binding ReportHistory.EmptyStateTitle}"
+                                           FontWeight="SemiBold"
+                                           HorizontalAlignment="Center"
+                                           AutomationProperties.AutomationId="ReportHistoryEmptyState" />
+                                <TextBlock Text="{Binding ReportHistory.EmptyStateHint}"
+                                           FontSize="12"
+                                           TextWrapping="Wrap"
+                                           MaxWidth="280"
+                                           TextAlignment="Center"
+                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            </StackPanel>
+                        </Grid>
+
+                        <Grid x:Name="ReportHistoryPrimaryActions"
+                              Grid.Row="3"
+                              ColumnSpacing="10"
+                              RowSpacing="8">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="0" />
+                            </Grid.RowDefinitions>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Button x:Name="OpenSelectedReportButton"
+                                    Grid.Column="0"
+                                    Command="{Binding OpenSelectedReportCommand}"
+                                    HorizontalAlignment="Stretch"
+                                    HorizontalContentAlignment="Stretch"
+                                    AutomationProperties.AutomationId="OpenSelectedReportButton"
+                                    AutomationProperties.Name="打开选中报告">
+                                <Grid ColumnSpacing="6">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <FontIcon Glyph="&#xE8A5;" FontSize="14" VerticalAlignment="Center" />
+                                    <TextBlock Grid.Column="1" Text="打开报告" TextWrapping="WrapWholeWords" VerticalAlignment="Center" />
+                                </Grid>
+                            </Button>
+                            <Button x:Name="OpenSelectedReportFolderButton"
+                                    Grid.Column="1"
+                                    Command="{Binding OpenSelectedReportFolderCommand}"
+                                    HorizontalAlignment="Stretch"
+                                    HorizontalContentAlignment="Stretch"
+                                    AutomationProperties.AutomationId="OpenSelectedReportFolderButton"
+                                    AutomationProperties.Name="打开选中报告所在目录">
+                                <Grid ColumnSpacing="6">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <FontIcon Glyph="&#xE8B7;" FontSize="14" VerticalAlignment="Center" />
+                                    <TextBlock Grid.Column="1" Text="所在目录" TextWrapping="WrapWholeWords" VerticalAlignment="Center" />
+                                </Grid>
+                            </Button>
+                        </Grid>
+
+                        <Grid x:Name="ReportHistorySecondaryActions"
+                              Grid.Row="4"
+                              ColumnSpacing="10"
+                              RowSpacing="8">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="0" />
+                            </Grid.RowDefinitions>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Button x:Name="ReuseSelectedReportButton"
+                                    Grid.Column="0"
+                                    Command="{Binding UseSelectedReportDirectoriesCommand}"
+                                    HorizontalAlignment="Stretch"
+                                    HorizontalContentAlignment="Stretch"
+                                    AutomationProperties.AutomationId="ReuseSelectedReportButton"
+                                    AutomationProperties.Name="复用选中报告的目录">
+                                <Grid ColumnSpacing="6">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <FontIcon Glyph="&#xE72C;" FontSize="14" VerticalAlignment="Center" />
+                                    <TextBlock Grid.Column="1" Text="复用目录" TextWrapping="WrapWholeWords" VerticalAlignment="Center" />
+                                </Grid>
+                            </Button>
+                            <Button x:Name="RemoveSelectedReportButton"
+                                    Grid.Column="1"
+                                    Click="RemoveSelectedReport_Click"
+                                    IsEnabled="{Binding HasSelectedReport}"
+                                    HorizontalAlignment="Stretch"
+                                    HorizontalContentAlignment="Stretch"
+                                    AutomationProperties.AutomationId="RemoveSelectedReportButton"
+                                    AutomationProperties.Name="从历史移除选中报告"
+                                    ToolTipService.ToolTip="仅从历史列表中移除，不会删除磁盘上的报告文件">
+                                <Grid ColumnSpacing="6">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <FontIcon Glyph="&#xE74D;" FontSize="14" VerticalAlignment="Center" />
+                                    <TextBlock Grid.Column="1" Text="移除" TextWrapping="WrapWholeWords" VerticalAlignment="Center" />
+                                </Grid>
+                            </Button>
+                        </Grid>
                     </Grid>
                 </TabViewItem>
             </TabView>

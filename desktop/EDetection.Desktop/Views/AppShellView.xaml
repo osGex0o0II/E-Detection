@@ -144,6 +144,7 @@
                                    FontWeight="SemiBold"
                                    TextTrimming="CharacterEllipsis"
                                    ToolTipService.ToolTip="{Binding WorkbenchStatusText}"
+                                   AutomationProperties.AutomationId="StatusBandStatusText"
                                    AutomationProperties.LiveSetting="Polite" />
                         <TextBlock Grid.Column="1"
                                    Text="{Binding WorkbenchStatusBadgeText}"
@@ -185,6 +186,7 @@
                                  Value="{Binding WorkbenchProgressPercent}"
                                  IsIndeterminate="{Binding WorkbenchProgressIsIndeterminate}"
                                  AutomationProperties.Name="检测进度"
+                                 AutomationProperties.AutomationId="StatusBandProgressBar"
                                  AutomationProperties.LiveSetting="Off" />
                 </StackPanel>
 
@@ -192,6 +194,7 @@
                       Grid.Column="2"
                       ColumnSpacing="10"
                       Visibility="{Binding PoetryStatusVisibility}"
+                      AutomationProperties.AutomationId="StatusBandPoetry"
                       VerticalAlignment="Center">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />

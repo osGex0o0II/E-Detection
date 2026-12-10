@@ -5,6 +5,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using EDetection.Desktop.ViewModels;
+using Windows.UI.ViewManagement;
 
 namespace EDetection.Desktop.Views;
 
@@ -16,6 +17,7 @@ public sealed partial class AppShellView : UserControl
     private static readonly TimeSpan PoetryFadeInDuration = TimeSpan.FromMilliseconds(110);
 
     private readonly MotionSettings _motionSettings = new();
+    private readonly UISettings _uiSettings = new();
     private readonly DispatcherQueueTimer _settingsExitTimer;
     private readonly DispatcherQueueTimer _workbenchExitTimer;
     private DispatcherQueueTimer? _poetryFadeTimer;
@@ -152,8 +154,13 @@ public sealed partial class AppShellView : UserControl
     private void SettingsButton_Click(object sender, RoutedEventArgs e) =>
         ShowSettingsPage();
 
-    private void SettingsButton_PointerEntered(object sender, PointerRoutedEventArgs e) =>
-        AnimatedIcon.SetState(SettingsAnimatedIcon, "PointerOver");
+    private void SettingsButton_PointerEntered(object sender, PointerRoutedEventArgs e)
+    {
+        if (_motionSettings.AnimationsEnabled)
+        {
+            AnimatedIcon.SetState(SettingsAnimatedIcon, "PointerOver");
+        }
+    }
 
     private void SettingsButton_PointerExited(object sender, PointerRoutedEventArgs e) =>
         AnimatedIcon.SetState(SettingsAnimatedIcon, "Normal");
@@ -374,6 +381,9 @@ public sealed partial class AppShellView : UserControl
     private void MotionSettings_AnimationsEnabledChanged(object? sender, EventArgs e)
     {
         ApplyStatusPanelTransitions();
+        // A pointer-over state set before the preference changed must not stay
+        // frozen mid-animation when reduced motion turns on.
+        AnimatedIcon.SetState(SettingsAnimatedIcon, "Normal");
         if (_motionSettings.AnimationsEnabled)
         {
             return;
@@ -497,6 +507,8 @@ public sealed partial class AppShellView : UserControl
             || height - titleBarHeight < CompactContentHeightThreshold;
     }
 
+    private double GetTextScaleFactor() => Math.Max(1, _uiSettings.TextScaleFactor);
+
     private void ApplyResponsiveLayout(double width, double height)
     {
         var compactHeight = IsCompactHeight(height);
@@ -512,8 +524,14 @@ public sealed partial class AppShellView : UserControl
         QueueTitleBarInsetCorrection();
         var compact = width < CompactShellWidth;
         var reduced = width < ComfortableShellWidth;
+        var effectiveWidth = width / GetTextScaleFactor();
+        // At 200% text the band has half the room for the same labels.  The
+        // status text and progress own that room first; the poem is a
+        // decorative extra and folds away when it would squeeze them.
+        var statusCompact = effectiveWidth < CompactShellWidth;
         var showProgress = ViewModel?.IsRunning == true;
         var stackedStatus = compact && width < StackedStatusWidth;
+        var showPoetry = !showProgress && !statusCompact;
         // Keep the compact status band to one row.  At 520 DIP the extra
         // progress row pushed both workbench scroll viewers below the fold.
         // Only an actually visible progress panel may span all columns; when
@@ -559,11 +577,9 @@ public sealed partial class AppShellView : UserControl
                     ? new GridLength(168)
                     : new GridLength(1, GridUnitType.Star)
                 : new GridLength(0);
-            StatusPoetryColumn.Width = !showProgress
+            StatusPoetryColumn.Width = showPoetry
                 ? new GridLength(compactHeight ? 1.2 : 1.4, GridUnitType.Star)
-                : stackProgress
-                    ? new GridLength(0)
-                    : new GridLength(1, GridUnitType.Star);
+                : new GridLength(0);
 
             Grid.SetRow(StatusTextPanel, 0);
             Grid.SetColumn(StatusTextPanel, 0);
@@ -601,7 +617,7 @@ public sealed partial class AppShellView : UserControl
             return;
         }
 
-        StatusTextColumn.Width = showProgress
+        StatusTextColumn.Width = showProgress || !showPoetry
             ? new GridLength(1, GridUnitType.Star)
             : new GridLength(320);
         StatusProgressColumn.Width = !showProgress
@@ -609,7 +625,9 @@ public sealed partial class AppShellView : UserControl
             : reduced
             ? new GridLength(188)
             : new GridLength(220);
-        StatusPoetryColumn.Width = new GridLength(1.4, GridUnitType.Star);
+        StatusPoetryColumn.Width = showPoetry
+            ? new GridLength(1.4, GridUnitType.Star)
+            : new GridLength(0);
 
         Grid.SetRow(StatusTextPanel, 0);
         Grid.SetColumn(StatusTextPanel, 0);

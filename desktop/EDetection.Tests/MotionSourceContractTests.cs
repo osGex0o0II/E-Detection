@@ -29,8 +29,10 @@ public sealed class MotionSourceContractTests
         var workbench = ReadSource("desktop/EDetection.Desktop/Views/DetectionWorkbenchView.xaml");
         var setup = ReadSource("desktop/EDetection.Desktop/Views/RunSetupView.xaml");
 
-        Assert.Equal(2, CountOccurrences(workbench, "<ListView.ItemContainerTransitions>"));
-        Assert.Equal(1, CountOccurrences(setup, "<ListView.ItemContainerTransitions>"));
+        // Detail, runtime log and report history lists all live in the
+        // workbench now; the setup rail no longer hosts a dense list.
+        Assert.Equal(3, CountOccurrences(workbench, "<ListView.ItemContainerTransitions>"));
+        Assert.Equal(0, CountOccurrences(setup, "<ListView.ItemContainerTransitions>"));
         Assert.Equal(3, CountOccurrences(workbench, "<TransitionCollection />")
             + CountOccurrences(setup, "<TransitionCollection />"));
         Assert.DoesNotContain("RepositionThemeTransition", workbench + setup);
@@ -277,6 +279,40 @@ public sealed class MotionSourceContractTests
     }
 
     [Fact]
+    public void AnimatedIconPointerOver_RespectsReducedMotion()
+    {
+        var shell = ReadSource("desktop/EDetection.Desktop/Views/AppShellView.xaml.cs");
+
+        var enteredStart = shell.IndexOf("private void SettingsButton_PointerEntered", StringComparison.Ordinal);
+        var exitedStart = shell.IndexOf("private void SettingsButton_PointerExited", enteredStart, StringComparison.Ordinal);
+        Assert.True(enteredStart >= 0 && exitedStart > enteredStart);
+        var pointerEntered = shell[enteredStart..exitedStart];
+        Assert.Contains("if (_motionSettings.AnimationsEnabled)", pointerEntered);
+        Assert.Contains("AnimatedIcon.SetState(SettingsAnimatedIcon, \"PointerOver\");", pointerEntered);
+
+        var changeStart = shell.IndexOf("private void MotionSettings_AnimationsEnabledChanged", StringComparison.Ordinal);
+        var changeEnd = shell.IndexOf("private void ViewModel_PoetryCrossFadeRequested", changeStart, StringComparison.Ordinal);
+        Assert.True(changeStart >= 0 && changeEnd > changeStart);
+        Assert.Contains(
+            "AnimatedIcon.SetState(SettingsAnimatedIcon, \"Normal\");",
+            shell[changeStart..changeEnd]);
+    }
+
+    [Fact]
+    public void StatusBandFoldsPoetryBeforeItSqueezesStatusOrProgress()
+    {
+        var shell = ReadSource("desktop/EDetection.Desktop/Views/AppShellView.xaml.cs");
+
+        Assert.Contains("private readonly UISettings _uiSettings = new();", shell);
+        Assert.Contains("var effectiveWidth = width / GetTextScaleFactor();", shell);
+        Assert.Contains("var statusCompact = effectiveWidth < CompactShellWidth;", shell);
+        Assert.Contains("var showPoetry = !showProgress && !statusCompact;", shell);
+        Assert.Contains("StatusPoetryColumn.Width = showPoetry", shell);
+        Assert.Contains("StatusTextColumn.Width = showProgress || !showPoetry", shell);
+        Assert.DoesNotContain("StatusPoetryColumn.Width = new GridLength(1.4, GridUnitType.Star);", shell);
+    }
+
+    [Fact]
     public void CompactWorkbenchRows_CanShrinkBelowTheClampedWorkArea()
     {
         var shell = ReadSource("desktop/EDetection.Desktop/Views/AppShellView.xaml.cs");
@@ -303,7 +339,6 @@ public sealed class MotionSourceContractTests
         var settingsXaml = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.xaml");
         var settingsResponsive = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.Responsive.cs");
         var workbench = ReadSource("desktop/EDetection.Desktop/Views/DetectionWorkbenchView.xaml.cs");
-        var setup = ReadSource("desktop/EDetection.Desktop/Views/RunSetupView.xaml.cs");
         var viewModel = ReadSource("desktop/EDetection.Desktop/ViewModels/MainViewModel.cs");
 
         // 960x520 DIP must remain a usable client area; the old 700 DIP
@@ -315,7 +350,7 @@ public sealed class MotionSourceContractTests
         Assert.Contains("CompactWorkbenchRowWeight = 0.55", shell);
 
         // The workbench and setup rows keep scrolling, never a global scale.
-        Assert.Contains("ReportHistoryList.Height = compact ? 120 : 160", setup);
+        Assert.Contains("ReportHistoryList.MaxHeight = compact ? 280 : 420", workbench);
         Assert.Contains("DetailTable.MaxHeight = compact ? 280 : 420", workbench);
         Assert.Contains("HorizontalScrollBarVisibility=\"Disabled\"", settingsXaml);
 
