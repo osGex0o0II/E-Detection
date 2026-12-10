@@ -48,6 +48,7 @@ public partial class MainViewModel
     /// </summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanApplyDetectionSettings))]
+    [NotifyPropertyChangedFor(nameof(DetectionSaveActionVisibility))]
     [NotifyCanExecuteChangedFor(nameof(ApplyDetectionSettingsCommand))]
     public partial bool HasPendingDetectionEdit { get; set; }
 
@@ -55,6 +56,16 @@ public partial class MainViewModel
         CanEditRunConfiguration
         && !string.IsNullOrWhiteSpace(_activeDetectionConfigPath)
         && (IsDetectionConfigDirty || HasPendingDetectionEdit);
+
+    public string DetectionApplyHintText => IsRunning
+        ? "检测运行中：运行结束后可应用；其他设置自动保存"
+        : "检测设置修改后点击“应用”；其他设置自动保存";
+
+    // The run-setup readiness row offers the same commit action as the
+    // settings footer, so a dirty detector config does not require hunting
+    // through another page.
+    public Visibility DetectionSaveActionVisibility =>
+        CanApplyDetectionSettings ? Visibility.Visible : Visibility.Collapsed;
 
     public event EventHandler? ImportDetectionConfigRequested;
 
@@ -169,6 +180,62 @@ public partial class MainViewModel
         About.Refresh();
     }
 
+    [RelayCommand]
+    private async Task CopyDiagnosticsAsync()
+    {
+        // Copy what the About page shows, not only the live run diagnostics.
+        // The About snapshot is lazy, so wait for it before composing text.
+        await About.EnsureLoadedAsync();
+        var text = string.Join(Environment.NewLine,
+        [
+            "诊断信息: 已脱敏本机路径和凭据",
+            $"检查时间: {DateTime.Now:yyyy-MM-dd HH:mm:ss}",
+            "",
+            "应用与构建",
+            $"版本: {About.ProductVersion}",
+            $"构建: {About.CommitText}",
+            $"配置: {About.ConfigurationText}",
+            $"构建日期: {About.BuildDateText}",
+            $"运行时: {About.RuntimeText}",
+            "",
+            "桌面健康",
+            $"状态摘要: {DesktopHealth.SummaryText}",
+            $"系统通知: {DesktopHealth.NotificationText}",
+            $"登录自启动: {DesktopHealth.StartupText}",
+            $"设置保存: {DesktopHealth.SettingsText}",
+            $"应用文件: {DesktopHealth.PackageText}",
+            $"检测功能: {DesktopHealth.BackendText}",
+            $"安装状态: {DesktopHealth.InstallText}",
+            "",
+            "系统与硬件",
+            $"操作系统: {About.OsName}",
+            $"系统版本: {About.OsVersionText}",
+            $"系统内部版本: {About.OsBuildText}",
+            $"处理器: {About.CpuName}",
+            $"逻辑处理器: {About.CpuCores}",
+            $"内存: {About.Memory}",
+            $"系统架构: {About.Architecture}",
+            $"{About.ProcessArchitectureText}",
+            $"安装方式: {About.InstallMode}",
+            "",
+            Diagnostics.BuildClipboardText(),
+        ]);
+        try
+        {
+            CopyTextToClipboard(DiagnosticsRedactor.Redact(text));
+            AddLog("状态检查", "已复制脱敏诊断信息。");
+        }
+        catch (Exception ex) when (ex is System.Runtime.InteropServices.COMException
+                                   or InvalidOperationException
+                                   or UnauthorizedAccessException)
+        {
+            // Clipboard access can fail while the workstation is locked.
+            // Keep the command from crashing the shell and tell the user.
+            ShowSettingsFeedback("复制诊断信息失败，请解锁桌面后重试。", InfoBarSeverity.Warning);
+            AddLog("状态检查提醒", "复制诊断信息失败。");
+        }
+    }
+
     [RelayCommand(CanExecute = nameof(CanApplyDetectionSettings))]
     private void ApplyDetectionSettings()
     {
@@ -279,8 +346,7 @@ public partial class MainViewModel
             var detail = string.IsNullOrWhiteSpace(response)
                 ? "服务已响应。"
                 : $"服务已响应: {response}";
-            LlmConnectionStatus.Succeed("LLM 连接测试成功");
-            ShowSettingsFeedback($"LLM 连接测试成功，{detail}", InfoBarSeverity.Success);
+            LlmConnectionStatus.Succeed($"LLM 连接测试成功 · {detail}");
             AddLog("智能助手", "LLM 连接测试成功。");
         }
         catch (Exception ex) when (ex is HttpRequestException
@@ -289,8 +355,7 @@ public partial class MainViewModel
                                    or UriFormatException
                                    or JsonException)
         {
-            LlmConnectionStatus.Fail("LLM 连接测试失败");
-            ShowSettingsFeedback($"LLM 连接测试失败: {ex.Message}", InfoBarSeverity.Warning);
+            LlmConnectionStatus.Fail($"LLM 连接测试失败: {ex.Message}");
             AddLog("智能助手提醒", $"LLM 连接测试失败: {ex.Message}");
         }
         finally
@@ -355,10 +420,11 @@ public partial class MainViewModel
     {
         if (!EnableDesktopNotifications)
         {
-            ShowSettingsFeedback("请先启用桌面通知。", InfoBarSeverity.Warning);
+            DesktopNotificationTestStatus.Fail("桌面通知未启用");
             return;
         }
 
+        DesktopNotificationTestStatus.Run("正在发送桌面通知测试…");
         DesktopNotificationRequested?.Invoke(
             this,
             new DesktopNotificationRequest(
@@ -377,7 +443,7 @@ public partial class MainViewModel
                 && !request.ForwardToRemoteNotifications
                 && string.Equals(request.Title, "E-Detection 桌面通知", StringComparison.Ordinal))
             {
-                ShowSettingsFeedback("已发送桌面通知测试。", InfoBarSeverity.Success);
+                DesktopNotificationTestStatus.Succeed("桌面通知测试已发送");
             }
 
             return;
@@ -386,7 +452,7 @@ public partial class MainViewModel
         AddLog("桌面通知提醒", $"Windows 未显示桌面通知: {request.Title}");
         if (request.Kind is DesktopNotificationKind.Success && !request.ForwardToRemoteNotifications)
         {
-            ShowSettingsFeedback("Windows 未显示桌面通知，请检查系统通知设置。", InfoBarSeverity.Warning);
+            DesktopNotificationTestStatus.Fail("Windows 未显示桌面通知，请检查系统通知设置");
         }
     }
 
@@ -422,14 +488,12 @@ public partial class MainViewModel
         if (!EnableNtfyNotifications)
         {
             NtfyTestStatus.Fail("ntfy 推送未启用");
-            ShowSettingsFeedback("请先启用 ntfy 推送。", InfoBarSeverity.Warning);
             return;
         }
 
         if (string.IsNullOrWhiteSpace(NtfyServerUrl) || string.IsNullOrWhiteSpace(NtfyTopic))
         {
-            NtfyTestStatus.Fail("ntfy 设置不完整");
-            ShowSettingsFeedback("请填写 ntfy 服务地址和主题。", InfoBarSeverity.Warning);
+            NtfyTestStatus.Fail("ntfy 设置不完整，请填写服务地址和主题");
             return;
         }
 
@@ -445,21 +509,18 @@ public partial class MainViewModel
             if (await _ntfyNotifications.TrySendAsync(request, this))
             {
                 NtfyTestStatus.Succeed("ntfy 测试推送已发送");
-                ShowSettingsFeedback("测试推送已发送。", InfoBarSeverity.Success);
                 AddLog("消息推送", "已发送 ntfy 测试推送。");
                 return;
             }
 
             NtfyTestStatus.Fail("ntfy 推送未启用或设置不完整");
-            ShowSettingsFeedback("ntfy 推送未启用或设置不完整。", InfoBarSeverity.Warning);
         }
         catch (Exception ex) when (ex is HttpRequestException
                                    or InvalidOperationException
                                    or TaskCanceledException
                                    or UriFormatException)
         {
-            NtfyTestStatus.Fail("ntfy 测试推送失败");
-            ShowSettingsFeedback($"测试推送失败: {ex.Message}", InfoBarSeverity.Warning);
+            NtfyTestStatus.Fail($"ntfy 测试推送失败: {ex.Message}");
             AddLog("推送提醒", $"ntfy 测试推送失败: {ex.Message}");
         }
         finally
@@ -476,14 +537,12 @@ public partial class MainViewModel
         if (!EnableBarkNotifications)
         {
             BarkTestStatus.Fail("Bark 推送未启用");
-            ShowSettingsFeedback("请先启用 Bark 推送。", InfoBarSeverity.Warning);
             return;
         }
 
         if (string.IsNullOrWhiteSpace(BarkServerUrl) || !HasBarkDeviceKey)
         {
-            BarkTestStatus.Fail("Bark 设置不完整");
-            ShowSettingsFeedback("请填写 Bark 服务地址并保存设备密钥。", InfoBarSeverity.Warning);
+            BarkTestStatus.Fail("Bark 设置不完整，请填写服务地址并保存设备密钥");
             return;
         }
 
@@ -499,21 +558,18 @@ public partial class MainViewModel
             if (await _barkNotifications.TrySendAsync(request, this))
             {
                 BarkTestStatus.Succeed("Bark 测试推送已发送");
-                ShowSettingsFeedback("测试推送已发送。", InfoBarSeverity.Success);
                 AddLog("消息推送", "已发送 Bark 测试推送。");
                 return;
             }
 
             BarkTestStatus.Fail("Bark 推送未启用或设置不完整");
-            ShowSettingsFeedback("Bark 推送未启用或设置不完整。", InfoBarSeverity.Warning);
         }
         catch (Exception ex) when (ex is HttpRequestException
                                    or InvalidOperationException
                                    or TaskCanceledException
                                    or UriFormatException)
         {
-            BarkTestStatus.Fail("Bark 测试推送失败");
-            ShowSettingsFeedback($"测试推送失败: {ex.Message}", InfoBarSeverity.Warning);
+            BarkTestStatus.Fail($"Bark 测试推送失败: {ex.Message}");
             AddLog("推送提醒", $"Bark 测试推送失败: {ex.Message}");
         }
         finally

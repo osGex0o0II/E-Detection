@@ -52,6 +52,13 @@ public sealed partial class SettingsView
             categorySectionName,
             StringComparison.Ordinal);
         _lastCategorySectionName = categorySectionName;
+        // Apply only commits detector settings.  Every other category hides it
+        // (and the detector hint) so the footer never implies their auto-saved
+        // preferences need a manual save.
+        _isDetectionCategory = string.Equals(
+            categorySectionName,
+            "DefaultsSection",
+            StringComparison.Ordinal);
 
         // Footer feedback belongs to the category where the action ran; leaving
         // it open while navigating makes the new category look like it failed.

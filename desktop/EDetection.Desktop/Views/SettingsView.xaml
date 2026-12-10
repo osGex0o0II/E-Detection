@@ -7,11 +7,12 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
         <Border x:Name="SettingsHeaderBand"
                 BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
                 BorderThickness="0,1,0,1"
-                Padding="24,18">
+                Padding="24,16">
             <TextBlock x:Name="SettingsPageTitle"
                        Text="设置"
                        FontSize="28"
@@ -31,7 +32,7 @@
         -->
         <NavigationView x:Name="SettingsNavigation"
                         Grid.Row="1"
-                        Margin="20,16,20,0"
+                        Margin="24,16,24,0"
                         PaneDisplayMode="Left"
                         OpenPaneLength="216"
                         IsPaneOpen="True"
@@ -57,8 +58,8 @@
                 <StackPanel x:Name="SettingsSearchPanel"
                             MinWidth="0"
                             HorizontalAlignment="Stretch"
-                            Spacing="6"
-                            Margin="12,4,12,10">
+                            Spacing="8"
+                            Margin="12,4,12,12">
                     <AutoSuggestBox x:Name="SettingsSearchBox" MinWidth="0" HorizontalAlignment="Stretch" QueryIcon="Find" PlaceholderText="搜索设置" AutomationProperties.Name="搜索设置" AutomationProperties.HelpText="输入关键词，然后从下拉结果中选择设置项。" TextChanged="SettingsSearchBox_TextChanged" SuggestionChosen="SettingsSearchBox_SuggestionChosen" QuerySubmitted="SettingsSearchBox_QuerySubmitted">
                         <AutoSuggestBox.ItemTemplate>
                             <DataTemplate>
@@ -126,12 +127,12 @@
             </NavigationView.MenuItems>
             <NavigationView.Content>
                 <ScrollViewer x:Name="SettingsScroll" VerticalScrollBarVisibility="Auto" VerticalScrollMode="Enabled" HorizontalScrollBarVisibility="Disabled" HorizontalScrollMode="Disabled" SizeChanged="SettingsScroll_SizeChanged" AutomationProperties.AutomationId="SettingsScroll">
-                    <StackPanel x:Name="SettingsContentStack" MinWidth="0" HorizontalAlignment="Stretch" Spacing="14" Padding="0,0,16,20">
-                            <InfoBar IsOpen="True"
+                    <StackPanel x:Name="SettingsContentStack" MinWidth="0" HorizontalAlignment="Stretch" Spacing="16" Padding="0,0,16,24">
+                                            <InfoBar IsOpen="True"
                                      IsClosable="False"
                                      Severity="Informational"
                                      Visibility="{Binding SettingsRunningBannerVisibility}"
-                                     Message="检测正在运行：检测阈值、检测规则与报告生成设置暂时锁定，检测结束后可编辑。"
+                                     Message="检测正在运行：检测阈值与检测规则暂时锁定，运行结束后可编辑；报告生成开关在主页面。"
                                      AutomationProperties.AutomationId="SettingsRunningBanner" />
                             <!--
                                 Category switches replace this host's content with
@@ -151,7 +152,7 @@
                             </ContentControl>
                             <!-- Panels leave this cache for the host on first show. -->
                             <Grid x:Name="SettingsCategoryPanelCache" Visibility="Collapsed">
-                                <StackPanel x:Name="DetectionCategoryPanel" Spacing="14">
+                                <StackPanel x:Name="DetectionCategoryPanel" Spacing="16">
                             <StackPanel x:Name="ThresholdsSection" Spacing="8">
                                 <TextBlock Text="检测设置" Style="{StaticResource SectionTitleTextStyle}" TextWrapping="Wrap" />
                                 <!--
@@ -168,7 +169,7 @@
                                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                                    AutomationProperties.AutomationId="DetectionConfigStatusText"
                                                    AutomationProperties.LiveSetting="Polite" />
-                                        <Grid x:Name="PrimaryThresholdGrid" Padding="18,12" ColumnSpacing="14" RowSpacing="12">
+                                        <Grid x:Name="PrimaryThresholdGrid" Padding="18,12" ColumnSpacing="16" RowSpacing="12">
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="*" />
                                                 <ColumnDefinition Width="*" />
@@ -178,40 +179,40 @@
                                                 <RowDefinition Height="Auto" />
                                                 <RowDefinition Height="Auto" />
                                             </Grid.RowDefinitions>
-                                            <StackPanel x:Name="VoltageMinThresholdRow" Spacing="6">
+                                            <StackPanel x:Name="VoltageMinThresholdRow" Spacing="8">
                                                 <TextBlock Text="电压下限" Style="{StaticResource SettingsRowTitleTextStyle}" />
                                                 <NumberBox Value="{Binding VoltageMinThreshold, Mode=TwoWay}" Minimum="0" Maximum="1000" SmallChange="1" LargeChange="10" SpinButtonPlacementMode="Inline" ValidationMode="InvalidInputOverwritten" HorizontalAlignment="Stretch" IsEnabled="{Binding CanEditRunConfiguration}" PreviewKeyDown="DetectionNumberBox_PreviewKeyDown" ValueChanged="DetectionNumberBox_ValueChanged" LostFocus="DetectionNumberBox_LostFocus" AutomationProperties.Name="电压下限" AutomationProperties.HelpText="单位 V，范围 0 到 1000" />
-                                                <TextBlock Text="单位 V · 0-1000" Style="{StaticResource TableHeaderTextStyle}" />
+                                                <TextBlock Text="单位 V · 0-1000" Style="{StaticResource TableHeaderTextStyle}" TextWrapping="Wrap" />
                                             </StackPanel>
-                                            <StackPanel x:Name="VoltageMaxThresholdRow" Grid.Column="1" Spacing="6">
+                                            <StackPanel x:Name="VoltageMaxThresholdRow" Grid.Column="1" Spacing="8">
                                                 <TextBlock Text="电压上限" Style="{StaticResource SettingsRowTitleTextStyle}" />
                                                 <NumberBox Value="{Binding VoltageMaxThreshold, Mode=TwoWay}" Minimum="0" Maximum="1000" SmallChange="1" LargeChange="10" SpinButtonPlacementMode="Inline" ValidationMode="InvalidInputOverwritten" HorizontalAlignment="Stretch" IsEnabled="{Binding CanEditRunConfiguration}" PreviewKeyDown="DetectionNumberBox_PreviewKeyDown" ValueChanged="DetectionNumberBox_ValueChanged" LostFocus="DetectionNumberBox_LostFocus" AutomationProperties.Name="电压上限" AutomationProperties.HelpText="单位 V，范围 0 到 1000" />
-                                                <TextBlock Text="单位 V · 0-1000" Style="{StaticResource TableHeaderTextStyle}" />
+                                                <TextBlock Text="单位 V · 0-1000" Style="{StaticResource TableHeaderTextStyle}" TextWrapping="Wrap" />
                                             </StackPanel>
-                                            <StackPanel x:Name="CurrentMaxThresholdRow" Grid.Row="1" Spacing="6">
+                                            <StackPanel x:Name="CurrentMaxThresholdRow" Grid.Row="1" Spacing="8">
                                                 <TextBlock Text="电流上限" Style="{StaticResource SettingsRowTitleTextStyle}" />
                                                 <NumberBox Value="{Binding CurrentMaxThreshold, Mode=TwoWay}" Minimum="0" Maximum="100000" SmallChange="1" LargeChange="100" SpinButtonPlacementMode="Inline" ValidationMode="InvalidInputOverwritten" HorizontalAlignment="Stretch" IsEnabled="{Binding CanEditRunConfiguration}" PreviewKeyDown="DetectionNumberBox_PreviewKeyDown" ValueChanged="DetectionNumberBox_ValueChanged" LostFocus="DetectionNumberBox_LostFocus" AutomationProperties.Name="电流上限" AutomationProperties.HelpText="单位 A" />
-                                                <TextBlock Text="单位 A" Style="{StaticResource TableHeaderTextStyle}" />
+                                                <TextBlock Text="单位 A" Style="{StaticResource TableHeaderTextStyle}" TextWrapping="Wrap" />
                                             </StackPanel>
-                                            <StackPanel x:Name="PowerFactorThresholdRow" Grid.Row="1" Grid.Column="1" Spacing="6">
+                                            <StackPanel x:Name="PowerFactorThresholdRow" Grid.Row="1" Grid.Column="1" Spacing="8">
                                                 <TextBlock Text="功率因数下限" Style="{StaticResource SettingsRowTitleTextStyle}" />
                                                 <NumberBox Value="{Binding PowerFactorMinThreshold, Mode=TwoWay}" Minimum="0" Maximum="1" SmallChange="0.01" LargeChange="0.05" SpinButtonPlacementMode="Inline" ValidationMode="InvalidInputOverwritten" HorizontalAlignment="Stretch" IsEnabled="{Binding CanEditRunConfiguration}" PreviewKeyDown="DetectionNumberBox_PreviewKeyDown" ValueChanged="DetectionNumberBox_ValueChanged" LostFocus="DetectionNumberBox_LostFocus" AutomationProperties.Name="功率因数下限" AutomationProperties.HelpText="比例，范围 0 到 1，例如 0.9 表示 90%" />
-                                                <TextBlock Text="比例 · 0-1，例如 0.9 表示 90%" Style="{StaticResource TableHeaderTextStyle}" />
+                                                <TextBlock Text="比例 · 0-1，例如 0.9 表示 90%" Style="{StaticResource TableHeaderTextStyle}" TextWrapping="Wrap" />
                                             </StackPanel>
-                                            <StackPanel x:Name="TemperatureMaxThresholdRow" Grid.Row="2" Spacing="6">
+                                            <StackPanel x:Name="TemperatureMaxThresholdRow" Grid.Row="2" Spacing="8">
                                                 <TextBlock Text="温度上限" Style="{StaticResource SettingsRowTitleTextStyle}" />
                                                 <NumberBox Value="{Binding TemperatureMaxThreshold, Mode=TwoWay}" Minimum="-50" Maximum="200" SmallChange="1" LargeChange="10" SpinButtonPlacementMode="Inline" ValidationMode="InvalidInputOverwritten" HorizontalAlignment="Stretch" IsEnabled="{Binding CanEditRunConfiguration}" PreviewKeyDown="DetectionNumberBox_PreviewKeyDown" ValueChanged="DetectionNumberBox_ValueChanged" LostFocus="DetectionNumberBox_LostFocus" AutomationProperties.Name="温度上限" AutomationProperties.HelpText="单位 ℃，范围 -50 到 200" />
-                                                <TextBlock Text="单位 ℃ · -50-200" Style="{StaticResource TableHeaderTextStyle}" />
+                                                <TextBlock Text="单位 ℃ · -50-200" Style="{StaticResource TableHeaderTextStyle}" TextWrapping="Wrap" />
                                             </StackPanel>
-                                            <StackPanel x:Name="FreezeCountThresholdRow" Grid.Row="2" Grid.Column="1" Spacing="6">
+                                            <StackPanel x:Name="FreezeCountThresholdRow" Grid.Row="2" Grid.Column="1" Spacing="8">
                                                 <TextBlock Text="连续不变化点数" Style="{StaticResource SettingsRowTitleTextStyle}" />
                                                 <NumberBox Value="{Binding FreezeCountThreshold, Mode=TwoWay}" Minimum="1" Maximum="1000" SmallChange="1" LargeChange="10" SpinButtonPlacementMode="Inline" ValidationMode="InvalidInputOverwritten" HorizontalAlignment="Stretch" IsEnabled="{Binding CanEditRunConfiguration}" PreviewKeyDown="DetectionNumberBox_PreviewKeyDown" ValueChanged="DetectionNumberBox_ValueChanged" LostFocus="DetectionNumberBox_LostFocus" AutomationProperties.Name="连续不变化点数" AutomationProperties.HelpText="采样点数，范围 1 到 1000" />
-                                                <TextBlock Text="采样点数 · 1-1000" Style="{StaticResource TableHeaderTextStyle}" />
+                                                <TextBlock Text="采样点数 · 1-1000" Style="{StaticResource TableHeaderTextStyle}" TextWrapping="Wrap" />
                                             </StackPanel>
                                         </Grid>
                                         <Border Height="1" Margin="18,0" Background="{ThemeResource SettingsRowDividerBrush}" />
                                         <Expander x:Name="MoreThresholdsExpander" Header="更多阈值" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Expanding="SettingsExpander_Expanding" IsEnabled="{Binding CanEditRunConfiguration}">
-                                            <Grid x:Name="MoreThresholdGrid" Padding="18,12" ColumnSpacing="14" RowSpacing="12">
+                                            <Grid x:Name="MoreThresholdGrid" Padding="18,12" ColumnSpacing="16" RowSpacing="12">
                                                 <Grid.ColumnDefinitions>
                                                     <ColumnDefinition Width="*" />
                                                     <ColumnDefinition Width="*" />
@@ -221,35 +222,35 @@
                                                     <RowDefinition Height="Auto" />
                                                     <RowDefinition Height="Auto" />
                                                 </Grid.RowDefinitions>
-                                                <StackPanel x:Name="CurrentUnbalanceThresholdRow" Spacing="6">
+                                                <StackPanel x:Name="CurrentUnbalanceThresholdRow" Spacing="8">
                                                     <TextBlock Text="电流不平衡上限" Style="{StaticResource SettingsRowTitleTextStyle}" />
                                                     <NumberBox Value="{Binding CurrentUnbalanceMaxThreshold, Mode=TwoWay}" Minimum="0" Maximum="1" SmallChange="0.01" LargeChange="0.05" SpinButtonPlacementMode="Inline" ValidationMode="InvalidInputOverwritten" HorizontalAlignment="Stretch" IsEnabled="{Binding CanEditRunConfiguration}" PreviewKeyDown="DetectionNumberBox_PreviewKeyDown" ValueChanged="DetectionNumberBox_ValueChanged" LostFocus="DetectionNumberBox_LostFocus" AutomationProperties.Name="电流不平衡上限" AutomationProperties.HelpText="比例，范围 0 到 1，例如 0.15 表示 15%" />
-                                                    <TextBlock Text="比例 · 0-1，例如 0.15 表示 15%" Style="{StaticResource TableHeaderTextStyle}" />
+                                                    <TextBlock Text="比例 · 0-1，例如 0.15 表示 15%" Style="{StaticResource TableHeaderTextStyle}" TextWrapping="Wrap" />
                                                 </StackPanel>
-                                                <StackPanel Grid.Column="1" Spacing="6">
+                                                <StackPanel Grid.Column="1" Spacing="8">
                                                     <TextBlock Text="有功功率下限" Style="{StaticResource SettingsRowTitleTextStyle}" />
                                                     <NumberBox Value="{Binding ActivePowerMinThreshold, Mode=TwoWay}" SmallChange="1" LargeChange="10" SpinButtonPlacementMode="Inline" ValidationMode="InvalidInputOverwritten" HorizontalAlignment="Stretch" IsEnabled="{Binding CanEditRunConfiguration}" PreviewKeyDown="DetectionNumberBox_PreviewKeyDown" ValueChanged="DetectionNumberBox_ValueChanged" LostFocus="DetectionNumberBox_LostFocus" AutomationProperties.Name="有功功率下限" AutomationProperties.HelpText="单位 kW" />
-                                                    <TextBlock Text="单位 kW" Style="{StaticResource TableHeaderTextStyle}" />
+                                                    <TextBlock Text="单位 kW" Style="{StaticResource TableHeaderTextStyle}" TextWrapping="Wrap" />
                                                 </StackPanel>
-                                                <StackPanel x:Name="TemperatureMinThresholdRow" Grid.Row="1" Spacing="6">
+                                                <StackPanel x:Name="TemperatureMinThresholdRow" Grid.Row="1" Spacing="8">
                                                     <TextBlock Text="温度下限" Style="{StaticResource SettingsRowTitleTextStyle}" />
                                                     <NumberBox Value="{Binding TemperatureMinThreshold, Mode=TwoWay}" Minimum="-50" Maximum="200" SmallChange="1" LargeChange="10" SpinButtonPlacementMode="Inline" ValidationMode="InvalidInputOverwritten" HorizontalAlignment="Stretch" IsEnabled="{Binding CanEditRunConfiguration}" PreviewKeyDown="DetectionNumberBox_PreviewKeyDown" ValueChanged="DetectionNumberBox_ValueChanged" LostFocus="DetectionNumberBox_LostFocus" AutomationProperties.Name="温度下限" AutomationProperties.HelpText="单位 ℃，范围 -50 到 200" />
-                                                    <TextBlock Text="单位 ℃ · -50-200" Style="{StaticResource TableHeaderTextStyle}" />
+                                                    <TextBlock Text="单位 ℃ · -50-200" Style="{StaticResource TableHeaderTextStyle}" TextWrapping="Wrap" />
                                                 </StackPanel>
-                                                <StackPanel x:Name="CurrentActiveMinThresholdRow" Grid.Row="1" Grid.Column="1" Spacing="6">
+                                                <StackPanel x:Name="CurrentActiveMinThresholdRow" Grid.Row="1" Grid.Column="1" Spacing="8">
                                                     <TextBlock Text="电流激活下限" Style="{StaticResource SettingsRowTitleTextStyle}" />
                                                     <NumberBox Value="{Binding CurrentActiveMinThreshold, Mode=TwoWay}" Minimum="0.001" Maximum="100000" SmallChange="0.1" LargeChange="1" SpinButtonPlacementMode="Inline" ValidationMode="InvalidInputOverwritten" HorizontalAlignment="Stretch" IsEnabled="{Binding CanEditRunConfiguration}" PreviewKeyDown="DetectionNumberBox_PreviewKeyDown" ValueChanged="DetectionNumberBox_ValueChanged" LostFocus="DetectionNumberBox_LostFocus" AutomationProperties.Name="电流激活下限" AutomationProperties.HelpText="单位 A" />
-                                                    <TextBlock Text="单位 A" Style="{StaticResource TableHeaderTextStyle}" />
+                                                    <TextBlock Text="单位 A" Style="{StaticResource TableHeaderTextStyle}" TextWrapping="Wrap" />
                                                 </StackPanel>
-                                                <StackPanel x:Name="FreezeStdThresholdRow" Grid.Row="2" Spacing="6">
+                                                <StackPanel x:Name="FreezeStdThresholdRow" Grid.Row="2" Spacing="8">
                                                     <TextBlock Text="数据波动容差" Style="{StaticResource SettingsRowTitleTextStyle}" />
                                                     <NumberBox Value="{Binding FreezeStdThreshold, Mode=TwoWay}" Minimum="0" Maximum="1" SmallChange="0.01" LargeChange="0.05" SpinButtonPlacementMode="Inline" ValidationMode="InvalidInputOverwritten" HorizontalAlignment="Stretch" IsEnabled="{Binding CanEditRunConfiguration}" PreviewKeyDown="DetectionNumberBox_PreviewKeyDown" ValueChanged="DetectionNumberBox_ValueChanged" LostFocus="DetectionNumberBox_LostFocus" AutomationProperties.Name="数据波动容差" AutomationProperties.HelpText="比例，范围 0 到 1" />
-                                                    <TextBlock Text="比例 · 0-1" Style="{StaticResource TableHeaderTextStyle}" />
+                                                    <TextBlock Text="比例 · 0-1" Style="{StaticResource TableHeaderTextStyle}" TextWrapping="Wrap" />
                                                 </StackPanel>
-                                                <StackPanel Grid.Row="2" Grid.Column="1" Spacing="6">
+                                                <StackPanel Grid.Row="2" Grid.Column="1" Spacing="8">
                                                     <TextBlock Text="相电压不平衡阈值" Style="{StaticResource SettingsRowTitleTextStyle}" />
                                                     <NumberBox Value="{Binding VoltageImbalanceThreshold, Mode=TwoWay}" Minimum="0.001" Maximum="1" SmallChange="0.01" LargeChange="0.05" SpinButtonPlacementMode="Inline" ValidationMode="InvalidInputOverwritten" HorizontalAlignment="Stretch" IsEnabled="{Binding CanEditRunConfiguration}" PreviewKeyDown="DetectionNumberBox_PreviewKeyDown" ValueChanged="DetectionNumberBox_ValueChanged" LostFocus="DetectionNumberBox_LostFocus" AutomationProperties.Name="相电压不平衡阈值" AutomationProperties.HelpText="比例，范围 0.001 到 1" />
-                                                    <TextBlock Text="比例 · 0.001-1" Style="{StaticResource TableHeaderTextStyle}" />
+                                                    <TextBlock Text="比例 · 0.001-1" Style="{StaticResource TableHeaderTextStyle}" TextWrapping="Wrap" />
                                                 </StackPanel>
                                             </Grid>
                                         </Expander>
@@ -259,7 +260,7 @@
                             <settings:DetectionRulesSettingsSection x:Name="DetectionRulesSection" />
                             <StackPanel Spacing="8">
                                 <TextBlock Text="检测设置文件" Style="{StaticResource SectionTitleTextStyle}" TextWrapping="Wrap" />
-                                <StackPanel Spacing="2">
+                                <StackPanel Spacing="4">
                                     <controls:SettingsCard Header="导入检测设置"
                                                            Description="从 JSON 检测设置文件导入阈值与规则；导入后检查结果并点击“应用”保存。">
                                         <Button x:Name="ImportDetectionConfigButton"
@@ -309,15 +310,22 @@
                                 </StackPanel>
                             </StackPanel>
                                 </StackPanel>
-                                <StackPanel x:Name="ReportsCategoryPanel" Spacing="14">
+                                <StackPanel x:Name="ReportsCategoryPanel" Spacing="16">
                             <StackPanel x:Name="ReportsSection" Spacing="8">
                                 <TextBlock Text="报告" Style="{StaticResource SectionTitleTextStyle}" />
-                                <StackPanel Spacing="2">
-                                    <controls:SettingsCard Header="生成 Excel 报告" Description="关闭后仅完成检测并显示摘要，不生成 Excel 文件。">
-                                        <ToggleSwitch Style="{StaticResource DefaultToggleSwitchStyle}" IsOn="{Binding WriteReport, Mode=TwoWay}" IsEnabled="{Binding CanEditRunConfiguration, Mode=OneWay}" AutomationProperties.Name="生成 Excel 报告" />
-                                    </controls:SettingsCard>
+                                <StackPanel Spacing="4">
+                                    <!--
+                                        The switch itself lives on the main
+                                        run-setup page.  This row keeps it
+                                        discoverable from settings search
+                                        without duplicating the decision.
+                                    -->
+                                    <controls:SettingsCard x:Name="WriteReportLocationRow"
+                                                           Header="生成 Excel 报告"
+                                                           Description="开关位于主页面“检测输入”区域，修改后自动保存；设置页不再重复。"
+                                                           AutomationProperties.Name="生成 Excel 报告位置" />
                                     <controls:SettingsCard x:Name="ReportHistoryLimitRow" Header="报告历史上限">
-                                        <StackPanel Spacing="6">
+                                        <StackPanel Spacing="8">
                                             <ComboBox SelectedIndex="{Binding ReportHistory.SelectedRecentReportLimitIndex, Mode=TwoWay}" HorizontalAlignment="Stretch" AutomationProperties.Name="报告历史上限">
                                                 <ComboBoxItem Content="10 个" />
                                                 <ComboBoxItem Content="20 个" />
@@ -336,9 +344,9 @@
                             </StackPanel>
                             <StackPanel x:Name="LogsSection" Spacing="8">
                                 <TextBlock Text="运行记录" Style="{StaticResource SectionTitleTextStyle}" />
-                                <StackPanel Spacing="2">
+                                <StackPanel Spacing="4">
                                     <controls:SettingsCard x:Name="RuntimeLogLimitRow" Header="运行记录上限">
-                                        <StackPanel Spacing="6">
+                                        <StackPanel Spacing="8">
                                             <ComboBox SelectedIndex="{Binding RuntimeLogs.SelectedRetentionIndex, Mode=TwoWay}" HorizontalAlignment="Stretch" AutomationProperties.Name="运行记录上限">
                                                 <ComboBoxItem Content="200 条" />
                                                 <ComboBoxItem Content="500 条" />
@@ -358,65 +366,36 @@
                             </StackPanel>
                             <StackPanel x:Name="DataCleanupSection" Spacing="8">
                                 <TextBlock Text="数据与清理" Style="{StaticResource SectionTitleTextStyle}" />
-                                <StackPanel Spacing="2">
-                                    <controls:SettingsCard Header="重置设置"
-                                                           Description="恢复检测阈值、目录、窗口、主题、诗词、通知与更新等默认值；不会删除密钥、报告历史或运行记录。">
-                                        <Button Click="ResetSettings_Click"
-                                                IsEnabled="{Binding CanEditRunConfiguration}"
-                                                HorizontalAlignment="Stretch"
-                                                AutomationProperties.Name="重置设置"
-                                                ToolTipService.ToolTip="恢复默认值，不会删除已保存的密钥、报告历史或运行记录">
-                                            <StackPanel Orientation="Horizontal" Spacing="8">
-                                                <FontIcon Glyph="&#xE777;" FontSize="14" />
-                                                <TextBlock Text="重置设置" />
-                                            </StackPanel>
-                                        </Button>
-                                    </controls:SettingsCard>
-                                    <controls:SettingsCard x:Name="ClearReportHistoryCard" Header="清空报告历史"
-                                                           Description="移除应用中的报告历史，不会删除磁盘上的 Excel 报告。">
-                                        <Button Click="ClearRecentReports_Click" IsEnabled="{Binding ReportHistory.HasReports}" HorizontalAlignment="Stretch" AutomationProperties.Name="清空报告历史" ToolTipService.ToolTip="移除应用中的报告历史，不会删除磁盘上的报告文件">
-                                            <StackPanel Orientation="Horizontal" Spacing="8">
-                                                <FontIcon Glyph="&#xE74D;" FontSize="14" />
-                                                <TextBlock Text="清空报告历史" />
-                                            </StackPanel>
-                                        </Button>
-                                    </controls:SettingsCard>
+                                <StackPanel Spacing="4">
+                                    <!--
+                                        Report history has its own clear action on the
+                                        main page, and reset/secret cleanup moved to
+                                        About > 维护与安全, so only the runtime log
+                                        cleanup stays in this category.
+                                    -->
                                     <controls:SettingsCard x:Name="ClearRuntimeLogCard" Header="清空运行记录"
                                                            Description="移除应用中的运行记录，无法恢复。">
                                         <Button Click="ClearRuntimeLogs_Click" IsEnabled="{Binding RuntimeLogs.HasLogs}" HorizontalAlignment="Stretch" AutomationProperties.Name="清空运行记录" ToolTipService.ToolTip="移除应用中的运行记录，无法恢复">
                                             <StackPanel Orientation="Horizontal" Spacing="8">
-                                                <FontIcon Glyph="&#xE74D;" FontSize="14" />
-                                                <TextBlock Text="清空运行记录" />
-                                            </StackPanel>
-                                        </Button>
-                                    </controls:SettingsCard>
-                                    <controls:SettingsCard x:Name="ClearSavedSecretsCard" Header="清除已保存的密钥"
-                                                           Description="从 Windows 凭据管理器删除 LLM、ntfy 与 Bark 密钥；不会修改 settings.json 中的其他设置。">
-                                        <Button Click="ClearSavedSecrets_Click"
-                                                IsEnabled="{Binding HasAnySavedSecret}"
-                                                HorizontalAlignment="Stretch"
-                                                AutomationProperties.Name="清除已保存的密钥"
-                                                ToolTipService.ToolTip="从本机安全存储删除全部已保存密钥">
-                                            <StackPanel Orientation="Horizontal" Spacing="8">
-                                                <FontIcon Glyph="&#xE894;" FontSize="14" />
-                                                <TextBlock Text="清除已保存的密钥" />
+                                                <FontIcon Glyph="&#xE74D;" FontSize="14" IsTextScaleFactorEnabled="False" />
+                                                <TextBlock Text="清空运行记录" TextWrapping="WrapWholeWords" />
                                             </StackPanel>
                                         </Button>
                                     </controls:SettingsCard>
                                 </StackPanel>
                             </StackPanel>
                                 </StackPanel>
-                                <StackPanel x:Name="GeneralCategoryPanel" Spacing="14">
+                                <StackPanel x:Name="GeneralCategoryPanel" Spacing="16">
                             <StackPanel x:Name="WindowSection" Spacing="8">
                                 <TextBlock Text="窗口与启动" Style="{StaticResource SectionTitleTextStyle}" />
-                                <StackPanel Spacing="2">
-                                    <controls:SettingsCard Header="关闭窗口时隐藏到托盘" Description="开启后，点击窗口关闭按钮不会退出程序。">
+                                <StackPanel Spacing="4">
+                                    <controls:SettingsCard x:Name="CloseToTrayCard" Header="关闭窗口时隐藏到托盘" Description="开启后，点击窗口关闭按钮不会退出程序。">
                                         <ToggleSwitch IsOn="{Binding CloseToTrayOnClose, Mode=TwoWay}" AutomationProperties.Name="关闭窗口时隐藏到托盘" />
                                     </controls:SettingsCard>
-                                    <controls:SettingsCard Header="启动时隐藏到托盘">
+                                    <controls:SettingsCard x:Name="StartMinimizedCard" Header="启动时隐藏到托盘">
                                         <ToggleSwitch IsOn="{Binding StartMinimizedToTray, Mode=TwoWay}" AutomationProperties.Name="启动时隐藏到托盘" />
                                     </controls:SettingsCard>
-                                    <controls:SettingsCard Header="登录后自动启动" Description="开启后会注册当前用户的 Windows 启动项。">
+                                    <controls:SettingsCard x:Name="StartupIntegrationCard" Header="登录后自动启动" Description="开启后会注册当前用户的 Windows 启动项。">
                                         <StackPanel MaxWidth="420"
                                                     HorizontalAlignment="Stretch"
                                                     Spacing="4">
@@ -454,16 +433,16 @@
                             </StackPanel>
                             <StackPanel x:Name="AppearanceSection" Spacing="8">
                                 <TextBlock Text="外观" Style="{StaticResource SectionTitleTextStyle}" />
-                                <StackPanel Spacing="2">
-                                    <controls:SettingsCard Header="应用主题">
+                                <StackPanel Spacing="4">
+                                    <controls:SettingsCard x:Name="ThemeCard" Header="应用主题">
                                         <ComboBox SelectedIndex="{Binding SelectedThemeIndex, Mode=TwoWay}" HorizontalAlignment="Stretch" AutomationProperties.Name="应用主题">
                                             <ComboBoxItem Content="跟随系统" />
                                             <ComboBoxItem Content="浅色" />
                                             <ComboBoxItem Content="深色" />
                                         </ComboBox>
                                     </controls:SettingsCard>
-                                    <controls:SettingsCard Header="窗口背景">
-                                        <StackPanel Spacing="6">
+                                    <controls:SettingsCard x:Name="BackdropCard" Header="窗口背景">
+                                        <StackPanel Spacing="8">
                                             <ComboBox SelectedIndex="{Binding SelectedBackdropIndex, Mode=TwoWay}" HorizontalAlignment="Stretch" AutomationProperties.Name="窗口背景" AutomationProperties.AutomationId="BackdropComboBox">
                                                 <ComboBoxItem Content="{Binding MicaBackdropOptionText}" IsEnabled="{Binding IsMicaBackdropSupported}" AutomationProperties.Name="{Binding MicaBackdropOptionText}" />
                                                 <ComboBoxItem Content="{Binding AcrylicBackdropOptionText}" IsEnabled="{Binding IsAcrylicBackdropSupported}" AutomationProperties.Name="{Binding AcrylicBackdropOptionText}" />
@@ -476,15 +455,15 @@
                                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                                         </StackPanel>
                                     </controls:SettingsCard>
-                                    <controls:SettingsCard Header="顶部诗词">
+                                    <controls:SettingsCard x:Name="PoetryEnableCard" Header="顶部诗词">
                                         <ToggleSwitch Style="{StaticResource DefaultToggleSwitchStyle}" IsOn="{Binding EnablePoetryStatus, Mode=TwoWay}" AutomationProperties.Name="顶部诗词" />
                                     </controls:SettingsCard>
                                     <controls:SettingsExpander x:Name="PoetryOptionsExpander" Header="诗词显示选项（可选）" IsEnabled="{Binding EnablePoetryStatus, Mode=OneWay}">
                                         <controls:SettingsExpander.Items>
-                                            <controls:SettingsCard Header="诗词来源">
+                                            <controls:SettingsCard x:Name="PoetryServiceRow" Header="诗词来源">
                                                 <TextBox Text="{Binding PoetryServiceUrl, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" PlaceholderText="https://poetry.palemoky.com/" AutomationProperties.Name="顶部诗词来源" />
                                             </controls:SettingsCard>
-                                            <controls:SettingsCard Header="诗词语言">
+                                            <controls:SettingsCard x:Name="PoetryLanguageRow" Header="诗词语言">
                                                 <ComboBox SelectedIndex="{Binding SelectedPoetryLanguageIndex, Mode=TwoWay}" HorizontalAlignment="Stretch" AutomationProperties.Name="诗词语言">
                                                     <ComboBoxItem Content="简体中文" />
                                                     <ComboBoxItem Content="繁体中文" />
@@ -507,11 +486,11 @@
                                 </StackPanel>
                             </StackPanel>
                                 </StackPanel>
-                                <StackPanel x:Name="IntegrationsCategoryPanel" Spacing="14">
+                                <StackPanel x:Name="IntegrationsCategoryPanel" Spacing="16">
                             <StackPanel x:Name="LlmSection" Spacing="8">
                                 <TextBlock Text="智能助手" Style="{StaticResource SectionTitleTextStyle}" />
-                                <StackPanel Spacing="2">
-                                    <controls:SettingsCard Header="启用智能助手">
+                                <StackPanel Spacing="4">
+                                    <controls:SettingsCard x:Name="LlmAssistantCard" Header="启用智能助手">
                                         <ToggleSwitch IsOn="{Binding EnableLlmAssistant, Mode=TwoWay}" AutomationProperties.Name="启用智能助手" />
                                     </controls:SettingsCard>
                                     <controls:SettingsExpander x:Name="LlmConnectionExpander" Header="连接设置（启用后生效）">
@@ -539,7 +518,7 @@
                                                 </Grid>
                                             </controls:SettingsCard>
                                             <controls:SettingsCard Header="连接测试">
-                                                <StackPanel MaxWidth="320" HorizontalAlignment="Stretch" Spacing="2">
+                                                <StackPanel MaxWidth="320" HorizontalAlignment="Stretch" Spacing="4">
                                                     <Button Command="{Binding TestLlmConnectionCommand}" HorizontalAlignment="Stretch" AutomationProperties.Name="测试 LLM 连接">
                                                         <StackPanel Orientation="Horizontal" Spacing="8">
                                                             <FontIcon Glyph="&#xE768;" FontSize="14" />
@@ -558,11 +537,11 @@
                                 </StackPanel>
                             </StackPanel>
                                 </StackPanel>
-                                <StackPanel x:Name="NotificationsCategoryPanel" Spacing="14">
+                                <StackPanel x:Name="NotificationsCategoryPanel" Spacing="16">
                             <StackPanel x:Name="NotificationsSection" Spacing="8">
                                 <TextBlock Text="桌面通知" Style="{StaticResource SectionTitleTextStyle}" />
-                                <StackPanel Spacing="2">
-                                    <controls:SettingsCard Header="桌面通知">
+                                <StackPanel Spacing="4">
+                                    <controls:SettingsCard x:Name="DesktopNotificationCard" Header="桌面通知">
                                         <ToggleSwitch IsOn="{Binding EnableDesktopNotifications, Mode=TwoWay}" AutomationProperties.Name="桌面通知" />
                                     </controls:SettingsCard>
                                     <controls:SettingsCard Header="桌面通知测试">
@@ -571,6 +550,10 @@
                                               HorizontalAlignment="Stretch"
                                               ColumnSpacing="8"
                                               RowSpacing="8">
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="Auto" />
+                                                <RowDefinition Height="Auto" />
+                                            </Grid.RowDefinitions>
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="*" />
                                                 <ColumnDefinition Width="*" />
@@ -587,12 +570,19 @@
                                                     <TextBlock Text="系统设置" />
                                                 </StackPanel>
                                             </Button>
+                                            <localControls:InlineStatusRow Grid.Row="1"
+                                                                           Grid.ColumnSpan="2"
+                                                                           IsBusy="{Binding DesktopNotificationTestStatus.IsBusy}"
+                                                                           Text="{Binding DesktopNotificationTestStatus.Text}"
+                                                                           Status="{Binding DesktopNotificationTestStatus.State}"
+                                                                           AutomationProperties.AutomationId="DesktopNotificationTestStatus"
+                                                                           AutomationProperties.Name="桌面通知测试状态" />
                                         </Grid>
                                     </controls:SettingsCard>
                                 </StackPanel>
                                 <TextBlock Text="外部消息推送" Style="{StaticResource SectionTitleTextStyle}" />
-                                <StackPanel Spacing="2">
-                                    <controls:SettingsCard Header="启用 ntfy 推送">
+                                <StackPanel Spacing="4">
+                                    <controls:SettingsCard x:Name="NtfyEnableCard" Header="启用 ntfy 推送">
                                         <ToggleSwitch IsOn="{Binding EnableNtfyNotifications, Mode=TwoWay}" AutomationProperties.Name="启用 ntfy 推送" />
                                     </controls:SettingsCard>
                                     <controls:SettingsExpander x:Name="NtfySettingsExpander" Header="推送服务设置（启用后生效）">
@@ -600,10 +590,10 @@
                                             <controls:SettingsCard x:Name="NtfyServerRow" Header="ntfy 服务地址">
                                                 <TextBox MaxWidth="420" HorizontalAlignment="Stretch" Text="{Binding NtfyServerUrl, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" PlaceholderText="https://ntfy.sh" AutomationProperties.Name="ntfy 服务地址" AutomationProperties.HelpText="{Binding NtfyServerUrl}" ToolTipService.ToolTip="{Binding NtfyServerUrl}" />
                                             </controls:SettingsCard>
-                                            <controls:SettingsCard Header="主题">
-                                                <TextBox MaxWidth="320" HorizontalAlignment="Stretch" Text="{Binding NtfyTopic, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" PlaceholderText="topic" AutomationProperties.Name="ntfy 主题" AutomationProperties.HelpText="{Binding NtfyTopic}" ToolTipService.ToolTip="{Binding NtfyTopic}" />
+                                            <controls:SettingsCard x:Name="NtfyTopicRow" Header="ntfy 主题（Topic）">
+                                                <TextBox MaxWidth="320" HorizontalAlignment="Stretch" Text="{Binding NtfyTopic, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" PlaceholderText="topic" AutomationProperties.Name="ntfy 主题（Topic）" AutomationProperties.HelpText="{Binding NtfyTopic}" ToolTipService.ToolTip="{Binding NtfyTopic}" />
                                             </controls:SettingsCard>
-                                            <controls:SettingsCard Header="优先级">
+                                            <controls:SettingsCard x:Name="NtfyPriorityRow" Header="优先级">
                                                 <ComboBox MaxWidth="320" HorizontalAlignment="Stretch" SelectedIndex="{Binding SelectedNtfyPriorityIndex, Mode=TwoWay}" AutomationProperties.Name="ntfy 优先级">
                                                     <ComboBoxItem Content="最低" />
                                                     <ComboBoxItem Content="低" />
@@ -629,7 +619,7 @@
                                                 </Grid>
                                             </controls:SettingsCard>
                                             <controls:SettingsCard Header="连接测试">
-                                                <StackPanel MaxWidth="320" HorizontalAlignment="Stretch" Spacing="2">
+                                                <StackPanel MaxWidth="320" HorizontalAlignment="Stretch" Spacing="4">
                                                     <Button Command="{Binding SendTestNtfyNotificationCommand}" HorizontalAlignment="Stretch" AutomationProperties.Name="发送 ntfy 测试推送">
                                                         <StackPanel Orientation="Horizontal" Spacing="8">
                                                             <FontIcon Glyph="&#xE724;" FontSize="14" />
@@ -645,7 +635,7 @@
                                             </controls:SettingsCard>
                                         </controls:SettingsExpander.Items>
                                     </controls:SettingsExpander>
-                                    <controls:SettingsCard Header="启用 Bark 推送">
+                                    <controls:SettingsCard x:Name="BarkEnableCard" Header="启用 Bark 推送">
                                         <ToggleSwitch IsOn="{Binding EnableBarkNotifications, Mode=TwoWay}" AutomationProperties.Name="启用 Bark 推送" />
                                     </controls:SettingsCard>
                                     <controls:SettingsExpander x:Name="BarkSettingsExpander" Header="Bark 推送设置（启用后生效）">
@@ -669,11 +659,11 @@
                                                     </Button>
                                                 </Grid>
                                             </controls:SettingsCard>
-                                            <controls:SettingsCard Header="分组">
+                                            <controls:SettingsCard x:Name="BarkGroupRow" Header="Bark 分组">
                                                 <TextBox MaxWidth="320" HorizontalAlignment="Stretch" Text="{Binding BarkGroup, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" PlaceholderText="E-Detection" AutomationProperties.Name="Bark 分组" AutomationProperties.HelpText="{Binding BarkGroup}" ToolTipService.ToolTip="{Binding BarkGroup}" />
                                             </controls:SettingsCard>
                                             <controls:SettingsCard Header="连接测试">
-                                                <StackPanel MaxWidth="320" HorizontalAlignment="Stretch" Spacing="2">
+                                                <StackPanel MaxWidth="320" HorizontalAlignment="Stretch" Spacing="4">
                                                     <Button Command="{Binding SendTestBarkNotificationCommand}" HorizontalAlignment="Stretch" AutomationProperties.Name="发送 Bark 测试推送">
                                                         <StackPanel Orientation="Horizontal" Spacing="8">
                                                             <FontIcon Glyph="&#xE724;" FontSize="14" />
@@ -692,10 +682,10 @@
                                 </StackPanel>
                             </StackPanel>
                                 </StackPanel>
-                                <StackPanel x:Name="MaintenanceCategoryPanel" Spacing="14">
+                                <StackPanel x:Name="MaintenanceCategoryPanel" Spacing="16">
                             <StackPanel x:Name="UpdatesSection" Spacing="8">
                                 <TextBlock Text="应用更新" Style="{StaticResource SectionTitleTextStyle}" />
-                                <StackPanel Spacing="2">
+                                <StackPanel Spacing="4">
                                     <!--
                                         One control for one decision.  A separate
                                         "自动检查更新" switch plus a "检查方式"
@@ -709,7 +699,13 @@
                                             <ComboBoxItem Content="仅手动检查" />
                                         </ComboBox>
                                     </controls:SettingsCard>
-                                    <controls:SettingsCard Header="当前版本">
+                                    <!--
+                                        The About page owns the single primary
+                                        version display.  This card only reports
+                                        update-check state, so the version is not
+                                        duplicated in two categories.
+                                    -->
+                                    <controls:SettingsCard x:Name="UpdateStatusRow" Header="更新状态">
                                         <TextBlock MaxWidth="420" Text="{Binding UpdateStatusText}" TextWrapping="WrapWholeWords" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" AutomationProperties.Name="{Binding UpdateStatusToolTipText}" ToolTipService.ToolTip="{Binding UpdateStatusToolTipText}" />
                                     </controls:SettingsCard>
                                     <controls:SettingsCard Header="更新操作">
@@ -727,13 +723,13 @@
                                                 <ColumnDefinition Width="*" />
                                                 <ColumnDefinition Width="*" />
                                             </Grid.ColumnDefinitions>
-                                            <Button Command="{Binding CheckForUpdatesCommand}" HorizontalAlignment="Stretch" AutomationProperties.Name="检查更新" ToolTipService.ToolTip="立即检查更新">
+                                            <Button x:Name="CheckForUpdatesButton" Command="{Binding CheckForUpdatesCommand}" HorizontalAlignment="Stretch" AutomationProperties.Name="检查更新" ToolTipService.ToolTip="立即检查更新">
                                                 <StackPanel Orientation="Horizontal" Spacing="8">
                                                     <FontIcon Glyph="&#xE895;" FontSize="14" />
                                                     <TextBlock Text="检查更新" />
                                                 </StackPanel>
                                             </Button>
-                                            <Button Grid.Column="1" Command="{Binding OpenUpdateFeedCommand}" HorizontalAlignment="Stretch" AutomationProperties.Name="获取更新" ToolTipService.ToolTip="有更新程序时下载并显示位置，否则打开下载页面">
+                                            <Button x:Name="OpenUpdateFeedButton" Grid.Column="1" Command="{Binding OpenUpdateFeedCommand}" HorizontalAlignment="Stretch" AutomationProperties.Name="获取更新" ToolTipService.ToolTip="有更新程序时下载并显示位置，否则打开下载页面">
                                                 <StackPanel Orientation="Horizontal" Spacing="8">
                                                     <FontIcon Glyph="&#xE8A7;" FontSize="14" />
                                                     <TextBlock Text="获取更新" />
@@ -765,18 +761,68 @@
                                 </StackPanel>
                             </StackPanel>
                                 </StackPanel>
-                                <StackPanel x:Name="AboutCategoryPanel" Spacing="14">
+                                <StackPanel x:Name="AboutCategoryPanel" Spacing="16">
                                     <settings:AboutSettingsSection x:Name="AboutSection" />
+                                    <StackPanel x:Name="AboutMaintenanceSection" Spacing="8">
+                                        <TextBlock Text="维护与安全" Style="{StaticResource SectionTitleTextStyle}" TextWrapping="Wrap" />
+                                        <StackPanel Spacing="4">
+                                            <controls:SettingsCard x:Name="ResetSettingsCard"
+                                                                   Header="重置设置"
+                                                                   Description="恢复检测阈值、目录、窗口、主题、诗词、通知与更新等默认值；不会删除密钥、报告历史或运行记录。">
+                                                <Button Click="ResetSettings_Click"
+                                                        IsEnabled="{Binding CanEditRunConfiguration}"
+                                                        HorizontalAlignment="Stretch"
+                                                        AutomationProperties.Name="重置设置"
+                                                        ToolTipService.ToolTip="恢复默认值，不会删除已保存的密钥、报告历史或运行记录">
+                                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                                        <FontIcon Glyph="&#xE777;" FontSize="14" IsTextScaleFactorEnabled="False" />
+                                                        <TextBlock Text="重置设置" TextWrapping="WrapWholeWords" />
+                                                    </StackPanel>
+                                                </Button>
+                                            </controls:SettingsCard>
+                                            <controls:SettingsCard x:Name="ClearSavedSecretsCard"
+                                                                   Header="清除已保存的密钥"
+                                                                   Description="从 Windows 凭据管理器删除 LLM、ntfy 与 Bark 密钥；不会修改 settings.json 中的其他设置。">
+                                                <Button Click="ClearSavedSecrets_Click"
+                                                        IsEnabled="{Binding HasAnySavedSecret}"
+                                                        HorizontalAlignment="Stretch"
+                                                        AutomationProperties.Name="清除已保存的密钥"
+                                                        ToolTipService.ToolTip="从本机安全存储删除全部已保存密钥">
+                                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                                        <FontIcon Glyph="&#xE894;" FontSize="14" IsTextScaleFactorEnabled="False" />
+                                                        <TextBlock Text="清除已保存的密钥" TextWrapping="WrapWholeWords" />
+                                                    </StackPanel>
+                                                </Button>
+                                            </controls:SettingsCard>
+                                        </StackPanel>
+                                    </StackPanel>
                                 </StackPanel>
                             </Grid>
                         </StackPanel>
                     </ScrollViewer>
             </NavigationView.Content>
         </NavigationView>
-        <Border x:Name="SettingsFooter" Grid.Row="2" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="0,1,0,0" Padding="24,12">
-            <Grid x:Name="SettingsFooterLayout" ColumnSpacing="16" RowSpacing="6">
+        <!--
+            Feedback sits above the footer instead of inside it so a long
+            message can never grow or squeeze the primary actions.  The footer
+            itself keeps one wrapping hint on the Detection category and only
+            the back action on every other category.
+        -->
+        <InfoBar x:Name="SettingsFeedbackBar"
+                 Grid.Row="2"
+                 IsOpen="{Binding IsSettingsFeedbackOpen, Mode=TwoWay}"
+                 Message="{Binding SettingsFeedbackText}"
+                 Severity="{Binding SettingsFeedbackSeverity}"
+                 IsIconVisible="True"
+                 IsClosable="True"
+                 MaxWidth="720"
+                 Margin="24,8,24,0"
+                 HorizontalAlignment="Left"
+                 AutomationProperties.AutomationId="SettingsFeedbackBar"
+                 AutomationProperties.LiveSetting="Polite" />
+        <Border x:Name="SettingsFooter" Grid.Row="3" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="0,1,0,0" Padding="24,12">
+            <Grid x:Name="SettingsFooterLayout" ColumnSpacing="16" RowSpacing="8">
                 <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
@@ -784,27 +830,16 @@
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
-                <InfoBar x:Name="SettingsFeedbackBar" IsOpen="{Binding IsSettingsFeedbackOpen, Mode=TwoWay}" Message="{Binding SettingsFeedbackText}" Severity="{Binding SettingsFeedbackSeverity}" IsIconVisible="True" IsClosable="True" MaxWidth="520" HorizontalAlignment="Left" VerticalAlignment="Center" AutomationProperties.AutomationId="SettingsFeedbackBar" AutomationProperties.LiveSetting="Polite" />
                 <TextBlock x:Name="SettingsFooterHint"
-                           Grid.Row="1"
-                           Text="检测设置修改后点击“应用”保存并生效"
+                           Grid.Row="0"
+                           Text="{Binding DetectionApplyHintText}"
                            FontSize="12"
                            VerticalAlignment="Center"
                            TextWrapping="Wrap"
                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                            AutomationProperties.AutomationId="SettingsFooterHint" />
-                <TextBlock x:Name="SettingsCompactFooterHint"
-                           Grid.Row="1"
-                           Text="检测设置需手动应用"
-                           FontSize="12"
-                           VerticalAlignment="Center"
-                           TextWrapping="Wrap"
-                           Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                           Visibility="Collapsed"
-                           AutomationProperties.AutomationId="SettingsCompactFooterHint" />
                 <Grid x:Name="SettingsFooterButtonGrid"
                       Grid.Column="1"
-                      Grid.RowSpan="2"
                       ColumnSpacing="8"
                       VerticalAlignment="Center">
                     <Grid.ColumnDefinitions>
@@ -815,9 +850,9 @@
                             Click="BackButton_Click"
                             PointerEntered="SettingsBackButton_PointerEntered"
                             PointerExited="SettingsBackButton_PointerExited"
-                            MinWidth="96"
-                            MinHeight="32"
-                            Padding="12,6"
+                            MinWidth="104"
+                            MinHeight="40"
+                            Padding="12,8"
                             VerticalAlignment="Center"
                             AutomationProperties.AutomationId="SettingsBackButton"
                             AutomationProperties.Name="返回工作台"
@@ -835,7 +870,7 @@
                                     <FontIconSource FontFamily="Segoe MDL2 Assets" Glyph="&#xE72B;" />
                                 </AnimatedIcon.FallbackIconSource>
                             </AnimatedIcon>
-                            <TextBlock Text="返回" />
+                            <TextBlock Text="返回" TextWrapping="WrapWholeWords" />
                         </StackPanel>
                     </Button>
                     <Button x:Name="ApplyDetectionSettingsButton"
@@ -843,15 +878,15 @@
                             Click="ApplyDetectionSettings_Click"
                             Command="{Binding ApplyDetectionSettingsCommand}"
                             Style="{StaticResource AccentButtonStyle}"
-                            MinWidth="120"
-                            MinHeight="32"
-                            Padding="12,6"
+                            MinWidth="128"
+                            MinHeight="40"
+                            Padding="12,8"
                             AutomationProperties.AutomationId="ApplyDetectionSettingsButton"
                             AutomationProperties.Name="应用检测设置"
                             ToolTipService.ToolTip="校验并保存检测设置；成功后立即生效，其他设置自动保存。">
                         <StackPanel Orientation="Horizontal" Spacing="8">
                             <FontIcon Glyph="&#xE73E;" FontSize="14" IsTextScaleFactorEnabled="False" />
-                            <TextBlock Text="应用" />
+                            <TextBlock Text="应用" TextWrapping="WrapWholeWords" />
                         </StackPanel>
                     </Button>
                 </Grid>

@@ -128,9 +128,10 @@ public partial class MainViewModel
         // contradict the check-mode dropdown.  Honour the stricter of the two.
         SelectedUpdateChannelIndex = Math.Clamp(saved.SelectedUpdateChannelIndex, 0, 1);
         UpdateFeedUrl = saved.UpdateFeedUrl;
-        var version = new AppInfoService().GetInfo(typeof(MainViewModel).Assembly).Version;
-        UpdateStatusText = $"当前版本 {AppInfoService.FormatProductVersion(version)}";
-        UpdateStatusToolTipText = UpdateStatusText;
+        // The About page owns the single primary version display.  The update
+        // category only reports check state, so the version is not repeated.
+        UpdateStatusText = "尚未检查更新";
+        UpdateStatusToolTipText = "使用“检查更新”获取最新版本信息；主版本见“关于”。";
         RefreshSecureCredentialStatus();
         RuntimeLogs.SelectedRetentionIndex = Math.Clamp(saved.SelectedLogRetentionIndex, 0, 3);
         SelectedThemeIndex = Math.Clamp(saved.SelectedThemeIndex, 0, 2);

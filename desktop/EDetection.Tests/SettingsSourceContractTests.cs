@@ -61,7 +61,8 @@ public sealed class SettingsSourceContractTests
         var settings = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.xaml");
         var rules = ReadSource("desktop/EDetection.Desktop/Views/Settings/DetectionRulesSettingsSection.xaml");
 
-        Assert.Contains("检测正在运行：检测阈值、检测规则与报告生成设置暂时锁定", settings);
+        Assert.Contains("检测正在运行：检测阈值与检测规则暂时锁定", settings);
+        Assert.DoesNotContain("报告生成设置暂时锁定", settings);
         Assert.Contains(
             "SpinButtonPlacementMode=\"Inline\" ValidationMode=\"InvalidInputOverwritten\" HorizontalAlignment=\"Stretch\" IsEnabled=\"{Binding CanEditRunConfiguration}\"",
             settings);
@@ -69,8 +70,12 @@ public sealed class SettingsSourceContractTests
             "x:Name=\"MoreThresholdsExpander\" Header=\"更多阈值\" HorizontalAlignment=\"Stretch\" HorizontalContentAlignment=\"Stretch\" Expanding=\"SettingsExpander_Expanding\" IsEnabled=\"{Binding CanEditRunConfiguration}\"",
             settings);
         Assert.Contains(
-            "IsOn=\"{Binding CurrentOverloadEnabled, Mode=TwoWay}\" IsEnabled=\"{Binding CanEditRunConfiguration}\"",
+            "IsChecked=\"{Binding CurrentOverloadEnabled, Mode=TwoWay}\" IsEnabled=\"{Binding CanEditRunConfiguration}\"",
             rules);
+        Assert.Contains(
+            "IsChecked=\"{Binding DetailOutputEnabled, Mode=TwoWay}\" IsEnabled=\"{Binding CanEditRunConfiguration}\"",
+            rules);
+        Assert.DoesNotContain("ToggleSwitch", rules);
     }
 
     [Fact]
@@ -155,14 +160,28 @@ public sealed class SettingsSourceContractTests
     }
 
     [Fact]
-    public void CompactLayoutKeepsAShortManualSaveHint()
+    public void ApplyOnlyAppearsOnTheDetectionCategoryAndTheHintAlwaysWraps()
     {
         var xaml = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.xaml");
         var responsive = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.Responsive.cs");
+        var navigation = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.Navigation.cs");
+        var commands = ReadSource("desktop/EDetection.Desktop/ViewModels/MainViewModel.SettingsCommands.cs");
+        var footer = Regex.Match(
+            xaml,
+            @"<Border x:Name=""SettingsFooter""[\s\S]*?</Border>\s*</Grid>").Value;
 
-        Assert.Contains("x:Name=\"SettingsCompactFooterHint\"", xaml);
-        Assert.Contains("Text=\"检测设置需手动应用\"", xaml);
-        Assert.Contains("SettingsCompactFooterHint.Visibility = showFullFooterHint", responsive);
+        Assert.NotEmpty(footer);
+        Assert.Contains("x:Name=\"SettingsFooterHint\"", footer);
+        Assert.Contains("Text=\"{Binding DetectionApplyHintText}\"", footer);
+        Assert.Contains("TextWrapping=\"Wrap\"", footer);
+        Assert.DoesNotContain("SettingsCompactFooterHint", xaml);
+        Assert.DoesNotContain("FooterHintMinimumWidth", responsive);
+        Assert.Contains("SettingsFooterHint.Visibility = _isDetectionCategory", responsive);
+        Assert.Contains("ApplyDetectionSettingsButton.Visibility = _isDetectionCategory", responsive);
+        Assert.Contains("_isDetectionCategory = string.Equals(", navigation);
+        Assert.Contains("检测设置修改后点击“应用”；其他设置自动保存", commands);
+        Assert.Contains("检测运行中：运行结束后可应用；其他设置自动保存", commands);
+        Assert.DoesNotContain("需手动应用", xaml);
     }
 
     [Fact]
@@ -298,25 +317,34 @@ public sealed class SettingsSourceContractTests
         Assert.Contains("Content=\"智能助手\"", settings);
         Assert.Contains("x:Name=\"AboutCategoryPanel\"", settings);
         Assert.Contains("x:Name=\"AboutSection\"", settings);
-        Assert.Contains("Text=\"关于\"", about);
+        Assert.Contains("x:Name=\"AboutMaintenanceSection\"", settings);
+        Assert.Contains("Text=\"维护与安全\"", settings);
+        Assert.DoesNotContain("AboutSectionTitle", about);
         Assert.DoesNotContain("ShowAboutDialog", window);
         Assert.DoesNotContain("AboutRequested", window);
     }
 
     [Fact]
-    public void DestructiveActionsLiveUnderDataCleanupAndKeepExplicitCards()
+    public void ReportHistoryHasOneEntryAndMaintenanceMovedToAbout()
     {
         var settings = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.xaml");
         var search = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.Search.cs");
+        var runSetup = ReadSource("desktop/EDetection.Desktop/Views/RunSetupView.xaml");
 
         Assert.Contains("x:Name=\"DataCleanupSection\"", settings);
-        Assert.Contains("x:Name=\"ClearReportHistoryCard\"", settings);
         Assert.Contains("x:Name=\"ClearRuntimeLogCard\"", settings);
+        // The report history list owns its clear action; a second settings
+        // card and a second search target would duplicate that decision.
+        Assert.DoesNotContain("x:Name=\"ClearReportHistoryCard\"", settings);
+        Assert.DoesNotContain("ClearRecentReports_Click", settings);
+        Assert.Contains("AutomationProperties.AutomationId=\"ClearRecentReportsButton\"", runSetup);
         Assert.Contains("x:Name=\"ClearSavedSecretsCard\"", settings);
-        Assert.Contains("Click=\"ResetSettings_Click\"", settings);
+        Assert.Contains("x:Name=\"ResetSettingsCard\"", settings);
+        Assert.Contains("x:Name=\"AboutMaintenanceSection\"", settings);
         Assert.DoesNotContain("x:Name=\"SettingsResetButton\"", settings);
-        Assert.Contains("new(\"数据与清理\", \"报告与数据\"", search);
+        Assert.Contains("new(\"清空运行记录\", \"报告与数据\"", search);
         Assert.Contains("TargetName: \"ClearSavedSecretsCard\"", search);
+        Assert.Contains("new(\"重置设置\", \"关于\"", search);
     }
 
     [Fact]
@@ -390,7 +418,7 @@ public sealed class SettingsSourceContractTests
         Assert.Contains("Tag=\"AboutSection\" Content=\"关于\"", xaml);
         Assert.Contains("Glyph=\"&#xE946;\"", xaml);
         Assert.Contains("AutomationProperties.Name=\"关于\"", xaml);
-        Assert.Contains("检测设置修改后点击“应用”保存并生效", xaml);
+        Assert.Contains("DetectionApplyHintText", xaml);
         Assert.Contains("MinWidth=\"0\"", xaml);
         Assert.Contains("HorizontalAlignment=\"Stretch\"", xaml);
         Assert.Contains("\"AboutSection\" => AboutCategoryPanel", navigation);
@@ -425,19 +453,20 @@ public sealed class SettingsSourceContractTests
         Assert.DoesNotContain(" Height=\"", backButton);
         Assert.DoesNotContain(" Width=\"", applyButton);
         Assert.DoesNotContain(" Height=\"", applyButton);
-        Assert.Contains("MinWidth=\"96\"", backButton);
-        Assert.Contains("MinWidth=\"120\"", applyButton);
-        Assert.Contains("MinHeight=\"32\"", backButton);
-        Assert.Contains("MinHeight=\"32\"", applyButton);
-        Assert.Contains("Padding=\"12,6\"", backButton);
-        Assert.Contains("Padding=\"12,6\"", applyButton);
+        Assert.Contains("MinWidth=\"104\"", backButton);
+        Assert.Contains("MinWidth=\"128\"", applyButton);
+        Assert.Contains("MinHeight=\"40\"", backButton);
+        Assert.Contains("MinHeight=\"40\"", applyButton);
+        Assert.Contains("Padding=\"12,8\"", backButton);
+        Assert.Contains("Padding=\"12,8\"", applyButton);
         Assert.True(
             Regex.Matches(footer, "IsTextScaleFactorEnabled=\"False\"").Count >= 1,
             "Footer glyph icons must not grow with the system text scale factor.");
+        Assert.Contains("IsTextScaleFactorEnabled=\"False\"", footer);
 
         // Narrow widths and 200% text put the hint on a full-width row and the
         // actions on a right-aligned second row; no per-width MinWidth switch.
-        Assert.Contains("Grid.SetRow(SettingsFooterButtonGrid, 2)", responsive);
+        Assert.Contains("Grid.SetRow(SettingsFooterButtonGrid, 1)", responsive);
         Assert.Contains("Grid.SetColumnSpan(SettingsFooterButtonGrid, 2)", responsive);
         Assert.Contains("FooterStackedBreakpoint", responsive);
         Assert.Contains("GetTextScaleFactor", responsive);
@@ -542,6 +571,175 @@ public sealed class SettingsSourceContractTests
         var signedZeroLeft = new EDetection.Desktop.Models.DetectionConfigSettings { ActivePowerMinThreshold = -0.0 };
         var signedZeroRight = new EDetection.Desktop.Models.DetectionConfigSettings { ActivePowerMinThreshold = 0.0 };
         Assert.True(EDetection.Desktop.Models.DetectionConfigSettingsComparer.AreEqual(signedZeroLeft, signedZeroRight));
+    }
+
+    [Fact]
+    public void WriteReportHasASingleMainPageEntryAndNoSettingsDuplicate()
+    {
+        var settings = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.xaml");
+        var runSetup = ReadSource("desktop/EDetection.Desktop/Views/RunSetupView.xaml");
+        var search = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.Search.cs");
+        var persistence = ReadSource("desktop/EDetection.Desktop/ViewModels/MainViewModel.SettingsPersistence.cs");
+        var runCommands = ReadSource("desktop/EDetection.Desktop/ViewModels/MainViewModel.RunCommands.cs");
+
+        Assert.DoesNotContain("Binding WriteReport", settings);
+        Assert.Contains("x:Name=\"WriteReportLocationRow\"", settings);
+        Assert.Contains("IsOn=\"{Binding WriteReport, Mode=TwoWay}\"", runSetup);
+        Assert.Contains("AutomationProperties.AutomationId=\"WriteReportDescription\"", runSetup);
+        Assert.Contains("关闭后仅完成检测并显示摘要", runSetup);
+        Assert.Contains("WriteReport = WriteReport", persistence);
+        Assert.Contains("WriteReport = WriteReport", runCommands);
+        Assert.Contains("报告 excel 生成 关闭 write report", search);
+        Assert.DoesNotContain("IsOn=\"{Binding WriteReport", search);
+    }
+
+    [Fact]
+    public void PrimaryVersionIsShownOnlyOnAbout()
+    {
+        var settings = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.xaml");
+        var about = ReadSource("desktop/EDetection.Desktop/Views/Settings/AboutSettingsSection.xaml");
+
+        Assert.DoesNotContain("Header=\"当前版本\"", settings);
+        Assert.Contains("Header=\"更新状态\"", settings);
+        Assert.Contains("Text=\"{Binding About.ProductVersion}\"", about);
+        Assert.DoesNotContain("当前版本", settings);
+    }
+
+    [Fact]
+    public void ConnectionAndNotificationTestsOnlyUseInlineStatus()
+    {
+        var commands = ReadSource("desktop/EDetection.Desktop/ViewModels/MainViewModel.SettingsCommands.cs");
+        var xaml = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.xaml");
+
+        Assert.DoesNotContain("ShowSettingsFeedback($\"LLM 连接测试", commands);
+        Assert.DoesNotContain("ShowSettingsFeedback(\"已发送桌面通知测试", commands);
+        Assert.DoesNotContain("ShowSettingsFeedback(\"测试推送已发送", commands);
+        Assert.DoesNotContain("ShowSettingsFeedback($\"测试推送失败", commands);
+        Assert.Contains("DesktopNotificationTestStatus.Succeed(", commands);
+        Assert.Contains("LlmConnectionStatus.Fail(", commands);
+        Assert.Contains("AutomationProperties.AutomationId=\"DesktopNotificationTestStatus\"", xaml);
+        Assert.Contains("AutomationProperties.AutomationId=\"LlmConnectionStatus\"", xaml);
+    }
+
+    [Fact]
+    public void AboutCopyIncludesDesktopHealthAndSystemSnapshot()
+    {
+        var commands = ReadSource("desktop/EDetection.Desktop/ViewModels/MainViewModel.SettingsCommands.cs");
+        var copy = Regex.Match(
+            commands,
+            @"private async Task CopyDiagnosticsAsync\(\)[\s\S]*?AddLog\(""状态检查"", ""已复制脱敏诊断信息。""\);",
+            RegexOptions.Singleline).Value;
+
+        Assert.NotEmpty(copy);
+        Assert.Contains("await About.EnsureLoadedAsync();", copy);
+        foreach (var required in new[]
+                 {
+                     "DesktopHealth.SummaryText",
+                     "DesktopHealth.NotificationText",
+                     "DesktopHealth.StartupText",
+                     "DesktopHealth.SettingsText",
+                     "DesktopHealth.PackageText",
+                     "About.OsName",
+                     "About.CpuName",
+                     "About.Memory",
+                     "About.Architecture",
+                     "About.InstallMode",
+                     "About.CommitText",
+                     "DiagnosticsRedactor.Redact",
+                 })
+        {
+            Assert.Contains(required, copy);
+        }
+    }
+
+    [Fact]
+    public void DesktopDiagnosticsExplainsDisabledReportGenerationOutsideSettings()
+    {
+        var diagnostics = ReadSource("desktop/EDetection.Desktop.Core/Services/DesktopDiagnosticsService.cs");
+        var settings = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.xaml");
+
+        Assert.Contains("未使用（已关闭报告生成）", diagnostics);
+        Assert.Contains("!request.WriteReport", diagnostics);
+        Assert.Contains("将写入输入目录", diagnostics);
+        Assert.DoesNotContain("Binding WriteReport", settings);
+    }
+
+    [Fact]
+    public void SearchIndexCoversEveryToggleAndNamedAction()
+    {
+        var search = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.Search.cs");
+        var xaml = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.xaml");
+        var runSetup = ReadSource("desktop/EDetection.Desktop/Views/RunSetupView.xaml");
+
+        foreach (var title in new[]
+                 {
+                     "关闭窗口时隐藏到托盘",
+                     "启动时隐藏到托盘",
+                     "登录后自动启动",
+                     "桌面通知",
+                     "启用智能助手",
+                     "启用 ntfy 推送",
+                     "启用 Bark 推送",
+                     "检查更新",
+                     "获取更新",
+                     "生成 Excel 报告",
+                     "重置设置",
+                     "清除已保存的密钥",
+                     "诗词来源",
+                     "诗词语言",
+                     "LLM 模型",
+                     "ntfy 主题（Topic）",
+                     "ntfy 优先级",
+                     "Bark 分组",
+                 })
+        {
+            Assert.Contains($"new(\"{title}\"", search);
+        }
+
+        foreach (var header in new[]
+                 {
+                     "关闭窗口时隐藏到托盘",
+                     "启动时隐藏到托盘",
+                     "桌面通知",
+                     "启用智能助手",
+                     "启用 ntfy 推送",
+                     "启用 Bark 推送",
+                     "ntfy 主题（Topic）",
+                     "Bark 分组",
+                 })
+        {
+            Assert.Contains($"Header=\"{header}\"", xaml);
+        }
+
+        Assert.Contains("Header=\"生成 Excel 报告\"", runSetup);
+        Assert.Contains("Header=\"生成 Excel 报告\"", xaml);
+        Assert.DoesNotContain("IsOn=\"{Binding WriteReport", xaml);
+    }
+
+    [Fact]
+    public void RuleCheckBoxesCommitWithApplyAndDetailOutputStillDrivesThePreview()
+    {
+        var rules = ReadSource("desktop/EDetection.Desktop/Views/Settings/DetectionRulesSettingsSection.xaml");
+        var properties = ReadSource("desktop/EDetection.Desktop/ViewModels/MainViewModel.Properties.cs");
+        var comparer = ReadSource("desktop/EDetection.Desktop.Core/Models/DetectionConfigSettingsComparer.cs");
+
+        Assert.Equal(4, Regex.Matches(rules, "<CheckBox ").Count);
+        Assert.DoesNotContain("ToggleSwitch", rules);
+        foreach (var binding in new[]
+                 {
+                     "CurrentOverloadEnabled",
+                     "CurrentUnbalanceEnabled",
+                     "PowerFactorEnabled",
+                     "DetailOutputEnabled",
+                 })
+        {
+            Assert.Contains($"IsChecked=\"{{Binding {binding}, Mode=TwoWay}}\"", rules);
+            Assert.Contains($"partial void On{binding}Changed(bool value) => RefreshDetectionConfigDirty();", properties);
+            Assert.Contains(binding, comparer);
+        }
+
+        Assert.Contains("DetailValueColumnVisibility", properties);
+        Assert.Contains("DetailOutputEnabled", properties);
     }
 
     private static string ReadSource(string relativePath)

@@ -28,21 +28,6 @@ public sealed partial class SettingsView
         }
     }
 
-    private async void ClearRecentReports_Click(object sender, RoutedEventArgs e)
-    {
-        try
-        {
-            if (await ConfirmActionAsync("清空报告历史？", "这会移除应用中的报告历史记录，不会删除磁盘上的 Excel 报告。", "清空历史"))
-            {
-                ViewModel?.ClearRecentReportsCommand.Execute(null);
-            }
-        }
-        catch (Exception ex) when (ex is InvalidOperationException or System.Runtime.InteropServices.COMException)
-        {
-            PickerFailureFeedback.ReportInSettings(ViewModel, "无法显示清空确认对话框", ex);
-        }
-    }
-
     private async void ClearRuntimeLogs_Click(object sender, RoutedEventArgs e)
     {
         try

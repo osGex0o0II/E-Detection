@@ -109,12 +109,51 @@ public sealed class AboutSettingsSourceTests
     }
 
     [Fact]
+    public void AboutShowsLoadingPlaceholderBeforeContentAndHasNoDuplicateTitle()
+    {
+        var xaml = ReadSource("desktop/EDetection.Desktop/Views/Settings/AboutSettingsSection.xaml");
+        var viewModel = ReadSource("desktop/EDetection.Desktop/ViewModels/AboutViewModel.cs");
+
+        Assert.Contains("x:Name=\"AboutLoadingPanel\"", xaml);
+        Assert.Contains("Visibility=\"{Binding About.LoadingVisibility}\"", xaml);
+        Assert.Contains("x:Name=\"AboutContentPanel\"", xaml);
+        Assert.Contains("Visibility=\"{Binding About.ContentVisibility}\"", xaml);
+        Assert.DoesNotContain("AboutSectionTitle", xaml);
+        Assert.DoesNotContain("Text=\"关于\"", xaml);
+        Assert.Contains("Text=\"应用信息\"", xaml);
+        Assert.Contains("LoadingVisibility", viewModel);
+        Assert.Contains("ContentVisibility", viewModel);
+        Assert.Contains("_hasAppliedData = true;", viewModel);
+    }
+
+    [Fact]
+    public void AboutMaintenanceOwnsResetAndSecretCleanup()
+    {
+        var settings = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.xaml");
+        var maintenance = Regex.Match(
+            settings,
+            @"<StackPanel x:Name=""AboutMaintenanceSection""[\s\S]*?</StackPanel>\s*</StackPanel>").Value;
+
+        Assert.NotEmpty(maintenance);
+        Assert.Contains("x:Name=\"ResetSettingsCard\"", maintenance);
+        Assert.Contains("x:Name=\"ClearSavedSecretsCard\"", maintenance);
+        Assert.Contains("Click=\"ResetSettings_Click\"", maintenance);
+        Assert.Contains("Click=\"ClearSavedSecrets_Click\"", maintenance);
+        Assert.Contains("AutomationProperties.Name=\"重置设置\"", maintenance);
+        Assert.Contains("AutomationProperties.Name=\"清除已保存的密钥\"", maintenance);
+    }
+
+    [Fact]
     public void AboutSurfaceWrapsAndDoesNotUseFixedSizeRows()
     {
         var xaml = ReadSource("desktop/EDetection.Desktop/Views/Settings/AboutSettingsSection.xaml");
+        var content = Regex.Replace(
+            xaml,
+            @"<StackPanel x:Name=""AboutLoadingPanel""[\s\S]*?</StackPanel>",
+            "");
 
-        Assert.DoesNotMatch(@"\bWidth=""\d+""", xaml);
-        Assert.DoesNotMatch(@"\bHeight=""\d+""", xaml);
+        Assert.DoesNotMatch(@"\bWidth=""\d+""", content);
+        Assert.DoesNotMatch(@"\bHeight=""\d+""", content);
         Assert.True(
             Regex.Matches(xaml, "TextWrapping=\"WrapWholeWords\"").Count >= 20,
             "About text rows must wrap at 200% text scaling.");

@@ -328,15 +328,14 @@ public sealed class MotionSourceContractTests
         Assert.Contains("PoetrySourceRow.Height = compactHeight", shell);
         Assert.Contains("PoetrySourceColumn.Width = compactHeight", shell);
 
-        // The footer keeps a short manual-save hint when the full sentence
-        // does not fit, and the save action gets its own row at compact height.
-        // At 200% text scaling the full hint must yield before the save action
-        // can be clipped.
-        Assert.Contains("var showFullFooterHint = !compactHeight", settingsResponsive);
-        Assert.Contains("SettingsCompactFooterHint.Visibility = showFullFooterHint", settingsResponsive);
+        // The detector hint always wraps, and the save action gets its own row
+        // at compact height or 200% text.  The hint itself is never dropped at
+        // a width threshold.
+        Assert.Contains("SettingsFooterHint.Visibility = _isDetectionCategory", settingsResponsive);
+        Assert.Contains("ApplyDetectionSettingsButton.Visibility = _isDetectionCategory", settingsResponsive);
         Assert.Contains("ApplyFooterButtonLayout(compact)", settingsResponsive);
-        Assert.Contains("FooterHintMinimumWidth = 1120", settingsResponsive);
-        Assert.Contains("availableWidth >= FooterHintMinimumWidth", settingsResponsive);
+        Assert.Contains("FooterStackedBreakpoint", settingsResponsive);
+        Assert.DoesNotContain("FooterHintMinimumWidth", settingsResponsive);
         Assert.Contains("x:Name=\"SettingsFooterButtonGrid\"", settingsXaml);
 
         // Fixed content widths cannot squeeze the primary controls.
@@ -346,7 +345,7 @@ public sealed class MotionSourceContractTests
         }
 
         Assert.Contains("x:Name=\"SettingsContentStack\"", settingsXaml);
-        Assert.Contains("MaxWidth=\"520\"", settingsXaml);
+        Assert.Contains("MaxWidth=\"720\"", settingsXaml);
         Assert.Contains("MaxWidth=\"420\"", settingsXaml);
     }
 

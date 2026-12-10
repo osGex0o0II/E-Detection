@@ -327,12 +327,12 @@ $env:EDETECTION_NATIVE_PARITY_TRACE = "<本地随机密钥>"
 | LLM | `EnableLlmAssistant`、`LlmEndpoint`、`LlmModel` |
 | ntfy | `EnableNtfyNotifications`、`NtfyServerUrl`、`NtfyTopic`、`SelectedNtfyPriorityIndex`（0–4） |
 | Bark | `EnableBarkNotifications`、`BarkServerUrl`、`BarkGroup` |
-| 更新 | `EnableUpdateChecks`、`SelectedUpdateChannelIndex`（0–1）、`UpdateFeedUrl` |
+| 更新 | `SelectedUpdateChannelIndex`（0–1）、`UpdateFeedUrl`；旧 `EnableUpdateChecks` 只在迁移时读取 |
 | 日志/历史 | `SelectedLogRetentionIndex`（0–3）、`SelectedRecentReportLimitIndex`、`RecentReports` |
 | 外观 | `SelectedThemeIndex`（0–2）、`SelectedBackdropIndex`（0–2） |
 | 诗词状态 | `EnablePoetryStatus`、`PoetryServiceUrl`、`SelectedPoetryLanguageIndex`（0–1）、`SelectedPoetryGenre`（空=随机，非空为内置体裁名，见下） |
 
-设置 JSON 仅保存非敏感值与 UI 选项索引；LLM API Key、ntfy Token 与 Bark 设备 Key 不在其中。
+设置 JSON 仅保存非敏感值与 UI 选项索引；LLM API Key、ntfy Token 与 Bark 设备 Key 不在其中。`WriteReport` 只有一个用户入口（主页运行准备区），仍保存在本文件中并随 `DetectionRequest` 传给检测核心；设置页不再重复该开关。加载时若 `UpdateFeedUrl` 恰为旧 `https://github.com/osGex0o0II/E-Detection-OSS/releases/latest`，会一次性改写为官方 `https://github.com/osGex0o0II/E-Detection/releases/latest`，用户自定义地址不迁移。
 
 ```json
 {

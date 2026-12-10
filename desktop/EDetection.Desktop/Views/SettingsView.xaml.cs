@@ -19,6 +19,7 @@ public sealed partial class SettingsView : UserControl
     private const float PageTranslationDistance = 24;
 
     private bool _suppressCategoryScroll;
+    private bool _isDetectionCategory = true;
     private string _lastCategorySectionName = "ThresholdsSection";
     private readonly IReadOnlyList<SettingsSearchEntry> _searchEntries;
     private readonly MotionSettings _motionSettings = new();
@@ -176,8 +177,16 @@ public sealed partial class SettingsView : UserControl
     private void BackButton_Click(object sender, RoutedEventArgs e) =>
         BackRequested?.Invoke(this, EventArgs.Empty);
 
-    private void SettingsBackButton_PointerEntered(object sender, PointerRoutedEventArgs e) =>
-        AnimatedIcon.SetState(SettingsBackAnimatedIcon, "PointerOver");
+    private void SettingsBackButton_PointerEntered(object sender, PointerRoutedEventArgs e)
+    {
+        // The animated icon is decorative motion.  Keep its resting state when
+        // the user prefers reduced motion, matching the category transition
+        // and page entrance gates.
+        if (_motionSettings.AnimationsEnabled)
+        {
+            AnimatedIcon.SetState(SettingsBackAnimatedIcon, "PointerOver");
+        }
+    }
 
     private void SettingsBackButton_PointerExited(object sender, PointerRoutedEventArgs e) =>
         AnimatedIcon.SetState(SettingsBackAnimatedIcon, "Normal");

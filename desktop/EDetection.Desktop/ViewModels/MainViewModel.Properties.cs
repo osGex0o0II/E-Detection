@@ -101,6 +101,7 @@ public partial class MainViewModel
     [NotifyPropertyChangedFor(nameof(DetectionConfigStatusText))]
     [NotifyPropertyChangedFor(nameof(RunSetupReadinessText))]
     [NotifyPropertyChangedFor(nameof(RunSetupReadinessDetailText))]
+    [NotifyPropertyChangedFor(nameof(DetectionSaveActionVisibility))]
     [NotifyCanExecuteChangedFor(nameof(StartCommand))]
     [NotifyCanExecuteChangedFor(nameof(ApplyDetectionSettingsCommand)), NotifyPropertyChangedFor(nameof(CanApplyDetectionSettings))]
     public partial bool IsDetectionConfigDirty { get; set; }
@@ -264,6 +265,8 @@ public partial class MainViewModel
     [NotifyPropertyChangedFor(nameof(RunSetupReadinessText))]
     [NotifyPropertyChangedFor(nameof(RunSetupReadinessDetailText))]
     [NotifyPropertyChangedFor(nameof(SettingsRunningBannerVisibility))]
+    [NotifyPropertyChangedFor(nameof(DetectionApplyHintText))]
+    [NotifyPropertyChangedFor(nameof(DetectionSaveActionVisibility))]
     [NotifyCanExecuteChangedFor(nameof(StartCommand))]
     [NotifyCanExecuteChangedFor(nameof(SaveSettingsFromPageCommand))]
     [NotifyCanExecuteChangedFor(nameof(ApplyDetectionSettingsCommand)), NotifyPropertyChangedFor(nameof(CanApplyDetectionSettings))]

@@ -94,9 +94,18 @@
                         </Grid>
                     </StackPanel>
 
-                    <ToggleSwitch Header="生成 Excel 报告"
-                                  IsOn="{Binding WriteReport, Mode=TwoWay}"
-                                  IsEnabled="{Binding IsIdle}" />
+                    <StackPanel Spacing="4">
+                        <ToggleSwitch Header="生成 Excel 报告"
+                                      IsOn="{Binding WriteReport, Mode=TwoWay}"
+                                      IsEnabled="{Binding IsIdle}"
+                                      AutomationProperties.Name="生成 Excel 报告"
+                                      AutomationProperties.HelpText="关闭后仅完成检测并显示摘要，不生成 Excel 文件。报告生成开关只在这里提供。" />
+                        <TextBlock Text="关闭后仅完成检测并显示摘要，不生成 Excel 文件；设置会自动保存。"
+                                   FontSize="12"
+                                   TextWrapping="Wrap"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                   AutomationProperties.AutomationId="WriteReportDescription" />
+                    </StackPanel>
 
                     <!--
                         Picker and confirmation failures used to appear only in
@@ -131,8 +140,16 @@
                                                AutomationProperties.LiveSetting="Polite" />
                                     <TextBlock Text="{Binding RunSetupReadinessDetailText}"
                                                TextWrapping="WrapWholeWords"
-                                               MaxLines="2"
-                                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                               Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                               ToolTipService.ToolTip="{Binding RunSetupReadinessDetailText}" />
+                                    <Button Content="去保存"
+                                            Command="{Binding ApplyDetectionSettingsCommand}"
+                                            Visibility="{Binding DetectionSaveActionVisibility}"
+                                            HorizontalAlignment="Left"
+                                            MinHeight="32"
+                                            Padding="12,6"
+                                            AutomationProperties.Name="应用检测设置修改"
+                                            ToolTipService.ToolTip="应用当前检测设置修改并重新检查就绪状态" />
                                 </StackPanel>
                             </Grid>
                             <Expander Header="查看排障选项"

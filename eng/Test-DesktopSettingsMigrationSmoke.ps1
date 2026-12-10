@@ -104,7 +104,8 @@ static void RunMigration(string settingsRoot)
           "UseProxyForLlm": true,
           "UseProxyForNotifications": true,
           "UseProxyForUpdates": true,
-          "EnableUpdateChecks": false
+          "EnableUpdateChecks": false,
+          "UpdateFeedUrl": "https://github.com/osGex0o0II/E-Detection-OSS/releases/latest"
         }
         """);
 
@@ -124,6 +125,12 @@ static void RunMigration(string settingsRoot)
     Assert(
         !persisted.RootElement.TryGetProperty("EnableUpdateChecks", out _),
         "The migrated settings file must drop the legacy EnableUpdateChecks member.");
+    Assert(
+        loaded.UpdateFeedUrl == "https://github.com/osGex0o0II/E-Detection/releases/latest",
+        "The legacy community update feed must migrate to the official release feed.");
+    Assert(
+        persisted.RootElement.GetProperty("UpdateFeedUrl").GetString() == "https://github.com/osGex0o0II/E-Detection/releases/latest",
+        "The migrated settings file must persist the official update feed.");
     foreach (var removed in new[] { "EnableNetworkProxy", "ProxyAddress", "ProxyRequiresAuthentication", "ProxyUserName", "UseProxyForLlm", "UseProxyForNotifications", "UseProxyForUpdates" })
     {
         Assert(

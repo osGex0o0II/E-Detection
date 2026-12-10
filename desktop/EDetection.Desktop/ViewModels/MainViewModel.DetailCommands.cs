@@ -561,13 +561,6 @@ public partial class MainViewModel
         return $"发现新版本 {result.LatestVersion}: {result.ReleaseName}{installerText}";
     }
 
-    [RelayCommand]
-    private void CopyDiagnostics()
-    {
-        CopyTextToClipboard(Diagnostics.BuildClipboardText());
-        AddLog("状态检查", "已复制脱敏诊断信息。");
-    }
-
     private bool CanCopySelectedDetail() => SelectedDetail is not null;
 
     [RelayCommand(CanExecute = nameof(CanCopySelectedDetail))]

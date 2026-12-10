@@ -369,30 +369,19 @@ try {
 
     $backButton = Get-AutomationElementById $mainWindow.Handle "SettingsBackButton" $WaitSeconds
     $applyButton = Get-AutomationElementById $mainWindow.Handle "ApplyDetectionSettingsButton" $WaitSeconds
-    $compactHint = $null
-    $fullHint = $null
-    try {
-        $compactHint = Get-AutomationElementById $mainWindow.Handle "SettingsCompactFooterHint" 1
-    }
-    catch {
-    }
-    try {
-        $fullHint = Get-AutomationElementById $mainWindow.Handle "SettingsFooterHint" 1
-    }
-    catch {
-    }
+    $footerHint = Get-AutomationElementById $mainWindow.Handle "SettingsFooterHint" $WaitSeconds
     $backVisible = Test-ElementOnScreen $backButton $clientScreenRect
     $applyVisible = Test-ElementOnScreen $applyButton $clientScreenRect
-    $compactHintVisible = $null -ne $compactHint -and (Test-ElementOnScreen $compactHint $clientScreenRect)
-    $fullHintVisible = $null -ne $fullHint -and (Test-ElementOnScreen $fullHint $clientScreenRect)
+    $footerHintVisible = Test-ElementOnScreen $footerHint $clientScreenRect
+    $footerHintText = $footerHint.Current.Name
     if (!$backVisible -or !$applyVisible) {
         throw "Text-scale smoke: footer actions are clipped at ${TextScalePercent}% text."
     }
-    if (!$compactHintVisible) {
-        throw "Text-scale smoke: the compact footer hint is not visible at ${TextScalePercent}% text."
+    if (!$footerHintVisible) {
+        throw "Text-scale smoke: the detector footer hint is hidden at ${TextScalePercent}% text."
     }
-    if ($fullHintVisible) {
-        throw "Text-scale smoke: the full footer hint must be replaced by the compact hint at ${TextScalePercent}% text."
+    if ($footerHintText -notmatch '检测设置修改后点击' -or $footerHintText -notmatch '其他设置自动保存') {
+        throw "Text-scale smoke: the detector footer hint is truncated at ${TextScalePercent}% text: '$footerHintText'."
     }
 
     $scroll = Get-AutomationElementById $mainWindow.Handle "SettingsScroll" $WaitSeconds
@@ -406,6 +395,23 @@ try {
     }
 
     Select-SettingsCategory $mainWindow.Handle "SettingsNav_Detection"
+    Start-Sleep -Milliseconds 500
+    $voltageMinControl = Get-AutomationElementByName $mainWindow.Handle "电压下限" $WaitSeconds
+    $voltageMaxControl = Get-AutomationElementByName $mainWindow.Handle "电压上限" $WaitSeconds
+    try {
+        $voltageMinControl.GetCurrentPattern([System.Windows.Automation.ScrollItemPattern]::Pattern).ScrollIntoView()
+    }
+    catch {
+    }
+    Start-Sleep -Milliseconds 300
+    $voltageMinBounds = $voltageMinControl.Current.BoundingRectangle
+    $voltageMaxBounds = $voltageMaxControl.Current.BoundingRectangle
+    $thresholdsStacked = [Math]::Abs($voltageMinBounds.X - $voltageMaxBounds.X) -le 4 -and
+        $voltageMaxBounds.Y -gt $voltageMinBounds.Y + 8
+    if (!$thresholdsStacked) {
+        throw "Text-scale smoke: threshold editors did not become one column at ${TextScalePercent}% text (min=$($voltageMinBounds.X),$($voltageMinBounds.Y) max=$($voltageMaxBounds.X),$($voltageMaxBounds.Y))."
+    }
+
     $importButton = Get-AutomationElementById $mainWindow.Handle "ImportDetectionConfigButton" $WaitSeconds
     $exportButton = Get-AutomationElementById $mainWindow.Handle "ExportDetectionConfigButton" $WaitSeconds
     try {
@@ -427,6 +433,12 @@ try {
     }
 
     Select-SettingsCategory $mainWindow.Handle "SettingsNav_About"
+    Start-Sleep -Milliseconds 500
+    $applyHiddenInAbout = -not (Test-ElementOnScreen $applyButton $clientScreenRect)
+    $hintHiddenInAbout = -not (Test-ElementOnScreen $footerHint $clientScreenRect)
+    if (!$applyHiddenInAbout -or !$hintHiddenInAbout) {
+        throw "Text-scale smoke: Apply and the detector hint must be hidden in About (applyHidden=$applyHiddenInAbout, hintHidden=$hintHiddenInAbout)."
+    }
     $aboutVersion = Get-AutomationElementById $mainWindow.Handle "AboutVersionText" $WaitSeconds
     $aboutOs = Get-AutomationElementById $mainWindow.Handle "AboutOsText" $WaitSeconds
     $aboutVersionVisible = Test-ElementOnScreen $aboutVersion $clientScreenRect
@@ -463,8 +475,11 @@ try {
         SearchVisible = $settingsSearchVisible
         BackVisible = $backVisible
         ApplyVisible = $applyVisible
-        CompactFooterHintVisible = $compactHintVisible
-        FullFooterHintVisible = $fullHintVisible
+        FooterHintVisible = $footerHintVisible
+        FooterHintText = $footerHintText
+        ApplyHiddenInAbout = $applyHiddenInAbout
+        HintHiddenInAbout = $hintHiddenInAbout
+        ThresholdsStacked = $thresholdsStacked
         NoHorizontalScroll = $noHorizontalScroll
         ImportVisible = $importVisible
         ExportVisible = $exportVisible

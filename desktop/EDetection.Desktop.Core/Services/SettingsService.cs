@@ -89,6 +89,11 @@ public sealed class SettingsService
             changed = true;
         }
 
+        if (SettingsLegacyMigration.ApplyOfficialUpdateFeed(settings, root))
+        {
+            changed = true;
+        }
+
         if (settings.SettingsVersion < 6)
         {
             if (string.IsNullOrWhiteSpace(settings.NtfyServerUrl))

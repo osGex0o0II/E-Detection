@@ -274,6 +274,7 @@ public partial class MainViewModel
         OnPropertyChanged(nameof(RunSetupReadinessText));
         OnPropertyChanged(nameof(RunSetupReadinessDetailText));
         OnPropertyChanged(nameof(CanApplyDetectionSettings));
+        OnPropertyChanged(nameof(DetectionSaveActionVisibility));
         StartCommand.NotifyCanExecuteChanged();
         ApplyDetectionSettingsCommand.NotifyCanExecuteChanged();
     }

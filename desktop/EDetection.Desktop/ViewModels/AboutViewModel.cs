@@ -2,6 +2,7 @@ using System.Reflection;
 using CommunityToolkit.Mvvm.ComponentModel;
 using EDetection.Desktop.Models;
 using EDetection.Desktop.Services;
+using Microsoft.UI.Xaml;
 
 namespace EDetection.Desktop.ViewModels;
 
@@ -22,6 +23,7 @@ public sealed partial class AboutViewModel : ObservableObject
     private readonly Assembly? _hostAssembly;
     private bool _isLoaded;
     private bool _isLoading;
+    private bool _hasAppliedData;
 
     public AboutViewModel(SystemInfoService? systemInfo = null, Assembly? hostAssembly = null)
     {
@@ -81,6 +83,17 @@ public sealed partial class AboutViewModel : ObservableObject
 
     public bool IsLoading => _isLoading;
 
+    // The loading placeholder owns the whole section until the first snapshot
+    // is applied, so rows do not jump from "读取中…" to their real values.
+    // Refreshes keep the previous values visible while the new snapshot loads.
+    public Visibility LoadingVisibility => _hasAppliedData
+        ? Visibility.Collapsed
+        : Visibility.Visible;
+
+    public Visibility ContentVisibility => _hasAppliedData
+        ? Visibility.Visible
+        : Visibility.Collapsed;
+
     public async Task EnsureLoadedAsync()
     {
         if (_isLoaded || _isLoading)
@@ -94,11 +107,13 @@ public sealed partial class AboutViewModel : ObservableObject
         {
             var snapshot = await Task.Run(() => _systemInfo.GetSnapshot(_hostAssembly));
             Apply(snapshot);
+            _hasAppliedData = true;
             _isLoaded = true;
         }
         catch
         {
             ApplyUnavailable();
+            _hasAppliedData = true;
             _isLoaded = true;
         }
         finally
@@ -106,6 +121,8 @@ public sealed partial class AboutViewModel : ObservableObject
             _isLoading = false;
             OnPropertyChanged(nameof(IsLoading));
             OnPropertyChanged(nameof(IsLoaded));
+            OnPropertyChanged(nameof(LoadingVisibility));
+            OnPropertyChanged(nameof(ContentVisibility));
         }
     }
 

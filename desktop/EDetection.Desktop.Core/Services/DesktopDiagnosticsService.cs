@@ -18,9 +18,15 @@ public sealed class DesktopDiagnosticsService
             string.IsNullOrWhiteSpace(request.InputDirectory)
                 ? "未选择输入目录"
                 : inputReady ? $"可用 · {request.InputDirectory}" : $"不存在或没有 CSV · {request.InputDirectory}",
-            string.IsNullOrWhiteSpace(request.OutputDirectory)
-                ? "将写入输入目录"
-                : Directory.Exists(request.OutputDirectory) ? $"可用 · {request.OutputDirectory}" : request.WriteReport ? $"将自动创建 · {request.OutputDirectory}" : $"未使用 · {request.OutputDirectory}",
+            !request.WriteReport
+                ? string.IsNullOrWhiteSpace(request.OutputDirectory)
+                    ? "未使用（已关闭报告生成）"
+                    : $"未使用（已关闭报告生成） · {request.OutputDirectory}"
+                : string.IsNullOrWhiteSpace(request.OutputDirectory)
+                    ? "将写入输入目录"
+                    : Directory.Exists(request.OutputDirectory)
+                        ? $"可用 · {request.OutputDirectory}"
+                        : $"将自动创建 · {request.OutputDirectory}",
             configReady ? $"可用 · {GetLeaf(resolvedConfig)}" : configIssue ?? $"未找到 · {GetLeaf(resolvedConfig)}",
             "检测功能可用",
             inputReady && configReady ? "输入、检测设置和检测功能均已就绪" : "输入或检测设置需要处理");

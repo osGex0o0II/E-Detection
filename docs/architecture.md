@@ -130,9 +130,9 @@ WinUI 3 壳只负责界面与系统集成：
 - `Views/AppShellView.xaml`：标题栏、状态带、工作台/设置页切换与紧凑高度布局。
 - `Views/RunSetupView.xaml`：输入、输出、运行开关、报告历史。
 - `Views/DetectionWorkbenchView.xaml`：指标卡、风险设备、异常类型、异常明细、运行记录。
-- `Views/SettingsView.xaml` 及其 partial 文件：设置分区、搜索、导航与动作；分类导航使用原生 `NavigationView`（`PaneDisplayMode="Left"`、`OpenPaneLength=216`，始终展开），搜索框固定在 pane header，“关于”是第 7 个菜单项，页脚只保留返回与“应用”；设置行统一使用 `SettingsCard`；分类内容由 `ContentControl` 在 7 个缓存面板之间切换。
+- `Views/SettingsView.xaml` 及其 partial 文件：设置分区、搜索、导航与动作；分类导航使用原生 `NavigationView`（`PaneDisplayMode="Left"`、`OpenPaneLength=216`，始终展开），搜索框固定在 pane header，“关于”是第 7 个菜单项；页脚只在“检测”分类显示返回与“应用”，其他分类只保留返回，检测提示始终换行而不按宽度隐藏；设置行统一使用 `SettingsCard`；分类内容由 `ContentControl` 在 7 个缓存面板之间切换。
 - `Views/Settings/DetectionRulesSettingsSection.xaml`：独立检测规则设置分区；可由设置页搜索与分类导航定位。
-- 设置卡片与展开区使用 `CommunityToolkit.WinUI.Controls.SettingsControls`（`SettingsCard` / `SettingsExpander`）；`UpdateResponsiveLayout` 负责页脚、按钮网格、内容宽度、阈值网格换行，并在首次进入“关于”时触发懒加载。
+- 设置卡片与展开区使用 `CommunityToolkit.WinUI.Controls.SettingsControls`（`SettingsCard` / `SettingsExpander`）；`UpdateResponsiveLayout` 负责页脚、按钮网格、内容宽度、阈值网格换行（按 `contentWidth / TextScaleFactor` 的未缩放有效宽度判断 640 DIP），并在首次进入“关于”时触发懒加载与占位骨架。
 - `Models/DetectionConfigSettingsComparer`：逐项比较 16 个检测参数（double 使用 `==`，NaN 与 NaN 视为相等，-0 与 0 视为相等），用于检测设置的脏状态判断，避免 JSON 序列化归一化造成误报。
 - `ViewModels/MainViewModel*.cs`：命令、属性、设置持久化、报告文本、运行事件编排。
 - `Composition/AppHost.cs`：WinUI 壳的 DI 组合根。
@@ -142,7 +142,7 @@ WinUI 3 壳只负责界面与系统集成：
 ### 窗口与响应式布局
 
 - 默认窗口 1240×760 DIP，最小 960×520 DIP（`MainViewModel.DefaultWindow*` / `MinWindow*`，即 `MinWindowHeightDip=520`）。旧 700 DIP 最小高度在 1920×1080 @200% 下高于工作区，只能依赖钳制才能创建；现在 `MainWindow` 在创建和拖动时同时下发 `WM_GETMINMAXINFO` 与 `OverlappedPresenter.PreferredMinimum*`，并按当前显示器 DPI 换算为物理像素，且最小高度不会大于实际工作区（此时约 960×516 DIP）。
-- `AppShellView.IsCompactHeight` 在高度低于 620 DIP，或扣除标题栏后内容高度低于 560 DIP 时进入紧凑高度：状态带收为单行、诗词来源移到诗句右侧；宽度同时低于 1080 DIP 时，工作台上下两行按 0.45/0.55 分配且各自滚动。`SettingsView.SetCompactHeight` 同步收紧页头、导航、卡片和页脚，把页脚完整提示换成短提示，并把主要动作排在窄页脚网格内。
+- `AppShellView.IsCompactHeight` 在高度低于 620 DIP，或扣除标题栏后内容高度低于 560 DIP 时进入紧凑高度：状态带收为单行、诗词来源移到诗句右侧；宽度同时低于 1080 DIP 时，工作台上下两行按 0.45/0.55 分配且各自滚动。`SettingsView.SetCompactHeight` 同步收紧页头、导航、卡片和页脚，并把检测提示与主要动作排在窄页脚网格内；提示不会被短句替换。
 - 设置内容栈的宽度取 `Math.Min(SettingsScroll.ViewportWidth, 900)` 并保持 `MinWidth=0`、`HorizontalAlignment=Stretch`，内部表单使用 `MaxWidth=520/420`；窄窗口只换行或收缩，不裁切页脚按钮，也不产生横向滚动。紧凑布局的滚动复位在首次布局后排队一次，并在 250 ms 后再校正一次，避免二次测量把内容滚出视口。
 - 200% 文本缩放按未缩放 DIP 判断换行：`InlineStatusRow` 使用 `MinHeight` 和 `WrapWholeWords`，长按钮内容改为带 `*` 文本列的 `Grid` 并换行；工作台明细操作行在有效宽度低于 520 DIP 时纵向堆叠，等级、异常值、时间、类型、筛选与状态列使用 `Auto` + `MinWidth`；纯图标按钮保留 32 DIP 点击区。关于页与设置页在 960×520 下只纵向滚动。
 - 检测运行中，阈值编辑器、检测规则开关与导入/导出按钮绑定 `CanEditRunConfiguration` 禁用；页脚在紧凑/窄宽度下保留“检测设置需手动应用”短提示，而不是把保存模型完全隐藏。
@@ -151,8 +151,8 @@ WinUI 3 壳只负责界面与系统集成：
 
 ### 设置分类与动效
 
-- 11 个设置 section 保持单一持久实例，分属 7 个缓存面板：检测（阈值/规则）、报告（报告/记录/数据与清理）、通用（窗口/外观）、通知、智能助手、应用更新、关于。维护诊断不占独立设置 section，集中在“关于”的“诊断”展开区。
-- “关于”数据懒加载：`SystemInfoService` 只在首次显示该分类时读取 Windows 版本/UBR、CPU 名称、`GlobalMemoryStatusEx` 内存与 `RuntimeInformation` 架构；构建信息优先来自发布包的 `release-info.txt`（提交、配置、日期），开发构建回退到程序集元数据与本地 `.git`。任一项失败显示“未知”。页面不读取或显示用户名、设备名、IP、MAC 或序列号；安装路径与完整提交只放在“技术信息”折叠区。
+- 设置 section 保持单一持久实例，分属 7 个缓存面板：检测（阈值/规则）、报告（报告/记录/数据与清理）、通用（窗口/外观）、通知、智能助手、应用更新、关于。维护诊断不占独立设置 section，集中在“关于”的“诊断”展开区；“重置设置”与“清除已保存的密钥”位于“关于 > 维护与安全”，报告历史清空只保留主页入口。
+- “关于”数据懒加载：`SystemInfoService` 只在首次显示该分类时读取 Windows 版本/UBR、CPU 名称、`GlobalMemoryStatusEx` 内存与 `RuntimeInformation` 架构；构建信息优先来自发布包的 `release-info.txt`（提交、配置、日期），开发构建回退到程序集元数据与本地 `.git`。任一项失败显示“未知”；首次加载显示占位骨架，避免文字从“读取中…”跳到实际值。复制诊断信息会合并页面上的桌面健康与系统/构建快照并统一脱敏。页面不读取或显示用户名、设备名、IP、MAC 或序列号；安装路径与完整提交只放在“技术信息”折叠区。
 - “数据与清理”集中重置设置、清空报告历史、清空运行记录与清除已保存密钥；每项保留独立确认。“应用更新”只保留当前版本卡片和每个操作一条 inline 状态，成功/失败不再重复弹 footer InfoBar。
 - `SettingsView.xaml` 用 `ContentControl`（`SettingsCategoryHost`）承载当前面板，其余面板留在 `SettingsCategoryPanelCache`。切换只把面板移入宿主，不重建 section，因此设置搜索、滚动位置、展开器状态和 UI Automation peer 均保留。
 - 分类切换使用平台 `ContentThemeTransition`（约 400–500 ms，时长不可配置）。系统启用“减少动画”时清除 `ContentTransitions` 并立即切换；页面进出与诗词面板使用 90–250 ms 的透明度或位移动画。

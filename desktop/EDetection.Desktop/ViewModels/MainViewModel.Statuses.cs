@@ -6,6 +6,8 @@ public sealed partial class MainViewModel
 {
     public InlineOperationStatus LlmConnectionStatus { get; } = new();
 
+    public InlineOperationStatus DesktopNotificationTestStatus { get; } = new();
+
     public InlineOperationStatus NtfyTestStatus { get; } = new();
 
     public InlineOperationStatus BarkTestStatus { get; } = new();

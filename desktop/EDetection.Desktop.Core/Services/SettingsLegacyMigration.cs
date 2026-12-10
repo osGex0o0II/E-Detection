@@ -10,6 +10,37 @@ namespace EDetection.Desktop.Services;
 /// </summary>
 public static class SettingsLegacyMigration
 {
+    public const string LegacyUpdateFeedUrl =
+        "https://github.com/osGex0o0II/E-Detection-OSS/releases/latest";
+
+    public const string OfficialUpdateFeedUrl =
+        "https://github.com/osGex0o0II/E-Detection/releases/latest";
+
+    /// <summary>
+    /// Early builds pointed at the old E-Detection-OSS repository.  Rewrite
+    /// only that exact persisted value once; a custom feed the user typed is
+    /// never touched.
+    /// </summary>
+    public static bool ApplyOfficialUpdateFeed(AppSettings settings, JsonElement root)
+    {
+        if (!root.TryGetProperty(nameof(AppSettings.UpdateFeedUrl), out var feed)
+            || feed.ValueKind is not JsonValueKind.String)
+        {
+            return false;
+        }
+
+        if (!string.Equals(
+                feed.GetString()?.Trim(),
+                LegacyUpdateFeedUrl,
+                StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        settings.UpdateFeedUrl = OfficialUpdateFeedUrl;
+        return true;
+    }
+
     public static bool ApplyUpdateChecks(AppSettings settings, JsonElement root)
     {
         if (root.TryGetProperty(nameof(AppSettings.SelectedUpdateChannelIndex), out _)

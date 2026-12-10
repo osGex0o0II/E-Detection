@@ -148,6 +148,32 @@ public sealed class TextScalingContractTests
     }
 
     [Fact]
+    public void SettingsResponsiveBreakpointsUseUnscaledEffectiveWidth()
+    {
+        var responsive = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.Responsive.cs");
+        var xaml = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.xaml");
+
+        Assert.Contains("var effectiveWidth = contentWidth / textScaleFactor;", responsive);
+        Assert.Contains("var stackActions = effectiveWidth < StackedActionBreakpoint;", responsive);
+        Assert.Contains("var stackThresholds = effectiveWidth < StackedThresholdBreakpoint;", responsive);
+        Assert.Contains("TextWrapping=\"Wrap\"", xaml);
+        Assert.DoesNotContain("MaxLines=\"2\"", ReadSource("desktop/EDetection.Desktop/Views/RunSetupView.xaml"));
+    }
+
+    [Fact]
+    public void RunSetupReadinessKeepsTheFullHintAndASaveAction()
+    {
+        var runSetup = ReadSource("desktop/EDetection.Desktop/Views/RunSetupView.xaml");
+
+        Assert.DoesNotContain("MaxLines=", runSetup);
+        Assert.Contains("Text=\"{Binding RunSetupReadinessDetailText}\"", runSetup);
+        Assert.Contains("ToolTipService.ToolTip=\"{Binding RunSetupReadinessDetailText}\"", runSetup);
+        Assert.Contains("Content=\"去保存\"", runSetup);
+        Assert.Contains("Command=\"{Binding ApplyDetectionSettingsCommand}\"", runSetup);
+        Assert.Contains("Visibility=\"{Binding DetectionSaveActionVisibility}\"", runSetup);
+    }
+
+    [Fact]
     public void NoHorizontalScrollIsEnabledForDenseLists()
     {
         var runSetup = ReadSource("desktop/EDetection.Desktop/Views/RunSetupView.xaml");
