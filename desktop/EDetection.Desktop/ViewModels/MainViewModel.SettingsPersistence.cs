@@ -102,7 +102,8 @@ public partial class MainViewModel
                 SelectedRecentReportLimitIndex = ReportHistory.SelectedRecentReportLimitIndex,
                 RecentReports = RecentReports.ToList(),
                 SelectedThemeIndex = SelectedThemeIndex,
-                SelectedBackdropIndex = SelectedBackdropIndex,
+                SelectedBackdropIndex = BackdropSupportPolicy.ToLegacyIndex(SelectedBackdropMaterial),
+                SelectedBackdropMaterial = SelectedBackdropMaterial,
                 EnablePoetryStatus = EnablePoetryStatus,
                 PoetryServiceUrl = PoetryServiceUrl,
                 SelectedPoetryLanguageIndex = SelectedPoetryLanguageIndex,
@@ -154,7 +155,7 @@ public partial class MainViewModel
         RuntimeLogs.SelectedRetentionIndex = defaults.SelectedLogRetentionIndex;
         ReportHistory.SelectedRecentReportLimitIndex = defaults.SelectedRecentReportLimitIndex;
         SelectedThemeIndex = defaults.SelectedThemeIndex;
-        SelectedBackdropIndex = NormalizeBackdropIndex(defaults.SelectedBackdropIndex);
+        SelectedBackdropMaterial = BackdropSupportPolicy.NormalizeMaterial(defaults.SelectedBackdropMaterial);
         EnablePoetryStatus = defaults.EnablePoetryStatus;
         PoetryServiceUrl = defaults.PoetryServiceUrl;
         SelectedPoetryLanguageIndex = defaults.SelectedPoetryLanguageIndex;
@@ -166,14 +167,14 @@ public partial class MainViewModel
         }
         catch (Exception ex)
         {
-            StartupIntegrationStatusText = $"重置登录自启动失败: {ex.Message}";
+            ShowSettingsFeedback($"重置登录自启动失败: {ex.Message}", InfoBarSeverity.Warning);
+            AddLog("窗口", $"重置登录自启动失败: {ex.Message}");
         }
 
         _syncingStartupPreference = true;
         var startupStatus = _startup.GetStatus();
         AutoStartOnSignIn = startupStatus.IsEnabled;
         _syncingStartupPreference = false;
-        UpdateStartupIntegrationStatus(startupStatus);
     }
 
     private void InitializeDetectionConfig(string? preferredPath)
@@ -209,7 +210,7 @@ public partial class MainViewModel
             ? Path.GetFullPath(DetectionConfigService.ResolveConfigPath(ConfigPath))
             : "";
         ApplyDetectionConfig(loadedConfig);
-        AcceptDetectionConfigAsSaved();
+        AcceptDetectionConfigAsSaved(CaptureDetectionConfig());
         if (requiresConfirmation)
         {
             PendingConfigPath = originalPath;
@@ -261,12 +262,6 @@ public partial class MainViewModel
         IsDetectionConfigDirty = !DetectionConfigSettingsComparer.AreEqual(
             CaptureDetectionConfig(),
             _loadedDetectionConfig);
-        // An editor that returned to the saved value is clean even though it
-        // still holds focus; stop offering Apply for a no-op.
-        if (!IsDetectionConfigDirty)
-        {
-            HasPendingDetectionEdit = false;
-        }
     }
 
     private void NotifyDetectionConfigSessionChanged()
@@ -274,17 +269,15 @@ public partial class MainViewModel
         OnPropertyChanged(nameof(DetectionConfigStatusText));
         OnPropertyChanged(nameof(RunSetupReadinessText));
         OnPropertyChanged(nameof(RunSetupReadinessDetailText));
-        OnPropertyChanged(nameof(CanApplyDetectionSettings));
-        OnPropertyChanged(nameof(DetectionSaveActionVisibility));
         StartCommand.NotifyCanExecuteChanged();
-        ApplyDetectionSettingsCommand.NotifyCanExecuteChanged();
     }
 
-    private void AcceptDetectionConfigAsSaved()
+    private void AcceptDetectionConfigAsSaved(DetectionConfigSettings saved)
     {
-        _loadedDetectionConfig = CaptureDetectionConfig();
-        IsDetectionConfigDirty = false;
-        HasPendingDetectionEdit = false;
+        _loadedDetectionConfig = saved;
+        IsDetectionConfigDirty = !DetectionConfigSettingsComparer.AreEqual(
+            CaptureDetectionConfig(),
+            _loadedDetectionConfig);
     }
 
     private DetectionConfigSettings CaptureDetectionConfig() => new()
@@ -307,32 +300,6 @@ public partial class MainViewModel
         DetailOutputEnabled = DetailOutputEnabled,
     };
 
-    private bool SaveDetectionConfig()
-    {
-        try
-        {
-            if (string.IsNullOrWhiteSpace(_activeDetectionConfigPath)
-                || !string.Equals(
-                    Path.GetFullPath(DetectionConfigService.ResolveConfigPath(ConfigPath)),
-                    _activeDetectionConfigPath,
-                    StringComparison.OrdinalIgnoreCase))
-            {
-                throw new InvalidOperationException("当前检测设置尚未安全载入，请先载入有效文件或选择另存为。");
-            }
-
-            _detectionConfig.Save(_activeDetectionConfigPath, CaptureDetectionConfig());
-            AcceptDetectionConfigAsSaved();
-            return true;
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException or InvalidOperationException)
-        {
-            var message = $"检测设置保存失败: {ex.Message}";
-            ShowSettingsFeedback(message, InfoBarSeverity.Warning);
-            AddLog("设置警告", message);
-            return false;
-        }
-    }
-
     private string EnsureEffectiveConfigPath() => _activeDetectionConfigPath;
 
     private void ShowSettingsFeedback(string message, InfoBarSeverity severity)
@@ -340,6 +307,14 @@ public partial class MainViewModel
         SettingsFeedbackText = message;
         SettingsFeedbackSeverity = severity;
         IsSettingsFeedbackOpen = true;
+    }
+
+    public void ReopenSettingsFeedback()
+    {
+        if (!string.IsNullOrWhiteSpace(SettingsFeedbackText))
+        {
+            IsSettingsFeedbackOpen = true;
+        }
     }
 
     public void SaveWindowPlacement(int left, int top, int width, int height, bool isMaximized)

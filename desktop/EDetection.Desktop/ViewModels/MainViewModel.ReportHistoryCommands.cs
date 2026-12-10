@@ -20,11 +20,6 @@ public partial class MainViewModel
         INtfyNotificationSettings,
         ILlmAssistantSettings
 {
-    private void UpdateStartupIntegrationStatus(StartupIntegrationSnapshot status)
-    {
-        StartupIntegrationStatusText = status.StatusText;
-    }
-
     private void AddRecentReport(string path, DetectionBackendEvent? evt)
     {
         var added = ReportHistory.AddOrUpdate(

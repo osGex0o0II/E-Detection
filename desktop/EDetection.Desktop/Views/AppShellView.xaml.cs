@@ -194,6 +194,9 @@ public sealed partial class AppShellView : UserControl
     private void SettingsButton_Click(object sender, RoutedEventArgs e) =>
         ShowSettingsPage();
 
+    private void BackButton_Click(object sender, RoutedEventArgs e) =>
+        ShowWorkbench();
+
     private void SettingsButton_PointerEntered(object sender, PointerRoutedEventArgs e)
     {
         if (_motionSettings.AnimationsEnabled)
@@ -313,6 +316,7 @@ public sealed partial class AppShellView : UserControl
         _settingsExitTimer.Stop();
         CancelPoetryFade(restoreOpacity: true);
         SettingsTitleBarButton.Visibility = Visibility.Collapsed;
+        SettingsBackButton.Visibility = Visibility.Visible;
 
         // Build the incoming page off-screen, then cross-fade it over the still
         // visible workbench.  Collapsing the workbench first produced an empty
@@ -355,6 +359,9 @@ public sealed partial class AppShellView : UserControl
         _workbenchExitTimer.Stop();
         _settingsExitTimer.Stop();
         CancelPoetryFade(restoreOpacity: true);
+        // Leaving Settings is a save boundary: debounced detector edits are
+        // flushed before the workbench becomes interactive again.
+        ViewModel?.FlushDetectionConfig();
         // The status band is still hidden here; move any prefetched poem in
         // before it becomes visible so the workbench never snaps to new text.
         ViewModel?.ApplyPendingPoetryStatusWhileHidden(isHidden: true);
@@ -380,6 +387,7 @@ public sealed partial class AppShellView : UserControl
         StatusBand.Visibility = Visibility.Visible;
         WorkbenchLayout.Visibility = Visibility.Visible;
         ViewModel?.SetPoetryPanelVisibility(true);
+        SettingsBackButton.Visibility = Visibility.Collapsed;
         SettingsTitleBarButton.Visibility = Visibility.Visible;
         ApplyResponsiveLayout(Root.ActualWidth, Root.ActualHeight);
         SettingsTitleBarButton.Focus(FocusState.Programmatic);

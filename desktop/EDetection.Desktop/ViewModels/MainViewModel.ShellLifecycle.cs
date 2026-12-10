@@ -38,6 +38,10 @@ public partial class MainViewModel
             StatusText = "正在退出...";
             SetTaskbarProgress(TaskbarProgressKind.Paused, ProgressPercent);
         }
+        else
+        {
+            FlushDetectionConfig();
+        }
 
         SaveSettings();
     }

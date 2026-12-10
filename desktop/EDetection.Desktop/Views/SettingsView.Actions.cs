@@ -14,7 +14,7 @@ public sealed partial class SettingsView
         {
             if (!await ConfirmActionAsync(
                     "重置设置？",
-                    "将恢复检测阈值、检测设置文件路径、输入/输出目录、报告生成、窗口与托盘、主题与背景、诗词、通知开关与 ntfy/Bark 地址、更新检查方式、日志与报告历史上限的默认值。已保存的 LLM、ntfy 与 Bark 密钥不会被删除；如需清除请使用“清除已保存的密钥”。",
+                    "将恢复检测阈值、检测设置文件路径、输入/输出目录、报告生成、窗口与托盘、主题与背景、诗词、通知开关与 ntfy/Bark 地址、日志与报告历史上限的默认值。已保存的 LLM、ntfy 与 Bark 密钥不会被删除；如需清除请使用“清除已保存的密钥”。",
                     "重置设置"))
             {
                 return;
@@ -120,7 +120,7 @@ public sealed partial class SettingsView
         if (ViewModel.IsDetectionConfigDirty
             && !await ConfirmActionAsync(
                 "导入检测设置？",
-                "导入会替换当前尚未保存的检测设置；原文件不会被修改。导入后可检查结果并点击“应用”保存。",
+                "导入会立即替换并保存当前检测设置；原文件不会被修改。",
                 "导入并替换"))
         {
             return;

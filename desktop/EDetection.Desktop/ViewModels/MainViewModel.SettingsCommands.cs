@@ -26,46 +26,14 @@ public partial class MainViewModel
     /// </summary>
     public AboutViewModel About { get; } = new();
 
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(DetectionConfigStatusText))]
-    public partial bool HasPendingImportedDetectionConfig { get; set; }
-
-    // The settings surface never prints a path or file name.  These four
-    // states are also the only status copy the regular UI shows.
+    // Auto-save is the only detection-settings save path.  The status row is
+    // path-free and only describes the two real states the user can act on.
     public string DetectionConfigStatusText =>
-        string.IsNullOrWhiteSpace(_activeDetectionConfigPath)
-            ? "检测设置尚未载入"
-            : HasPendingImportedDetectionConfig
-                ? "导入尚未应用"
-                : IsDetectionConfigDirty
-                    ? "有未保存修改"
-                    : "检测设置已载入";
-
-    /// <summary>
-    /// True while a detector editor has focus or an uncommitted edit.  The
-    /// NumberBox text is committed on focus loss, so the dirty comparison alone
-    /// would leave Apply disabled during typing.
-    /// </summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CanApplyDetectionSettings))]
-    [NotifyPropertyChangedFor(nameof(DetectionSaveActionVisibility))]
-    [NotifyCanExecuteChangedFor(nameof(ApplyDetectionSettingsCommand))]
-    public partial bool HasPendingDetectionEdit { get; set; }
-
-    public bool CanApplyDetectionSettings =>
-        CanEditRunConfiguration
-        && !string.IsNullOrWhiteSpace(_activeDetectionConfigPath)
-        && (IsDetectionConfigDirty || HasPendingDetectionEdit);
-
-    public string DetectionApplyHintText => IsRunning
-        ? "检测运行中：运行结束后可应用；其他设置自动保存"
-        : "检测设置修改后点击“应用”；其他设置自动保存";
-
-    // The run-setup readiness row offers the same commit action as the
-    // settings page header, so a dirty detector config does not require
-    // hunting through another page.
-    public Visibility DetectionSaveActionVisibility =>
-        CanApplyDetectionSettings ? Visibility.Visible : Visibility.Collapsed;
+        IsRunning
+            ? "检测运行中：检测阈值与检测规则暂时锁定。"
+            : IsDetectionConfigDirty
+                ? "检测设置修改将在停止输入后自动保存。"
+                : "检测设置已自动保存。";
 
     public event EventHandler? ImportDetectionConfigRequested;
 
@@ -94,11 +62,9 @@ public partial class MainViewModel
     }
 
     /// <summary>
-    /// Validates an imported file and replaces the edited values in one step.
-    /// The persisted active path stays untouched; an empty active path falls
-    /// back to the default user config so Apply still has a valid target.
-    /// Imported values remain unsaved until Apply, which is what the
-    /// "导入尚未应用" status communicates.
+    /// Validates an imported file and immediately applies and persists it.  A
+    /// failed write leaves the edited values in place with the validation or
+    /// save error in the page feedback, so the user can correct and retry.
     /// </summary>
     public bool TryImportDetectionConfig(string path)
     {
@@ -120,30 +86,35 @@ public partial class MainViewModel
             _activeDetectionConfigPath = Path.GetFullPath(DetectionConfigService.DefaultUserConfigPath);
         }
 
+        CancelDetectionAutoSave();
         ApplyDetectionConfig(config);
-        HasPendingImportedDetectionConfig = !DetectionConfigSettingsComparer.AreEqual(
-            config,
-            _loadedDetectionConfig);
         RefreshDetectionConfigDirty();
         NotifyDetectionConfigSessionChanged();
         RefreshLocalDiagnostics();
-        ShowSettingsFeedback(
-            HasPendingImportedDetectionConfig
-                ? "检测设置已导入，尚未应用。"
-                : "检测设置已载入。",
-            InfoBarSeverity.Success);
+        if (!FlushDetectionConfig())
+        {
+            return false;
+        }
+
+        ShowSettingsFeedback("检测设置已导入并自动保存。", InfoBarSeverity.Success);
+        AddLog("设置", "检测设置已导入并自动保存。");
         return true;
     }
 
     /// <summary>
-    /// Writes a copy of the values currently in the editors.  It never changes
-    /// the active path, the saved baseline, or the settings.json ConfigPath.
+    /// Flushes pending edits first, then writes a copy of the saved values.
+    /// It never changes the active path or the settings.json ConfigPath.
     /// </summary>
     public bool TryExportDetectionConfig(string path)
     {
         if (IsRunning)
         {
             ShowSettingsFeedback("检测运行中不可导出检测设置。", InfoBarSeverity.Warning);
+            return false;
+        }
+
+        if (!FlushDetectionConfig())
+        {
             return false;
         }
 
@@ -269,37 +240,6 @@ public partial class MainViewModel
         }
     }
 
-    [RelayCommand(CanExecute = nameof(CanApplyDetectionSettings))]
-    private void ApplyDetectionSettings()
-    {
-        if (IsRunning)
-        {
-            return;
-        }
-
-        // A click can arrive after the editor reverted to its saved value; the
-        // pending flag is what kept the button enabled, so consume it instead
-        // of writing an unchanged file.
-        if (!IsDetectionConfigDirty)
-        {
-            HasPendingDetectionEdit = false;
-            HasPendingImportedDetectionConfig = false;
-            return;
-        }
-
-        if (!SaveDetectionConfig())
-        {
-            return;
-        }
-
-        HasPendingDetectionEdit = false;
-        HasPendingImportedDetectionConfig = false;
-        SaveSettings();
-        ShowSettingsFeedback("检测设置已保存并应用。", InfoBarSeverity.Success);
-        AddLog("设置", "检测设置已保存并应用。");
-        NotifyDetectionConfigSessionChanged();
-    }
-
     [RelayCommand(CanExecute = nameof(CanEditRunConfiguration))]
     private void ResetSettingsToDefaults()
     {
@@ -308,13 +248,12 @@ public partial class MainViewModel
             return;
         }
 
-        HasPendingDetectionEdit = false;
-        HasPendingImportedDetectionConfig = false;
+        CancelDetectionAutoSave();
         ApplySettingsDefaults(_settings.CreateDefault());
         _activeDetectionConfigPath = Path.GetFullPath(DetectionConfigService.ResolveConfigPath(ConfigPath));
         ApplyDetectionConfig(_detectionConfig.CreateDefault());
         RefreshDetectionConfigDirty();
-        var thresholdsSaved = SaveDetectionConfig();
+        var thresholdsSaved = FlushDetectionConfig();
         if (!thresholdsSaved)
         {
             // Do not let the in-memory reset masquerade as saved detector settings.
@@ -479,18 +418,6 @@ public partial class MainViewModel
 
         ShowSettingsFeedback("已打开 Windows 通知设置。", InfoBarSeverity.Informational);
         AddLog("桌面通知", "已打开 Windows 通知设置。");
-    }
-
-    [RelayCommand]
-    private void OpenSystemStartupSettings()
-    {
-        if (!OpenUri(WindowsStartupAppsSettingsUri))
-        {
-            return;
-        }
-
-        ShowSettingsFeedback("已打开 Windows 启动应用设置。", InfoBarSeverity.Informational);
-        AddLog("窗口", "已打开 Windows 启动应用设置。");
     }
 
     private bool CanSendTestNtfyNotification() => !IsSendingTestNtfyNotification;

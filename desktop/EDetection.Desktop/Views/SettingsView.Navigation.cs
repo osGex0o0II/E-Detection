@@ -25,13 +25,23 @@ public sealed partial class SettingsView
             return;
         }
 
+        // Switching categories is a save boundary.  A failed validation keeps
+        // the dirty state and must keep its feedback visible after the swap.
+        var flushed = ViewModel?.FlushDetectionConfig() ?? true;
         ShowCategory(sectionName);
+        if (!flushed)
+        {
+            ViewModel?.ReopenSettingsFeedback();
+        }
     }
 
     private void SelectCategoryBySection(string sectionName)
     {
+        // Search navigation and restored-category selection bypass
+        // SelectionChanged, so they are save boundaries too.
+        var flushed = ViewModel?.FlushDetectionConfig() ?? true;
         var categorySectionName = GetCategorySectionName(sectionName);
-        foreach (var item in SettingsNavigation.MenuItems.OfType<NavigationViewItem>())
+        foreach (var item in EnumerateNavigationItems())
         {
             if (item.Tag is string itemSection
                 && string.Equals(itemSection, categorySectionName, StringComparison.Ordinal))
@@ -40,10 +50,20 @@ public sealed partial class SettingsView
                 SettingsNavigation.SelectedItem = item;
                 _suppressCategoryScroll = false;
                 ShowCategory(categorySectionName);
+                if (!flushed)
+                {
+                    ViewModel?.ReopenSettingsFeedback();
+                }
+
                 return;
             }
         }
     }
+
+    private IEnumerable<NavigationViewItem> EnumerateNavigationItems() =>
+        SettingsNavigation.MenuItems
+            .OfType<NavigationViewItem>()
+            .Concat(SettingsNavigation.FooterMenuItems.OfType<NavigationViewItem>());
 
     private void ShowCategory(string categorySectionName)
     {
@@ -52,17 +72,6 @@ public sealed partial class SettingsView
             categorySectionName,
             StringComparison.Ordinal);
         _lastCategorySectionName = categorySectionName;
-        // Apply only commits detector settings.  Every other category hides
-        // the header action (and the detector hint lives only in the cached
-        // Detection panel), so their auto-saved preferences never imply a
-        // manual save is required.
-        _isDetectionCategory = string.Equals(
-            categorySectionName,
-            "DefaultsSection",
-            StringComparison.Ordinal);
-        ApplyDetectionSettingsButton.Visibility = _isDetectionCategory
-            ? Visibility.Visible
-            : Visibility.Collapsed;
 
         // Feedback belongs to the category where the action ran; leaving it
         // open while navigating makes the new category look like it failed.
@@ -175,7 +184,7 @@ public sealed partial class SettingsView
 
     private void SettingsView_Loaded(object sender, RoutedEventArgs e)
     {
-        SelectCategoryBySection("ThresholdsSection");
+        SelectCategoryBySection(_lastCategorySectionName);
         UpdateResponsiveLayout();
     }
 
@@ -208,6 +217,7 @@ public sealed partial class SettingsView
             "ThresholdsSection" or "DetectionRulesSection" => "DefaultsSection",
             "LogsSection" or "DataCleanupSection" => "ReportsSection",
             "AppearanceSection" => "WindowSection",
+            "UpdatesSection" => "AboutSection",
             _ => sectionName,
         };
 
@@ -218,8 +228,7 @@ public sealed partial class SettingsView
             "WindowSection" => GeneralCategoryPanel,
             "NotificationsSection" => NotificationsCategoryPanel,
             "LlmSection" => IntegrationsCategoryPanel,
-            "UpdatesSection" => MaintenanceCategoryPanel,
-            "AboutSection" => AboutCategoryPanel,
+            "UpdatesSection" or "AboutSection" => AboutCategoryPanel,
             _ => DetectionCategoryPanel,
         };
 }

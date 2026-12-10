@@ -20,8 +20,7 @@ public sealed partial class SettingsView : UserControl
     private const float PageTranslationDistance = 24;
 
     private bool _suppressCategoryScroll;
-    private bool _isDetectionCategory = true;
-    private string _lastCategorySectionName = "ThresholdsSection";
+    private string _lastCategorySectionName = "WindowSection";
     private readonly IReadOnlyList<SettingsSearchEntry> _searchEntries;
     private readonly MotionSettings _motionSettings = new();
     private readonly TransitionCollection? _categoryTransitions;
@@ -80,6 +79,11 @@ public sealed partial class SettingsView : UserControl
         {
             SettingsScroll.UpdateLayout();
             SettingsScroll.ChangeView(null, 0, null, disableAnimation: true);
+            // The first responsive pass can run while the cached page is still
+            // measured at zero; re-evaluate once the scroll viewport exists so
+            // the 720-DIP header poem row and About single-column layout are
+            // applied at 200% text.
+            UpdateResponsiveLayout();
             NavigateToSectionByName(targetSection);
         });
     }
@@ -194,37 +198,10 @@ public sealed partial class SettingsView : UserControl
             return;
         }
 
-        // A pointer-over state set before the preference changed must not stay
-        // frozen mid-animation when reduced motion turns on.  The theme
-        // transition cannot be cancelled once it has started, but removing it
-        // before the next content swap guarantees an immediate final state.
-        AnimatedIcon.SetState(SettingsBackAnimatedIcon, "Normal");
+        // The theme transition cannot be cancelled once it has started, but
+        // removing it before the next content swap guarantees an immediate
+        // final state.
         SettingsCategoryHost.ContentTransitions = null;
-    }
-
-    private void BackButton_Click(object sender, RoutedEventArgs e) =>
-        BackRequested?.Invoke(this, EventArgs.Empty);
-
-    private void SettingsBackButton_PointerEntered(object sender, PointerRoutedEventArgs e)
-    {
-        // The animated icon is decorative motion.  Keep its resting state when
-        // the user prefers reduced motion, matching the category transition
-        // and page entrance gates.
-        if (_motionSettings.AnimationsEnabled)
-        {
-            AnimatedIcon.SetState(SettingsBackAnimatedIcon, "PointerOver");
-        }
-    }
-
-    private void SettingsBackButton_PointerExited(object sender, PointerRoutedEventArgs e) =>
-        AnimatedIcon.SetState(SettingsBackAnimatedIcon, "Normal");
-
-    private void ApplyDetectionSettings_Click(object sender, RoutedEventArgs e)
-    {
-        // The click already moved focus off the editor, but doing it explicitly
-        // makes the NumberBox text commit before the bound command re-evaluates
-        // the dirty state.
-        ApplyDetectionSettingsButton.Focus(FocusState.Programmatic);
     }
 
     private void DetectionNumberBox_PreviewKeyDown(object sender, KeyRoutedEventArgs e)
@@ -236,41 +213,21 @@ public sealed partial class SettingsView : UserControl
             return;
         }
 
-        // Typed digits live in the NumberBox text until focus leaves.  Mark the
-        // edit pending so Apply stays enabled while the commit is in flight.
-        if (ViewModel is { } viewModel)
+        // Enter commits the NumberBox text.  The auto-save flush runs on the
+        // next dispatcher turn so the two-way binding has received the value.
+        if (e.Key == Windows.System.VirtualKey.Enter)
         {
-            viewModel.HasPendingDetectionEdit = true;
+            DispatcherQueue.TryEnqueue(() => ViewModel?.FlushDetectionConfig());
         }
     }
 
-    private void DetectionNumberBox_ValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args)
-    {
-        if (ViewModel is not { } viewModel)
-        {
-            return;
-        }
+    private void DetectionNumberBox_ValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args) =>
+        ViewModel?.NotifyDetectionSettingEdited();
 
-        viewModel.HasPendingDetectionEdit = true;
-        // The two-way binding may update the dirty flag just after this event.
-        // Re-check on the next turn so reverting to the saved value does not
-        // leave Apply enabled.
-        DispatcherQueue.TryEnqueue(() =>
-        {
-            if (!viewModel.IsDetectionConfigDirty)
-            {
-                viewModel.HasPendingDetectionEdit = false;
-            }
-        });
-    }
-
-    private void DetectionNumberBox_LostFocus(object sender, RoutedEventArgs e)
-    {
-        if (ViewModel is { } viewModel && !viewModel.IsDetectionConfigDirty)
-        {
-            viewModel.HasPendingDetectionEdit = false;
-        }
-    }
+    private void DetectionNumberBox_LostFocus(object sender, RoutedEventArgs e) =>
+        // LostFocus can precede the binding update, so flush after the current
+        // input turn instead of reading the old value.
+        DispatcherQueue.TryEnqueue(() => ViewModel?.FlushDetectionConfig());
 
     private void SettingsRoot_PreviewKeyDown(object sender, KeyRoutedEventArgs e)
     {

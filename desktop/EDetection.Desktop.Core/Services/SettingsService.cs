@@ -94,6 +94,11 @@ public sealed class SettingsService
             changed = true;
         }
 
+        if (SettingsLegacyMigration.ApplyBackdropMaterial(settings, root))
+        {
+            changed = true;
+        }
+
         if (settings.SettingsVersion < 6)
         {
             if (string.IsNullOrWhiteSpace(settings.NtfyServerUrl))
@@ -120,6 +125,20 @@ public sealed class SettingsService
         }
 
         settings.SelectedPoetryLanguageIndex = Math.Clamp(settings.SelectedPoetryLanguageIndex, 0, 1);
+        var normalizedMaterial = BackdropSupportPolicy.NormalizeMaterial(settings.SelectedBackdropMaterial);
+        if (!string.Equals(normalizedMaterial, settings.SelectedBackdropMaterial, StringComparison.Ordinal))
+        {
+            settings.SelectedBackdropMaterial = normalizedMaterial;
+            changed = true;
+        }
+
+        var legacyBackdropIndex = BackdropSupportPolicy.ToLegacyIndex(settings.SelectedBackdropMaterial);
+        if (settings.SelectedBackdropIndex != legacyBackdropIndex)
+        {
+            settings.SelectedBackdropIndex = legacyBackdropIndex;
+            changed = true;
+        }
+
         settings.SettingsVersion = CurrentSettingsVersion;
         return changed;
     }

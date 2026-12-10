@@ -27,7 +27,6 @@ public partial class MainViewModel
     public const int DefaultWindowWidthDip = 1240;
     public const int DefaultWindowHeightDip = 760;
     private const string WindowsNotificationSettingsUri = "ms-settings:notifications";
-    private const string WindowsStartupAppsSettingsUri = "ms-settings:startupapps";
     private const string OfficialReleaseBaseUrl = "https://github.com/osGex0o0II/E-Detection/releases/";
 
     private readonly SettingsService _settings;
@@ -54,7 +53,6 @@ public partial class MainViewModel
     private bool _applyingDetectionConfig;
     private string _activeDetectionConfigPath = "";
     private DetectionConfigSettings _loadedDetectionConfig = new();
-    private string _lastNotifiedUpdateVersion = "";
 
     public MainViewModel(
         SettingsService settings,
@@ -110,7 +108,6 @@ public partial class MainViewModel
         StartMinimizedToTray = saved.StartMinimizedToTray;
         var startupStatus = _startup.GetStatus();
         AutoStartOnSignIn = startupStatus.IsEnabled;
-        UpdateStartupIntegrationStatus(startupStatus);
         EnableDesktopNotifications = saved.EnableDesktopNotifications;
         EnableLlmAssistant = saved.EnableLlmAssistant;
         LlmEndpoint = saved.LlmEndpoint;
@@ -128,14 +125,10 @@ public partial class MainViewModel
         // contradict the check-mode dropdown.  Honour the stricter of the two.
         SelectedUpdateChannelIndex = Math.Clamp(saved.SelectedUpdateChannelIndex, 0, 1);
         UpdateFeedUrl = saved.UpdateFeedUrl;
-        // The About page owns the single primary version display.  The update
-        // category only reports check state, so the version is not repeated.
-        UpdateStatusText = "尚未检查更新";
-        UpdateStatusToolTipText = "使用“检查更新”获取最新版本信息；主版本见“关于”。";
         RefreshSecureCredentialStatus();
         RuntimeLogs.SelectedRetentionIndex = Math.Clamp(saved.SelectedLogRetentionIndex, 0, 3);
         SelectedThemeIndex = Math.Clamp(saved.SelectedThemeIndex, 0, 2);
-        SelectedBackdropIndex = NormalizeBackdropIndex(saved.SelectedBackdropIndex);
+        SelectedBackdropMaterial = BackdropSupportPolicy.NormalizeMaterial(saved.SelectedBackdropMaterial);
         EnablePoetryStatus = saved.EnablePoetryStatus;
         PoetryServiceUrl = string.IsNullOrWhiteSpace(saved.PoetryServiceUrl)
             ? "https://poetry.palemoky.com/"
@@ -155,6 +148,7 @@ public partial class MainViewModel
         RuntimeLogs.PropertyChanged += RuntimeLogs_PropertyChanged;
         RefreshLocalDiagnostics();
         RefreshDesktopHealth();
+        InitializeDetectionAutoSave();
 
         _settingsLoaded = true;
     }
@@ -362,7 +356,7 @@ public partial class MainViewModel
 
             if (IsDetectionConfigDirty)
             {
-                return "检测设置等待保存";
+                return "检测设置将自动保存";
             }
 
             if (string.IsNullOrWhiteSpace(_activeDetectionConfigPath))
@@ -412,7 +406,7 @@ public partial class MainViewModel
 
             if (IsDetectionConfigDirty)
             {
-                return "请先在设置中保存修改后的检测设置，再开始检测。";
+                return "修改会在停止输入后自动保存，开始检测前也会保存。";
             }
 
             if (string.IsNullOrWhiteSpace(_activeDetectionConfigPath))
@@ -478,20 +472,14 @@ public partial class MainViewModel
         _ => "Default",
     };
 
-    public string BackdropMode => SelectedBackdropIndex switch
-    {
-        1 => "Acrylic",
-        2 => "None",
-        _ => "Mica",
-    };
+    public string BackdropMode => BackdropSupportPolicy.ResolveMode(
+        SelectedBackdropMaterial,
+        IsMicaBackdropSupported,
+        IsAcrylicBackdropSupported);
 
     public bool IsMicaBackdropSupported => MicaController.IsSupported();
 
     public bool IsAcrylicBackdropSupported => DesktopAcrylicController.IsSupported();
-
-    public string MicaBackdropOptionText => BackdropSupportPolicy.MicaLabel(IsMicaBackdropSupported);
-
-    public string AcrylicBackdropOptionText => BackdropSupportPolicy.AcrylicLabel(IsAcrylicBackdropSupported);
 
     public string BackdropSupportText => BackdropSupportPolicy.SupportText(
         IsMicaBackdropSupported,
@@ -500,12 +488,6 @@ public partial class MainViewModel
     public Visibility BackdropSupportVisibility => string.IsNullOrEmpty(BackdropSupportText)
         ? Visibility.Collapsed
         : Visibility.Visible;
-
-    private static int NormalizeBackdropIndex(int index) =>
-        BackdropSupportPolicy.NormalizeIndex(
-            index,
-            MicaController.IsSupported(),
-            DesktopAcrylicController.IsSupported());
 
     public event EventHandler? AppearanceChanged;
 

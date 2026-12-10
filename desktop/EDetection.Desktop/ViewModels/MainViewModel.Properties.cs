@@ -101,9 +101,7 @@ public partial class MainViewModel
     [NotifyPropertyChangedFor(nameof(DetectionConfigStatusText))]
     [NotifyPropertyChangedFor(nameof(RunSetupReadinessText))]
     [NotifyPropertyChangedFor(nameof(RunSetupReadinessDetailText))]
-    [NotifyPropertyChangedFor(nameof(DetectionSaveActionVisibility))]
     [NotifyCanExecuteChangedFor(nameof(StartCommand))]
-    [NotifyCanExecuteChangedFor(nameof(ApplyDetectionSettingsCommand)), NotifyPropertyChangedFor(nameof(CanApplyDetectionSettings))]
     public partial bool IsDetectionConfigDirty { get; set; }
 
     public bool HasPendingConfigPathChange =>
@@ -121,9 +119,6 @@ public partial class MainViewModel
 
     [ObservableProperty]
     public partial bool AutoStartOnSignIn { get; set; }
-
-    [ObservableProperty]
-    public partial string StartupIntegrationStatusText { get; set; } = "登录后自动启动未启用";
 
     [ObservableProperty]
     public partial bool EnableDesktopNotifications { get; set; } = true;
@@ -211,22 +206,13 @@ public partial class MainViewModel
     [NotifyCanExecuteChangedFor(nameof(SendTestBarkNotificationCommand))]
     public partial bool IsSendingTestBarkNotification { get; set; }
 
-    // One observable drives the startup check.  A separate "自动检查更新"
-    // switch duplicated this dropdown and could contradict it.
+    // Reserved for the update-delivery phase; the current About page performs
+    // only an explicit check and never starts a background check at launch.
     [ObservableProperty]
     public partial int SelectedUpdateChannelIndex { get; set; }
 
     [ObservableProperty]
     public partial string UpdateFeedUrl { get; set; } = "https://github.com/osGex0o0II/E-Detection/releases/latest";
-
-    [ObservableProperty]
-    public partial string UpdateStatusText { get; set; } = "尚未检查更新";
-
-    [ObservableProperty]
-    public partial string UpdateStatusToolTipText { get; set; } = "尚未检查更新";
-
-    partial void OnUpdateStatusTextChanged(string value) =>
-        UpdateStatusToolTipText = value;
 
     [ObservableProperty]
     public partial string LatestReleaseUrl { get; set; } = "";
@@ -247,8 +233,6 @@ public partial class MainViewModel
     [NotifyCanExecuteChangedFor(nameof(OpenUpdateFeedCommand))]
     public partial bool IsDownloadingUpdateInstaller { get; set; }
 
-    public bool ShouldCheckForUpdatesOnStartup => SelectedUpdateChannelIndex == 0;
-
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShellStatus))]
     [NotifyPropertyChangedFor(nameof(IsIdle))]
@@ -265,10 +249,8 @@ public partial class MainViewModel
     [NotifyPropertyChangedFor(nameof(RunSetupReadinessText))]
     [NotifyPropertyChangedFor(nameof(RunSetupReadinessDetailText))]
     [NotifyPropertyChangedFor(nameof(SettingsRunningBannerVisibility))]
-    [NotifyPropertyChangedFor(nameof(DetectionApplyHintText))]
-    [NotifyPropertyChangedFor(nameof(DetectionSaveActionVisibility))]
+    [NotifyPropertyChangedFor(nameof(DetectionConfigStatusText))]
     [NotifyCanExecuteChangedFor(nameof(StartCommand))]
-    [NotifyCanExecuteChangedFor(nameof(ApplyDetectionSettingsCommand)), NotifyPropertyChangedFor(nameof(CanApplyDetectionSettings))]
     [NotifyCanExecuteChangedFor(nameof(ResetSettingsToDefaultsCommand))]
     [NotifyCanExecuteChangedFor(nameof(ImportDetectionConfigCommand))]
     [NotifyCanExecuteChangedFor(nameof(ExportDetectionConfigCommand))]
@@ -510,17 +492,6 @@ public partial class MainViewModel
         string.IsNullOrWhiteSpace(LlmDetailExplanationText) ? Visibility.Collapsed : Visibility.Visible;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ThemeMode))]
-    public partial int SelectedThemeIndex { get; set; }
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(BackdropMode))]
-    public partial int SelectedBackdropIndex { get; set; }
-
-    [ObservableProperty]
-    public partial bool EnablePoetryStatus { get; set; }
-
-    [ObservableProperty]
     public partial string PoetryServiceUrl { get; set; } = "https://poetry.palemoky.com/";
 
     [ObservableProperty]
@@ -626,10 +597,6 @@ public partial class MainViewModel
     [NotifyPropertyChangedFor(nameof(FailureActionsVisibility))]
     public partial string LastFailureText { get; set; } = "暂无失败";
 
-    partial void OnSelectedThemeIndexChanged(int value) => SaveAppearanceSettings();
-
-    partial void OnSelectedBackdropIndexChanged(int value) => SaveAppearanceSettings();
-
     partial void OnCloseToTrayOnCloseChanged(bool value) => SavePreferenceSettings();
 
     partial void OnStartMinimizedToTrayChanged(bool value) => SavePreferenceSettings();
@@ -638,22 +605,22 @@ public partial class MainViewModel
     {
         if (!_settingsLoaded || _syncingStartupPreference)
         {
-            UpdateStartupIntegrationStatus(_startup.GetStatus());
             return;
         }
 
         try
         {
             _startup.SetEnabled(value);
-            UpdateStartupIntegrationStatus(_startup.GetStatus());
             RefreshDesktopHealth();
             SavePreferenceSettings();
         }
         catch (Exception ex)
         {
-            StartupIntegrationStatusText = value
+            var message = value
                 ? $"启用登录自启动失败: {ex.Message}"
                 : $"关闭登录自启动失败: {ex.Message}";
+            ShowSettingsFeedback(message, InfoBarSeverity.Warning);
+            AddLog("窗口", message);
             _syncingStartupPreference = true;
             var startupStatus = _startup.GetStatus();
             AutoStartOnSignIn = startupStatus.IsEnabled;
@@ -708,7 +675,6 @@ public partial class MainViewModel
             return;
         }
 
-        OnPropertyChanged(nameof(ShouldCheckForUpdatesOnStartup));
         SavePreferenceSettings();
     }
 
@@ -741,22 +707,22 @@ public partial class MainViewModel
         SavePreferenceSettings();
     }
 
-    partial void OnVoltageMinThresholdChanged(double value) => RefreshDetectionConfigDirty();
-    partial void OnVoltageMaxThresholdChanged(double value) => RefreshDetectionConfigDirty();
-    partial void OnCurrentMaxThresholdChanged(double value) => RefreshDetectionConfigDirty();
-    partial void OnCurrentUnbalanceMaxThresholdChanged(double value) => RefreshDetectionConfigDirty();
-    partial void OnActivePowerMinThresholdChanged(double value) => RefreshDetectionConfigDirty();
-    partial void OnPowerFactorMinThresholdChanged(double value) => RefreshDetectionConfigDirty();
-    partial void OnTemperatureMinThresholdChanged(double value) => RefreshDetectionConfigDirty();
-    partial void OnTemperatureMaxThresholdChanged(double value) => RefreshDetectionConfigDirty();
-    partial void OnCurrentActiveMinThresholdChanged(double value) => RefreshDetectionConfigDirty();
-    partial void OnFreezeCountThresholdChanged(double value) => RefreshDetectionConfigDirty();
-    partial void OnFreezeStdThresholdChanged(double value) => RefreshDetectionConfigDirty();
-    partial void OnVoltageImbalanceThresholdChanged(double value) => RefreshDetectionConfigDirty();
-    partial void OnCurrentOverloadEnabledChanged(bool value) => RefreshDetectionConfigDirty();
-    partial void OnCurrentUnbalanceEnabledChanged(bool value) => RefreshDetectionConfigDirty();
-    partial void OnPowerFactorEnabledChanged(bool value) => RefreshDetectionConfigDirty();
-    partial void OnDetailOutputEnabledChanged(bool value) => RefreshDetectionConfigDirty();
+    partial void OnVoltageMinThresholdChanged(double value) => NotifyDetectionSettingEdited();
+    partial void OnVoltageMaxThresholdChanged(double value) => NotifyDetectionSettingEdited();
+    partial void OnCurrentMaxThresholdChanged(double value) => NotifyDetectionSettingEdited();
+    partial void OnCurrentUnbalanceMaxThresholdChanged(double value) => NotifyDetectionSettingEdited();
+    partial void OnActivePowerMinThresholdChanged(double value) => NotifyDetectionSettingEdited();
+    partial void OnPowerFactorMinThresholdChanged(double value) => NotifyDetectionSettingEdited();
+    partial void OnTemperatureMinThresholdChanged(double value) => NotifyDetectionSettingEdited();
+    partial void OnTemperatureMaxThresholdChanged(double value) => NotifyDetectionSettingEdited();
+    partial void OnCurrentActiveMinThresholdChanged(double value) => NotifyDetectionSettingEdited();
+    partial void OnFreezeCountThresholdChanged(double value) => NotifyDetectionSettingEdited();
+    partial void OnFreezeStdThresholdChanged(double value) => NotifyDetectionSettingEdited();
+    partial void OnVoltageImbalanceThresholdChanged(double value) => NotifyDetectionSettingEdited();
+    partial void OnCurrentOverloadEnabledChanged(bool value) => NotifyDetectionSettingEdited();
+    partial void OnCurrentUnbalanceEnabledChanged(bool value) => NotifyDetectionSettingEdited();
+    partial void OnPowerFactorEnabledChanged(bool value) => NotifyDetectionSettingEdited();
+    partial void OnDetailOutputEnabledChanged(bool value) => NotifyDetectionSettingEdited();
 
     partial void OnSelectedReportChanged(RecentReport? value)
     {

@@ -34,6 +34,7 @@ $linkedSources = @(
     'desktop\EDetection.Desktop.Core\Models\SettingsServiceVersion.cs',
     'desktop\EDetection.Desktop.Core\Services\SettingsService.cs',
     'desktop\EDetection.Desktop.Core\Services\SettingsLegacyMigration.cs',
+    'desktop\EDetection.Desktop.Core\Services\BackdropSupportPolicy.cs',
     'desktop\EDetection.Desktop.Core\Services\PoetryGenreCatalog.cs',
     'desktop\EDetection.Desktop.Core\Services\PoetryStatusService.cs',
     'desktop\EDetection.Desktop.Core\Services\EndpointSecurity.cs'

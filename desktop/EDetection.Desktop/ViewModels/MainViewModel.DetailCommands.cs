@@ -215,17 +215,6 @@ public partial class MainViewModel
         await CheckForUpdatesCoreAsync(showProgress: true);
     }
 
-    public async Task CheckForUpdatesInBackgroundAsync()
-    {
-        if (!ShouldCheckForUpdatesOnStartup || IsCheckingForUpdates)
-        {
-            return;
-        }
-
-        var result = await CheckForUpdatesCoreAsync(showProgress: false);
-        NotifyUpdateAvailableIfNeeded(result);
-    }
-
     private async Task<UpdateCheckResult?> CheckForUpdatesCoreAsync(bool showProgress)
     {
         IsCheckingForUpdates = true;
@@ -264,47 +253,6 @@ public partial class MainViewModel
         {
             IsCheckingForUpdates = false;
         }
-    }
-
-    private void NotifyUpdateAvailableIfNeeded(UpdateCheckResult? result)
-    {
-        if (result is not { IsUpdateAvailable: true })
-        {
-            return;
-        }
-
-        if (string.Equals(_lastNotifiedUpdateVersion, result.LatestVersion, StringComparison.OrdinalIgnoreCase))
-        {
-            return;
-        }
-
-        if (!IsOfficialReleaseUrl(result.ReleaseUrl))
-        {
-            AddLog("更新提醒", $"非官方更新通道发现版本 {result.LatestVersion}，已跳过通知跳转。");
-            return;
-        }
-
-        var targetUrl = string.IsNullOrWhiteSpace(result.ReleaseUrl)
-            ? UpdateFeedUrl
-            : result.ReleaseUrl;
-        var message = $"可更新到 {result.LatestVersion} · 打开下载页面获取更新程序";
-        var notification = new DesktopNotificationRequest(
-            DesktopNotificationKind.Update,
-            "发现 E-Detection 新版本",
-            message,
-            ActionUrl: targetUrl);
-        var plan = NotificationDeliveryPolicy.Resolve(
-            notification,
-            EnableDesktopNotifications,
-            EnableNtfyNotifications,
-            EnableBarkNotifications);
-        if (!plan.ShowDesktop && !plan.ForwardToRemote)
-        {
-            return;
-        }
-
-        _lastNotifiedUpdateVersion = result.LatestVersion;
-        DesktopNotificationRequested?.Invoke(this, notification);
     }
 
     private string GetPreferredUpdateActionUrl()

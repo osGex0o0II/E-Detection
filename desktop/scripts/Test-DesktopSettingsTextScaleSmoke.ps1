@@ -305,7 +305,7 @@ try {
         SelectedThemeIndex = 0
         SelectedBackdropIndex = 0
         WriteReport = $false
-        EnablePoetryStatus = $false
+        EnablePoetryStatus = $true
         EnableDesktopNotifications = $false
         EnableNtfyNotifications = $false
         EnableBarkNotifications = $false
@@ -368,61 +368,40 @@ try {
     }
 
     $backButton = Get-AutomationElementById $mainWindow.Handle "SettingsBackButton" $WaitSeconds
-    $applyButton = Get-AutomationElementById $mainWindow.Handle "ApplyDetectionSettingsButton" $WaitSeconds
-    $applyHint = Get-AutomationElementById $mainWindow.Handle "SettingsApplyHint" $WaitSeconds
     $backVisible = Test-ElementOnScreen $backButton $clientScreenRect
-    $applyVisible = Test-ElementOnScreen $applyButton $clientScreenRect
-    $applyHintVisible = Test-ElementOnScreen $applyHint $clientScreenRect
-    $applyHintText = $applyHint.Current.Name
-    if (!$backVisible -or !$applyVisible) {
-        throw "Text-scale smoke: header actions are clipped at ${TextScalePercent}% text."
-    }
-    if (!$applyHintVisible) {
-        throw "Text-scale smoke: the detector apply hint is hidden at ${TextScalePercent}% text."
-    }
-    if ($applyHintText -notmatch '检测设置修改后点击' -or $applyHintText -notmatch '其他设置自动保存') {
-        throw "Text-scale smoke: the detector apply hint is truncated at ${TextScalePercent}% text: '$applyHintText'."
+    if (!$backVisible) {
+        throw "Text-scale smoke: the title-bar back action is clipped at ${TextScalePercent}% text."
     }
 
-    # The fixed header must stay one row at 200% text: title trims with an
-    # ellipsis, back/apply keep their full target and never overlap it, and
-    # the row ends above the scrolling content.
+    # The page header carries the title and poem; the back action stays in the
+    # shell title bar and the old Apply/hint pair is gone.
     $backBounds = $backButton.Current.BoundingRectangle
-    $applyBounds = $applyButton.Current.BoundingRectangle
     $settingsScroll = Get-AutomationElementById $mainWindow.Handle "SettingsScroll" $WaitSeconds
     $scrollBounds = $settingsScroll.Current.BoundingRectangle
     $backRight = $backBounds.Right
     $backBottom = $backBounds.Bottom
-    $applyLeft = $applyBounds.Left
-    $applyBottom = $applyBounds.Bottom
-    $titleRightForHeader = $settingsTitleBounds.X + $settingsTitleBounds.Width
-    $headerTitleSeparated = $backRight -le ($settingsTitleBounds.X + 1) -and
-        $titleRightForHeader -le ($applyLeft + 1)
-    $headerActionsOnOneRow = [Math]::Abs(
-        ($backBounds.Top + $backBounds.Height / 2) -
-        ($applyBounds.Top + $applyBounds.Height / 2)) -le (4 * $scale)
-    $headerAboveContent = $backBottom -le ($scrollBounds.Top + 1) -and
-        $applyBottom -le ($scrollBounds.Top + 1)
+    $headerAboveContent = $backBottom -le ($scrollBounds.Top + 1)
     $headerFullyVisible = $backBounds.Left -ge $clientScreenRect.Left -and
         $backBounds.Top -ge $clientScreenRect.Top -and
         $backRight -le $clientScreenRect.Right -and
-        $backBottom -le $clientScreenRect.Bottom -and
-        $applyBounds.Left -ge $clientScreenRect.Left -and
-        $applyBounds.Top -ge $clientScreenRect.Top -and
-        $applyBounds.Right -le $clientScreenRect.Right -and
-        $applyBottom -le $clientScreenRect.Bottom
-    if (!$headerTitleSeparated -or !$headerActionsOnOneRow -or !$headerAboveContent -or !$headerFullyVisible) {
-        throw "Text-scale smoke: the header overlaps or leaves the viewport at ${TextScalePercent}% text (titleSeparated=$headerTitleSeparated, oneRow=$headerActionsOnOneRow, aboveContent=$headerAboveContent, fullyVisible=$headerFullyVisible)."
+        $backBottom -le $clientScreenRect.Bottom
+    if (!$headerAboveContent -or !$headerFullyVisible) {
+        throw "Text-scale smoke: the title-bar back action leaves the viewport at ${TextScalePercent}% text (aboveContent=$headerAboveContent, fullyVisible=$headerFullyVisible)."
     }
     $backWidthDip = $backBounds.Width / $scale
     $backHeightDip = $backBounds.Height / $scale
-    $applyWidthDip = $applyBounds.Width / $scale
-    $applyHeightDip = $applyBounds.Height / $scale
-    if ($backWidthDip -lt 32 -or $backHeightDip -lt 32 -or
-        $applyWidthDip -lt 128 -or $applyHeightDip -lt 40) {
-        throw "Text-scale smoke: header targets shrink at ${TextScalePercent}% text (back=$([Math]::Round($backWidthDip, 1))x$([Math]::Round($backHeightDip, 1)), apply=$([Math]::Round($applyWidthDip, 1))x$([Math]::Round($applyHeightDip, 1)))."
+    if ($backWidthDip -lt 46 -or $backHeightDip -lt 32) {
+        throw "Text-scale smoke: the title-bar back target shrinks at ${TextScalePercent}% text (back=$([Math]::Round($backWidthDip, 1))x$([Math]::Round($backHeightDip, 1)))."
     }
-
+    $settingsPoetryVisible = $false
+    try {
+        $settingsPoetry = Get-AutomationElementById $mainWindow.Handle "SettingsHeaderPoetry" 2
+        $settingsPoetryVisible = Test-ElementOnScreen $settingsPoetry $clientScreenRect
+    }
+    catch {
+        # The decorative poem panel may not expose a Group peer; screenshots
+        # and the settings smoke cover its visual presence.
+    }
     $scroll = $settingsScroll
     $scrollPattern = [System.Windows.Automation.ScrollPattern]$scroll.GetCurrentPattern(
         [System.Windows.Automation.ScrollPattern]::Pattern)
@@ -480,11 +459,6 @@ try {
 
     Select-SettingsCategory $mainWindow.Handle "SettingsNav_About"
     Start-Sleep -Milliseconds 500
-    $applyHiddenInAbout = -not (Test-ElementOnScreen $applyButton $clientScreenRect)
-    $hintHiddenInAbout = -not (Test-ElementOnScreen $applyHint $clientScreenRect)
-    if (!$applyHiddenInAbout -or !$hintHiddenInAbout) {
-        throw "Text-scale smoke: Apply and the detector hint must be hidden in About (applyHidden=$applyHiddenInAbout, hintHidden=$hintHiddenInAbout)."
-    }
     $aboutVersion = Get-AutomationElementById $mainWindow.Handle "AboutVersionText" $WaitSeconds
     $aboutOs = Get-AutomationElementById $mainWindow.Handle "AboutOsText" $WaitSeconds
     $aboutVersionVisible = Test-ElementOnScreen $aboutVersion $clientScreenRect
@@ -520,18 +494,11 @@ try {
         TitleScaled = $titleScaled
         SearchVisible = $settingsSearchVisible
         BackVisible = $backVisible
-        ApplyVisible = $applyVisible
-        ApplyHintVisible = $applyHintVisible
-        ApplyHintText = $applyHintText
-        HeaderTitleSeparated = $headerTitleSeparated
-        HeaderActionsOnOneRow = $headerActionsOnOneRow
+        SettingsPoetryVisible = $settingsPoetryVisible
         HeaderAboveContent = $headerAboveContent
         HeaderFullyVisible = $headerFullyVisible
         HeaderBackSizeDip = "$([Math]::Round($backWidthDip, 1))x$([Math]::Round($backHeightDip, 1))"
-        HeaderApplySizeDip = "$([Math]::Round($applyWidthDip, 1))x$([Math]::Round($applyHeightDip, 1))"
         ContentUsesFooterSpace = $contentUsesFooterSpace
-        ApplyHiddenInAbout = $applyHiddenInAbout
-        HintHiddenInAbout = $hintHiddenInAbout
         ThresholdsStacked = $thresholdsStacked
         NoHorizontalScroll = $noHorizontalScroll
         ImportVisible = $importVisible

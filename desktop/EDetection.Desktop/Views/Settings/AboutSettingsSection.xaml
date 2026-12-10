@@ -4,14 +4,11 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:localControls="using:EDetection.Desktop.Controls"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d">
 
-    <StackPanel Spacing="8">
-        <!--
-            The category panel already says 关于 in the navigation rail; the
-            section starts with 应用信息 instead of repeating the page title.
-        -->
+    <StackPanel Spacing="12">
         <StackPanel x:Name="AboutLoadingPanel"
                     MinHeight="220"
                     Spacing="12"
@@ -30,179 +27,267 @@
         </StackPanel>
 
         <StackPanel x:Name="AboutContentPanel"
-                    Spacing="8"
+                    Spacing="12"
                     Visibility="{Binding About.ContentVisibility}">
-        <TextBlock Text="应用信息" Style="{StaticResource SectionTitleTextStyle}" TextWrapping="Wrap" />
-        <Border Style="{StaticResource SettingsGroupStyle}">
-            <StackPanel Padding="16" Spacing="12">
-                <StackPanel Spacing="4">
-                    <TextBlock Text="E-Detection"
-                               FontSize="20"
-                               FontWeight="SemiBold"
-                               TextWrapping="Wrap" />
-                    <TextBlock Text="电气异常分析桌面应用"
-                               Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                               TextWrapping="Wrap" />
-                </StackPanel>
-                <StackPanel Spacing="4">
-                    <TextBlock Text="应用版本" Style="{StaticResource TableHeaderTextStyle}" />
-                    <TextBlock Text="{Binding About.ProductVersion}"
-                               FontSize="18"
-                               FontWeight="SemiBold"
-                               TextWrapping="WrapWholeWords"
-                               AutomationProperties.AutomationId="AboutVersionText" />
-                </StackPanel>
-                <StackPanel Spacing="4">
-                    <TextBlock Text="构建信息" Style="{StaticResource TableHeaderTextStyle}" />
-                    <TextBlock Text="{Binding About.CommitText}"
-                               TextWrapping="WrapWholeWords"
-                               AutomationProperties.AutomationId="AboutBuildText" />
-                    <TextBlock Text="{Binding About.ConfigurationText}" TextWrapping="WrapWholeWords" />
-                    <TextBlock Text="{Binding About.BuildDateText}" TextWrapping="WrapWholeWords" />
-                </StackPanel>
-            </StackPanel>
-        </Border>
+            <TextBlock Text="应用信息" Style="{StaticResource SectionTitleTextStyle}" TextWrapping="Wrap" />
+            <Border Style="{StaticResource SettingsGroupStyle}">
+                <StackPanel Padding="16" Spacing="14">
+                    <Grid ColumnSpacing="14">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <!--
+                            The About logo is inline Path + Ellipse so it follows
+                            the same transparent, two-colour artwork as the
+                            executable icon and never carries a white plate.
+                        -->
+                        <Viewbox MaxWidth="48"
+                                 MaxHeight="48"
+                                 Stretch="Uniform"
+                                 VerticalAlignment="Top"
+                                 AutomationProperties.AccessibilityView="Raw">
+                            <Canvas Width="160" Height="160">
+                                <Path Data="M30,90 L54,90 L73,48 L91,110 L106,74 L116,90 L132,90"
+                                      Fill="Transparent"
+                                      Stroke="{ThemeResource TextFillColorPrimaryBrush}"
+                                      StrokeThickness="11"
+                                      StrokeStartLineCap="Round"
+                                      StrokeEndLineCap="Round"
+                                      StrokeLineJoin="Round" />
+                                <Ellipse Canvas.Left="123" Canvas.Top="53" Width="16" Height="16" Fill="#D13438" />
+                            </Canvas>
+                        </Viewbox>
+                        <StackPanel Grid.Column="1" Spacing="2">
+                            <TextBlock Text="E-Detection"
+                                       FontSize="20"
+                                       FontWeight="SemiBold"
+                                       TextWrapping="Wrap" />
+                            <TextBlock Text="电气异常分析桌面应用"
+                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                       TextWrapping="Wrap" />
+                        </StackPanel>
+                    </Grid>
 
-        <TextBlock Text="系统与硬件" Style="{StaticResource SectionTitleTextStyle}" TextWrapping="Wrap" />
-        <Border Style="{StaticResource SettingsGroupStyle}">
-            <StackPanel Padding="16" Spacing="12">
-                <StackPanel Spacing="4">
-                    <TextBlock Text="操作系统" Style="{StaticResource TableHeaderTextStyle}" />
-                    <TextBlock Text="{Binding About.OsName}"
-                               TextWrapping="WrapWholeWords"
-                               AutomationProperties.AutomationId="AboutOsText" />
-                    <TextBlock Text="{Binding About.OsVersionText}" TextWrapping="WrapWholeWords" />
-                    <TextBlock Text="{Binding About.OsBuildText}" TextWrapping="WrapWholeWords" />
+                    <Grid x:Name="AboutBuildGrid" ColumnSpacing="16" RowSpacing="10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <StackPanel x:Name="AboutVersionCell" Spacing="2">
+                            <TextBlock Text="应用版本" Style="{StaticResource TableHeaderTextStyle}" />
+                            <TextBlock Text="{Binding About.ProductVersion}"
+                                       FontSize="18"
+                                       FontWeight="SemiBold"
+                                       TextWrapping="WrapWholeWords"
+                                       AutomationProperties.AutomationId="AboutVersionText" />
+                        </StackPanel>
+                        <StackPanel x:Name="AboutRuntimeCell" Grid.Column="1" Spacing="2">
+                            <TextBlock Text="运行时" Style="{StaticResource TableHeaderTextStyle}" />
+                            <TextBlock Text="{Binding About.RuntimeText}"
+                                       TextWrapping="WrapWholeWords"
+                                       AutomationProperties.AutomationId="AboutRuntimeText" />
+                        </StackPanel>
+                        <StackPanel x:Name="AboutCommitCell" Grid.Row="1" Spacing="2">
+                            <TextBlock Text="提交" Style="{StaticResource TableHeaderTextStyle}" />
+                            <TextBlock Text="{Binding About.CommitText}"
+                                       TextWrapping="WrapWholeWords"
+                                       AutomationProperties.AutomationId="AboutBuildText" />
+                        </StackPanel>
+                        <StackPanel x:Name="AboutConfigurationCell" Grid.Row="1" Grid.Column="1" Spacing="2">
+                            <TextBlock Text="构建配置" Style="{StaticResource TableHeaderTextStyle}" />
+                            <TextBlock Text="{Binding About.ConfigurationText}"
+                                       TextWrapping="WrapWholeWords"
+                                       AutomationProperties.AutomationId="AboutConfigurationText" />
+                        </StackPanel>
+                        <StackPanel x:Name="AboutBuildDateCell" Grid.Row="2" Spacing="2">
+                            <TextBlock Text="构建日期" Style="{StaticResource TableHeaderTextStyle}" />
+                            <TextBlock Text="{Binding About.BuildDateText}"
+                                       TextWrapping="WrapWholeWords"
+                                       AutomationProperties.AutomationId="AboutBuildDateText" />
+                        </StackPanel>
+                        <StackPanel x:Name="AboutInstallModeCell" Grid.Row="2" Grid.Column="1" Spacing="2">
+                            <TextBlock Text="安装方式" Style="{StaticResource TableHeaderTextStyle}" />
+                            <TextBlock Text="{Binding About.InstallMode}"
+                                       TextWrapping="WrapWholeWords"
+                                       AutomationProperties.AutomationId="AboutInstallModeText" />
+                        </StackPanel>
+                    </Grid>
                 </StackPanel>
-                <StackPanel Spacing="4">
-                    <TextBlock Text="处理器" Style="{StaticResource TableHeaderTextStyle}" />
-                    <TextBlock Text="{Binding About.CpuName}"
-                               TextWrapping="WrapWholeWords"
-                               AutomationProperties.AutomationId="AboutCpuText" />
-                    <TextBlock Text="{Binding About.CpuCores}" TextWrapping="WrapWholeWords" />
+            </Border>
+
+            <TextBlock Text="链接与更新" Style="{StaticResource SectionTitleTextStyle}" TextWrapping="Wrap" />
+            <Border Style="{StaticResource SettingsGroupStyle}">
+                <StackPanel Padding="16" Spacing="12">
+                    <StackPanel Spacing="2">
+                        <TextBlock Text="项目链接" Style="{StaticResource TableHeaderTextStyle}" />
+                        <HyperlinkButton x:Name="AboutRepositoryLink"
+                                         NavigateUri="https://github.com/osGex0o0II/E-Detection"
+                                         HorizontalContentAlignment="Left"
+                                         AutomationProperties.AutomationId="AboutRepositoryLink"
+                                         AutomationProperties.Name="打开项目仓库">
+                            <TextBlock Text="仓库主页" TextWrapping="WrapWholeWords" />
+                        </HyperlinkButton>
+                        <HyperlinkButton x:Name="AboutIssuesLink"
+                                         NavigateUri="https://github.com/osGex0o0II/E-Detection/issues"
+                                         HorizontalContentAlignment="Left"
+                                         AutomationProperties.AutomationId="AboutIssuesLink"
+                                         AutomationProperties.Name="打开问题反馈">
+                            <TextBlock Text="问题反馈" TextWrapping="WrapWholeWords" />
+                        </HyperlinkButton>
+                    </StackPanel>
+                    <Border BorderThickness="0,1,0,0" BorderBrush="{ThemeResource SettingsRowDividerBrush}" />
+                    <StackPanel Spacing="8">
+                        <TextBlock Text="检查更新" Style="{StaticResource TableHeaderTextStyle}" />
+                        <Button x:Name="AboutCheckForUpdatesButton"
+                                Command="{Binding CheckForUpdatesCommand}"
+                                HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Center"
+                                AutomationProperties.AutomationId="AboutCheckForUpdatesButton"
+                                AutomationProperties.Name="检查更新"
+                                ToolTipService.ToolTip="立即检查最新发布版本">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <FontIcon Glyph="&#xE895;" FontSize="14" IsTextScaleFactorEnabled="False" />
+                                <TextBlock Text="检查更新" TextWrapping="WrapWholeWords" />
+                            </StackPanel>
+                        </Button>
+                        <localControls:InlineStatusRow IsBusy="{Binding UpdateCheckStatus.IsBusy}"
+                                                       Text="{Binding UpdateCheckStatus.Text}"
+                                                       Status="{Binding UpdateCheckStatus.State}"
+                                                       AutomationProperties.AutomationId="UpdateCheckStatus"
+                                                       AutomationProperties.Name="更新检查状态" />
+                        <HyperlinkButton x:Name="AboutReleasesLink"
+                                         NavigateUri="https://github.com/osGex0o0II/E-Detection/releases"
+                                         HorizontalContentAlignment="Left"
+                                         AutomationProperties.AutomationId="AboutReleasesLink"
+                                         AutomationProperties.Name="打开发布版本">
+                            <TextBlock Text="打开发布页面" TextWrapping="WrapWholeWords" />
+                        </HyperlinkButton>
+                        <TextBlock Text="当前仅检查最新发布版本；安装包请从发布页面获取。"
+                                   FontSize="12"
+                                   TextWrapping="WrapWholeWords"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    </StackPanel>
                 </StackPanel>
-                <StackPanel Spacing="4">
-                    <TextBlock Text="内存" Style="{StaticResource TableHeaderTextStyle}" />
-                    <TextBlock Text="{Binding About.Memory}"
+            </Border>
+
+            <TextBlock Text="系统与硬件" Style="{StaticResource SectionTitleTextStyle}" TextWrapping="Wrap" />
+            <Border Style="{StaticResource SettingsGroupStyle}">
+                <Grid x:Name="AboutHardwareGrid" Padding="16" ColumnSpacing="16" RowSpacing="12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <StackPanel x:Name="AboutOsCell" Spacing="3">
+                        <TextBlock Text="操作系统" Style="{StaticResource TableHeaderTextStyle}" />
+                        <TextBlock Text="{Binding About.OsName}"
+                                   TextWrapping="WrapWholeWords"
+                                   AutomationProperties.AutomationId="AboutOsText" />
+                        <TextBlock Text="{Binding About.OsVersionText}" TextWrapping="WrapWholeWords" />
+                        <TextBlock Text="{Binding About.OsBuildText}" TextWrapping="WrapWholeWords" />
+                    </StackPanel>
+                    <StackPanel x:Name="AboutCpuCell" Grid.Column="1" Spacing="3">
+                        <TextBlock Text="处理器" Style="{StaticResource TableHeaderTextStyle}" />
+                        <TextBlock Text="{Binding About.CpuName}"
+                                   TextWrapping="WrapWholeWords"
+                                   AutomationProperties.AutomationId="AboutCpuText" />
+                        <TextBlock Text="{Binding About.CpuCores}" TextWrapping="WrapWholeWords" />
+                    </StackPanel>
+                    <StackPanel x:Name="AboutMemoryCell" Grid.Row="1" Spacing="3">
+                        <TextBlock Text="内存" Style="{StaticResource TableHeaderTextStyle}" />
+                        <TextBlock Text="{Binding About.Memory}"
+                                   TextWrapping="WrapWholeWords"
+                                   AutomationProperties.AutomationId="AboutMemoryText" />
+                    </StackPanel>
+                    <StackPanel x:Name="AboutArchitectureCell" Grid.Row="1" Grid.Column="1" Spacing="3">
+                        <TextBlock Text="系统架构" Style="{StaticResource TableHeaderTextStyle}" />
+                        <TextBlock Text="{Binding About.Architecture}"
+                                   TextWrapping="WrapWholeWords"
+                                   AutomationProperties.AutomationId="AboutArchitectureText" />
+                        <TextBlock Text="{Binding About.ProcessArchitectureText}"
+                                   FontSize="12"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                   TextWrapping="WrapWholeWords" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <Expander x:Name="AboutDiagnosticsExpander"
+                      Header="诊断"
+                      HorizontalAlignment="Stretch"
+                      HorizontalContentAlignment="Stretch"
+                      AutomationProperties.AutomationId="AboutDiagnosticsExpander"
+                      AutomationProperties.Name="诊断">
+                <StackPanel Spacing="12">
+                    <TextBlock Text="应用状态" Style="{StaticResource TableHeaderTextStyle}" />
+                    <TextBlock Text="{Binding DesktopHealth.SummaryText}"
+                               FontWeight="SemiBold"
                                TextWrapping="WrapWholeWords"
-                               AutomationProperties.AutomationId="AboutMemoryText" />
-                </StackPanel>
-                <StackPanel Spacing="4">
-                    <TextBlock Text="系统架构" Style="{StaticResource TableHeaderTextStyle}" />
-                    <TextBlock Text="{Binding About.Architecture}"
-                               TextWrapping="WrapWholeWords"
-                               AutomationProperties.AutomationId="AboutArchitectureText" />
-                    <TextBlock Text="{Binding About.ProcessArchitectureText}"
-                               FontSize="12"
+                               AutomationProperties.LiveSetting="Polite" />
+                    <StackPanel Spacing="8">
+                        <TextBlock Text="{Binding DesktopHealth.NotificationText}" TextWrapping="WrapWholeWords" />
+                        <TextBlock Text="{Binding DesktopHealth.StartupText}" TextWrapping="WrapWholeWords" />
+                        <TextBlock Text="{Binding DesktopHealth.SettingsText}" TextWrapping="WrapWholeWords" />
+                        <TextBlock Text="{Binding DesktopHealth.PackageText}" TextWrapping="WrapWholeWords" />
+                        <TextBlock Text="{Binding DesktopHealth.BackendText}" TextWrapping="WrapWholeWords" />
+                        <TextBlock Text="{Binding DesktopHealth.InstallText}" TextWrapping="WrapWholeWords" />
+                    </StackPanel>
+                    <TextBlock Text="{Binding DiagnosticActionText}"
                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                TextWrapping="WrapWholeWords" />
+                    <StackPanel Spacing="8">
+                        <Button Command="{Binding RefreshAboutDiagnosticsCommand}"
+                                HorizontalAlignment="Stretch"
+                                AutomationProperties.Name="刷新诊断"
+                                ToolTipService.ToolTip="重新检查应用、通知、启动与检测状态">
+                            <Grid ColumnSpacing="8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <FontIcon Glyph="&#xE72C;" FontSize="14" IsTextScaleFactorEnabled="False" VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="1" Text="刷新诊断" TextWrapping="WrapWholeWords" VerticalAlignment="Center" />
+                            </Grid>
+                        </Button>
+                        <Button Command="{Binding CopyAboutDiagnosticsCommand}"
+                                HorizontalAlignment="Stretch"
+                                AutomationProperties.Name="复制诊断信息"
+                                ToolTipService.ToolTip="复制已脱敏的诊断信息">
+                            <Grid ColumnSpacing="8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <FontIcon Glyph="&#xE8C8;" FontSize="14" IsTextScaleFactorEnabled="False" VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="1" Text="复制诊断信息" TextWrapping="WrapWholeWords" VerticalAlignment="Center" />
+                            </Grid>
+                        </Button>
+                    </StackPanel>
                 </StackPanel>
-            </StackPanel>
-        </Border>
+            </Expander>
 
-        <TextBlock Text="安装与链接" Style="{StaticResource SectionTitleTextStyle}" TextWrapping="Wrap" />
-        <Border Style="{StaticResource SettingsGroupStyle}">
-            <StackPanel Padding="16" Spacing="12">
-                <StackPanel Spacing="4">
-                    <TextBlock Text="安装方式" Style="{StaticResource TableHeaderTextStyle}" />
-                    <TextBlock Text="{Binding About.InstallMode}"
-                               TextWrapping="WrapWholeWords"
-                               AutomationProperties.AutomationId="AboutInstallModeText" />
-                </StackPanel>
-                <StackPanel Spacing="8">
-                    <TextBlock Text="项目链接" Style="{StaticResource TableHeaderTextStyle}" />
-                    <HyperlinkButton x:Name="AboutRepositoryLink"
-                                     NavigateUri="https://github.com/osGex0o0II/E-Detection"
-                                     HorizontalContentAlignment="Left"
-                                     AutomationProperties.AutomationId="AboutRepositoryLink"
-                                     AutomationProperties.Name="打开项目仓库">
-                        <TextBlock Text="仓库主页" TextWrapping="WrapWholeWords" />
-                    </HyperlinkButton>
-                    <HyperlinkButton x:Name="AboutIssuesLink"
-                                     NavigateUri="https://github.com/osGex0o0II/E-Detection/issues"
-                                     HorizontalContentAlignment="Left"
-                                     AutomationProperties.AutomationId="AboutIssuesLink"
-                                     AutomationProperties.Name="打开问题反馈">
-                        <TextBlock Text="问题反馈" TextWrapping="WrapWholeWords" />
-                    </HyperlinkButton>
-                    <HyperlinkButton x:Name="AboutReleasesLink"
-                                     NavigateUri="https://github.com/osGex0o0II/E-Detection/releases"
-                                     HorizontalContentAlignment="Left"
-                                     AutomationProperties.AutomationId="AboutReleasesLink"
-                                     AutomationProperties.Name="打开发布版本">
-                        <TextBlock Text="发布版本" TextWrapping="WrapWholeWords" />
-                    </HyperlinkButton>
-                </StackPanel>
-            </StackPanel>
-        </Border>
-
-        <Expander x:Name="AboutDiagnosticsExpander"
-                  Header="诊断"
-                  HorizontalAlignment="Stretch"
-                  HorizontalContentAlignment="Stretch"
-                  AutomationProperties.AutomationId="AboutDiagnosticsExpander"
-                  AutomationProperties.Name="诊断">
-            <StackPanel Spacing="12">
-                <TextBlock Text="应用状态" Style="{StaticResource TableHeaderTextStyle}" />
-                <TextBlock Text="{Binding DesktopHealth.SummaryText}"
-                           FontWeight="SemiBold"
-                           TextWrapping="WrapWholeWords"
-                           AutomationProperties.LiveSetting="Polite" />
-                <StackPanel Spacing="8">
-                    <TextBlock Text="{Binding DesktopHealth.NotificationText}" TextWrapping="WrapWholeWords" />
-                    <TextBlock Text="{Binding DesktopHealth.StartupText}" TextWrapping="WrapWholeWords" />
-                    <TextBlock Text="{Binding DesktopHealth.SettingsText}" TextWrapping="WrapWholeWords" />
-                    <TextBlock Text="{Binding DesktopHealth.PackageText}" TextWrapping="WrapWholeWords" />
-                    <TextBlock Text="{Binding DesktopHealth.BackendText}" TextWrapping="WrapWholeWords" />
-                    <TextBlock Text="{Binding DesktopHealth.InstallText}" TextWrapping="WrapWholeWords" />
-                </StackPanel>
-                <TextBlock Text="{Binding DiagnosticActionText}"
-                           Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                           TextWrapping="WrapWholeWords" />
-                <StackPanel Spacing="8">
-                    <Button Command="{Binding RefreshAboutDiagnosticsCommand}"
-                            HorizontalAlignment="Stretch"
-                            AutomationProperties.Name="刷新诊断"
-                            ToolTipService.ToolTip="重新检查应用、通知、启动与检测状态">
-                        <Grid ColumnSpacing="8">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <FontIcon Glyph="&#xE72C;" FontSize="14" IsTextScaleFactorEnabled="False" VerticalAlignment="Center" />
-                            <TextBlock Grid.Column="1" Text="刷新诊断" TextWrapping="WrapWholeWords" VerticalAlignment="Center" />
-                        </Grid>
-                    </Button>
-                    <Button Command="{Binding CopyAboutDiagnosticsCommand}"
-                            HorizontalAlignment="Stretch"
-                            AutomationProperties.Name="复制诊断信息"
-                            ToolTipService.ToolTip="复制已脱敏的诊断信息">
-                        <Grid ColumnSpacing="8">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <FontIcon Glyph="&#xE8C8;" FontSize="14" IsTextScaleFactorEnabled="False" VerticalAlignment="Center" />
-                            <TextBlock Grid.Column="1" Text="复制诊断信息" TextWrapping="WrapWholeWords" VerticalAlignment="Center" />
-                        </Grid>
-                    </Button>
-                </StackPanel>
-            </StackPanel>
-        </Expander>
-
-        <Expander x:Name="AboutTechnicalInfoExpander"
-                  Header="技术信息"
-                  HorizontalAlignment="Stretch"
-                  HorizontalContentAlignment="Stretch"
-                  AutomationProperties.AutomationId="AboutTechnicalInfoExpander"
-                  AutomationProperties.Name="技术信息">
-            <TextBlock Text="{Binding About.TechnicalDetails}"
-                       AutomationProperties.AutomationId="AboutTechnicalDetailsText"
-                       IsTextSelectionEnabled="True"
-                       TextWrapping="Wrap"
-                       FontSize="12"
-                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-        </Expander>
+            <Expander x:Name="AboutTechnicalInfoExpander"
+                      Header="技术信息"
+                      HorizontalAlignment="Stretch"
+                      HorizontalContentAlignment="Stretch"
+                      AutomationProperties.AutomationId="AboutTechnicalInfoExpander"
+                      AutomationProperties.Name="技术信息">
+                <TextBlock Text="{Binding About.TechnicalDetails}"
+                           AutomationProperties.AutomationId="AboutTechnicalDetailsText"
+                           IsTextSelectionEnabled="True"
+                           TextWrapping="Wrap"
+                           FontSize="12"
+                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+            </Expander>
         </StackPanel>
     </StackPanel>
 </UserControl>

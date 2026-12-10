@@ -71,6 +71,7 @@ public sealed class MotionSourceContractTests
     public void InlineNetworkStatuses_HaveStableAutomationIds()
     {
         var settings = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.xaml");
+        var about = ReadSource("desktop/EDetection.Desktop/Views/Settings/AboutSettingsSection.xaml");
         var workbench = ReadSource("desktop/EDetection.Desktop/Views/DetectionWorkbenchView.xaml");
         var row = ReadSource("desktop/EDetection.Desktop/Controls/InlineStatusRow.xaml");
 
@@ -79,13 +80,13 @@ public sealed class MotionSourceContractTests
             "LlmConnectionStatus",
             "NtfyTestStatus",
             "BarkTestStatus",
-            "UpdateCheckStatus",
-            "UpdateDownloadStatus",
         })
         {
             Assert.Contains($"AutomationProperties.AutomationId=\"{id}\"", settings);
         }
 
+        Assert.Contains("AutomationProperties.AutomationId=\"UpdateCheckStatus\"", about);
+        Assert.DoesNotContain("AutomationProperties.AutomationId=\"UpdateDownloadStatus\"", settings + about);
         Assert.Contains("AutomationProperties.AutomationId=\"DetailExplanationStatus\"", workbench);
         Assert.Contains("AutomationProperties.LiveSetting=\"Polite\"", row);
         var progressRingStart = row.IndexOf("<ProgressRing", StringComparison.Ordinal);
@@ -235,7 +236,7 @@ public sealed class MotionSourceContractTests
     }
 
     [Fact]
-    public void SettingsCategories_UseSixCachedPanelsWithAllElevenSections()
+    public void SettingsCategories_UseFiveCachedPanelsWithAllSections()
     {
         var settingsXaml = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.xaml");
         var settingsNavigation = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.Navigation.cs");
@@ -252,11 +253,12 @@ public sealed class MotionSourceContractTests
             "GeneralCategoryPanel",
             "NotificationsCategoryPanel",
             "IntegrationsCategoryPanel",
-            "MaintenanceCategoryPanel",
         })
         {
             Assert.Equal(1, CountOccurrences(settingsXaml, $"x:Name=\"{panel}\""));
         }
+
+        Assert.DoesNotContain("MaintenanceCategoryPanel", settingsXaml);
 
         // Every section stays one persistent instance; only its category panel
         // moves between the cache and the host.
@@ -270,12 +272,13 @@ public sealed class MotionSourceContractTests
             "WindowSection",
             "LlmSection",
             "NotificationsSection",
-            "UpdatesSection",
             "AppearanceSection",
         })
         {
             Assert.Equal(1, CountOccurrences(settingsXaml, $"x:Name=\"{section}\""));
         }
+
+        Assert.DoesNotContain("UpdatesSection", settingsXaml);
     }
 
     [Fact]
@@ -298,31 +301,11 @@ public sealed class MotionSourceContractTests
             "AnimatedIcon.SetState(SettingsAnimatedIcon, \"Normal\");",
             shell[changeStart..changeEnd]);
 
-        // Back has its own AnimatedIcon.  Turning reduced motion on while the
-        // pointer is over the button must reset that icon, and pointer exit
-        // always returns it to Normal.
-        var settingsEnteredStart = settings.IndexOf(
-            "private void SettingsBackButton_PointerEntered",
-            StringComparison.Ordinal);
-        var settingsExitedStart = settings.IndexOf(
-            "private void SettingsBackButton_PointerExited",
-            settingsEnteredStart,
-            StringComparison.Ordinal);
-        Assert.True(settingsEnteredStart >= 0 && settingsExitedStart > settingsEnteredStart);
-        var settingsEntered = settings[settingsEnteredStart..settingsExitedStart];
-        Assert.Contains("if (_motionSettings.AnimationsEnabled)", settingsEntered);
-        Assert.Contains("AnimatedIcon.SetState(SettingsBackAnimatedIcon, \"PointerOver\");", settingsEntered);
-        Assert.Contains(
-            "AnimatedIcon.SetState(SettingsBackAnimatedIcon, \"Normal\");",
-            settings[settingsExitedStart..]);
-
-        var settingsChangeStart = settings.IndexOf(
-            "private void MotionSettings_AnimationsEnabledChanged",
-            StringComparison.Ordinal);
-        Assert.True(settingsChangeStart >= 0);
-        Assert.Contains(
-            "AnimatedIcon.SetState(SettingsBackAnimatedIcon, \"Normal\");",
-            settings[settingsChangeStart..]);
+        // The Settings page no longer owns a back AnimatedIcon or pointer
+        // animation; the shell title-bar back action is a plain glyph.
+        Assert.DoesNotContain("SettingsBackAnimatedIcon", settings);
+        Assert.DoesNotContain("SettingsBackButton_PointerEntered", settings);
+        Assert.DoesNotContain("AnimatedBackVisualSource", settings);
     }
 
     [Fact]
@@ -369,7 +352,6 @@ public sealed class MotionSourceContractTests
         var shell = ReadSource("desktop/EDetection.Desktop/Views/AppShellView.xaml.cs");
         var settingsXaml = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.xaml");
         var settingsResponsive = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.Responsive.cs");
-        var settingsNavigation = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.Navigation.cs");
         var workbench = ReadSource("desktop/EDetection.Desktop/Views/DetectionWorkbenchView.xaml.cs");
         var viewModel = ReadSource("desktop/EDetection.Desktop/ViewModels/MainViewModel.cs");
 
@@ -395,15 +377,18 @@ public sealed class MotionSourceContractTests
         Assert.Contains("PoetrySourceRow.Height = compactHeight", shell);
         Assert.Contains("PoetrySourceColumn.Width = compactHeight", shell);
 
-        // Page actions live in the fixed header, not a footer: back stays
-        // visible, Apply is detection-only, and the hint opens the content.
-        Assert.Contains("ApplyDetectionSettingsButton.Visibility = _isDetectionCategory", settingsNavigation);
+        // Page actions live in the shell title bar, not a page footer: the
+        // Settings page keeps its title/poem header and no Apply action.
         Assert.Contains("x:Name=\"SettingsHeaderLayout\"", settingsXaml);
-        Assert.Contains("x:Name=\"SettingsApplyHint\"", settingsXaml);
+        Assert.Contains("x:Name=\"SettingsHeaderPoetryPanel\"", settingsXaml);
+        Assert.DoesNotContain("ApplyDetectionSettingsButton", settingsXaml);
+        Assert.DoesNotContain("SettingsApplyHint", settingsXaml);
         Assert.DoesNotContain("SettingsFooter", settingsXaml);
         Assert.DoesNotContain("ApplyFooterButtonLayout", settingsResponsive);
         Assert.DoesNotContain("FooterStackedBreakpoint", settingsResponsive);
         Assert.DoesNotContain("FooterHintMinimumWidth", settingsResponsive);
+        Assert.Contains("ApplyHeaderPoetryLayout", settingsResponsive);
+        Assert.Contains("SettingsHeaderPoetrySourceText.Visibility", settingsResponsive);
 
         // Fixed content widths cannot squeeze the primary controls.
         foreach (var fixedWidth in new[] { " Width=\"520\"", " Width=\"420\"", " Width=\"320\"" })

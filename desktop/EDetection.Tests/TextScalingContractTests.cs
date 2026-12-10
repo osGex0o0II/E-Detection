@@ -204,21 +204,23 @@ public sealed class TextScalingContractTests
         Assert.Contains("var effectiveWidth = contentWidth / textScaleFactor;", responsive);
         Assert.Contains("var stackActions = effectiveWidth < StackedActionBreakpoint;", responsive);
         Assert.Contains("var stackThresholds = effectiveWidth < StackedThresholdBreakpoint;", responsive);
+        Assert.Contains("ApplyHeaderPoetryLayout(effectiveWidth < CompactContentBreakpoint)", responsive);
+        Assert.Contains("AboutSection.SetSingleColumn(effectiveWidth < CompactContentBreakpoint)", responsive);
         Assert.Contains("TextWrapping=\"Wrap\"", xaml);
         Assert.DoesNotContain("MaxLines=\"2\"", ReadSource("desktop/EDetection.Desktop/Views/RunSetupView.xaml"));
     }
 
     [Fact]
-    public void RunSetupReadinessKeepsTheFullHintAndASaveAction()
+    public void RunSetupReadinessKeepsTheFullHintAndNoManualSaveAction()
     {
         var runSetup = ReadSource("desktop/EDetection.Desktop/Views/RunSetupView.xaml");
 
         Assert.DoesNotContain("MaxLines=", runSetup);
         Assert.Contains("Text=\"{Binding RunSetupReadinessDetailText}\"", runSetup);
         Assert.Contains("ToolTipService.ToolTip=\"{Binding RunSetupReadinessDetailText}\"", runSetup);
-        Assert.Contains("Content=\"去保存\"", runSetup);
-        Assert.Contains("Command=\"{Binding ApplyDetectionSettingsCommand}\"", runSetup);
-        Assert.Contains("Visibility=\"{Binding DetectionSaveActionVisibility}\"", runSetup);
+        Assert.DoesNotContain("Content=\"去保存\"", runSetup);
+        Assert.DoesNotContain("ApplyDetectionSettingsCommand", runSetup);
+        Assert.DoesNotContain("DetectionSaveActionVisibility", runSetup);
     }
 
     [Fact]

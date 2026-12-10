@@ -178,6 +178,64 @@ public sealed class SettingsCompatibilityTests
     }
 
     [Fact]
+    public void LegacyBackdropIndex_MigratesToMaterialAndIsDualWritten()
+    {
+        using var document = JsonDocument.Parse("""{"SettingsVersion":10,"SelectedBackdropIndex":1}""");
+        var settings = new AppSettings();
+
+        var changed = SettingsLegacyMigration.ApplyBackdropMaterial(settings, document.RootElement);
+
+        Assert.True(changed);
+        Assert.Equal(BackdropSupportPolicy.Acrylic, settings.SelectedBackdropMaterial);
+        Assert.Equal(1, BackdropSupportPolicy.ToLegacyIndex(settings.SelectedBackdropMaterial));
+        Assert.Equal(10, SettingsService.CurrentSettingsVersion);
+    }
+
+    [Fact]
+    public void MicaAlt_RoundTripsWithoutChangingSettingsVersion()
+    {
+        var original = new AppSettings
+        {
+            SelectedBackdropMaterial = BackdropSupportPolicy.MicaAlt,
+            SelectedBackdropIndex = BackdropSupportPolicy.ToLegacyIndex(BackdropSupportPolicy.MicaAlt),
+        };
+
+        var json = JsonSerializer.Serialize(original);
+        var restored = JsonSerializer.Deserialize<AppSettings>(json);
+
+        Assert.NotNull(restored);
+        Assert.Equal(BackdropSupportPolicy.MicaAlt, restored.SelectedBackdropMaterial);
+        Assert.Equal(0, restored.SelectedBackdropIndex);
+        Assert.Equal(10, SettingsService.CurrentSettingsVersion);
+        Assert.Contains("\"SelectedBackdropMaterial\"", json, StringComparison.Ordinal);
+        Assert.Contains("\"SelectedBackdropIndex\"", json, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void MaterialNameWinsOverTheLegacyIndex()
+    {
+        using var document = JsonDocument.Parse(
+            """{"SelectedBackdropMaterial":"Mica Alt","SelectedBackdropIndex":1}""");
+        var settings = new AppSettings();
+
+        var changed = SettingsLegacyMigration.ApplyBackdropMaterial(settings, document.RootElement);
+
+        Assert.False(changed);
+        Assert.Equal("Mica", settings.SelectedBackdropMaterial);
+    }
+
+    [Fact]
+    public void SettingsServiceMigratesTheLegacyBackdropIndexOnLoad()
+    {
+        var source = ReadSource("desktop/EDetection.Desktop.Core/Services/SettingsService.cs");
+        var migration = ReadSource("desktop/EDetection.Desktop.Core/Services/SettingsLegacyMigration.cs");
+
+        Assert.Contains("SettingsLegacyMigration.ApplyBackdropMaterial(settings, root)", source);
+        Assert.Contains("SelectedBackdropMaterial = BackdropSupportPolicy.FromLegacyIndex(index)", migration);
+        Assert.Contains("BackdropSupportPolicy.ToLegacyIndex(settings.SelectedBackdropMaterial)", source);
+    }
+
+    [Fact]
     public void EnableUpdateChecks_IsNotPersistedByNewSettings()
     {
         var json = JsonSerializer.Serialize(new AppSettings());

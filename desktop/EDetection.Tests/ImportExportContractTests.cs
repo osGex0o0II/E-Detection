@@ -6,7 +6,7 @@ namespace EDetection.Tests;
 public sealed class ImportExportContractTests
 {
     [Fact]
-    public void ImportValidatesThenReplacesEditedValuesWithoutChangingConfigPath()
+    public void ImportValidatesThenAppliesAndPersistsWithoutChangingConfigPath()
     {
         var commands = ReadSource("desktop/EDetection.Desktop/ViewModels/MainViewModel.SettingsCommands.cs");
         var import = MethodBody(commands, "TryImportDetectionConfig");
@@ -14,12 +14,13 @@ public sealed class ImportExportContractTests
         Assert.Contains("_detectionConfig.TryLoadValidated(path, out var config, out var error)", import);
         Assert.Contains("ApplyDetectionConfig(config);", import);
         Assert.Contains("DetectionConfigService.DefaultUserConfigPath", import);
-        Assert.Contains("HasPendingImportedDetectionConfig", import);
+        Assert.Contains("FlushDetectionConfig()", import);
         Assert.Contains("RefreshDetectionConfigDirty();", import);
         Assert.DoesNotMatch(@"(?<![A-Za-z0-9_])ConfigPath\s*=", import);
         Assert.DoesNotContain("_activeDetectionConfigPath = path", import);
         Assert.DoesNotContain("AcceptDetectionConfigAsSaved", import);
         Assert.DoesNotContain("SaveSettings", import);
+        Assert.DoesNotContain("HasPendingImportedDetectionConfig", import);
     }
 
     [Fact]
@@ -29,6 +30,7 @@ public sealed class ImportExportContractTests
         var export = MethodBody(commands, "TryExportDetectionConfig");
 
         Assert.Contains("_detectionConfig.Save(path, CaptureDetectionConfig());", export);
+        Assert.Contains("if (!FlushDetectionConfig())", export);
         Assert.DoesNotContain("_activeDetectionConfigPath =", export);
         Assert.DoesNotContain("ConfigPath =", export);
         Assert.DoesNotContain("AcceptDetectionConfigAsSaved", export);

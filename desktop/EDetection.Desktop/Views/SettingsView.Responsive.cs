@@ -27,9 +27,13 @@ public sealed partial class SettingsView
 
         _compactHeight = compact;
         SettingsHeaderBand.Padding = compact
-            ? new Thickness(16, 12, 16, 12)
+            ? new Thickness(16, 10, 16, 10)
             : new Thickness(24, 16, 24, 16);
         SettingsPageTitle.FontSize = compact ? CompactSettingsTitleFontSize : 28;
+        // At 520 DIP the source line folds away, but the poem itself stays.
+        SettingsHeaderPoetrySourceText.Visibility = compact
+            ? Visibility.Collapsed
+            : Visibility.Visible;
         SettingsNavigation.Margin = compact
             ? new Thickness(12, 8, 12, 0)
             : new Thickness(24, 16, 24, 0);
@@ -63,7 +67,6 @@ public sealed partial class SettingsView
 
         var compactHeight = _compactHeight == true;
         var textScaleFactor = GetTextScaleFactor();
-
         var contentWidth = SettingsScroll.ViewportWidth;
         if (contentWidth <= 0 || double.IsNaN(contentWidth))
         {
@@ -90,6 +93,12 @@ public sealed partial class SettingsView
         foreach (var grid in GetResponsiveActionGrids())
         {
             ApplyActionGridLayout(grid, stackActions);
+        }
+
+        ApplyHeaderPoetryLayout(effectiveWidth < CompactContentBreakpoint);
+        if (ReferenceEquals(SettingsCategoryHost.Content, AboutCategoryPanel))
+        {
+            AboutSection.SetSingleColumn(effectiveWidth < CompactContentBreakpoint);
         }
 
         var stackThresholds = effectiveWidth < StackedThresholdBreakpoint;
@@ -186,11 +195,26 @@ public sealed partial class SettingsView
         }
     }
 
+    private void ApplyHeaderPoetryLayout(bool stack)
+    {
+        SettingsHeaderPoetryColumn.Width = stack
+            ? new GridLength(0)
+            : GridLength.Auto;
+        SettingsHeaderPoetryRow.Height = stack
+            ? GridLength.Auto
+            : new GridLength(0);
+        Grid.SetRow(SettingsHeaderPoetryPanel, stack ? 1 : 0);
+        Grid.SetColumn(SettingsHeaderPoetryPanel, stack ? 0 : 1);
+        Grid.SetColumnSpan(SettingsHeaderPoetryPanel, stack ? 2 : 1);
+        SettingsHeaderPoetryPanel.HorizontalAlignment = stack
+            ? HorizontalAlignment.Left
+            : HorizontalAlignment.Right;
+        SettingsHeaderPoetryPanel.MaxWidth = stack ? double.PositiveInfinity : 360;
+    }
+
     private Grid[] GetResponsiveActionGrids() =>
     [
         DesktopNotificationActionGrid,
-        StartupActionGrid,
-        UpdateActionGrid,
     ];
 
     private static void ApplyActionGridLayout(Grid grid, bool stack)

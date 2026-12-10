@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <title>E-Detection application icon</title>
+  <desc>Transparent-background waveform with the alert dot. No plate; a subtle light keyline keeps the mark readable on dark taskbars.</desc>
+  <path d="M28 150 L70 150 L98 74 L132 198 L160 106 L176 150 L228 150"
+        fill="none"
+        stroke="#F3F3F3"
+        stroke-width="20"
+        stroke-linecap="round"
+        stroke-linejoin="round" />
+  <path d="M28 150 L70 150 L98 74 L132 198 L160 106 L176 150 L228 150"
+        fill="none"
+        stroke="#242427"
+        stroke-width="18"
+        stroke-linecap="round"
+        stroke-linejoin="round" />
+  <circle cx="218" cy="88" r="13" fill="#D13438" />
+</svg>

@@ -59,7 +59,12 @@ public sealed class AppSettings
 
     public int SelectedThemeIndex { get; set; } = 0;
 
+    // SelectedBackdropIndex is the pre-2.0.5 compatibility field.  New saves
+    // dual-write it (Mica/Mica Alt -> 0, Acrylic -> 1) while the material name
+    // is the authoritative value.
     public int SelectedBackdropIndex { get; set; } = 0;
+
+    public string SelectedBackdropMaterial { get; set; } = "Mica";
 
     public bool EnablePoetryStatus { get; set; }
 

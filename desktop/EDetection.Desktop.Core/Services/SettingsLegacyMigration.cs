@@ -54,4 +54,22 @@ public static class SettingsLegacyMigration
         settings.SelectedUpdateChannelIndex = legacyIndex;
         return true;
     }
+
+    /// <summary>
+    /// Settings files written before the material name existed only carry the
+    /// three-value index.  Rewrite it once; a file that already has the
+    /// material name keeps that authoritative value.
+    /// </summary>
+    public static bool ApplyBackdropMaterial(AppSettings settings, JsonElement root)
+    {
+        if (root.TryGetProperty(nameof(AppSettings.SelectedBackdropMaterial), out _)
+            || !root.TryGetProperty(nameof(AppSettings.SelectedBackdropIndex), out var legacyIndex)
+            || !legacyIndex.TryGetInt32(out var index))
+        {
+            return false;
+        }
+
+        settings.SelectedBackdropMaterial = BackdropSupportPolicy.FromLegacyIndex(index);
+        return true;
+    }
 }

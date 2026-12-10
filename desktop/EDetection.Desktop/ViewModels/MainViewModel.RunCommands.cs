@@ -22,12 +22,19 @@ public partial class MainViewModel
 {
     private bool CanStart() =>
         !IsRunning
-        && !IsDetectionConfigDirty
         && !string.IsNullOrWhiteSpace(_activeDetectionConfigPath);
 
     [RelayCommand(CanExecute = nameof(CanStart))]
     private async Task StartAsync()
     {
+        if (!FlushDetectionConfig())
+        {
+            LastFailureText = "检测设置尚未保存，请修正设置后重试。";
+            StatusText = "检测设置尚未保存";
+            AddLog("设置提醒", LastFailureText);
+            return;
+        }
+
         if (!await EnsureReadyToStartAsync())
         {
             return;
@@ -35,9 +42,8 @@ public partial class MainViewModel
 
         if (IsDetectionConfigDirty)
         {
-            LastFailureText = "检测设置存在未保存的修改。请先在设置中保存检测设置。";
+            LastFailureText = "检测设置存在未保存的修改。请修正后重试。";
             StatusText = "检测设置尚未保存";
-            ShowSettingsFeedback(LastFailureText, InfoBarSeverity.Warning);
             AddLog("设置提醒", LastFailureText);
             return;
         }

@@ -85,6 +85,7 @@
                 </StackPanel>
             </views:AppTitleBar.LeftHeader>
             <views:AppTitleBar.RightHeader>
+                <Grid>
                 <Button x:Name="SettingsTitleBarButton"
                         Width="46"
                         Padding="0"
@@ -110,6 +111,24 @@
                         </AnimatedIcon.FallbackIconSource>
                     </AnimatedIcon>
                 </Button>
+                <Button x:Name="SettingsBackButton"
+                        Width="46"
+                        Height="32"
+                        Padding="0"
+                        Style="{StaticResource TitleBarActionButtonStyle}"
+                        Click="BackButton_Click"
+                        Visibility="Collapsed"
+                        AutomationProperties.AutomationId="SettingsBackButton"
+                        AutomationProperties.Name="返回工作台"
+                        AutomationProperties.HelpText="返回工作台（Esc 或 Alt+Left）"
+                        AutomationProperties.AcceleratorKey="Alt+Left"
+                        ToolTipService.ToolTip="返回工作台（Esc）">
+                    <FontIcon FontFamily="Segoe MDL2 Assets"
+                              Glyph="&#xE72B;"
+                              FontSize="16"
+                              AutomationProperties.AccessibilityView="Raw" />
+                </Button>
+                </Grid>
             </views:AppTitleBar.RightHeader>
         </views:AppTitleBar>
 

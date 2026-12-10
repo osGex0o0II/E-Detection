@@ -12,6 +12,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Windows.Graphics;
+using Windows.System.Power;
 using Windows.UI;
 using Windows.UI.ViewManagement;
 using WinRT.Interop;
@@ -116,9 +117,6 @@ public sealed partial class MainWindow : Window
         await RunBackgroundTaskAsync(
             ViewModel.PrefetchPoetryStatusAsync,
             "Poetry status prefetch failed");
-        await RunBackgroundTaskAsync(
-            ViewModel.CheckForUpdatesInBackgroundAsync,
-            "Background update check failed");
     }
 
     private void MainWindow_PoetryActivationChanged(object sender, WindowActivatedEventArgs args)
@@ -184,9 +182,14 @@ public sealed partial class MainWindow : Window
         }
 
         // Neither a running detection nor unsaved threshold edits may be
-        // destroyed by a stray window close or a tray Exit click.  Blocking the
-        // UI thread on a dialog deadlocks, so the close is cancelled and
-        // re-issued after the user confirms.
+        // destroyed by a stray window close or a tray Exit click.  Pending
+        // auto-save edits are flushed first; a validation failure keeps the
+        // dirty state and still asks before discarding anything.
+        if (!ViewModel.IsRunning)
+        {
+            ViewModel.FlushDetectionConfig();
+        }
+
         if (!_closeConfirmed && (ViewModel.IsRunning || ViewModel.IsDetectionConfigDirty))
         {
             args.Cancel = true;
@@ -518,6 +521,11 @@ public sealed partial class MainWindow : Window
             SaveWindowPlacement();
         }
 
+        if (!ViewModel.IsRunning)
+        {
+            ViewModel.FlushDetectionConfig();
+        }
+
         _isHiddenToTray = true;
         AppWindow.IsShownInSwitchers = false;
         AppWindow.Hide();
@@ -720,21 +728,50 @@ public sealed partial class MainWindow : Window
 
     private static (SystemBackdrop? Backdrop, bool IsActive) CreateBackdrop(string mode)
     {
-        if (mode == "None")
+        if (mode == BackdropSupportPolicy.None || IsBackdropSuppressedBySystem())
         {
             return (null, false);
         }
 
-        if (mode == "Acrylic")
+        if (mode == BackdropSupportPolicy.Acrylic)
         {
             return DesktopAcrylicController.IsSupported()
                 ? (new DesktopAcrylicBackdrop(), true)
                 : (null, false);
         }
 
-        return MicaController.IsSupported()
-            ? (new MicaBackdrop(), true)
-            : (null, false);
+        if (!MicaController.IsSupported())
+        {
+            return (null, false);
+        }
+
+        var mica = new MicaBackdrop();
+        if (mode == BackdropSupportPolicy.MicaAlt)
+        {
+            mica.Kind = MicaKind.BaseAlt;
+        }
+
+        return (mica, true);
+    }
+
+    /// <summary>
+    /// Windows owns these fallbacks: high contrast, the "transparency effects"
+    /// switch and battery saver all make a material read as an opaque or
+    /// unreadable surface.  Returning solid here keeps the page text legible.
+    /// </summary>
+    private static bool IsBackdropSuppressedBySystem()
+    {
+        if (new AccessibilitySettings().HighContrast)
+        {
+            return true;
+        }
+
+        if (!new UISettings().AdvancedEffectsEnabled)
+        {
+            return true;
+        }
+
+        return PowerManager.EnergySaverStatus == EnergySaverStatus.On;
     }
 
     private static ElementTheme ResolveEffectiveTheme(ElementTheme requestedTheme)

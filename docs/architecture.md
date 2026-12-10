@@ -130,9 +130,9 @@ WinUI 3 壳只负责界面与系统集成：
 - `Views/AppShellView.xaml`：标题栏、状态带、工作台/设置页切换与紧凑高度布局。
 - `Views/RunSetupView.xaml`：输入、输出、运行开关、就绪提示与诊断入口；报告历史已移到工作台标签。
 - `Views/DetectionWorkbenchView.xaml`：指标卡、风险设备、异常类型、异常明细、运行记录与报告历史。
-- `Views/SettingsView.xaml` 及其 partial 文件：设置分区、搜索、导航与动作；分类导航使用原生 `NavigationView`（`PaneDisplayMode="Left"`、`OpenPaneLength=216`，始终展开），搜索框固定在 pane header，“关于”是第 7 个菜单项；页面动作固定在页头：返回在左、标题居中、`应用` 只随“检测”分类出现在右侧，检测提示在内容顶部始终换行；页级反馈 InfoBar 覆盖在内容顶部，不占布局行；设置行统一使用 `SettingsCard`；分类内容由 `ContentControl` 在 7 个缓存面板之间切换。
+- `Views/SettingsView.xaml` 及其 partial 文件：设置分区、搜索、导航与动作；分类导航使用原生 `NavigationView`（`PaneDisplayMode="Left"`、`OpenPaneLength=216`，始终展开），搜索框固定在 pane header；主菜单顺序为常规、检测、通知、报告与数据、智能助手，“关于”固定在 `FooterMenuItems` 左下角。返回按钮位于标题栏原设置齿轮槽位（46×32，与齿轮互斥），设置页头只有标题与右侧诗词块；检测设置采用 450 ms 防抖（最大 2 s）自动保存，页级反馈 InfoBar 覆盖在内容顶部，不占布局行；设置行统一使用 `SettingsCard`；分类内容由 `ContentControl` 在 6 个缓存面板之间切换。
 - `Views/Settings/DetectionRulesSettingsSection.xaml`：独立检测规则设置分区；可由设置页搜索与分类导航定位。
-- 设置卡片与展开区使用 `CommunityToolkit.WinUI.Controls.SettingsControls`（`SettingsCard` / `SettingsExpander`）；`UpdateResponsiveLayout` 负责页头动作、按钮网格、内容宽度、阈值网格换行（按 `contentWidth / TextScaleFactor` 的未缩放有效宽度判断 640 DIP），并在首次进入“关于”时触发懒加载与占位骨架。
+- 设置卡片与展开区使用 `CommunityToolkit.WinUI.Controls.SettingsControls`（`SettingsCard` / `SettingsExpander`）；`UpdateResponsiveLayout` 负责页头诗词（未缩放有效宽度低于 720 DIP 时下移第二行，520 DIP 高度折叠来源行）、内容宽度、阈值网格换行（按 `contentWidth / TextScaleFactor` 的未缩放有效宽度判断 640 DIP），并在首次进入“关于”时触发懒加载、占位骨架与系统/硬件双列到单列切换。
 - `Models/DetectionConfigSettingsComparer`：逐项比较 16 个检测参数（double 使用 `==`，NaN 与 NaN 视为相等，-0 与 0 视为相等），用于检测设置的脏状态判断，避免 JSON 序列化归一化造成误报。
 - `ViewModels/MainViewModel*.cs`：命令、属性、设置持久化、报告文本、运行事件编排。
 - `Composition/AppHost.cs`：WinUI 壳的 DI 组合根。
@@ -145,15 +145,18 @@ WinUI 3 壳只负责界面与系统集成：
 - `AppShellView.IsCompactHeight` 在高度低于 620 DIP，或扣除标题栏后内容高度低于 560 DIP 时进入紧凑高度：状态带收为单行、诗词来源移到诗句右侧；宽度同时低于 1080 DIP 时，工作台上下两行按 0.45/0.55 分配且各自滚动。`SettingsView.SetCompactHeight` 同步收紧页头、导航与卡片；检测提示仍在内容顶部换行，检测动作始终在固定页头。
 - 设置内容栈的宽度取 `Math.Min(SettingsScroll.ViewportWidth, 900)` 并保持 `MinWidth=0`、`HorizontalAlignment=Stretch`，内部表单使用 `MaxWidth=520/420`；窄窗口只换行或收缩，不裁切页头动作，也不产生横向滚动。紧凑布局的滚动复位在首次布局后排队一次，并在 250 ms 后再校正一次，避免二次测量把内容滚出视口。
 - 200% 文本缩放按未缩放 DIP 判断换行：`InlineStatusRow` 使用 `MinHeight` 和 `WrapWholeWords`，长按钮内容改为带 `*` 文本列的 `Grid` 并换行；工作台明细操作行在有效宽度低于 520 DIP 时纵向堆叠，等级、设备、异常与建议列使用 `Auto` + `MinWidth`，异常值列在 `detail_output=false` 时整列折叠并切换为无值模板。纯图标按钮保留 32 DIP 点击区。关于页与设置页在 960×520 下只纵向滚动。
-- 检测运行中，阈值编辑器、检测规则开关与导入/导出按钮绑定 `CanEditRunConfiguration` 禁用；检测内容顶部的提示保留“检测设置修改后点击应用”的完整句子，运行中改为“运行结束后可应用”，不会在窄宽度下隐藏保存模型。
-- “导入检测设置”用 `FileOpenPicker` 选择 `.json`，校验后一次性替换当前编辑值，不改 `ConfigPath`；活动路径为空时回退默认用户配置，仍需点击“应用”才写入。当前有未保存修改时先确认“导入并替换/取消”，取消静默。错误只说明文件或字段问题，不显示路径/文件名。“导出检测设置”用 `FileSavePicker` 把当前编辑值写成副本，不改活动路径，运行中禁用。普通界面状态只显示“检测设置已载入/有未保存修改/检测设置尚未载入/导入尚未应用”。检测设置仍可读取旧 `current` 键，`AppSettings.ConfigPath` 保持兼容。
-- 页面动作固定在页头：返回按钮在左，标题自适应居中，应用按钮只在“检测”分类显示；点击“应用”先让检测值编辑器失焦提交，再在 `CanApplyDetectionSettings` 为真时保存检测设置与偏好。`IsDetectionConfigDirty` 或 `HasPendingDetectionEdit` 为真时启用，保存成功反馈“检测设置已保存并应用。”。
+- 检测运行中，阈值编辑器、检测规则开关与导入/导出按钮绑定 `CanEditRunConfiguration` 禁用，自动保存计时器停止；页面顶部运行横幅说明“检测阈值与检测规则暂时锁定，运行结束后可编辑”。
+- “导入检测设置”用 `FileOpenPicker` 选择 `.json`，校验后一次性替换当前编辑值并立即写入活动检测设置，不改 `ConfigPath`；活动路径为空时回退默认用户配置。当前有未保存修改时先确认“导入并替换/取消”，取消静默。错误只说明文件或字段问题，不显示路径/文件名。“导出检测设置”先 flush 当前自动保存，再用 `FileSavePicker` 把已保存值写成副本，不改活动路径，运行中禁用。普通界面不再显示“已载入/导入尚未应用/有未保存修改”或手动应用提示。
+- 检测设置保存使用 `DetectionSettingsAutoSavePolicy`：首次编辑等待 450 ms，连续输入最多等待 2 s；失焦、Enter、开始检测、关闭窗口、隐藏到托盘、导出与切换设置分类前都会 flush。文件写入沿用 `DetectionConfigService.Save` 的原子替换；校验或跨字段错误不会写文件，页面反馈显示具体字段错误并保留 dirty 状态。保存成功只更新“检测设置已自动保存”状态行，不写运行日志噪音。
 
 ### 设置分类与动效
 
-- 设置 section 保持单一持久实例，分属 7 个缓存面板：检测（阈值/规则）、报告（报告/记录/数据与清理）、通用（窗口/外观）、通知、智能助手、应用更新、关于。维护诊断不占独立设置 section，集中在“关于”的“诊断”展开区；“重置设置”与“清除已保存的密钥”位于“关于 > 维护与安全”，报告历史清空只保留工作台“报告历史”标签入口。
+- 设置 section 保持单一持久实例，分属 6 个缓存面板：检测（阈值/规则）、报告（报告/记录/数据与清理）、通用（窗口/外观）、通知、智能助手、关于。维护诊断不占独立设置 section，集中在“关于”的“诊断”展开区；“重置设置”与“清除已保存的密钥”位于“关于 > 维护与安全”，报告历史清空只保留工作台“报告历史”标签入口。
 - “关于”数据懒加载：`SystemInfoService` 只在首次显示该分类时读取 Windows 版本/UBR、CPU 名称、`GlobalMemoryStatusEx` 内存与 `RuntimeInformation` 架构；构建信息优先来自发布包的 `release-info.txt`（提交、配置、日期），开发构建回退到程序集元数据与本地 `.git`。任一项失败显示“未知”；首次加载显示占位骨架，避免文字从“读取中…”跳到实际值。`复制诊断信息` 合并桌面健康、系统/构建快照与运行诊断并统一脱敏；工作台失败面板的 `复制状态详情` 只复制运行/报告诊断，避免粘贴整页硬件信息。页面不读取或显示用户名、设备名、IP、MAC 或序列号；安装路径与完整提交只放在“技术信息”折叠区。
-- “数据与清理”只保留清空运行记录；重置设置与清除已保存密钥位于“关于 > 维护与安全”，报告历史清空只在工作台“报告历史”标签，每项保留独立确认。“应用更新”只保留当前版本卡片和每个操作一条 inline 状态，成功/失败不再重复弹页面级 InfoBar。
+- “数据与清理”只保留清空运行记录；重置设置与清除已保存密钥位于“关于 > 维护与安全”，报告历史清空只在工作台“报告历史”标签，每项保留独立确认。独立“应用更新”页已删除：关于页提供单个“检查更新”按钮、`UpdateCheckStatus` inline 状态与发布页面链接；自动启动检查、检查方式、自定义 feed、获取更新与下载/打开安装器控件不在 A 链路中暴露，后续更新阶段再接入加速源与下载校验。
+- 窗口背景使用三个 `RadioButton` 官方英文名 `Mica` / `Mica Alt` / `Acrylic`，不标注推荐；`BackdropSupportPolicy` 根据 `MicaController.IsSupported()` / `DesktopAcrylicController.IsSupported()` 禁用不可用项并说明回退。`SelectedBackdropMaterial` 是主设置，`SelectedBackdropIndex` 只做旧版兼容读取（0→Mica、1→Acrylic、2→Mica）并双写（Mica/Mica Alt→0、Acrylic→1）；高对比度、关闭透明效果或节电模式时 MainWindow 回退纯色背景。
+- 登录自启动在“常规”中只保留一个 ToggleSwitch；失败写入页面 FeedbackBar 与运行日志，不再显示系统设置按钮、状态文字或搜索项。`AutoStartOnSignIn` 仍持久化到 `settings.json` 并注册当前用户启动项。
+- 图标资产为透明背景的多帧 ICO（16/20/24/30/32/36/40/48/60/64/72/80/96/128/256），只保留 `#242427` 波形与 `#D13438` 检测点；16/20/24 做光学校正，并用细浅色 keyline 保证深色任务栏可辨认。`eng/Generate-DesktopIcons.py` 负责从同源几何重新生成 app.ico/running.ico，关于页使用内联 Path+Ellipse，不依赖白色底板。
 - `SettingsView.xaml` 用 `ContentControl`（`SettingsCategoryHost`）承载当前面板，其余面板留在 `SettingsCategoryPanelCache`。切换只把面板移入宿主，不重建 section，因此设置搜索、滚动位置、展开器状态和 UI Automation peer 均保留。
 - 分类切换使用平台 `ContentThemeTransition`（约 400–500 ms，时长不可配置）。系统启用“减少动画”时清除 `ContentTransitions` 并立即切换；页面进出与诗词面板使用 90–250 ms 的透明度或位移动画。
 - `SettingsView` 的宽/高响应式更新只调整间距、字号、页头、内容宽度、阈值网格与页面级反馈的覆盖位置，不改变 section 实例或数据绑定。

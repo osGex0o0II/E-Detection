@@ -143,14 +143,6 @@
                                                TextWrapping="WrapWholeWords"
                                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                                ToolTipService.ToolTip="{Binding RunSetupReadinessDetailText}" />
-                                    <Button Content="去保存"
-                                            Command="{Binding ApplyDetectionSettingsCommand}"
-                                            Visibility="{Binding DetectionSaveActionVisibility}"
-                                            HorizontalAlignment="Left"
-                                            MinHeight="32"
-                                            Padding="12,6"
-                                            AutomationProperties.Name="应用检测设置修改"
-                                            ToolTipService.ToolTip="应用当前检测设置修改并重新检查就绪状态" />
                                 </StackPanel>
                             </Grid>
                             <Expander Header="查看排障选项"

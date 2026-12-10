@@ -151,6 +151,10 @@ public sealed class AboutSettingsSourceTests
             xaml,
             @"<StackPanel x:Name=""AboutLoadingPanel""[\s\S]*?</StackPanel>",
             "");
+        content = Regex.Replace(
+            content,
+            @"<Viewbox MaxWidth=""48""[\s\S]*?</Viewbox>",
+            "");
 
         Assert.DoesNotMatch(@"\bWidth=""\d+""", content);
         Assert.DoesNotMatch(@"\bHeight=""\d+""", content);

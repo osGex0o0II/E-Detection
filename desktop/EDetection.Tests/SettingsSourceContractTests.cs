@@ -21,7 +21,6 @@ public sealed class SettingsSourceContractTests
             ["AppearanceSection"] = "常规",
             ["NotificationsSection"] = "通知",
             ["LlmSection"] = "智能助手",
-            ["UpdatesSection"] = "应用更新",
             ["AboutSection"] = "关于",
         };
         var entries = Regex.Matches(source,
@@ -112,7 +111,7 @@ public sealed class SettingsSourceContractTests
     }
 
     [Fact]
-    public void DetectionConfigStatusOnlyUsesTheFourPathFreeStates()
+    public void DetectionConfigStatusDescribesAutoSaveWithoutLegacyLoadedCopy()
     {
         var commands = ReadSource("desktop/EDetection.Desktop/ViewModels/MainViewModel.SettingsCommands.cs");
         var status = Regex.Match(
@@ -121,14 +120,13 @@ public sealed class SettingsSourceContractTests
             RegexOptions.Singleline).Value;
 
         Assert.NotEmpty(status);
-        Assert.Contains("检测设置尚未载入", status);
-        Assert.Contains("导入尚未应用", status);
-        Assert.Contains("有未保存修改", status);
-        Assert.Contains("检测设置已载入", status);
+        Assert.Contains("检测设置已自动保存", status);
+        Assert.Contains("自动保存", status);
+        Assert.DoesNotContain("检测设置已载入", status);
+        Assert.DoesNotContain("已载入", status);
+        Assert.DoesNotContain("导入尚未应用", status);
+        Assert.DoesNotContain("有未保存修改", status);
         Assert.DoesNotContain("FormatPathLeaf", status);
-        Assert.DoesNotContain("当前文件", status);
-        Assert.DoesNotContain("待选择", status);
-        Assert.DoesNotContain("另存为", status);
     }
 
     [Fact]
@@ -144,7 +142,6 @@ public sealed class SettingsSourceContractTests
             "检测设置文件路径",
             "主题与背景",
             "诗词",
-            "更新检查方式",
             "日志与报告历史上限",
             "已保存的 LLM、ntfy 与 Bark 密钥",
         })
@@ -160,44 +157,30 @@ public sealed class SettingsSourceContractTests
     }
 
     [Fact]
-    public void ApplyOnlyAppearsOnTheDetectionCategoryAndTheHintOpensItsContent()
+    public void DetectionSettingsAutoSaveReplacesTheManualApplySurface()
     {
         var xaml = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.xaml");
+        var runSetup = ReadSource("desktop/EDetection.Desktop/Views/RunSetupView.xaml");
         var responsive = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.Responsive.cs");
         var navigation = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.Navigation.cs");
         var commands = ReadSource("desktop/EDetection.Desktop/ViewModels/MainViewModel.SettingsCommands.cs");
-        var header = Regex.Match(
-            xaml,
-            @"<Grid x:Name=""SettingsHeaderLayout""[\s\S]*?</Grid>").Value;
+        var background = ReadSource("desktop/EDetection.Desktop/ViewModels/MainViewModel.DetectionAutoSave.cs");
 
-        Assert.NotEmpty(header);
-        Assert.Contains("x:Name=\"SettingsBackButton\"", header);
-        Assert.Contains("x:Name=\"ApplyDetectionSettingsButton\"", header);
-        Assert.Contains("x:Name=\"SettingsPageTitle\"", header);
+        Assert.DoesNotContain("ApplyDetectionSettingsButton", xaml);
+        Assert.DoesNotContain("SettingsApplyHint", xaml);
+        Assert.DoesNotContain("DetectionApplyHintText", xaml);
+        Assert.DoesNotContain("应用检测设置", xaml);
+        Assert.DoesNotContain("ApplyDetectionSettingsCommand", xaml + runSetup + commands + navigation);
+        Assert.DoesNotContain("CanApplyDetectionSettings", commands + navigation);
+        Assert.DoesNotContain("Content=\"去保存\"", runSetup);
+        Assert.DoesNotContain("DetectionSaveActionVisibility", runSetup);
 
-        // The persistent footer is gone; only the transient feedback InfoBar
-        // remains below the navigation content.
-        Assert.DoesNotContain("x:Name=\"SettingsFooter\"", xaml);
-        Assert.DoesNotContain("x:Name=\"SettingsFooterButtonGrid\"", xaml);
-        Assert.DoesNotContain("x:Name=\"SettingsFooterHint\"", xaml);
-        Assert.DoesNotContain("SettingsFooterHint", responsive);
-        Assert.DoesNotContain("SettingsCompactFooterHint", xaml);
+        Assert.Contains("DetectionSettingsAutoSavePolicy", background);
+        Assert.Contains("FlushDetectionConfig", background);
+        Assert.Contains("DetectionSettingsAutoSavePolicy.DebounceMilliseconds", background);
+        Assert.Contains("FlushDetectionConfig()", navigation);
+        Assert.DoesNotContain("SettingsFooter", xaml);
         Assert.DoesNotContain("FooterHintMinimumWidth", responsive);
-
-        // The manual-save hint opens the Detection content instead of owning
-        // a footer row, and it is not duplicated in another category.
-        var hintIndex = xaml.IndexOf("x:Name=\"SettingsApplyHint\"", StringComparison.Ordinal);
-        var thresholdsIndex = xaml.IndexOf("x:Name=\"ThresholdsSection\"", StringComparison.Ordinal);
-        Assert.True(hintIndex > 0, "The Detection apply hint is missing.");
-        Assert.True(hintIndex < thresholdsIndex, "The apply hint must open the Detection content.");
-        Assert.Contains("Text=\"{Binding DetectionApplyHintText}\"", xaml);
-        Assert.Contains("TextWrapping=\"Wrap\"", xaml);
-
-        Assert.Contains("ApplyDetectionSettingsButton.Visibility = _isDetectionCategory", navigation);
-        Assert.Contains("_isDetectionCategory = string.Equals(", navigation);
-        Assert.Contains("检测设置修改后点击“应用”；其他设置自动保存", commands);
-        Assert.Contains("检测运行中：运行结束后可应用；其他设置自动保存", commands);
-        Assert.DoesNotContain("需手动应用", xaml);
     }
 
     [Fact]
@@ -238,7 +221,7 @@ public sealed class SettingsSourceContractTests
     }
 
     [Fact]
-    public void AboutIsTheSeventhSelectableNavigationItemWithSearchEntries()
+    public void NavigationMenuOrderAndAboutFooterMatchTheSurface()
     {
         var xaml = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.xaml");
         var search = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.Search.cs");
@@ -247,16 +230,14 @@ public sealed class SettingsSourceContractTests
             @"<NavigationView.MenuItems>[\s\S]*?</NavigationView.MenuItems>").Value;
 
         Assert.NotEmpty(menu);
-        Assert.Equal(7, Regex.Matches(menu, "<NavigationViewItem ").Count);
+        Assert.Equal(5, Regex.Matches(menu, "<NavigationViewItem ").Count);
         var expectedOrder = new[]
         {
-            "DefaultsSection",
-            "ReportsSection",
             "WindowSection",
+            "DefaultsSection",
             "NotificationsSection",
+            "ReportsSection",
             "LlmSection",
-            "UpdatesSection",
-            "AboutSection",
         };
         var lastIndex = -1;
         foreach (var tag in expectedOrder)
@@ -266,8 +247,14 @@ public sealed class SettingsSourceContractTests
             lastIndex = index;
         }
 
-        Assert.Contains("AutomationProperties.AutomationId=\"SettingsNav_About\"", menu);
-        Assert.Contains("Glyph=\"&#xE946;\"", menu);
+        var footer = Regex.Match(
+            xaml,
+            @"<NavigationView.FooterMenuItems>[\s\S]*?</NavigationView.FooterMenuItems>").Value;
+        Assert.NotEmpty(footer);
+        Assert.True(Regex.Matches(footer, "<NavigationViewItem ").Count == 1);
+        Assert.Contains("Tag=\"AboutSection\" Content=\"关于\"", footer);
+        Assert.Contains("AutomationProperties.AutomationId=\"SettingsNav_About\"", footer);
+        Assert.Contains("Glyph=\"&#xE946;\"", footer);
         Assert.Contains("x:Name=\"AboutCategoryPanel\"", xaml);
         foreach (var title in new[] { "关于", "电脑配置", "构建信息", "仓库地址" })
         {
@@ -288,7 +275,6 @@ public sealed class SettingsSourceContractTests
             "SettingsNav_General",
             "SettingsNav_Notifications",
             "SettingsNav_Integrations",
-            "SettingsNav_Maintenance",
         })
         {
             Assert.Contains($"AutomationProperties.AutomationId=\"{id}\"", xaml);
@@ -321,21 +307,30 @@ public sealed class SettingsSourceContractTests
     }
 
     [Fact]
-    public void MaintenanceCategoryOnlyKeepsUpdatesAndAboutHasItsOwnSection()
+    public void AboutMergesUpdateCheckAndTheIndependentUpdatePageIsGone()
     {
         var settings = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.xaml");
-        var window = ReadSource("desktop/EDetection.Desktop/MainWindow.xaml.cs");
         var about = ReadSource("desktop/EDetection.Desktop/Views/Settings/AboutSettingsSection.xaml");
+        var window = ReadSource("desktop/EDetection.Desktop/MainWindow.xaml.cs");
 
-        Assert.DoesNotContain("x:Name=\"AdvancedSection\"", settings);
-        Assert.Contains("x:Name=\"UpdatesSection\"", settings);
-        Assert.Contains("Content=\"应用更新\"", settings);
-        Assert.Contains("Content=\"智能助手\"", settings);
+        Assert.DoesNotContain("x:Name=\"MaintenanceCategoryPanel\"", settings);
+        Assert.DoesNotContain("x:Name=\"UpdatesSection\"", settings);
+        Assert.DoesNotContain("SettingsNav_Maintenance", settings);
+        Assert.DoesNotContain("UpdateChannelRow", settings);
+        Assert.DoesNotContain("OpenUpdateFeedButton", settings);
+        Assert.DoesNotContain("UpdateFeedRow", settings);
+        Assert.DoesNotContain("UpdateDownloadStatus", about);
+        Assert.DoesNotContain("CheckForUpdatesInBackgroundAsync", window);
+        Assert.DoesNotContain("Background update check", window);
+
         Assert.Contains("x:Name=\"AboutCategoryPanel\"", settings);
         Assert.Contains("x:Name=\"AboutSection\"", settings);
         Assert.Contains("x:Name=\"AboutMaintenanceSection\"", settings);
         Assert.Contains("Text=\"维护与安全\"", settings);
-        Assert.DoesNotContain("AboutSectionTitle", about);
+        Assert.Contains("x:Name=\"AboutCheckForUpdatesButton\"", about);
+        Assert.Contains("Command=\"{Binding CheckForUpdatesCommand}\"", about);
+        Assert.Contains("AutomationProperties.AutomationId=\"UpdateCheckStatus\"", about);
+        Assert.Contains("NavigateUri=\"https://github.com/osGex0o0II/E-Detection/releases\"", about);
         Assert.DoesNotContain("ShowAboutDialog", window);
         Assert.DoesNotContain("AboutRequested", window);
     }
@@ -381,18 +376,34 @@ public sealed class SettingsSourceContractTests
     }
 
     [Fact]
-    public void BackdropOptionsFollowPlatformSupport()
+    public void BackdropOptionsUseOfficialNamesSupportFlagsAndMaterialPersistence()
     {
         var settings = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.xaml");
         var viewModel = ReadSource("desktop/EDetection.Desktop/ViewModels/MainViewModel.cs");
+        var backdropProperties = ReadSource("desktop/EDetection.Desktop/ViewModels/MainViewModel.Backdrop.cs");
         var persistence = ReadSource("desktop/EDetection.Desktop/ViewModels/MainViewModel.SettingsPersistence.cs");
 
-        Assert.Contains("Content=\"{Binding MicaBackdropOptionText}\"", settings);
-        Assert.Contains("IsEnabled=\"{Binding IsMicaBackdropSupported}\"", settings);
+        var backdrop = Regex.Match(
+            settings,
+            @"<controls:SettingsCard x:Name=""BackdropCard""[\s\S]*?</controls:SettingsCard>").Value;
+
+        Assert.NotEmpty(backdrop);
+        Assert.Contains("Content=\"Mica\"", backdrop);
+        Assert.Contains("Content=\"Mica Alt\"", backdrop);
+        Assert.Contains("Content=\"Acrylic\"", backdrop);
+        Assert.DoesNotContain("推荐", backdrop);
+        Assert.Contains("IsEnabled=\"{Binding IsMicaBackdropSupported}\"", backdrop);
+        Assert.Contains("IsEnabled=\"{Binding IsAcrylicBackdropSupported}\"", backdrop);
         Assert.Contains("MicaController.IsSupported()", viewModel);
         Assert.Contains("DesktopAcrylicController.IsSupported()", viewModel);
-        Assert.Contains("NormalizeBackdropIndex", viewModel);
-        Assert.Contains("SelectedBackdropIndex = NormalizeBackdropIndex(defaults.SelectedBackdropIndex)", persistence);
+        Assert.Contains("BackdropSupportPolicy.ResolveMode", viewModel);
+        Assert.Contains("MicaKind.BaseAlt", ReadSource("desktop/EDetection.Desktop/MainWindow.xaml.cs"));
+        Assert.Contains("AdvancedEffectsEnabled", ReadSource("desktop/EDetection.Desktop/MainWindow.xaml.cs"));
+        Assert.Contains("EnergySaverStatus.On", ReadSource("desktop/EDetection.Desktop/MainWindow.xaml.cs"));
+        Assert.Contains("SelectedBackdropMaterial", backdropProperties);
+        Assert.Contains("SelectedBackdropIndex = BackdropSupportPolicy.ToLegacyIndex(SelectedBackdropMaterial)", persistence);
+        Assert.Contains("SelectedBackdropMaterial = SelectedBackdropMaterial", persistence);
+        Assert.DoesNotContain("BackdropComboBox", settings);
     }
 
     [Fact]
@@ -417,7 +428,7 @@ public sealed class SettingsSourceContractTests
     }
 
     [Fact]
-    public void NavigationPaneKeepsSearchAndMovesAboutIntoTheMenuItems()
+    public void NavigationPaneKeepsSearchAndPinsAboutToTheFooter()
     {
         var xaml = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.xaml");
         var navigation = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.Navigation.cs");
@@ -431,80 +442,47 @@ public sealed class SettingsSourceContractTests
         Assert.DoesNotContain("ExpandedModeThresholdWidth", xaml);
         Assert.DoesNotContain("SettingsCompactSearchHost", xaml);
         Assert.DoesNotContain("SyncSettingsSearchHost", navigation);
-        Assert.DoesNotContain("PlaySearchHostFadeIn", navigation);
         Assert.Contains("<NavigationView.PaneHeader>", xaml);
-        Assert.DoesNotContain("<NavigationView.PaneFooter>", xaml);
-        Assert.DoesNotContain("<NavigationView.FooterMenuItems>", xaml);
-        Assert.DoesNotContain("x:Name=\"SettingsAboutButton\"", xaml);
+        Assert.Contains("<NavigationView.FooterMenuItems>", xaml);
         Assert.Contains("Tag=\"AboutSection\" Content=\"关于\"", xaml);
         Assert.Contains("Glyph=\"&#xE946;\"", xaml);
         Assert.Contains("AutomationProperties.Name=\"关于\"", xaml);
-        Assert.Contains("DetectionApplyHintText", xaml);
-        Assert.Contains("MinWidth=\"0\"", xaml);
-        Assert.Contains("HorizontalAlignment=\"Stretch\"", xaml);
+        Assert.Contains("SettingsNavigation.FooterMenuItems.OfType<NavigationViewItem>()", navigation);
         Assert.Contains("\"AboutSection\" => AboutCategoryPanel", navigation);
+        Assert.DoesNotContain("SettingsNav_Maintenance", xaml);
     }
 
     [Fact]
-    public void HeaderActionsUseNativePlacementMinimumSizesAndEllipsis()
+    public void ShellTitleBarBackAndSettingsPoemHeaderKeepNativeTargets()
     {
-        var xaml = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.xaml");
-        var responsive = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.Responsive.cs");
+        var settings = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.xaml");
+        var shell = ReadSource("desktop/EDetection.Desktop/Views/AppShellView.xaml");
         var header = Regex.Match(
-            xaml,
+            settings,
             @"<Grid x:Name=""SettingsHeaderLayout""[\s\S]*?</Grid>").Value;
+        var rightHeader = Regex.Match(
+            shell,
+            @"<views:AppTitleBar.RightHeader>[\s\S]*?</views:AppTitleBar.RightHeader>").Value;
 
         Assert.NotEmpty(header);
-        Assert.Equal(3, Regex.Matches(header, "<ColumnDefinition").Count);
-        Assert.Contains("x:Name=\"SettingsBackButton\"", header);
-        Assert.Contains("Click=\"BackButton_Click\"", header);
-        Assert.Contains("x:Name=\"ApplyDetectionSettingsButton\"", header);
-        Assert.Contains("AutomationProperties.Name=\"应用检测设置\"", header);
-        Assert.Contains("Style=\"{StaticResource AccentButtonStyle}\"", header);
+        Assert.Equal(2, Regex.Matches(header, "<ColumnDefinition").Count);
+        Assert.Contains("x:Name=\"SettingsPageTitle\"", header);
         Assert.Contains("TextTrimming=\"CharacterEllipsis\"", header);
         Assert.Contains("TextWrapping=\"NoWrap\"", header);
+        Assert.DoesNotContain("SettingsBackButton", header);
+        Assert.DoesNotContain("ApplyDetectionSettingsButton", header);
 
-        var backButton = Regex.Match(
-            header,
-            "<Button x:Name=\"SettingsBackButton\"[\\s\\S]*?>").Value;
-        var applyButton = Regex.Match(
-            header,
-            "<Button x:Name=\"ApplyDetectionSettingsButton\"[\\s\\S]*?>").Value;
-        Assert.NotEmpty(backButton);
-        Assert.NotEmpty(applyButton);
-
-        // Back is a persistent 32x32 icon action; Apply keeps its text,
-        // minimum target and accent style while remaining detection-only.
-        Assert.Contains("Width=\"32\"", backButton);
-        Assert.Contains("Height=\"32\"", backButton);
-        Assert.Contains("MinWidth=\"32\"", backButton);
-        Assert.Contains("MinHeight=\"32\"", backButton);
-        Assert.Contains("AutomationProperties.AutomationId=\"SettingsBackButton\"", backButton);
-        Assert.Contains("AutomationProperties.Name=\"返回工作台\"", backButton);
-        Assert.DoesNotContain("Visibility=", backButton);
-        Assert.Contains("MinWidth=\"128\"", applyButton);
-        Assert.Contains("MinHeight=\"40\"", applyButton);
-        Assert.Contains("Padding=\"12,8\"", applyButton);
-        Assert.Contains("Visibility=\"Collapsed\"", applyButton);
-        Assert.Contains("Text=\"应用\"", header);
-        Assert.DoesNotContain(" Width=\"", applyButton);
-        Assert.DoesNotContain(" Height=\"", applyButton);
-        Assert.True(
-            Regex.Matches(header, "IsTextScaleFactorEnabled=\"False\"").Count >= 1,
-            "Header glyph icons must not grow with the system text scale factor.");
-        Assert.Contains("IsTextScaleFactorEnabled=\"False\"", header);
-
-        // The content owns the old footer space: no footer layout code and a
-        // stable 24 DIP bottom padding in both density modes.
-        Assert.DoesNotContain("FooterStackedBreakpoint", responsive);
-        Assert.DoesNotContain("Grid.SetRow(SettingsFooterButtonGrid", responsive);
-        Assert.DoesNotContain("ApplyFooterButtonLayout", responsive);
-        Assert.Contains("new Thickness(0, 0, 16, 24)", responsive);
-        Assert.Contains("new Thickness(0, 0, 12, 24)", responsive);
-        Assert.Contains("GetTextScaleFactor", responsive);
-        Assert.DoesNotContain(".MinWidth = compact", responsive);
-        Assert.DoesNotContain("x:Name=\"SaveDetectionSettingsButton\"", xaml);
-        Assert.DoesNotContain("x:Name=\"SettingsFooterActions\"", xaml);
+        Assert.NotEmpty(rightHeader);
+        Assert.Contains("x:Name=\"SettingsTitleBarButton\"", rightHeader);
+        Assert.Contains("x:Name=\"SettingsBackButton\"", rightHeader);
+        Assert.Contains("Width=\"46\"", rightHeader);
+        Assert.Contains("Height=\"32\"", rightHeader);
+        Assert.Contains("Click=\"BackButton_Click\"", rightHeader);
+        Assert.Contains("AutomationProperties.AutomationId=\"SettingsBackButton\"", rightHeader);
+        Assert.Contains("AutomationProperties.Name=\"返回工作台\"", rightHeader);
+        Assert.Contains("Visibility=\"Collapsed\"", rightHeader);
+        Assert.Contains("Glyph=\"&#xE72B;\"", rightHeader);
+        Assert.DoesNotContain("AnimatedBackVisualSource", settings + shell);
     }
 
     [Fact]
@@ -523,28 +501,29 @@ public sealed class SettingsSourceContractTests
     }
 
     [Fact]
-    public void ApplyCommandTracksDetectionDirtyStateAndPendingEditorText()
+    public void DetectionAutoSaveUsesDebounceValidationAndGeneration()
     {
         var xaml = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.xaml");
         var behind = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.xaml.cs");
         var commands = ReadSource("desktop/EDetection.Desktop/ViewModels/MainViewModel.SettingsCommands.cs");
+        var autoSave = ReadSource("desktop/EDetection.Desktop/ViewModels/MainViewModel.DetectionAutoSave.cs");
         var persistence = ReadSource("desktop/EDetection.Desktop/ViewModels/MainViewModel.SettingsPersistence.cs");
-        var properties = ReadSource("desktop/EDetection.Desktop/ViewModels/MainViewModel.Properties.cs");
 
-        Assert.Contains("PreviewKeyDown=\"DetectionNumberBox_PreviewKeyDown\"", xaml);
         Assert.Contains("ValueChanged=\"DetectionNumberBox_ValueChanged\"", xaml);
         Assert.Contains("LostFocus=\"DetectionNumberBox_LostFocus\"", xaml);
-        Assert.Contains("DetectionNumberBox_PreviewKeyDown", behind);
-        Assert.Contains("CanEditRunConfiguration", commands);
-        Assert.Contains("_activeDetectionConfigPath", commands);
-        Assert.Contains("IsDetectionConfigDirty || HasPendingDetectionEdit", commands);
-        Assert.Contains("DetectionConfigSettingsComparer.AreEqual", persistence);
-        Assert.DoesNotContain("JsonSerializer.Serialize(CaptureDetectionConfig())", persistence);
-        Assert.Contains("HasPendingDetectionEdit = false;", persistence);
-        Assert.Contains("检测设置已保存并应用。", commands);
-        Assert.Contains("AddLog(\"设置\", \"检测设置已保存并应用。\")", commands);
-        Assert.Contains("NotifyCanExecuteChangedFor(nameof(ApplyDetectionSettingsCommand))", properties);
-        Assert.Contains("NotifyPropertyChangedFor(nameof(CanApplyDetectionSettings))", properties);
+        Assert.Contains("PreviewKeyDown=\"DetectionNumberBox_PreviewKeyDown\"", xaml);
+        Assert.Contains("NotifyDetectionSettingEdited", behind);
+        Assert.Contains("FlushDetectionConfig", behind);
+        Assert.Contains("DetectionSettingsAutoSavePolicy", autoSave);
+        Assert.Contains("DebounceMilliseconds = 450", ReadSource("desktop/EDetection.Desktop.Core/Services/DetectionSettingsAutoSavePolicy.cs"));
+        Assert.Contains("MaxDebounceMilliseconds = 2000", ReadSource("desktop/EDetection.Desktop.Core/Services/DetectionSettingsAutoSavePolicy.cs"));
+        Assert.Contains("_detectionConfig.Save(_activeDetectionConfigPath, snapshot)", autoSave);
+        Assert.Contains("AcceptDetectionConfigAsSaved(snapshot)", autoSave);
+        Assert.Contains("CompleteSave(generation)", autoSave);
+        Assert.Contains("_detectionSaveInFlight", autoSave);
+        Assert.Contains("ShowSettingsFeedback($\"检测设置保存失败：{detail}\"", autoSave);
+        Assert.DoesNotContain("HasPendingDetectionEdit", commands + persistence);
+        Assert.DoesNotContain("ApplyDetectionSettingsCommand", commands + persistence);
     }
 
     [Fact]
@@ -632,10 +611,11 @@ public sealed class SettingsSourceContractTests
         var about = ReadSource("desktop/EDetection.Desktop/Views/Settings/AboutSettingsSection.xaml");
 
         Assert.DoesNotContain("Header=\"当前版本\"", settings);
-        Assert.Contains("Header=\"更新状态\"", settings);
-        Assert.Contains("版本信息在“关于”中查看", settings);
+        Assert.DoesNotContain("Header=\"更新状态\"", settings);
+        Assert.DoesNotContain("UpdateStatusHint", settings);
         Assert.DoesNotContain("Text=\"{Binding UpdateStatusText}\"", settings);
         Assert.Contains("Text=\"{Binding About.ProductVersion}\"", about);
+        Assert.Contains("AutomationProperties.AutomationId=\"AboutVersionText\"", about);
         Assert.DoesNotContain("当前版本", settings);
     }
 
@@ -749,7 +729,6 @@ public sealed class SettingsSourceContractTests
                      "启用 ntfy 推送",
                      "启用 Bark 推送",
                      "检查更新",
-                     "获取更新",
                      "生成 Excel 报告",
                      "重置设置",
                      "清除已保存的密钥",
@@ -785,7 +764,7 @@ public sealed class SettingsSourceContractTests
     }
 
     [Fact]
-    public void RuleCheckBoxesCommitWithApplyAndDetailOutputStillDrivesThePreview()
+    public void RuleCheckBoxesAutoSaveAndDetailOutputStillDrivesThePreview()
     {
         var rules = ReadSource("desktop/EDetection.Desktop/Views/Settings/DetectionRulesSettingsSection.xaml");
         var properties = ReadSource("desktop/EDetection.Desktop/ViewModels/MainViewModel.Properties.cs");
@@ -793,6 +772,7 @@ public sealed class SettingsSourceContractTests
 
         Assert.Equal(4, Regex.Matches(rules, "<CheckBox ").Count);
         Assert.DoesNotContain("ToggleSwitch", rules);
+        Assert.DoesNotContain("应用", rules);
         foreach (var binding in new[]
                  {
                      "CurrentOverloadEnabled",
@@ -802,12 +782,44 @@ public sealed class SettingsSourceContractTests
                  })
         {
             Assert.Contains($"IsChecked=\"{{Binding {binding}, Mode=TwoWay}}\"", rules);
-            Assert.Contains($"partial void On{binding}Changed(bool value) => RefreshDetectionConfigDirty();", properties);
+            Assert.Contains($"partial void On{binding}Changed(bool value) => NotifyDetectionSettingEdited();", properties);
             Assert.Contains(binding, comparer);
         }
 
         Assert.Contains("DetailValueColumnVisibility", properties);
         Assert.Contains("DetailOutputEnabled", properties);
+    }
+
+    [Fact]
+    public void LoginAutoStartUsesOneToggleAndFeedbackOnFailure()
+    {
+        var settings = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.xaml");
+        var properties = ReadSource("desktop/EDetection.Desktop/ViewModels/MainViewModel.Properties.cs");
+        var search = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.Search.cs");
+        var startupCard = Regex.Match(
+            settings,
+            @"<controls:SettingsCard x:Name=""StartupIntegrationCard""[\s\S]*?</controls:SettingsCard>").Value;
+
+        Assert.NotEmpty(startupCard);
+        Assert.Contains("AutomationProperties.AutomationId=\"AutoStartOnSignInToggle\"", startupCard);
+        Assert.DoesNotContain("OpenSystemStartupSettings", startupCard);
+        Assert.DoesNotContain("StartupIntegrationStatus", startupCard);
+        Assert.DoesNotContain("StartupActionGrid", startupCard);
+        Assert.Contains("ShowSettingsFeedback(message, InfoBarSeverity.Warning)", properties);
+        Assert.Contains("AddLog(\"窗口\", message)", properties);
+        Assert.DoesNotContain("Windows 启动应用设置", search);
+    }
+
+    [Fact]
+    public void SettingsRestoresTheLastCategoryAndDefaultsToGeneral()
+    {
+        var codeBehind = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.xaml.cs");
+        var navigation = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.Navigation.cs");
+
+        Assert.Contains("_lastCategorySectionName = \"WindowSection\"", codeBehind);
+        Assert.Contains("_lastCategorySectionName", navigation);
+        Assert.Contains("SelectCategoryBySection(GetCategorySectionName(targetSection));", codeBehind);
+        Assert.Contains("SettingsNavigation.FooterMenuItems.OfType<NavigationViewItem>()", navigation);
     }
 
     private static string ReadSource(string relativePath)
