@@ -69,7 +69,8 @@ public partial class MainViewModel
     /// <summary>
     /// Persists preferences.  A failed write must not escape into a property
     /// setter or a window close path - that would terminate the app - so the
-    /// failure is reported in the settings footer and the runtime log instead.
+    /// failure is reported in the settings page's transient feedback and the
+    /// runtime log instead.
     /// </summary>
     private bool TrySaveSettings()
     {

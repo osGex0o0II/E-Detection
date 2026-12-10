@@ -359,6 +359,62 @@ $sandboxDir = Join-Path $outputFull "sandbox-$timestamp"
 $inputDir = Join-Path $sandboxDir "input"
 New-Item -ItemType Directory -Force -Path $inputDir | Out-Null
 
+# Report-history E2E uses only generated sandbox files, never the user's real
+# history.  Two reports exist and one deliberately does not, so search,
+# anomaly/availability filters, open-enabled state, remove and clear can all be
+# exercised with deterministic data.
+$reportHistoryDir = Join-Path $sandboxDir "report-history"
+New-Item -ItemType Directory -Force -Path $reportHistoryDir | Out-Null
+$historyReportOne = Join-Path $reportHistoryDir "电气异常报告_20260101_010101.xlsx"
+$historyReportTwo = Join-Path $reportHistoryDir "电气异常报告_20260102_020202.xlsx"
+$historyReportMissing = Join-Path $reportHistoryDir "电气异常报告_20260103_030303.xlsx"
+Set-Content -LiteralPath $historyReportOne -Value "sandbox report one" -Encoding UTF8
+Set-Content -LiteralPath $historyReportTwo -Value "sandbox report two" -Encoding UTF8
+$historyReports = @(
+    [ordered]@{
+        Path = $historyReportOne
+        CreatedAt = "2026-01-01 01:01"
+        CompletedAt = "2026-01-01 01:01:01"
+        InputDirectory = $inputDir
+        OutputDirectory = $reportHistoryDir
+        TotalFiles = 10
+        ProcessedFiles = 10
+        AnomalyRecords = 2
+        AnomalyFiles = 1
+        SkippedFiles = 0
+        DurationSeconds = 1.5
+        DeviceCount = 2
+    },
+    [ordered]@{
+        Path = $historyReportTwo
+        CreatedAt = "2026-01-02 02:02"
+        CompletedAt = "2026-01-02 02:02:02"
+        InputDirectory = $inputDir
+        OutputDirectory = $reportHistoryDir
+        TotalFiles = 8
+        ProcessedFiles = 8
+        AnomalyRecords = 0
+        AnomalyFiles = 0
+        SkippedFiles = 0
+        DurationSeconds = 0.8
+        DeviceCount = 1
+    },
+    [ordered]@{
+        Path = $historyReportMissing
+        CreatedAt = "2026-01-03 03:03"
+        CompletedAt = "2026-01-03 03:03:03"
+        InputDirectory = $inputDir
+        OutputDirectory = $reportHistoryDir
+        TotalFiles = 6
+        ProcessedFiles = 6
+        AnomalyRecords = 1
+        AnomalyFiles = 1
+        SkippedFiles = 0
+        DurationSeconds = 1.1
+        DeviceCount = 1
+    }
+)
+
 # A non-trivial CSV keeps the run active while the smoke opens Settings; an
 # empty input would let the run finish before the running-state assertion.
 $runInputPath = Join-Path $inputDir "run-state.csv"
@@ -1232,6 +1288,72 @@ function Submit-SettingsSearch([IntPtr]$RootHandle) {
     Start-Sleep -Milliseconds 1200
 }
 
+function Get-ReportHistoryStatusText([IntPtr]$RootHandle) {
+    (Get-AutomationElementById $RootHandle "ReportHistoryStatusText" $WaitSeconds).Current.Name
+}
+
+function Wait-ForReportHistoryStatus(
+    [IntPtr]$RootHandle,
+    [string]$Expected,
+    [int]$TimeoutSeconds = 5) {
+    $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
+    do {
+        try {
+            if ((Get-ReportHistoryStatusText $RootHandle) -eq $Expected) {
+                return $true
+            }
+        }
+        catch {
+        }
+
+        Start-Sleep -Milliseconds 150
+    } while ((Get-Date) -lt $deadline)
+
+    return $false
+}
+
+function Get-ReportHistoryItems([IntPtr]$RootHandle) {
+    $list = Get-AutomationElementById $RootHandle "ReportHistoryList" $WaitSeconds
+    $itemCondition = New-Object System.Windows.Automation.PropertyCondition(
+        [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+        [System.Windows.Automation.ControlType]::ListItem)
+    $list.FindAll([System.Windows.Automation.TreeScope]::Descendants, $itemCondition)
+}
+
+function Select-ReportHistoryFilter([IntPtr]$RootHandle, [string]$Text) {
+    $filter = Get-AutomationElementById $RootHandle "ReportHistoryFilterComboBox" $WaitSeconds
+    $expand = [System.Windows.Automation.ExpandCollapsePattern]$filter.GetCurrentPattern(
+        [System.Windows.Automation.ExpandCollapsePattern]::Pattern)
+    $expand.Expand()
+    Start-Sleep -Milliseconds 300
+    $itemCondition = New-Object System.Windows.Automation.PropertyCondition(
+        [System.Windows.Automation.AutomationElement]::NameProperty,
+        $Text)
+    $item = $filter.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $itemCondition)
+    if ($null -eq $item) {
+        $item = [System.Windows.Automation.AutomationElement]::RootElement.FindFirst(
+            [System.Windows.Automation.TreeScope]::Descendants,
+            $itemCondition)
+    }
+
+    if ($null -eq $item) {
+        throw "Settings smoke: report history filter item '$Text' was not found."
+    }
+
+    $selection = [System.Windows.Automation.SelectionItemPattern]$item.GetCurrentPattern(
+        [System.Windows.Automation.SelectionItemPattern]::Pattern)
+    $selection.Select()
+    $expand.Collapse()
+    Start-Sleep -Milliseconds 400
+}
+
+function Confirm-ReportHistoryDialog([IntPtr]$RootHandle, [string]$PrimaryButtonText) {
+    $primary = Get-AutomationElementByNameAndControlType `
+        $RootHandle $PrimaryButtonText "ControlType.Button" $WaitSeconds
+    $primary.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    Start-Sleep -Milliseconds 800
+}
+
 function Get-PickerHostWindows {
     $windows = [System.Collections.Generic.List[object]]::new()
     $root = [System.Windows.Automation.AutomationElement]::RootElement
@@ -1595,9 +1717,9 @@ try {
         EnablePoetryStatus = $true
         PoetryServiceUrl = "https://poetry.palemoky.com/"
         SelectedPoetryLanguageIndex = 0
-        RecentReports = @()
+        RecentReports = $historyReports
     }
-    [pscustomobject]$seedSettings | ConvertTo-Json | Set-Content -Path $settingsPath -Encoding UTF8
+    [pscustomobject]$seedSettings | ConvertTo-Json -Depth 8 | Set-Content -Path $settingsPath -Encoding UTF8
 
     $process = Start-Process -FilePath $appFull -WorkingDirectory (Split-Path -Parent $appFull) -PassThru
     $mainWindow = Wait-ForWindowTitle $process.Id "*E-Detection*" $WaitSeconds
@@ -1724,6 +1846,121 @@ try {
 
     if ($workbenchAccessibleNames["DetailTable"] -ne "异常明细表") {
         throw "Settings smoke: detail table accessible name is '$($workbenchAccessibleNames["DetailTable"])'."
+    }
+
+    # Report-history non-empty E2E against the sandbox history seeded above.
+    # The assertions never read the developer's real history and never launch
+    # Excel: they verify that the open commands become executable when a
+    # report is selected, then exercise remove/clear with their dialogs.
+    if (!(Select-WorkbenchTab $mainWindow.Handle "报告历史" $WaitSeconds)) {
+        throw "Settings smoke: the report history tab could not be selected for the non-empty E2E."
+    }
+    $reportHistoryInitialItems = @(Get-ReportHistoryItems $mainWindow.Handle)
+    $reportHistoryInitialStatus = Get-ReportHistoryStatusText $mainWindow.Handle
+    $reportHistorySeededOk = $reportHistoryInitialItems.Count -eq 3 `
+        -and $reportHistoryInitialStatus -eq "3/3 个报告"
+    if (!$reportHistorySeededOk) {
+        throw "Settings smoke: sandbox report history is not visible (count=$($reportHistoryInitialItems.Count), status='$reportHistoryInitialStatus')."
+    }
+
+    # Keyboard reachability: the search box accepts focus, the filter is
+    # focusable, and the first report row exposes a keyboard-focusable peer.
+    # The list container itself reports IsKeyboardFocusable=false in WinUI.
+    $reportHistorySearchElement.SetFocus()
+    Start-Sleep -Milliseconds 250
+    $reportHistoryFocused = [System.Windows.Automation.AutomationElement]::FocusedElement
+    $reportHistoryKeyboardReachable = $reportHistorySearchElement.Current.IsKeyboardFocusable `
+        -and $reportHistoryFilterElement.Current.IsKeyboardFocusable `
+        -and $reportHistoryInitialItems.Count -gt 0 `
+        -and $reportHistoryInitialItems[0].Current.IsKeyboardFocusable `
+        -and ($reportHistoryFocused.Current.AutomationId -eq "ReportHistorySearchBox" `
+            -or $reportHistoryFocused.Current.Name -eq "搜索报告历史")
+    if (!$reportHistoryKeyboardReachable) {
+        throw "Settings smoke: report history controls are not keyboard reachable."
+    }
+
+    $searchPattern = [System.Windows.Automation.ValuePattern]$reportHistorySearchElement.GetCurrentPattern(
+        [System.Windows.Automation.ValuePattern]::Pattern)
+    $searchPattern.SetValue("20260102")
+    if (!(Wait-ForReportHistoryStatus $mainWindow.Handle "1/3 个报告")) {
+        throw "Settings smoke: report history search did not narrow to the sandbox match."
+    }
+
+    $searchPattern.SetValue("")
+    if (!(Wait-ForReportHistoryStatus $mainWindow.Handle "3/3 个报告")) {
+        throw "Settings smoke: clearing report history search did not restore all rows."
+    }
+
+    Select-ReportHistoryFilter $mainWindow.Handle "缺失"
+    if (!(Wait-ForReportHistoryStatus $mainWindow.Handle "1/3 个报告")) {
+        throw "Settings smoke: the missing-report filter did not select the missing sandbox report."
+    }
+
+    Select-ReportHistoryFilter $mainWindow.Handle "可打开"
+    if (!(Wait-ForReportHistoryStatus $mainWindow.Handle "2/3 个报告")) {
+        throw "Settings smoke: the availability filter did not select the two sandbox reports."
+    }
+
+    Select-ReportHistoryFilter $mainWindow.Handle "全部"
+    if (!(Wait-ForReportHistoryStatus $mainWindow.Handle "3/3 个报告")) {
+        throw "Settings smoke: resetting the report history filter did not restore all rows."
+    }
+
+    $reportHistoryItems = @(Get-ReportHistoryItems $mainWindow.Handle)
+    $availableReportItem = $reportHistoryItems | Where-Object {
+        $_.Current.Name -like "*20260101*"
+    } | Select-Object -First 1
+    if ($null -eq $availableReportItem) {
+        $availableReportItem = $reportHistoryItems[0]
+    }
+
+    $reportSelection = [System.Windows.Automation.SelectionItemPattern]$availableReportItem.GetCurrentPattern(
+        [System.Windows.Automation.SelectionItemPattern]::Pattern)
+    $reportSelection.Select()
+    Start-Sleep -Milliseconds 400
+    $openSelectedReportElement = Get-AutomationElementById $mainWindow.Handle "OpenSelectedReportButton" $WaitSeconds
+    $openSelectedFolderElement = Get-AutomationElementById $mainWindow.Handle "OpenSelectedReportFolderButton" $WaitSeconds
+    $reuseSelectedReportElement = Get-AutomationElementById $mainWindow.Handle "ReuseSelectedReportButton" $WaitSeconds
+    $removeSelectedReportElement = Get-AutomationElementById $mainWindow.Handle "RemoveSelectedReportButton" $WaitSeconds
+    $reportHistoryOpenCommandsExecutable = $openSelectedReportElement.Current.IsEnabled `
+        -and $openSelectedFolderElement.Current.IsEnabled `
+        -and $reuseSelectedReportElement.Current.IsEnabled `
+        -and $removeSelectedReportElement.Current.IsEnabled
+    if (!$reportHistoryOpenCommandsExecutable) {
+        throw "Settings smoke: selecting a sandbox report did not enable its open/reuse/remove commands."
+    }
+
+    # Remove one sandbox entry through the confirmation dialog.
+    $removeSelectedReportElement.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    Confirm-ReportHistoryDialog $mainWindow.Handle "移除"
+    if (!(Wait-ForReportHistoryStatus $mainWindow.Handle "2/2 个报告")) {
+        throw "Settings smoke: removing a sandbox report did not update the history."
+    }
+
+    # Clear the remaining sandbox history through its confirmation dialog.
+    $clearRecentReportsElement = Get-AutomationElementById $mainWindow.Handle "ClearRecentReportsButton" $WaitSeconds
+    $clearRecentReportsElement.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    Confirm-ReportHistoryDialog $mainWindow.Handle "清空历史"
+    if (!(Wait-ForReportHistoryStatus $mainWindow.Handle "暂无报告历史")) {
+        throw "Settings smoke: clearing the sandbox report history did not reach the empty state."
+    }
+
+    $reportHistoryEmptyAfterClear = $null -ne (Get-AutomationElementById `
+        $mainWindow.Handle "ReportHistoryEmptyState" $WaitSeconds)
+    if (!$reportHistoryEmptyAfterClear -or $clearRecentReportsElement.Current.IsEnabled) {
+        throw "Settings smoke: cleared report history still shows rows or keeps clear enabled."
+    }
+
+    # The clear step intentionally leaves the sandbox history empty; the
+    # remaining settings checks do not depend on history, and every smoke run
+    # gets a fresh sandbox copy.
+    $reportHistoryE2E = [ordered]@{
+        SeededCount = $reportHistoryInitialItems.Count
+        InitialStatus = $reportHistoryInitialStatus
+        KeyboardReachable = $reportHistoryKeyboardReachable
+        OpenCommandsExecutable = $reportHistoryOpenCommandsExecutable
+        RemovedStatus = "2/2 个报告"
+        ClearedStatus = "暂无报告历史"
     }
 
     $settingsButtonElement.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
@@ -2030,6 +2267,8 @@ try {
     if (!$applySettingsElement.Current.IsEnabled) {
         throw "Settings smoke: Apply is disabled before the staged save."
     }
+    $settingsScrollElement = Get-AutomationElementById $mainWindow.Handle "SettingsScroll" $WaitSeconds
+    $settingsScrollBoundsBeforeFeedback = Get-ElementBounds $settingsScrollElement
     $applySettingsElement.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
     Start-Sleep -Milliseconds 1400
     $applyAfterSaveDisabled = -not $applySettingsElement.Current.IsEnabled
@@ -2040,6 +2279,14 @@ try {
     $applyFeedbackVisible = Test-ElementOnScreen $applyFeedbackElement $clientScreenRect
     if (!$applyFeedbackVisible) {
         throw "Settings smoke: Apply did not show the saved-and-applied feedback."
+    }
+    $settingsScrollBoundsAfterFeedback = Get-ElementBounds $settingsScrollElement
+    $feedbackDidNotCompressContent = [Math]::Abs(
+        $settingsScrollBoundsAfterFeedback.Height - $settingsScrollBoundsBeforeFeedback.Height) -le 1 `
+        -and [Math]::Abs(
+            $settingsScrollBoundsAfterFeedback.Y - $settingsScrollBoundsBeforeFeedback.Y) -le 1
+    if (!$feedbackDidNotCompressContent) {
+        throw "Settings smoke: feedback changed the settings viewport (before=$($settingsScrollBoundsBeforeFeedback.Height) DIP, after=$($settingsScrollBoundsAfterFeedback.Height) DIP)."
     }
     $detectionConfigPath = Join-Path $settingsDirectory "detection-config.json"
     if (!(Test-Path -LiteralPath $detectionConfigPath)) {
@@ -2270,7 +2517,7 @@ try {
     $barkStatusName = $barkStatusElement.Current.Name
     $settingsScreenshots["Notifications"] = (Save-WindowScreenshot $mainWindow.Handle $outputFull "settings-notifications" $screenshotTimestamp).Path
 
-    # Test feedback stays inline; the footer InfoBar belongs to page-level
+    # Test feedback stays inline; the page-level InfoBar belongs to page-level
     # actions such as Apply and must not duplicate the test result.
     Bring-AutomationElementIntoView $mainWindow.Handle "桌面通知测试" $WaitSeconds | Out-Null
     Start-Sleep -Milliseconds 300
@@ -2302,7 +2549,7 @@ try {
         # A closed InfoBar is removed from the automation tree.
     }
     if ($settingsFeedbackVisible) {
-        throw "Settings smoke: desktop notification test duplicated its result in the footer InfoBar."
+        throw "Settings smoke: desktop notification test duplicated its result in the page-level InfoBar."
     }
     $settingsScreenshots["Feedback"] = (Save-WindowScreenshot $mainWindow.Handle $outputFull "settings-inline-feedback" $screenshotTimestamp).Path
     Select-SettingsCategory $mainWindow.Handle "常规"
@@ -2387,17 +2634,43 @@ try {
         $settingsScrollPattern.SetScrollPercent(
             [System.Windows.Automation.ScrollPattern]::NoScroll,
             100)
-        Start-Sleep -Milliseconds 500
     }
     catch {
-        # The bounds check below still reports a useful failure if the page
-        # cannot scroll to expose the update card's status rows.
+        # The polling below still reports a useful failure if the page cannot
+        # scroll to expose the update card's status rows.
     }
 
-    $checkUpdatesBounds = Get-ElementBounds $checkUpdatesButton
-    $openUpdatePageBounds = Get-ElementBounds $openUpdatePageButton
-    $updateCheckStatusBounds = Get-ElementBounds $updateCheckStatusElement
-    $updateDownloadStatusBounds = Get-ElementBounds $updateDownloadStatusElement
+    # The responsive action-grid helper and the scroll viewer settle a few
+    # frames after the scroll request.  Poll for two consecutive stable bounds
+    # instead of assuming a fixed 500 ms is enough on every machine.
+    $updateBoundsDeadline = (Get-Date).AddSeconds($WaitSeconds)
+    $lastUpdateBoundsSignature = $null
+    $stableUpdateBoundsPasses = 0
+    do {
+        Start-Sleep -Milliseconds 200
+        $checkUpdatesBounds = Get-ElementBounds $checkUpdatesButton
+        $openUpdatePageBounds = Get-ElementBounds $openUpdatePageButton
+        $updateCheckStatusBounds = Get-ElementBounds $updateCheckStatusElement
+        $updateDownloadStatusBounds = Get-ElementBounds $updateDownloadStatusElement
+        $updateBoundsSignature = "{0},{1},{2},{3},{4},{5}" -f `
+            $checkUpdatesBounds.Y, `
+            $openUpdatePageBounds.Y, `
+            $updateCheckStatusBounds.Y, `
+            $updateCheckStatusBounds.Height, `
+            $updateDownloadStatusBounds.Y, `
+            $updateDownloadStatusBounds.Height
+        if ($updateCheckStatusBounds.Height -gt 0 `
+            -and $updateDownloadStatusBounds.Height -gt 0 `
+            -and $updateBoundsSignature -eq $lastUpdateBoundsSignature) {
+            $stableUpdateBoundsPasses++
+        }
+        else {
+            $stableUpdateBoundsPasses = 0
+        }
+
+        $lastUpdateBoundsSignature = $updateBoundsSignature
+    } while ($stableUpdateBoundsPasses -lt 2 -and (Get-Date) -lt $updateBoundsDeadline)
+
     $commandRowBottom = [Math]::Max(
         $checkUpdatesBounds.Y + $checkUpdatesBounds.Height,
         $openUpdatePageBounds.Y + $openUpdatePageBounds.Height)
@@ -2518,10 +2791,19 @@ try {
         }
     }
     else {
-        foreach ($required in @('操作系统:', '处理器:', '内存:', '系统架构:', '安装方式:', '构建:', '桌面健康')) {
+        foreach ($required in @('操作系统:', '处理器:', '内存:', '系统架构:', '安装方式:', '构建:', '桌面健康', '检测功能:', '应用文件:')) {
             if ($aboutClipboardText -notmatch [regex]::Escape($required)) {
                 throw "Settings smoke: 复制诊断信息 is missing '$required' from the About page snapshot."
             }
+        }
+        if ($aboutClipboardText -match '检测功能: 检测功能(\r|\n|$)') {
+            throw "Settings smoke: About diagnostics printed the duplicated label '检测功能: 检测功能'."
+        }
+        if ($aboutClipboardText -notmatch '检测功能: 检测功能可用') {
+            throw "Settings smoke: About diagnostics must describe the detector as 检测功能可用."
+        }
+        if ($aboutClipboardText -match '应用文件: .*不完整') {
+            throw "Settings smoke: a development or complete package was reported as 应用文件不完整."
         }
         if ($aboutClipboardText -match '[A-Za-z]:\\') {
             throw "Settings smoke: 复制诊断信息 leaked a local path."
@@ -2934,7 +3216,9 @@ try {
         SettingsSearchNavigationFocus = $settingsSearchNavigationFocus
         SettingsFeedbackVisibleBeforeNavigation = $settingsFeedbackVisible
         SettingsFeedbackClearedOnNavigation = $settingsFeedbackClearedOnNavigation
+        FeedbackDidNotCompressContent = $feedbackDidNotCompressContent
         WorkbenchAccessibleNames = $workbenchAccessibleNames
+        ReportHistoryE2E = $reportHistoryE2E
         SettingsSaveVisible = $settingsSaveVisible
         SettingsResetVisible = $settingsResetVisible
         SettingsApplyHintVisible = $settingsApplyHintVisible

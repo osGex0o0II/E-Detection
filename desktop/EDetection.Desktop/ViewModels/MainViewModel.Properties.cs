@@ -268,7 +268,6 @@ public partial class MainViewModel
     [NotifyPropertyChangedFor(nameof(DetectionApplyHintText))]
     [NotifyPropertyChangedFor(nameof(DetectionSaveActionVisibility))]
     [NotifyCanExecuteChangedFor(nameof(StartCommand))]
-    [NotifyCanExecuteChangedFor(nameof(SaveSettingsFromPageCommand))]
     [NotifyCanExecuteChangedFor(nameof(ApplyDetectionSettingsCommand)), NotifyPropertyChangedFor(nameof(CanApplyDetectionSettings))]
     [NotifyCanExecuteChangedFor(nameof(ResetSettingsToDefaultsCommand))]
     [NotifyCanExecuteChangedFor(nameof(ImportDetectionConfigCommand))]
@@ -519,7 +518,6 @@ public partial class MainViewModel
     public partial int SelectedBackdropIndex { get; set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(PoetryStatusVisibility))]
     public partial bool EnablePoetryStatus { get; set; }
 
     [ObservableProperty]
@@ -546,9 +544,6 @@ public partial class MainViewModel
     [ObservableProperty]
     public partial string PoetryStatusSourceText { get; set; } = "陆游 · 游山西村";
 
-    public Visibility PoetryStatusVisibility =>
-        EnablePoetryStatus ? Visibility.Visible : Visibility.Collapsed;
-
     [ObservableProperty]
     public partial bool IsSettingsFeedbackOpen { get; set; }
 
@@ -558,8 +553,9 @@ public partial class MainViewModel
     [ObservableProperty]
     public partial InfoBarSeverity SettingsFeedbackSeverity { get; set; } = InfoBarSeverity.Informational;
 
-    // Picker failures on the run-setup pane cannot use the settings footer,
-    // which is not visible on that page, so they get their own surface.
+    // Picker failures on the run-setup pane cannot use the settings page's
+    // transient feedback, which is not visible on that page, so they get their
+    // own surface.
     [ObservableProperty]
     public partial bool IsRunSetupFeedbackOpen { get; set; }
     [ObservableProperty]
@@ -614,7 +610,6 @@ public partial class MainViewModel
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(DetailValueColumnVisibility))]
-    [NotifyPropertyChangedFor(nameof(DetailValueColumnWidth))]
     public partial bool DetailOutputEnabled { get; set; }
 
     [ObservableProperty]

@@ -851,12 +851,9 @@ try {
     $statusTextPriorityOk = $statusTextVisible `
         -and $statusTextWidthDip -ge ($actualClientWidthDip * 0.6)
     $poetryElement = Find-AutomationElementByIdOrNull $handle "StatusBandPoetry" 2
-    $poetryFolded = $true
-    if ($null -ne $poetryElement) {
-        $poetryBounds = Get-ElementBounds $poetryElement
-        $poetryFolded = -not (Test-ElementOnScreen $poetryElement $clientScreenRect) `
-            -or (($poetryBounds.Width / $scale) -lt 2)
-    }
+    # In the folded state the panel must be Collapsed, not merely zero-width:
+    # a zero-width element would still be enumerated by a screen reader.
+    $poetryFolded = $null -eq $poetryElement -or $poetryElement.Current.IsOffscreen
 
     $workbenchRight = $workbenchBounds.X + $workbenchBounds.Width
     $detailTabSelected = Select-WorkbenchTab $handle "异常明细" $WaitSeconds
@@ -873,6 +870,10 @@ try {
     $detailHeaderFits = ($sortSeverityBounds.X + $sortSeverityBounds.Width) -le ($workbenchRight + 1) `
         -and ($sortIssueBounds.X + $sortIssueBounds.Width) -le ($workbenchRight + 1) `
         -and ($sortDeviceBounds.X + $sortDeviceBounds.Width) -le ($workbenchRight + 1)
+    # detail_output defaults to false in this sandbox, so the value sort header
+    # must be collapsed instead of reserving an empty fourth column at 200%.
+    $detailValueHeader = Find-AutomationElementByIdOrNull $handle "DetailHeaderValueButton" 2
+    $detailValueColumnHidden = $null -eq $detailValueHeader -or $detailValueHeader.Current.IsOffscreen
 
     $detailSearchBox = Get-AutomationElementById $handle "DetailSearchBox" $WaitSeconds
     [void](Bring-AutomationElementIntoView $detailSearchBox)
@@ -935,6 +936,7 @@ try {
         -and $detailTabSelected `
         -and $detailHeaderReflowed `
         -and $detailHeaderFits `
+        -and $detailValueColumnHidden `
         -and $detailFilterWrapped `
         -and $detailFilterFits `
         -and $runtimeTabSelected `
@@ -1009,6 +1011,7 @@ try {
         DetailTabSelected = $detailTabSelected
         DetailHeaderReflowed = $detailHeaderReflowed
         DetailHeaderFits = $detailHeaderFits
+        DetailValueColumnHidden = $detailValueColumnHidden
         SortSeverityBounds = $sortSeverityBounds
         SortIssueBounds = $sortIssueBounds
         SortDeviceBounds = $sortDeviceBounds
@@ -1066,6 +1069,10 @@ try {
 
     if (!$detailTabSelected -or !$detailHeaderReflowed -or !$detailHeaderFits) {
         throw "Layout text-scale smoke failed: detail headers do not reflow inside the pane (selected=$detailTabSelected, reflowed=$detailHeaderReflowed, fit=$detailHeaderFits)."
+    }
+
+    if (!$detailValueColumnHidden) {
+        throw "Layout text-scale smoke failed: the anomaly-value sort header still occupies the pane while detail_output is off."
     }
 
     if (!$detailFilterWrapped -or !$detailFilterFits) {

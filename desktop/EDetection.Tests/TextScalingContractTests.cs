@@ -49,12 +49,21 @@ public sealed class TextScalingContractTests
         var behind = ReadSource("desktop/EDetection.Desktop/Views/DetectionWorkbenchView.xaml.cs");
 
         Assert.Contains("x:Name=\"DetailHeaderSeverityColumn\" Width=\"Auto\" MinWidth=\"56\"", xaml);
-        Assert.Contains("x:Name=\"DetailHeaderValueColumn\" Width=\"Auto\" MinWidth=\"72\"", xaml);
+        Assert.Contains("x:Name=\"DetailHeaderValueColumn\" Width=\"Auto\"", xaml);
+        Assert.DoesNotContain("x:Name=\"DetailHeaderValueColumn\" Width=\"Auto\" MinWidth=\"72\"", xaml);
         Assert.Contains("x:Name=\"DetailIssueColumn\" Width=\"Auto\" MinWidth=\"120\"", xaml);
         Assert.Contains("<ColumnDefinition Width=\"Auto\" MinWidth=\"56\" />", xaml);
-        Assert.Contains("<ColumnDefinition Width=\"Auto\" MinWidth=\"72\" />", xaml);
+        Assert.Contains("WideDetailItemTemplateWithoutValue", xaml);
+        Assert.Contains("CompactDetailItemTemplateWithoutValue", xaml);
         Assert.Contains("<ColumnDefinition Width=\"Auto\" MinWidth=\"76\" />", xaml);
-        Assert.Contains("<ColumnDefinition Width=\"Auto\" MinWidth=\"72\" />", xaml);
+        // The only remaining 72 DIP minimum is the runtime-log kind column;
+        // the anomaly-value column no longer reserves that width when hidden.
+        Assert.True(Regex.Matches(
+            xaml,
+            "<ColumnDefinition Width=\"Auto\" MinWidth=\"72\" />").Count == 1);
+        Assert.Contains("DetailHeaderValueColumn.Width = !showValue", behind);
+        Assert.Contains("DetailHeaderValueColumn.MinWidth = !showValue", behind);
+        Assert.Contains("ApplyDetailLayout(cardDetail, showValue: ViewModel?.DetailOutputEnabled == true)", behind);
         Assert.Contains("DetailActionsPanel.Orientation = stackActions", behind);
         Assert.Contains("var stackButtons = effectiveWidth < 520", behind);
         Assert.Contains("ApplyDetailFilterLayout(effectiveWidth < WideFilterWidth, stackButtons)", behind);
@@ -87,7 +96,7 @@ public sealed class TextScalingContractTests
         Assert.Contains("x:Key=\"CompactDetailItemTemplate\"", workbench);
         Assert.Contains("x:Name=\"DetailHeaderSecondRow\"", workbench);
         Assert.Contains("DetailTable.ItemTemplate = (DataTemplate)Resources[", behind);
-        Assert.Contains("ApplyDetailLayout(cardDetail)", behind);
+        Assert.Contains("ApplyDetailLayout(cardDetail, showValue: ViewModel?.DetailOutputEnabled == true)", behind);
         Assert.Contains("ApplyReportHistoryLayout(effectiveWidth < WideFilterWidth, stackButtons)", behind);
         Assert.Contains("private async void ClearRecentReports_Click", behind);
         Assert.Contains("private async void RemoveSelectedReport_Click", behind);
@@ -129,7 +138,8 @@ public sealed class TextScalingContractTests
         Assert.Contains("x:Name=\"ReportFilterColumn\" Width=\"Auto\" MinWidth=\"118\"", workbench);
         Assert.Contains("x:Name=\"ReportHistoryList\"", workbench);
         Assert.Contains("TextWrapping=\"WrapWholeWords\"", runSetup);
-        Assert.Contains("e.NewSize.Width / GetTextScaleFactor() < CompactSetupPaneWidth", behind);
+        Assert.Contains("ApplyResponsiveLayout(e.NewSize.Width)", behind);
+        Assert.Contains("width / GetTextScaleFactor() < CompactSetupPaneWidth", behind);
 
         var inputGrid = Regex.Match(
             runSetup,
@@ -221,6 +231,41 @@ public sealed class TextScalingContractTests
         Assert.Contains("ScrollViewer.HorizontalScrollBarVisibility=\"Disabled\"", workbench);
         Assert.Contains("HorizontalScrollMode=\"Disabled\"", runSetup);
         Assert.Contains("ScrollViewer.HorizontalScrollMode=\"Disabled\"", workbench);
+    }
+
+    [Fact]
+    public void DenseViewsReapplyResponsiveLayoutWhenTextScaleChanges()
+    {
+        foreach (var path in new[]
+                 {
+                     "desktop/EDetection.Desktop/Views/RunSetupView.xaml.cs",
+                     "desktop/EDetection.Desktop/Views/DetectionWorkbenchView.xaml.cs",
+                     "desktop/EDetection.Desktop/Views/AppShellView.xaml.cs",
+                 })
+        {
+            var source = ReadSource(path);
+            Assert.Contains("TextScaleFactorChanged", source);
+            Assert.Contains("ApiInformation.IsEventPresent", source);
+            Assert.Contains("DispatcherQueue.TryEnqueue", source);
+            Assert.Contains("Unloaded +=", source);
+        }
+    }
+
+    [Fact]
+    public void SettingsFeedbackFloatsAboveContentWithoutOwnLayoutRow()
+    {
+        var xaml = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.xaml");
+        var feedback = Regex.Match(
+            xaml,
+            @"<InfoBar x:Name=""SettingsFeedbackBar""[\s\S]*?/>").Value;
+
+        Assert.NotEmpty(feedback);
+        Assert.Contains("Grid.Row=\"1\"", feedback);
+        Assert.Contains("VerticalAlignment=\"Top\"", feedback);
+        Assert.DoesNotContain("Grid.Row=\"2\"", feedback);
+        Assert.True(
+            xaml.IndexOf("<RowDefinition Height=\"*\" />", StringComparison.Ordinal)
+            < xaml.IndexOf("x:Name=\"SettingsFeedbackBar\"", StringComparison.Ordinal));
     }
 
     private static string ReadSource(string relativePath)

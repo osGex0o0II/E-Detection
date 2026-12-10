@@ -59,7 +59,7 @@ public sealed class AboutSettingsSourceTests
         Assert.Contains("AutomationProperties.AutomationId=\"AboutTechnicalInfoExpander\"", xaml);
         Assert.Contains("Command=\"{Binding RefreshAboutDiagnosticsCommand}\"", xaml);
         Assert.Contains("AutomationProperties.Name=\"刷新诊断\"", xaml);
-        Assert.Contains("Command=\"{Binding CopyDiagnosticsCommand}\"", xaml);
+        Assert.Contains("Command=\"{Binding CopyAboutDiagnosticsCommand}\"", xaml);
         Assert.Contains("private void RefreshAboutDiagnostics()", commands);
         Assert.Contains("RefreshDesktopHealth();", commands);
         Assert.Contains("About.Refresh();", commands);

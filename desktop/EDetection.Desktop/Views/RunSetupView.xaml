@@ -109,8 +109,9 @@
 
                     <!--
                         Picker and confirmation failures used to appear only in
-                        the settings footer, which is hidden while this page is
-                        shown.  Surface them next to the controls that failed.
+                        the settings page's transient InfoBar, which is not
+                        visible while this run-setup pane is shown.  Surface
+                        them next to the controls that failed.
                     -->
                     <InfoBar IsOpen="{Binding IsRunSetupFeedbackOpen, Mode=TwoWay}"
                              IsClosable="True"
@@ -184,10 +185,10 @@
                                         </Button>
                                         <Button x:Name="CopyDiagnosticsButton"
                                                 Grid.Column="1"
-                                                Command="{Binding CopyDiagnosticsCommand}"
+                                                Command="{Binding CopyRunDiagnosticsCommand}"
                                                 HorizontalAlignment="Stretch"
                                                 HorizontalContentAlignment="Stretch"
-                                                AutomationProperties.Name="复制状态详情" ToolTipService.ToolTip="复制状态详情">
+                                                AutomationProperties.Name="复制状态详情" ToolTipService.ToolTip="复制运行与报告诊断">
                                             <Grid ColumnSpacing="6">
                                                 <Grid.ColumnDefinitions>
                                                     <ColumnDefinition Width="Auto" />

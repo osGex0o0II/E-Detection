@@ -6,15 +6,13 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
-            <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
         <!--
             Page actions stay in one fixed header row: back on the leading
             edge, the title in the flexible middle, and the detection-only
             Apply action on the trailing edge.  This follows the Windows
             title-bar guidance (back left of the title) and the platform
-            pattern of placing page commands at the trailing edge, so the
-            footer is no longer needed to host persistent actions.
+            pattern of placing page commands at the trailing edge.
         -->
         <Border x:Name="SettingsHeaderBand"
                 BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
@@ -221,11 +219,10 @@
                             <Grid x:Name="SettingsCategoryPanelCache" Visibility="Collapsed">
                                 <StackPanel x:Name="DetectionCategoryPanel" Spacing="16">
                             <!--
-                                The manual-save explanation now opens the
-                                Detection content.  Apply lives in the fixed
-                                page header, so the hint no longer needs a
-                                footer row of its own and scrolls with the
-                                settings it explains.
+                                The manual-save explanation opens the Detection
+                                content.  Apply lives in the fixed page header,
+                                so the hint is a normal content row that scrolls
+                                with the settings it explains.
                             -->
                             <TextBlock x:Name="SettingsApplyHint"
                                        Text="{Binding DetectionApplyHintText}"
@@ -888,13 +885,15 @@
             </NavigationView.Content>
         </NavigationView>
         <!--
-            Page-level feedback remains a transient row below the navigation
-            content.  It has no border, hint, or persistent action area, so a
-            closed InfoBar costs no vertical space and the content can use the
-            height that previously belonged to the footer.
+            Page-level feedback floats over the top of the content instead of
+            owning a third grid row.  Opening an InfoBar therefore never
+            shrinks the settings viewport or moves the header Apply action away
+            from the pointer; the message stays visible and a closed InfoBar
+            costs no layout height.
         -->
         <InfoBar x:Name="SettingsFeedbackBar"
-                 Grid.Row="2"
+                 Grid.Row="1"
+                 Canvas.ZIndex="1"
                  IsOpen="{Binding IsSettingsFeedbackOpen, Mode=TwoWay}"
                  Message="{Binding SettingsFeedbackText}"
                  Severity="{Binding SettingsFeedbackSeverity}"
@@ -903,6 +902,7 @@
                  MaxWidth="720"
                  Margin="24,8,24,0"
                  HorizontalAlignment="Left"
+                 VerticalAlignment="Top"
                  AutomationProperties.AutomationId="SettingsFeedbackBar"
                  AutomationProperties.LiveSetting="Polite" />
     </Grid>

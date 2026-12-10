@@ -661,7 +661,7 @@ public sealed class SettingsSourceContractTests
         var commands = ReadSource("desktop/EDetection.Desktop/ViewModels/MainViewModel.SettingsCommands.cs");
         var copy = Regex.Match(
             commands,
-            @"private async Task CopyDiagnosticsAsync\(\)[\s\S]*?AddLog\(""状态检查"", ""已复制脱敏诊断信息。""\);",
+            @"private async Task CopyAboutDiagnosticsAsync\(\)[\s\S]*?AddLog\(""状态检查"", ""已复制脱敏诊断信息。""\);",
             RegexOptions.Singleline).Value;
 
         Assert.NotEmpty(copy);
@@ -673,6 +673,7 @@ public sealed class SettingsSourceContractTests
                      "DesktopHealth.StartupText",
                      "DesktopHealth.SettingsText",
                      "DesktopHealth.PackageText",
+                     "DesktopHealth.BackendText",
                      "About.OsName",
                      "About.CpuName",
                      "About.Memory",
@@ -684,6 +685,39 @@ public sealed class SettingsSourceContractTests
         {
             Assert.Contains(required, copy);
         }
+    }
+
+    [Fact]
+    public void RunAndAboutDiagnosticsUseSeparateCommands()
+    {
+        var commands = ReadSource("desktop/EDetection.Desktop/ViewModels/MainViewModel.SettingsCommands.cs");
+        var workbench = ReadSource("desktop/EDetection.Desktop/Views/DetectionWorkbenchView.xaml");
+        var runSetup = ReadSource("desktop/EDetection.Desktop/Views/RunSetupView.xaml");
+        var about = ReadSource("desktop/EDetection.Desktop/Views/Settings/AboutSettingsSection.xaml");
+
+        Assert.Contains("private void CopyRunDiagnostics()", commands);
+        Assert.Contains("Diagnostics.BuildClipboardText()", commands);
+        Assert.DoesNotContain("About.EnsureLoadedAsync()", Regex.Match(
+            commands,
+            @"private void CopyRunDiagnostics\(\)[\s\S]*?private async Task CopyAboutDiagnosticsAsync",
+            RegexOptions.Singleline).Value);
+        Assert.Contains("Command=\"{Binding CopyRunDiagnosticsCommand}\"", workbench);
+        Assert.Contains("Command=\"{Binding CopyRunDiagnosticsCommand}\"", runSetup);
+        Assert.Contains("Command=\"{Binding CopyAboutDiagnosticsCommand}\"", about);
+        Assert.DoesNotContain("Command=\"{Binding CopyDiagnosticsCommand}\"", workbench + runSetup + about);
+    }
+
+    [Fact]
+    public void AboutHealthDescribesDetectorAvailabilityAndDevelopmentPackages()
+    {
+        var health = ReadSource("desktop/EDetection.Desktop/Services/DesktopHealthService.cs");
+        var packageHealth = ReadSource("desktop/EDetection.Desktop.Core/Services/DesktopPackageHealth.cs");
+
+        Assert.Contains("检测功能可用", health);
+        Assert.DoesNotContain("const string backendText = \"检测功能\";", health);
+        Assert.Contains("开发版运行（未检查发布附加文件）", packageHealth);
+        Assert.Contains("应用文件不完整，请重新安装", packageHealth);
+        Assert.Contains("EDetection.runtimeconfig.dev.json", packageHealth);
     }
 
     [Fact]

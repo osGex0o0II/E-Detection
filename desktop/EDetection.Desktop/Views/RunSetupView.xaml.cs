@@ -1,6 +1,7 @@
 using EDetection.Desktop.ViewModels;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Windows.Foundation.Metadata;
 using Windows.Storage;
 using Windows.Storage.Pickers;
 using Windows.UI.ViewManagement;
@@ -18,10 +19,13 @@ public sealed partial class RunSetupView : UserControl
     private readonly UISettings _uiSettings = new();
     private bool? _lastCompactLayout;
     private bool? _lastCompactHeight;
+    private bool _textScaleEventSubscribed;
 
     public RunSetupView()
     {
         InitializeComponent();
+        SubscribeTextScaleChanges();
+        Unloaded += RunSetupView_Unloaded;
     }
 
     private MainViewModel? ViewModel => DataContext as MainViewModel;
@@ -42,12 +46,15 @@ public sealed partial class RunSetupView : UserControl
         SetupContentStack.Spacing = compact ? 8 : 12;
     }
 
-    private void RunSetupRoot_SizeChanged(object sender, SizeChangedEventArgs e)
+    private void RunSetupRoot_SizeChanged(object sender, SizeChangedEventArgs e) =>
+        ApplyResponsiveLayout(e.NewSize.Width);
+
+    private void ApplyResponsiveLayout(double width)
     {
         // At 200% text the pane's effective width is halved.  Compare the
         // unscaled width so paths, filters and run commands stack before the
         // labels have to clip.
-        var compact = e.NewSize.Width / GetTextScaleFactor() < CompactSetupPaneWidth;
+        var compact = width / GetTextScaleFactor() < CompactSetupPaneWidth;
         if (_lastCompactLayout == compact)
         {
             return;
@@ -56,6 +63,38 @@ public sealed partial class RunSetupView : UserControl
         _lastCompactLayout = compact;
         SetCompactLayout(compact);
     }
+
+    private void SubscribeTextScaleChanges()
+    {
+        // TextScaleFactorChanged is present from Windows 10 1803, but the
+        // explicit probe documents the supported 1809 baseline and keeps the
+        // same defensive pattern as MotionSettings.
+        if (!ApiInformation.IsEventPresent(
+                "Windows.UI.ViewManagement.UISettings",
+                "TextScaleFactorChanged"))
+        {
+            return;
+        }
+
+        _uiSettings.TextScaleFactorChanged += UiSettings_TextScaleFactorChanged;
+        _textScaleEventSubscribed = true;
+    }
+
+    private void RunSetupView_Unloaded(object sender, RoutedEventArgs e)
+    {
+        if (!_textScaleEventSubscribed)
+        {
+            return;
+        }
+
+        _uiSettings.TextScaleFactorChanged -= UiSettings_TextScaleFactorChanged;
+        _textScaleEventSubscribed = false;
+    }
+
+    private void UiSettings_TextScaleFactorChanged(
+        UISettings sender,
+        object args) =>
+        DispatcherQueue.TryEnqueue(() => ApplyResponsiveLayout(RunSetupRoot.ActualWidth));
 
     private double GetTextScaleFactor() => Math.Max(1, _uiSettings.TextScaleFactor);
 

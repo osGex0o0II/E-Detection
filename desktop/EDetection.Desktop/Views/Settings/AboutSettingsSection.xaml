@@ -173,7 +173,7 @@
                             <TextBlock Grid.Column="1" Text="刷新诊断" TextWrapping="WrapWholeWords" VerticalAlignment="Center" />
                         </Grid>
                     </Button>
-                    <Button Command="{Binding CopyDiagnosticsCommand}"
+                    <Button Command="{Binding CopyAboutDiagnosticsCommand}"
                             HorizontalAlignment="Stretch"
                             AutomationProperties.Name="复制诊断信息"
                             ToolTipService.ToolTip="复制已脱敏的诊断信息">

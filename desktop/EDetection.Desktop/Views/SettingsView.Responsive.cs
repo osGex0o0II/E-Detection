@@ -15,8 +15,8 @@ public sealed partial class SettingsView
     /// The shell owns the compact-height decision because it also sizes the
     /// title bar and status band.  At 520 DIP the settings page drops its
     /// outer spacing and shrinks over-large card padding; the fixed header
-    /// keeps its single action row and the content gains the former footer
-    /// height.
+    /// keeps its single action row and the content gains the former bottom
+    /// action space.
     /// </summary>
     public void SetCompactHeight(bool compact)
     {

@@ -1,8 +1,11 @@
+using System.ComponentModel;
 using System.Runtime.InteropServices;
 using EDetection.Desktop.Infrastructure;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media.Animation;
+using Windows.Foundation.Metadata;
+using Windows.UI.ViewManagement;
 
 namespace EDetection.Desktop.Views;
 
@@ -24,7 +27,9 @@ public sealed partial class DetectionWorkbenchView : UserControl
     private const double WideFilterWidth = 720;
     private const double WideTelemetryWidth = 800;
     private const double WideDetailWidth = 620;
-    private bool? _lastDetailCardLayout;
+    private string? _lastDetailTemplateKey;
+    private EDetection.Desktop.ViewModels.MainViewModel? _observedViewModel;
+    private bool _textScaleEventSubscribed;
 
     private EDetection.Desktop.ViewModels.MainViewModel? ViewModel =>
         DataContext as EDetection.Desktop.ViewModels.MainViewModel;
@@ -111,6 +116,8 @@ public sealed partial class DetectionWorkbenchView : UserControl
         InitializeComponent();
         ApplyMotionTransitions();
         _motionSettings.AnimationsEnabledChanged += MotionSettings_AnimationsEnabledChanged;
+        SubscribeTextScaleChanges();
+        DataContextChanged += DetectionWorkbenchView_DataContextChanged;
         Unloaded += DetectionWorkbenchView_Unloaded;
     }
 
@@ -119,9 +126,71 @@ public sealed partial class DetectionWorkbenchView : UserControl
 
     private void DetectionWorkbenchView_Unloaded(object sender, RoutedEventArgs e)
     {
+        UnsubscribeTextScaleChanges();
         _motionSettings.AnimationsEnabledChanged -= MotionSettings_AnimationsEnabledChanged;
         _motionSettings.Dispose();
+        if (_observedViewModel is not null)
+        {
+            _observedViewModel.PropertyChanged -= ViewModel_PropertyChanged;
+            _observedViewModel = null;
+        }
     }
+
+    private void DetectionWorkbenchView_DataContextChanged(FrameworkElement sender, DataContextChangedEventArgs args)
+    {
+        if (_observedViewModel is not null)
+        {
+            _observedViewModel.PropertyChanged -= ViewModel_PropertyChanged;
+            _observedViewModel = null;
+        }
+
+        if (args.NewValue is EDetection.Desktop.ViewModels.MainViewModel viewModel)
+        {
+            viewModel.PropertyChanged += ViewModel_PropertyChanged;
+            _observedViewModel = viewModel;
+        }
+
+        ApplyResponsiveLayout(Root.ActualWidth);
+    }
+
+    private void ViewModel_PropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(EDetection.Desktop.ViewModels.MainViewModel.DetailOutputEnabled))
+        {
+            DispatcherQueue.TryEnqueue(() => ApplyResponsiveLayout(Root.ActualWidth));
+        }
+    }
+
+    private void SubscribeTextScaleChanges()
+    {
+        // TextScaleFactorChanged exists on Windows 10 1803 and later, but the
+        // event probe keeps the 1809 minimum honest and mirrors MotionSettings.
+        if (!ApiInformation.IsEventPresent(
+                "Windows.UI.ViewManagement.UISettings",
+                "TextScaleFactorChanged"))
+        {
+            return;
+        }
+
+        _uiSettings.TextScaleFactorChanged += UiSettings_TextScaleFactorChanged;
+        _textScaleEventSubscribed = true;
+    }
+
+    private void UnsubscribeTextScaleChanges()
+    {
+        if (!_textScaleEventSubscribed)
+        {
+            return;
+        }
+
+        _uiSettings.TextScaleFactorChanged -= UiSettings_TextScaleFactorChanged;
+        _textScaleEventSubscribed = false;
+    }
+
+    private void UiSettings_TextScaleFactorChanged(
+        UISettings sender,
+        object args) =>
+        DispatcherQueue.TryEnqueue(() => ApplyResponsiveLayout(Root.ActualWidth));
 
     private void ApplyMotionTransitions()
     {
@@ -303,7 +372,7 @@ public sealed partial class DetectionWorkbenchView : UserControl
         ApplyActionLayouts(effectiveWidth < WideTelemetryWidth, stackButtons);
         ApplyRiskLayout(effectiveWidth < WideRiskWidth);
         ApplyDetailFilterLayout(effectiveWidth < WideFilterWidth, stackButtons);
-        ApplyDetailLayout(cardDetail);
+        ApplyDetailLayout(cardDetail, showValue: ViewModel?.DetailOutputEnabled == true);
         ApplyReportHistoryLayout(effectiveWidth < WideFilterWidth, stackButtons);
     }
 
@@ -388,25 +457,34 @@ public sealed partial class DetectionWorkbenchView : UserControl
             : Orientation.Horizontal;
     }
 
-    private void ApplyDetailLayout(bool card)
+    private void ApplyDetailLayout(bool card, bool showValue)
     {
-        ApplyDetailHeaderLayout(card);
-        if (_lastDetailCardLayout == card)
+        ApplyDetailHeaderLayout(card, showValue);
+        var templateKey = (card, showValue) switch
+        {
+            (true, true) => "CompactDetailItemTemplate",
+            (true, false) => "CompactDetailItemTemplateWithoutValue",
+            (false, true) => "WideDetailItemTemplate",
+            _ => "WideDetailItemTemplateWithoutValue",
+        };
+        if (string.Equals(_lastDetailTemplateKey, templateKey, StringComparison.Ordinal))
         {
             return;
         }
 
-        _lastDetailCardLayout = card;
-        DetailTable.ItemTemplate = (DataTemplate)Resources[
-            card ? "CompactDetailItemTemplate" : "WideDetailItemTemplate"];
+        _lastDetailTemplateKey = templateKey;
+        DetailTable.ItemTemplate = (DataTemplate)Resources[templateKey];
     }
 
     /// <summary>
     /// Five sort headers at their normal minimum widths need roughly 560 DIP.
     /// In the card layout they reflow into three columns over two rows so every
-    /// sort key stays reachable without a horizontal scrollbar.
+    /// sort key stays reachable without a horizontal scrollbar.  When
+    /// detail_output is off the value column collapses to zero and the
+    /// recommendation header takes its place; the row template drops the same
+    /// column so no blank gutter remains.
     /// </summary>
-    private void ApplyDetailHeaderLayout(bool card)
+    private void ApplyDetailHeaderLayout(bool card, bool showValue)
     {
         DetailHeaderSecondRow.Height = card ? GridLength.Auto : new GridLength(0);
         DetailHeaderGrid.ColumnSpacing = card ? 8 : 12;
@@ -423,30 +501,51 @@ public sealed partial class DetectionWorkbenchView : UserControl
             ? new GridLength(1, GridUnitType.Star)
             : new GridLength(1.8, GridUnitType.Star);
         DetailHeaderIssueColumn.MinWidth = card ? 0 : 120;
-        DetailHeaderValueColumn.Width = card
-            ? new GridLength(1, GridUnitType.Star)
-            : GridLength.Auto;
-        DetailHeaderValueColumn.MinWidth = card ? 0 : 72;
-        DetailHeaderActionColumn.Width = card
+        DetailHeaderValueColumn.Width = !showValue
+            ? card
+                ? new GridLength(0)
+                : new GridLength(1.4, GridUnitType.Star)
+            : card
+                ? new GridLength(1, GridUnitType.Star)
+                : GridLength.Auto;
+        DetailHeaderValueColumn.MinWidth = !showValue
+            ? card ? 0 : 120
+            : card ? 0 : 56;
+        DetailHeaderActionColumn.Width = card || !showValue
             ? new GridLength(0)
             : new GridLength(1.4, GridUnitType.Star);
-        DetailHeaderActionColumn.MinWidth = card ? 0 : 120;
+        DetailHeaderActionColumn.MinWidth = card || !showValue ? 0 : 120;
 
         if (card)
         {
             Place(DetailHeaderSeverityButton, 0, 0);
             Place(DetailHeaderIssueButton, 0, 1);
-            Place(DetailHeaderValueButton, 0, 2);
             Place(DetailHeaderDeviceButton, 1, 0);
-            Place(DetailHeaderRecommendationButton, 1, 1);
+            if (showValue)
+            {
+                Place(DetailHeaderValueButton, 0, 2);
+                Place(DetailHeaderRecommendationButton, 1, 1);
+            }
+            else
+            {
+                Place(DetailHeaderRecommendationButton, 0, 2);
+            }
+
             return;
         }
 
         Place(DetailHeaderSeverityButton, 0, 0);
         Place(DetailHeaderDeviceButton, 0, 1);
         Place(DetailHeaderIssueButton, 0, 2);
-        Place(DetailHeaderValueButton, 0, 3);
-        Place(DetailHeaderRecommendationButton, 0, 4);
+        if (showValue)
+        {
+            Place(DetailHeaderValueButton, 0, 3);
+            Place(DetailHeaderRecommendationButton, 0, 4);
+        }
+        else
+        {
+            Place(DetailHeaderRecommendationButton, 0, 3);
+        }
     }
 
     private void ApplyReportHistoryLayout(bool wrapFilters, bool stackActions)

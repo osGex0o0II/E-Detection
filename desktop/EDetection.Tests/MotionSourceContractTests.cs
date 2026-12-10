@@ -282,6 +282,7 @@ public sealed class MotionSourceContractTests
     public void AnimatedIconPointerOver_RespectsReducedMotion()
     {
         var shell = ReadSource("desktop/EDetection.Desktop/Views/AppShellView.xaml.cs");
+        var settings = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.xaml.cs");
 
         var enteredStart = shell.IndexOf("private void SettingsButton_PointerEntered", StringComparison.Ordinal);
         var exitedStart = shell.IndexOf("private void SettingsButton_PointerExited", enteredStart, StringComparison.Ordinal);
@@ -296,17 +297,47 @@ public sealed class MotionSourceContractTests
         Assert.Contains(
             "AnimatedIcon.SetState(SettingsAnimatedIcon, \"Normal\");",
             shell[changeStart..changeEnd]);
+
+        // Back has its own AnimatedIcon.  Turning reduced motion on while the
+        // pointer is over the button must reset that icon, and pointer exit
+        // always returns it to Normal.
+        var settingsEnteredStart = settings.IndexOf(
+            "private void SettingsBackButton_PointerEntered",
+            StringComparison.Ordinal);
+        var settingsExitedStart = settings.IndexOf(
+            "private void SettingsBackButton_PointerExited",
+            settingsEnteredStart,
+            StringComparison.Ordinal);
+        Assert.True(settingsEnteredStart >= 0 && settingsExitedStart > settingsEnteredStart);
+        var settingsEntered = settings[settingsEnteredStart..settingsExitedStart];
+        Assert.Contains("if (_motionSettings.AnimationsEnabled)", settingsEntered);
+        Assert.Contains("AnimatedIcon.SetState(SettingsBackAnimatedIcon, \"PointerOver\");", settingsEntered);
+        Assert.Contains(
+            "AnimatedIcon.SetState(SettingsBackAnimatedIcon, \"Normal\");",
+            settings[settingsExitedStart..]);
+
+        var settingsChangeStart = settings.IndexOf(
+            "private void MotionSettings_AnimationsEnabledChanged",
+            StringComparison.Ordinal);
+        Assert.True(settingsChangeStart >= 0);
+        Assert.Contains(
+            "AnimatedIcon.SetState(SettingsBackAnimatedIcon, \"Normal\");",
+            settings[settingsChangeStart..]);
     }
 
     [Fact]
     public void StatusBandFoldsPoetryBeforeItSqueezesStatusOrProgress()
     {
         var shell = ReadSource("desktop/EDetection.Desktop/Views/AppShellView.xaml.cs");
+        var shellXaml = ReadSource("desktop/EDetection.Desktop/Views/AppShellView.xaml");
 
         Assert.Contains("private readonly UISettings _uiSettings = new();", shell);
         Assert.Contains("var effectiveWidth = width / GetTextScaleFactor();", shell);
         Assert.Contains("var statusCompact = effectiveWidth < CompactShellWidth;", shell);
-        Assert.Contains("var showPoetry = !showProgress && !statusCompact;", shell);
+        Assert.Contains("var showPoetry = ViewModel?.EnablePoetryStatus == true && !showProgress && !statusCompact;", shell);
+        Assert.Contains("PoetryPanel.Visibility = showPoetry", shell);
+        Assert.Contains("Visibility=\"Collapsed\"", shellXaml);
+        Assert.DoesNotContain("Visibility=\"{Binding PoetryStatusVisibility}\"", shellXaml);
         Assert.Contains("StatusPoetryColumn.Width = showPoetry", shell);
         Assert.Contains("StatusTextColumn.Width = showProgress || !showPoetry", shell);
         Assert.DoesNotContain("StatusPoetryColumn.Width = new GridLength(1.4, GridUnitType.Star);", shell);

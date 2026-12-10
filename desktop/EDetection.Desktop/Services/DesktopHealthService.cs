@@ -6,40 +6,6 @@ namespace EDetection.Desktop.Services;
 
 public sealed class DesktopHealthService
 {
-    private static readonly string[] CommonRequiredPackageFiles =
-    [
-        "EDetection.exe",
-        "config.json",
-        Path.Combine("Assets", "Icons", "app.ico"),
-        Path.Combine("Assets", "Icons", "running.ico"),
-        "App.xbf",
-        "MainWindow.xbf",
-        "EDetection.pri",
-        Path.Combine("Styles", "Common.xbf"),
-        Path.Combine("Views", "AppShellView.xbf"),
-        Path.Combine("Views", "DetectionWorkbenchView.xbf"),
-        Path.Combine("Views", "RunSetupView.xbf"),
-        Path.Combine("Views", "SettingsView.xbf"),
-        "Install-Desktop.ps1",
-        "Uninstall-Desktop.ps1",
-        "Test-DesktopPackageHealth.ps1",
-        "Test-DesktopVisualSmoke.ps1",
-        "Test-DesktopTrayMenuSmoke.ps1",
-        "Test-DesktopSingleInstanceSmoke.ps1",
-        "Test-DesktopSessionEndingSmoke.ps1",
-        "Test-DesktopStartupIntegrationSmoke.ps1",
-        "Test-DesktopRunStateSmoke.ps1",
-        "Test-DesktopRunCompletionSmoke.ps1",
-        "Test-DesktopNativeRunReportSmoke.ps1",
-        "Test-DesktopSettingsSmoke.ps1",
-        "Test-DesktopInstallSmoke.ps1",
-        "Test-DesktopDiagnosticsRedactionSmoke.ps1",
-        "Test-DesktopSignatureStatus.ps1",
-        "release-info.txt",
-        "install-files.txt",
-        "INSTALL.txt",
-    ];
-
     public DesktopHealthSnapshot Build(
         StartupIntegrationSnapshot startupStatus,
         SettingsService settings)
@@ -47,8 +13,8 @@ public sealed class DesktopHealthService
         var notificationText = BuildNotificationText();
         var startupText = startupStatus.StatusText;
         var settingsText = BuildSettingsText(settings);
-        var packageText = BuildPackageText();
-        const string backendText = "检测功能";
+        var packageText = DesktopPackageHealth.BuildPackageText();
+        const string backendText = "检测功能可用";
         var installText = BuildInstallText();
         var attentionItems = CollectAttention(
             ("系统通知", notificationText),
@@ -115,18 +81,6 @@ public sealed class DesktopHealthService
 
     private static string BuildSettingsText(SettingsService settings) =>
         settings.StoreStatusText;
-
-    public static string BuildPackageText(string? baseDirectory = null)
-    {
-        var packageRoot = baseDirectory ?? AppContext.BaseDirectory;
-        var requiredPackageFiles = CommonRequiredPackageFiles;
-        var missing = requiredPackageFiles
-            .Where(file => !File.Exists(Path.Combine(packageRoot, file)))
-            .ToArray();
-        return missing.Length == 0
-            ? "应用文件完整"
-            : "应用文件不完整，请重新安装";
-    }
 
     private static string BuildInstallText()
     {

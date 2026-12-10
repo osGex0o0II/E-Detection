@@ -5,6 +5,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using EDetection.Desktop.ViewModels;
+using Windows.Foundation.Metadata;
 using Windows.UI.ViewManagement;
 
 namespace EDetection.Desktop.Views;
@@ -26,6 +27,7 @@ public sealed partial class AppShellView : UserControl
     private bool? _lastCompactLayout;
     private bool _isSettingsPageVisible;
     private bool _applyingTitleBarInset;
+    private bool _textScaleEventSubscribed;
     private const double StackedStatusWidth = 1008;
     private const double CompactShellWidth = 900;
     private const double ComfortableShellWidth = 1100;
@@ -64,9 +66,11 @@ public sealed partial class AppShellView : UserControl
                 }
             });
         _motionSettings.AnimationsEnabledChanged += MotionSettings_AnimationsEnabledChanged;
+        SubscribeTextScaleChanges();
         ApplyStatusPanelTransitions();
         ConfigureKeyboardShortcuts();
         Loaded += AppShellView_Loaded;
+        Unloaded += AppShellView_Unloaded;
         DataContextChanged += AppShellView_DataContextChanged;
         // TitleBar.Title is intentionally empty: the branded text lives in
         // LeftHeader so the shell never renders a second "E-Detection".  Keep
@@ -122,6 +126,7 @@ public sealed partial class AppShellView : UserControl
     /// </summary>
     public void DisposeMotionSettings()
     {
+        UnsubscribeTextScaleChanges();
         _settingsExitTimer.Stop();
         _workbenchExitTimer.Stop();
         _compactScrollResetTimer?.Stop();
@@ -136,6 +141,41 @@ public sealed partial class AppShellView : UserControl
         _motionSettings.Dispose();
         ShellSettings.DisposeMotionSettings();
     }
+
+    private void AppShellView_Unloaded(object sender, RoutedEventArgs e) =>
+        UnsubscribeTextScaleChanges();
+
+    private void SubscribeTextScaleChanges()
+    {
+        // Probe the event before subscribing: TextScaleFactorChanged exists on
+        // Windows 10 1803 and later, while the shell still supports 1809.
+        if (!ApiInformation.IsEventPresent(
+                "Windows.UI.ViewManagement.UISettings",
+                "TextScaleFactorChanged"))
+        {
+            return;
+        }
+
+        _uiSettings.TextScaleFactorChanged += UiSettings_TextScaleFactorChanged;
+        _textScaleEventSubscribed = true;
+    }
+
+    private void UnsubscribeTextScaleChanges()
+    {
+        if (!_textScaleEventSubscribed)
+        {
+            return;
+        }
+
+        _uiSettings.TextScaleFactorChanged -= UiSettings_TextScaleFactorChanged;
+        _textScaleEventSubscribed = false;
+    }
+
+    private void UiSettings_TextScaleFactorChanged(
+        UISettings sender,
+        object args) =>
+        DispatcherQueue.TryEnqueue(
+            () => ApplyResponsiveLayout(Root.ActualWidth, Root.ActualHeight));
 
     public FrameworkElement TitleBarElement => AppTitleBar;
 
@@ -249,7 +289,8 @@ public sealed partial class AppShellView : UserControl
 
     private void ViewModel_PropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(MainViewModel.IsRunning))
+        if (e.PropertyName is nameof(MainViewModel.IsRunning)
+            or nameof(MainViewModel.EnablePoetryStatus))
         {
             ApplyResponsiveLayout(Root.ActualWidth, Root.ActualHeight);
         }
@@ -531,7 +572,13 @@ public sealed partial class AppShellView : UserControl
         var statusCompact = effectiveWidth < CompactShellWidth;
         var showProgress = ViewModel?.IsRunning == true;
         var stackedStatus = compact && width < StackedStatusWidth;
-        var showPoetry = !showProgress && !statusCompact;
+        var showPoetry = ViewModel?.EnablePoetryStatus == true && !showProgress && !statusCompact;
+        // A zero-width column alone still leaves the poem's text in the
+        // automation tree.  Collapse the panel itself whenever the strip is
+        // folded so Narrator does not enumerate content the user cannot see.
+        PoetryPanel.Visibility = showPoetry
+            ? Visibility.Visible
+            : Visibility.Collapsed;
         // Keep the compact status band to one row.  At 520 DIP the extra
         // progress row pushed both workbench scroll viewers below the fold.
         // Only an actually visible progress panel may span all columns; when

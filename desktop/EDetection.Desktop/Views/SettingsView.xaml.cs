@@ -5,6 +5,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media.Animation;
 using System.Numerics;
+using Windows.Foundation.Metadata;
 
 namespace EDetection.Desktop.Views;
 
@@ -24,6 +25,7 @@ public sealed partial class SettingsView : UserControl
     private readonly IReadOnlyList<SettingsSearchEntry> _searchEntries;
     private readonly MotionSettings _motionSettings = new();
     private readonly TransitionCollection? _categoryTransitions;
+    private bool _textScaleEventSubscribed;
 
     public SettingsView()
     {
@@ -35,7 +37,7 @@ public sealed partial class SettingsView : UserControl
         _settingsSearchTimer.IsRepeating = false;
         _settingsSearchTimer.Tick += SettingsSearchTimer_Tick;
         _motionSettings.AnimationsEnabledChanged += MotionSettings_AnimationsEnabledChanged;
-        _uiSettings.TextScaleFactorChanged += UiSettings_TextScaleFactorChanged;
+        SubscribeTextScaleChanges();
         _suppressCategoryScroll = true;
         SettingsNavigation.SelectedItem = SettingsNavigation.MenuItems[0];
         _suppressCategoryScroll = false;
@@ -149,8 +151,32 @@ public sealed partial class SettingsView : UserControl
         _settingsSearchTimer.Stop();
         _settingsSearchTimer.Tick -= SettingsSearchTimer_Tick;
         _motionSettings.AnimationsEnabledChanged -= MotionSettings_AnimationsEnabledChanged;
-        _uiSettings.TextScaleFactorChanged -= UiSettings_TextScaleFactorChanged;
+        UnsubscribeTextScaleChanges();
         _motionSettings.Dispose();
+    }
+
+    private void SubscribeTextScaleChanges()
+    {
+        if (!ApiInformation.IsEventPresent(
+                "Windows.UI.ViewManagement.UISettings",
+                "TextScaleFactorChanged"))
+        {
+            return;
+        }
+
+        _uiSettings.TextScaleFactorChanged += UiSettings_TextScaleFactorChanged;
+        _textScaleEventSubscribed = true;
+    }
+
+    private void UnsubscribeTextScaleChanges()
+    {
+        if (!_textScaleEventSubscribed)
+        {
+            return;
+        }
+
+        _uiSettings.TextScaleFactorChanged -= UiSettings_TextScaleFactorChanged;
+        _textScaleEventSubscribed = false;
     }
 
     private void UiSettings_TextScaleFactorChanged(
@@ -168,9 +194,11 @@ public sealed partial class SettingsView : UserControl
             return;
         }
 
-        // The theme transition cannot be cancelled once it has started, but
-        // removing it before the next content swap guarantees an immediate
-        // final state.
+        // A pointer-over state set before the preference changed must not stay
+        // frozen mid-animation when reduced motion turns on.  The theme
+        // transition cannot be cancelled once it has started, but removing it
+        // before the next content swap guarantees an immediate final state.
+        AnimatedIcon.SetState(SettingsBackAnimatedIcon, "Normal");
         SettingsCategoryHost.ContentTransitions = null;
     }
 

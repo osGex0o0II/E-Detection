@@ -104,14 +104,11 @@ public partial class MainViewModel
         ? "完成一次检测或选择历史报告后，可在这里查看异常记录。"
         : "调整搜索关键词或筛选条件后再试。";
 
-    // With detail output disabled every row carries "-" in the value column.
+    // The row template swaps to a no-value variant when this is collapsed, so
+    // the value column does not reserve a minimum width or an empty row gap.
     public Visibility DetailValueColumnVisibility => DetailOutputEnabled
         ? Visibility.Visible
         : Visibility.Collapsed;
-
-    public GridLength DetailValueColumnWidth => DetailOutputEnabled
-        ? new GridLength(86)
-        : new GridLength(0);
 
     public Visibility DetailTableEmptyStateVisibility =>
         WorkbenchDetailPreviewTotalCount == 0 || !WorkbenchFilteredDetailPreview.Any()

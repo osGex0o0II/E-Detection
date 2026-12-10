@@ -62,8 +62,8 @@ public partial class MainViewModel
         : "检测设置修改后点击“应用”；其他设置自动保存";
 
     // The run-setup readiness row offers the same commit action as the
-    // settings footer, so a dirty detector config does not require hunting
-    // through another page.
+    // settings page header, so a dirty detector config does not require
+    // hunting through another page.
     public Visibility DetectionSaveActionVisibility =>
         CanApplyDetectionSettings ? Visibility.Visible : Visibility.Collapsed;
 
@@ -181,7 +181,40 @@ public partial class MainViewModel
     }
 
     [RelayCommand]
-    private async Task CopyDiagnosticsAsync()
+    private void CopyRunDiagnostics()
+    {
+        // The workbench failure panel needs run/report state, not the full
+        // About page snapshot (build metadata, hardware, install paths).  Keep
+        // this copy short and path-redacted so it can be pasted into a run
+        // support thread.
+        var lines = new List<string>
+        {
+            "运行诊断: 已脱敏本机路径和凭据",
+            $"状态: {WorkbenchStatusText}",
+            $"报告: {(string.IsNullOrWhiteSpace(WorkbenchReportPath) ? "未生成" : WorkbenchReportPath)}",
+        };
+        if (LastFailureText != "暂无失败")
+        {
+            lines.Add($"最近错误: {LastFailureText}");
+        }
+
+        lines.Add(Diagnostics.BuildClipboardText());
+        try
+        {
+            CopyTextToClipboard(DiagnosticsRedactor.Redact(string.Join(Environment.NewLine, lines)));
+            AddLog("状态检查", "已复制运行诊断信息。");
+        }
+        catch (Exception ex) when (ex is System.Runtime.InteropServices.COMException
+                                   or InvalidOperationException
+                                   or UnauthorizedAccessException)
+        {
+            ShowSettingsFeedback("复制运行诊断失败，请解锁桌面后重试。", InfoBarSeverity.Warning);
+            AddLog("状态检查提醒", "复制运行诊断失败。");
+        }
+    }
+
+    [RelayCommand]
+    private async Task CopyAboutDiagnosticsAsync()
     {
         // Copy what the About page shows, not only the live run diagnostics.
         // The About snapshot is lazy, so wait for it before composing text.
@@ -265,26 +298,6 @@ public partial class MainViewModel
         ShowSettingsFeedback("检测设置已保存并应用。", InfoBarSeverity.Success);
         AddLog("设置", "检测设置已保存并应用。");
         NotifyDetectionConfigSessionChanged();
-    }
-
-    [RelayCommand(CanExecute = nameof(CanEditRunConfiguration))]
-    private void SaveSettingsFromPage()
-    {
-        if (IsRunning)
-        {
-            return;
-        }
-
-        var thresholdsSaved = SaveDetectionConfig();
-        RefreshDesktopHealth();
-        RefreshLocalDiagnostics();
-        if (thresholdsSaved)
-        {
-            HasPendingImportedDetectionConfig = false;
-            SaveSettings();
-            ShowSettingsFeedback("检测设置已保存。", InfoBarSeverity.Success);
-            AddLog("设置", "设置已保存。");
-        }
     }
 
     [RelayCommand(CanExecute = nameof(CanEditRunConfiguration))]

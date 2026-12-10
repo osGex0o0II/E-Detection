@@ -193,7 +193,7 @@
                 <Grid x:Name="PoetryPanel"
                       Grid.Column="2"
                       ColumnSpacing="10"
-                      Visibility="{Binding PoetryStatusVisibility}"
+                      Visibility="Collapsed"
                       AutomationProperties.AutomationId="StatusBandPoetry"
                       VerticalAlignment="Center">
                     <Grid.ColumnDefinitions>

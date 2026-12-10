@@ -115,20 +115,6 @@ public sealed class TrayIconService : IDisposable
         _reportIsSnapshot = reportIsSnapshot;
     }
 
-    public void ShowBalloon(string title, string message)
-    {
-        if (!_iconAdded)
-        {
-            return;
-        }
-
-        var data = CreateData(NotifyIconFlags.Info);
-        data.InfoTitle = Trim(title, 63);
-        data.Info = Trim(message, 255);
-        data.InfoFlags = NotifyIconInfoFlags.Info;
-        ShellNotifyIcon(NotifyIconMessage.Modify, ref data);
-    }
-
     public void Dispose()
     {
         if (_disposed)
@@ -510,7 +496,7 @@ public sealed class TrayIconService : IDisposable
         public uint VersionOrTimeout;
         [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 64)]
         public string InfoTitle;
-        public NotifyIconInfoFlags InfoFlags;
+        public uint InfoFlags;
         public Guid Item;
         public nint BalloonIcon;
     }
@@ -528,7 +514,6 @@ public sealed class TrayIconService : IDisposable
         Message = 0x1,
         Icon = 0x2,
         Tip = 0x4,
-        Info = 0x10,
     }
 
     private enum NotifyIconMessage : uint
@@ -536,12 +521,6 @@ public sealed class TrayIconService : IDisposable
         Add = 0,
         Modify = 1,
         Delete = 2,
-    }
-
-    private enum NotifyIconInfoFlags : uint
-    {
-        None = 0,
-        Info = 1,
     }
 
     private enum ImageType : uint

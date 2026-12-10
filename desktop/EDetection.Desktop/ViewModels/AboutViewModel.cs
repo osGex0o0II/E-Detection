@@ -32,9 +32,6 @@ public sealed partial class AboutViewModel : ObservableObject
     }
 
     [ObservableProperty]
-    public partial string DisplayVersion { get; set; } = PendingValue;
-
-    [ObservableProperty]
     public partial string ProductVersion { get; set; } = PendingValue;
 
     [ObservableProperty]
@@ -135,7 +132,6 @@ public sealed partial class AboutViewModel : ObservableObject
     private void Apply(SystemInfoSnapshot snapshot)
     {
         var build = snapshot.Build;
-        DisplayVersion = build.DisplayVersion;
         ProductVersion = build.ProductVersion;
         CommitText = $"提交 {build.ShortCommit}";
         ConfigurationText = $"配置 {build.Configuration}";
@@ -155,7 +151,6 @@ public sealed partial class AboutViewModel : ObservableObject
 
     private void ApplyUnavailable()
     {
-        DisplayVersion = Unknown;
         ProductVersion = Unknown;
         CommitText = $"提交 {Unknown}";
         ConfigurationText = $"配置 {Unknown}";

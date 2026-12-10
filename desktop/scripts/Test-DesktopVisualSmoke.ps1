@@ -1049,6 +1049,22 @@ try {
     $sortDefault = (Find-AutomationElementById $handle "DetailSortStatus" $WaitSeconds).Current.Name -eq "默认顺序"
     $sortStateOk = $sortAscending -and $sortDescending -and $sortDefault
 
+    # The anomaly-value sort header is absent when detail_output is off.  When
+    # it is present (detail output enabled) it must stay inside the workbench
+    # pane; no fixed 72 DIP gutter may push the recommendation header out.
+    $detailValueHeaderElement = $null
+    try {
+        $detailValueHeaderElement = Find-AutomationElementById $handle "DetailHeaderValueButton" 1
+    }
+    catch {
+    }
+    $detailValueHeaderContained = $true
+    if ($null -ne $detailValueHeaderElement) {
+        $detailValueHeaderBounds = Get-ElementBounds $detailValueHeaderElement
+        $detailValueHeaderContained = $detailValueHeaderBounds.X -ge ($workbenchBounds.X - 1) `
+            -and ($detailValueHeaderBounds.X + $detailValueHeaderBounds.Width) -le ($workbenchBounds.X + $workbenchBounds.Width + 1)
+    }
+
     $eventLogElement = Wait-ForAutomationElement $handle "运行记录" $WaitSeconds
     if (!(Test-ElementOnScreen $eventLogElement $clientScreenRect)) {
         [void](Bring-AutomationElementIntoView $eventLogElement)
@@ -1119,6 +1135,7 @@ try {
         -and $reportHistoryTabUsable `
         -and $reportHistoryTabReachable `
         -and $sortStateOk `
+        -and $detailValueHeaderContained `
         -and $setupBottomReachable `
         -and $workbenchTabReachable
     $runStatus = if ($sizeClamped) { "Skipped-ClampedRequestedSize" } elseif ($layoutChecksPassed) { "Passed" } else { "Failed" }
@@ -1207,6 +1224,7 @@ try {
         SortDescending = $sortDescending
         SortDefault = $sortDefault
         SortStateOk = $sortStateOk
+        DetailValueHeaderContained = $detailValueHeaderContained
         WorkbenchWidthDip = [Math]::Round($workbenchWidthDip, 1)
         WorkbenchPaneWidthDip = [Math]::Round($workbenchPaneWidthDip, 1)
         WorkbenchPaneVisible = $workbenchPaneVisible
@@ -1388,6 +1406,10 @@ try {
 
     if (!$sortStateOk) {
         throw "Visual smoke failed: the anomaly detail sort state did not cycle through ascending, descending and default."
+    }
+
+    if (!$detailValueHeaderContained) {
+        throw "Visual smoke failed: the anomaly-value sort header overflows the workbench pane."
     }
 
     if (!$setupBottomReachable) {
