@@ -772,6 +772,40 @@ function Get-AutomationElementById([IntPtr]$RootHandle, [string]$AutomationId, [
     throw "Timed out waiting for automation element with AutomationId '$AutomationId'."
 }
 
+function Select-WorkbenchTab([IntPtr]$RootHandle, [string]$Header, [int]$TimeoutSeconds) {
+    $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
+    $root = [System.Windows.Automation.AutomationElement]::FromHandle($RootHandle)
+    $condition = New-Object System.Windows.Automation.PropertyCondition(
+        [System.Windows.Automation.AutomationElement]::NameProperty,
+        $Header)
+
+    do {
+        $matches = $root.FindAll([System.Windows.Automation.TreeScope]::Descendants, $condition)
+        foreach ($match in $matches) {
+            try {
+                $pattern = [System.Windows.Automation.SelectionItemPattern]$match.GetCurrentPattern(
+                    [System.Windows.Automation.SelectionItemPattern]::Pattern)
+                if (!$pattern.Current.IsSelected) {
+                    $pattern.Select()
+                    Start-Sleep -Milliseconds 300
+                }
+
+                if ($pattern.Current.IsSelected) {
+                    Start-Sleep -Milliseconds 300
+                    return $true
+                }
+            }
+            catch {
+                # The tab header also exposes a plain Text element; keep looking.
+            }
+        }
+
+        Start-Sleep -Milliseconds 250
+    } while ((Get-Date) -lt $deadline)
+
+    return $false
+}
+
 function Get-SettingsSurfaceElementByName([IntPtr]$RootHandle, [string]$Name) {
     $root = [System.Windows.Automation.AutomationElement]::FromHandle($RootHandle)
     $settingsCondition = New-Object System.Windows.Automation.PropertyCondition(
@@ -1632,8 +1666,18 @@ try {
         throw "Settings control cannot be found through UI Automation."
     }
 
+    # Report history lives in the workbench's third tab now. Select it before
+    # reading its accessible names, then return to the detail tab.
+    if (!(Select-WorkbenchTab $mainWindow.Handle "报告历史" $WaitSeconds)) {
+        throw "Settings smoke: the report history workbench tab could not be selected."
+    }
+
     $reportHistorySearchElement = Get-AutomationElementById $mainWindow.Handle "ReportHistorySearchBox" $WaitSeconds
     $reportHistoryFilterElement = Get-AutomationElementById $mainWindow.Handle "ReportHistoryFilterComboBox" $WaitSeconds
+    if (!(Select-WorkbenchTab $mainWindow.Handle "异常明细" $WaitSeconds)) {
+        throw "Settings smoke: the anomaly detail workbench tab could not be selected."
+    }
+
     $detailTableElement = Get-AutomationElementById $mainWindow.Handle "DetailTable" $WaitSeconds
     $workbenchAccessibleNames = [ordered]@{
         "ReportHistorySearch" = $reportHistorySearchElement.Current.Name

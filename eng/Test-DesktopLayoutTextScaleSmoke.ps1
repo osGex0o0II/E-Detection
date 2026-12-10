@@ -343,6 +343,58 @@ function Get-AutomationElementById([IntPtr]$RootHandle, [string]$AutomationId, [
     throw "Timed out waiting for automation element '$AutomationId'."
 }
 
+function Select-WorkbenchTab([IntPtr]$RootHandle, [string]$Header, [int]$TimeoutSeconds) {
+    $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
+    $root = [System.Windows.Automation.AutomationElement]::FromHandle($RootHandle)
+    $condition = New-Object System.Windows.Automation.PropertyCondition(
+        [System.Windows.Automation.AutomationElement]::NameProperty,
+        $Header)
+
+    do {
+        $matches = $root.FindAll([System.Windows.Automation.TreeScope]::Descendants, $condition)
+        foreach ($match in $matches) {
+            try {
+                $pattern = [System.Windows.Automation.SelectionItemPattern]$match.GetCurrentPattern(
+                    [System.Windows.Automation.SelectionItemPattern]::Pattern)
+                if (!$pattern.Current.IsSelected) {
+                    $pattern.Select()
+                    Start-Sleep -Milliseconds 300
+                }
+
+                if ($pattern.Current.IsSelected) {
+                    Start-Sleep -Milliseconds 300
+                    return $true
+                }
+            }
+            catch {
+                # The tab header also exposes a plain Text element; keep looking.
+            }
+        }
+
+        Start-Sleep -Milliseconds 250
+    } while ((Get-Date) -lt $deadline)
+
+    return $false
+}
+
+function Find-AutomationElementByIdOrNull([IntPtr]$RootHandle, [string]$AutomationId, [int]$TimeoutSeconds) {
+    $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
+    $root = [System.Windows.Automation.AutomationElement]::FromHandle($RootHandle)
+    $condition = New-Object System.Windows.Automation.PropertyCondition(
+        [System.Windows.Automation.AutomationElement]::AutomationIdProperty,
+        $AutomationId)
+    do {
+        $match = $root.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $condition)
+        if ($null -ne $match) {
+            return $match
+        }
+
+        Start-Sleep -Milliseconds 250
+    } while ((Get-Date) -lt $deadline)
+
+    return $null
+}
+
 function Get-ElementBounds([System.Windows.Automation.AutomationElement]$Element) {
     $bounds = $Element.Current.BoundingRectangle
     [pscustomobject]@{
@@ -574,7 +626,7 @@ try {
         SelectedThemeIndex = 0
         SelectedBackdropIndex = 0
         WriteReport = $false
-        EnablePoetryStatus = $false
+        EnablePoetryStatus = $true
         EnableDesktopNotifications = $false
         EnableNtfyNotifications = $false
         EnableBarkNotifications = $false
@@ -788,6 +840,111 @@ try {
         $keyboardTabSkipped = $true
     }
 
+    # At 200% text the shell's effective width is half the window.  Verify the
+    # status band gives the status text the room, the detail card layout keeps
+    # every header/filter inside the pane, the runtime log filter wraps under
+    # its search box, and report history stays usable in its new third tab.
+    $statusTextElement = Get-AutomationElementById $handle "StatusBandStatusText" $WaitSeconds
+    $statusTextBounds = Get-ElementBounds $statusTextElement
+    $statusTextVisible = Test-ElementOnScreen $statusTextElement $clientScreenRect
+    $statusTextWidthDip = $statusTextBounds.Width / $scale
+    $statusTextPriorityOk = $statusTextVisible `
+        -and $statusTextWidthDip -ge ($actualClientWidthDip * 0.6)
+    $poetryElement = Find-AutomationElementByIdOrNull $handle "StatusBandPoetry" 2
+    $poetryFolded = $true
+    if ($null -ne $poetryElement) {
+        $poetryBounds = Get-ElementBounds $poetryElement
+        $poetryFolded = -not (Test-ElementOnScreen $poetryElement $clientScreenRect) `
+            -or (($poetryBounds.Width / $scale) -lt 2)
+    }
+
+    $workbenchRight = $workbenchBounds.X + $workbenchBounds.Width
+    $detailTabSelected = Select-WorkbenchTab $handle "异常明细" $WaitSeconds
+    $sortSeverityElement = Wait-ForAutomationElement $handle "按等级排序" $WaitSeconds
+    $sortIssueElement = Wait-ForAutomationElement $handle "按异常排序" $WaitSeconds
+    $sortDeviceElement = Wait-ForAutomationElement $handle "按设备排序" $WaitSeconds
+    [void](Bring-AutomationElementIntoView $sortDeviceElement)
+    Start-Sleep -Milliseconds 300
+    $sortSeverityBounds = Get-ElementBounds $sortSeverityElement
+    $sortIssueBounds = Get-ElementBounds $sortIssueElement
+    $sortDeviceBounds = Get-ElementBounds $sortDeviceElement
+    $detailHeaderReflowed = [Math]::Abs($sortSeverityBounds.Y - $sortIssueBounds.Y) -le (12 * $scale) `
+        -and $sortDeviceBounds.Y -gt ($sortSeverityBounds.Y + (8 * $scale))
+    $detailHeaderFits = ($sortSeverityBounds.X + $sortSeverityBounds.Width) -le ($workbenchRight + 1) `
+        -and ($sortIssueBounds.X + $sortIssueBounds.Width) -le ($workbenchRight + 1) `
+        -and ($sortDeviceBounds.X + $sortDeviceBounds.Width) -le ($workbenchRight + 1)
+
+    $detailSearchBox = Get-AutomationElementById $handle "DetailSearchBox" $WaitSeconds
+    [void](Bring-AutomationElementIntoView $detailSearchBox)
+    Start-Sleep -Milliseconds 300
+    $detailSearchBounds = Get-ElementBounds $detailSearchBox
+    $severityFilter = Find-AutomationElementByIdOrNull $handle "SeverityFilter" 2
+    if ($null -eq $severityFilter) {
+        $severityFilter = Wait-ForAutomationElement $handle "筛选异常等级" $WaitSeconds
+    }
+
+    $issueFilter = Find-AutomationElementByIdOrNull $handle "IssueTypeFilter" 2
+    if ($null -eq $issueFilter) {
+        $issueFilter = Wait-ForAutomationElement $handle "筛选异常类型" $WaitSeconds
+    }
+
+    $severityFilterBounds = Get-ElementBounds $severityFilter
+    $issueFilterBounds = Get-ElementBounds $issueFilter
+    $detailFilterWrapped = $detailSearchBounds.Y + (8 * $scale) -lt $severityFilterBounds.Y `
+        -and [Math]::Abs($severityFilterBounds.Y - $issueFilterBounds.Y) -le (12 * $scale)
+    $detailFilterFits = ($detailSearchBounds.X + $detailSearchBounds.Width) -le ($workbenchRight + 1) `
+        -and ($severityFilterBounds.X + $severityFilterBounds.Width) -le ($workbenchRight + 1) `
+        -and ($issueFilterBounds.X + $issueFilterBounds.Width) -le ($workbenchRight + 1)
+    $detailScreenshotPath = Join-Path $outputFull "layout-textscale-$($Width)x$($Height)-detail-$timestamp.png"
+    Save-WindowScreenshot $handle $detailScreenshotPath
+
+    $runtimeTabSelected = Select-WorkbenchTab $handle "运行记录" $WaitSeconds
+    $runtimeSearchBox = Get-AutomationElementById $handle "RuntimeLogSearchBox" $WaitSeconds
+    $runtimeKindFilter = Get-AutomationElementById $handle "RuntimeLogKindFilter" $WaitSeconds
+    [void](Bring-AutomationElementIntoView $runtimeSearchBox)
+    Start-Sleep -Milliseconds 300
+    $runtimeSearchBounds = Get-ElementBounds $runtimeSearchBox
+    $runtimeKindBounds = Get-ElementBounds $runtimeKindFilter
+    $runtimeFilterTwoRows = $runtimeSearchBounds.Y + (8 * $scale) -lt $runtimeKindBounds.Y
+    $runtimeFilterFits = ($runtimeSearchBounds.X + $runtimeSearchBounds.Width) -le ($workbenchRight + 1) `
+        -and ($runtimeKindBounds.X + $runtimeKindBounds.Width) -le ($workbenchRight + 1)
+
+    $reportHistoryTabSelected = Select-WorkbenchTab $handle "报告历史" $WaitSeconds
+    $reportSearchBox = Get-AutomationElementById $handle "ReportHistorySearchBox" $WaitSeconds
+    $reportFilterCombo = Get-AutomationElementById $handle "ReportHistoryFilterComboBox" $WaitSeconds
+    $reportClearButton = Get-AutomationElementById $handle "ClearRecentReportsButton" $WaitSeconds
+    [void](Bring-AutomationElementIntoView $reportSearchBox)
+    Start-Sleep -Milliseconds 300
+    $reportSearchBounds = Get-ElementBounds $reportSearchBox
+    $reportFilterBounds = Get-ElementBounds $reportFilterCombo
+    $reportClearBounds = Get-ElementBounds $reportClearButton
+    $reportFilterWrapped = $reportSearchBounds.Y + (8 * $scale) -lt $reportFilterBounds.Y
+    $reportHistoryFits = ($reportSearchBounds.X + $reportSearchBounds.Width) -le ($workbenchRight + 1) `
+        -and ($reportFilterBounds.X + $reportFilterBounds.Width) -le ($workbenchRight + 1) `
+        -and ($reportClearBounds.X + $reportClearBounds.Width) -le ($workbenchRight + 1)
+    [void](Set-AutomationScrollPercent $workbenchScroll 100)
+    Start-Sleep -Milliseconds 400
+    $reportHistoryEmptyElement = Find-AutomationElementByIdOrNull $handle "ReportHistoryEmptyState" 3
+    $reportHistoryEmptyVisible = $null -ne $reportHistoryEmptyElement `
+        -and (Test-ElementOnScreen $reportHistoryEmptyElement $clientScreenRect)
+    $reportHistoryScreenshotPath = Join-Path $outputFull "layout-textscale-$($Width)x$($Height)-report-history-$timestamp.png"
+    Save-WindowScreenshot $handle $reportHistoryScreenshotPath
+
+    $workbenchCompactOk = $statusTextPriorityOk `
+        -and $poetryFolded `
+        -and $detailTabSelected `
+        -and $detailHeaderReflowed `
+        -and $detailHeaderFits `
+        -and $detailFilterWrapped `
+        -and $detailFilterFits `
+        -and $runtimeTabSelected `
+        -and $runtimeFilterTwoRows `
+        -and $runtimeFilterFits `
+        -and $reportHistoryTabSelected `
+        -and $reportFilterWrapped `
+        -and $reportHistoryFits `
+        -and $reportHistoryEmptyVisible
+
     $screenshotPath = $inputScreenshotPath
 
     $layoutOk = $outerSizeOk `
@@ -800,6 +957,7 @@ try {
         -and $textBoxesGrew `
         -and $pathRowsVisible `
         -and $treeOrderOk `
+        -and $workbenchCompactOk `
         -and ($keyboardTabVerified -or $keyboardTabSkipped)
 
     $resultPath = Join-Path $outputFull "layout-textscale-smoke-$($Width)x$($Height)-$timestamp.json"
@@ -844,7 +1002,30 @@ try {
         TreeOrderOk = $treeOrderOk
         KeyboardTabVerified = $keyboardTabVerified
         KeyboardTabSkipped = $keyboardTabSkipped
+        StatusTextVisible = $statusTextVisible
+        StatusTextWidthDip = [Math]::Round($statusTextWidthDip, 1)
+        StatusTextPriorityOk = $statusTextPriorityOk
+        PoetryFolded = $poetryFolded
+        DetailTabSelected = $detailTabSelected
+        DetailHeaderReflowed = $detailHeaderReflowed
+        DetailHeaderFits = $detailHeaderFits
+        SortSeverityBounds = $sortSeverityBounds
+        SortIssueBounds = $sortIssueBounds
+        SortDeviceBounds = $sortDeviceBounds
+        WorkbenchRightPhysical = [Math]::Round($workbenchRight, 1)
+        DetailFilterWrapped = $detailFilterWrapped
+        DetailFilterFits = $detailFilterFits
+        RuntimeTabSelected = $runtimeTabSelected
+        RuntimeFilterTwoRows = $runtimeFilterTwoRows
+        RuntimeFilterFits = $runtimeFilterFits
+        ReportHistoryTabSelected = $reportHistoryTabSelected
+        ReportFilterWrapped = $reportFilterWrapped
+        ReportHistoryFits = $reportHistoryFits
+        ReportHistoryEmptyVisible = $reportHistoryEmptyVisible
+        WorkbenchCompactOk = $workbenchCompactOk
         ScreenshotPath = $screenshotPath
+        DetailScreenshotPath = $detailScreenshotPath
+        ReportHistoryScreenshotPath = $reportHistoryScreenshotPath
         OutputScreenshotPath = $outputScreenshotPath
         Status = if ($layoutOk) { "Passed" } else { "Failed" }
         Passed = $layoutOk
@@ -873,6 +1054,34 @@ try {
 
     if (!$treeOrderOk) {
         throw "Layout text-scale smoke failed: setup traversal order is $($treeOrder -join ', ')."
+    }
+
+    if (!$statusTextPriorityOk) {
+        throw "Layout text-scale smoke failed: status text is not visible or too narrow at $($TextScalePercent)% text (visible=$statusTextVisible, width=$([Math]::Round($statusTextWidthDip, 1)) DIP)."
+    }
+
+    if (!$poetryFolded) {
+        throw "Layout text-scale smoke failed: the poetry panel still claims status-band width at $($TextScalePercent)% text."
+    }
+
+    if (!$detailTabSelected -or !$detailHeaderReflowed -or !$detailHeaderFits) {
+        throw "Layout text-scale smoke failed: detail headers do not reflow inside the pane (selected=$detailTabSelected, reflowed=$detailHeaderReflowed, fit=$detailHeaderFits)."
+    }
+
+    if (!$detailFilterWrapped -or !$detailFilterFits) {
+        throw "Layout text-scale smoke failed: detail filters do not wrap inside the pane (wrapped=$detailFilterWrapped, fit=$detailFilterFits)."
+    }
+
+    if (!$runtimeTabSelected -or !$runtimeFilterTwoRows -or !$runtimeFilterFits) {
+        throw "Layout text-scale smoke failed: runtime log filters do not use the two-row layout (selected=$runtimeTabSelected, twoRows=$runtimeFilterTwoRows, fit=$runtimeFilterFits)."
+    }
+
+    if (!$reportHistoryTabSelected -or !$reportFilterWrapped -or !$reportHistoryFits) {
+        throw "Layout text-scale smoke failed: report history tab is not usable (selected=$reportHistoryTabSelected, wrapped=$reportFilterWrapped, fit=$reportHistoryFits)."
+    }
+
+    if (!$reportHistoryEmptyVisible) {
+        throw "Layout text-scale smoke failed: the empty report history state is not visible."
     }
 
     if (!$keyboardTabVerified -and !$keyboardTabSkipped) {

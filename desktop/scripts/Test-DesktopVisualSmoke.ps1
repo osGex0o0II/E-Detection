@@ -217,6 +217,40 @@ function Find-AutomationElementById([IntPtr]$RootHandle, [string]$AutomationId, 
     throw "Timed out waiting for automation element with AutomationId '$AutomationId'."
 }
 
+function Select-WorkbenchTab([IntPtr]$RootHandle, [string]$Header, [int]$TimeoutSeconds) {
+    $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
+    $root = [System.Windows.Automation.AutomationElement]::FromHandle($RootHandle)
+    $condition = New-Object System.Windows.Automation.PropertyCondition(
+        [System.Windows.Automation.AutomationElement]::NameProperty,
+        $Header)
+
+    do {
+        $matches = $root.FindAll([System.Windows.Automation.TreeScope]::Descendants, $condition)
+        foreach ($match in $matches) {
+            try {
+                $pattern = [System.Windows.Automation.SelectionItemPattern]$match.GetCurrentPattern(
+                    [System.Windows.Automation.SelectionItemPattern]::Pattern)
+                if (!$pattern.Current.IsSelected) {
+                    $pattern.Select()
+                    Start-Sleep -Milliseconds 300
+                }
+
+                if ($pattern.Current.IsSelected) {
+                    Start-Sleep -Milliseconds 400
+                    return $true
+                }
+            }
+            catch {
+                # The header TextBlock has no SelectionItemPattern; keep looking.
+            }
+        }
+
+        Start-Sleep -Milliseconds 250
+    } while ((Get-Date) -lt $deadline)
+
+    return $false
+}
+
 function Test-ElementOnScreen(
     [System.Windows.Automation.AutomationElement]$Element,
     [DesktopSmokeNative+RECT]$ClientRect) {
@@ -603,15 +637,11 @@ try {
     $skippedMetricElement = Wait-ForAutomationElement $handle "跳过" $WaitSeconds
     $highRiskElement = Wait-ForAutomationElement $handle "高风险设备" $WaitSeconds
     $issueRankElement = Wait-ForAutomationElement $handle "异常类型排行" $WaitSeconds
-    $detailSearchElement = Wait-ForAutomationElement $handle "搜索异常明细" $WaitSeconds
+    $detailSearchElement = Find-AutomationElementById $handle "DetailSearchBox" $WaitSeconds
     $severityFilterElement = Wait-ForAutomationElement $handle "筛选异常等级" $WaitSeconds
     $issueTypeFilterElement = Wait-ForAutomationElement $handle "筛选异常类型" $WaitSeconds
-    $reportHistorySearchElement = Find-AutomationElementById $handle "ReportHistorySearchBox" $WaitSeconds
-    $reportHistoryFilterElement = Find-AutomationElementById $handle "ReportHistoryFilterComboBox" $WaitSeconds
     $detailTableElement = Find-AutomationElementById $handle "DetailTable" $WaitSeconds
-    $accessibleNamesOk = $reportHistorySearchElement.Current.Name -eq "搜索报告历史" `
-        -and $reportHistoryFilterElement.Current.Name -eq "筛选报告历史" `
-        -and $detailTableElement.Current.Name -eq "异常明细表"
+    $detailTableName = $detailTableElement.Current.Name
     $setupScrollElement = Find-AutomationElementById $handle "SetupScroll" $WaitSeconds
     $workbenchScrollElement = Find-AutomationElementById $handle "WorkbenchScroll" $WaitSeconds
     $inputPathTextBoxElement = Find-AutomationElementById $handle "InputDirectoryTextBox" $WaitSeconds
@@ -873,17 +903,16 @@ try {
     $expectedRiskLayout = if ($workbenchWidthDip -ge 900) { "side-by-side" } else { "stacked" }
     $riskLayoutMatches = $riskLayout -eq $expectedRiskLayout
 
-    $setupScrollState = Get-AutomationScrollState $setupScrollElement
-    if ($setupScrollState -ne $null -and $setupScrollState.VerticallyScrollable) {
-        [void](Set-AutomationScrollPercent $setupScrollElement 100)
-    }
-
-    $clearHistoryElement = Find-AutomationElementById $handle "ClearRecentReportsButton" $WaitSeconds
-    if (!(Test-ElementOnScreen $clearHistoryElement $clientScreenRect)) {
-        [void](Bring-AutomationElementIntoView $clearHistoryElement)
-    }
-
-    $setupBottomReachable = Test-ElementOnScreen $clearHistoryElement $clientScreenRect
+    # Report history moved from the input rail into the workbench's third tab.
+    # Select it through UIA so the search/filter/empty state and the clear
+    # action are verified on the real tab content, then return to the detail
+    # tab for the remaining checks.
+    $reportHistoryTabSelected = Select-WorkbenchTab $handle "报告历史" $WaitSeconds
+    $reportHistoryTabElement = Wait-ForAutomationElement $handle "报告历史" $WaitSeconds
+    $reportHistoryTabReachable = $reportHistoryTabSelected `
+        -and (Test-ElementOnScreen $reportHistoryTabElement $clientScreenRect)
+    [void](Set-AutomationScrollPercent $workbenchScrollElement 100)
+    Start-Sleep -Milliseconds 400
 
     $reportHistoryEmptyCondition = New-Object System.Windows.Automation.PropertyCondition(
         [System.Windows.Automation.AutomationElement]::AutomationIdProperty,
@@ -895,6 +924,49 @@ try {
     $reportHistoryEmptyVisible = $reportHistoryEmptyElement -ne $null `
         -and (Test-ElementOnScreen $reportHistoryEmptyElement $clientScreenRect)
     $reportHistoryEmptyStateOk = -not $reportHistoryEmptyRequired -or $reportHistoryEmptyVisible
+
+    $reportHistorySearchElement = Find-AutomationElementById $handle "ReportHistorySearchBox" $WaitSeconds
+    $reportHistoryFilterElement = Find-AutomationElementById $handle "ReportHistoryFilterComboBox" $WaitSeconds
+    $clearHistoryElement = Find-AutomationElementById $handle "ClearRecentReportsButton" $WaitSeconds
+    [void](Bring-AutomationElementIntoView $reportHistorySearchElement)
+    Start-Sleep -Milliseconds 300
+    $reportHistorySearchBounds = Get-ElementBounds $reportHistorySearchElement
+    $reportHistoryFilterBounds = Get-ElementBounds $reportHistoryFilterElement
+    $reportHistorySearchVisible = Test-ElementOnScreen $reportHistorySearchElement $clientScreenRect
+    $reportHistoryFilterVisible = Test-ElementOnScreen $reportHistoryFilterElement $clientScreenRect
+    $reportHistoryClearVisible = Test-ElementOnScreen $clearHistoryElement $clientScreenRect
+    $reportHistoryFilterLayout = if (
+        [Math]::Abs($reportHistorySearchBounds.Y - $reportHistoryFilterBounds.Y) -le (12 * $scale)) {
+        "one-row"
+    }
+    else {
+        "wrapped"
+    }
+    $expectedReportHistoryFilterLayout = if ($workbenchWidthDip -ge 720) { "one-row" } else { "wrapped" }
+    $reportHistoryFilterLayoutMatches = $reportHistoryFilterLayout -eq $expectedReportHistoryFilterLayout
+    $reportHistoryFilterFitsHorizontally = $reportHistorySearchBounds.X -ge ($workbenchBounds.X - 1) `
+        -and ($reportHistorySearchBounds.X + $reportHistorySearchBounds.Width) -le ($workbenchBounds.X + $workbenchBounds.Width + 1) `
+        -and ($reportHistoryFilterBounds.X + $reportHistoryFilterBounds.Width) -le ($workbenchBounds.X + $workbenchBounds.Width + 1)
+    $accessibleNamesOk = $reportHistorySearchElement.Current.Name -eq "搜索报告历史" `
+        -and $reportHistoryFilterElement.Current.Name -eq "筛选报告历史" `
+        -and $detailTableName -eq "异常明细表"
+    $reportHistoryTabUsable = $reportHistoryTabSelected `
+        -and $reportHistoryTabReachable `
+        -and $reportHistorySearchVisible `
+        -and $reportHistoryFilterVisible `
+        -and $reportHistoryClearVisible `
+        -and $reportHistoryFilterLayoutMatches `
+        -and $reportHistoryFilterFitsHorizontally
+    [void](Select-WorkbenchTab $handle "异常明细" $WaitSeconds)
+
+    $setupScrollState = Get-AutomationScrollState $setupScrollElement
+    if ($setupScrollState -ne $null -and $setupScrollState.VerticallyScrollable) {
+        [void](Set-AutomationScrollPercent $setupScrollElement 100)
+    }
+
+    $writeReportDescriptionElement = Find-AutomationElementById $handle "WriteReportDescription" $WaitSeconds
+    Start-Sleep -Milliseconds 300
+    $setupBottomReachable = Test-ElementOnScreen $writeReportDescriptionElement $clientScreenRect
 
     $timestamp = Get-Date -Format "yyyyMMdd-HHmmss"
     $setupBottomScreenshotPath = Join-Path $outputFull "main-setup-bottom-$timestamp.png"
@@ -1044,6 +1116,8 @@ try {
         -and $setupNoHorizontalScroll `
         -and $detailEmptyStateOk `
         -and $reportHistoryEmptyStateOk `
+        -and $reportHistoryTabUsable `
+        -and $reportHistoryTabReachable `
         -and $sortStateOk `
         -and $setupBottomReachable `
         -and $workbenchTabReachable
@@ -1113,6 +1187,18 @@ try {
         ReportHistoryEmptyStateRequired = $reportHistoryEmptyRequired
         ReportHistoryEmptyStateVisible = $reportHistoryEmptyVisible
         ReportHistoryEmptyStateOk = $reportHistoryEmptyStateOk
+        ReportHistoryTabSelected = $reportHistoryTabSelected
+        ReportHistoryTabReachable = $reportHistoryTabReachable
+        ReportHistoryTabUsable = $reportHistoryTabUsable
+        ReportHistorySearchVisible = $reportHistorySearchVisible
+        ReportHistoryFilterVisible = $reportHistoryFilterVisible
+        ReportHistoryClearVisible = $reportHistoryClearVisible
+        ReportHistoryFilterLayout = $reportHistoryFilterLayout
+        ExpectedReportHistoryFilterLayout = $expectedReportHistoryFilterLayout
+        ReportHistoryFilterLayoutMatches = $reportHistoryFilterLayoutMatches
+        ReportHistoryFilterFitsHorizontally = $reportHistoryFilterFitsHorizontally
+        ReportHistorySearchBounds = $reportHistorySearchBounds
+        ReportHistoryFilterBounds = $reportHistoryFilterBounds
         DetailEmptyStateExpected = $detailEmptyExpected
         DetailEmptyStateVisible = $detailEmptyVisible
         DetailEmptyStateOk = $detailEmptyStateOk
@@ -1274,6 +1360,22 @@ try {
 
     if (!$reportHistoryEmptyStateOk) {
         throw "Visual smoke failed: the empty report history state is not visible when no reports exist."
+    }
+
+    if (!$reportHistoryTabSelected -or !$reportHistoryTabReachable) {
+        throw "Visual smoke failed: the report history tab could not be selected or is not on-screen."
+    }
+
+    if (!$reportHistorySearchVisible -or !$reportHistoryFilterVisible -or !$reportHistoryClearVisible) {
+        throw "Visual smoke failed: report history search/filter/clear is not on-screen (search=$reportHistorySearchVisible, filter=$reportHistoryFilterVisible, clear=$reportHistoryClearVisible)."
+    }
+
+    if (!$reportHistoryFilterLayoutMatches) {
+        throw "Visual smoke failed: report history filters use '$reportHistoryFilterLayout' at $([Math]::Round($workbenchWidthDip, 1)) DIP width, expected '$expectedReportHistoryFilterLayout'."
+    }
+
+    if (!$reportHistoryFilterFitsHorizontally) {
+        throw "Visual smoke failed: the report history filters overflow the workbench pane horizontally."
     }
 
     if (!$detailEmptyStateOk) {
