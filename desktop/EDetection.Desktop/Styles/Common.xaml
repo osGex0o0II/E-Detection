@@ -85,6 +85,24 @@
         <Setter Property="CornerRadius" Value="4" />
     </Style>
 
+    <!--
+        Browse button attached to the right edge of a path TextBox.  It keeps
+        the text box's own clear button intact and only mirrors its fill,
+        border and outer corner so the pair reads as one field.
+    -->
+    <Style x:Key="PathTrailingButtonStyle" TargetType="Button">
+        <Setter Property="Width" Value="32" />
+        <Setter Property="MinHeight" Value="32" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="VerticalAlignment" Value="Stretch" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="Background" Value="{ThemeResource TextControlBackground}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource TextControlBorderBrush}" />
+        <Setter Property="BorderThickness" Value="0,1,1,1" />
+        <Setter Property="CornerRadius" Value="0,4,4,0" />
+    </Style>
+
     <Style x:Key="TableHeaderTextStyle" TargetType="TextBlock">
         <Setter Property="FontSize" Value="12" />
         <Setter Property="FontWeight" Value="SemiBold" />

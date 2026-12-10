@@ -64,20 +64,6 @@ public sealed partial class RunSetupView : UserControl
 
     public void SetCompactLayout(bool compact)
     {
-        ApplyPathLayout(
-            InputPathGrid,
-            InputPathTextColumn,
-            InputPathButtonColumn,
-            InputDirectoryTextBox,
-            InputDirectoryButton,
-            compact);
-        ApplyPathLayout(
-            OutputPathGrid,
-            OutputPathTextColumn,
-            OutputPathButtonColumn,
-            OutputDirectoryTextBox,
-            OutputDirectoryButton,
-            compact);
         ApplyRunCommandLayout(compact);
         ApplyReportFilterLayout(compact);
         ApplyDiagnosticsActionLayout(compact);
@@ -197,26 +183,6 @@ public sealed partial class RunSetupView : UserControl
         }
 
         return await picker.PickSingleFolderAsync();
-    }
-
-    private static void ApplyPathLayout(
-        Grid grid,
-        ColumnDefinition textColumn,
-        ColumnDefinition buttonColumn,
-        FrameworkElement textBox,
-        FrameworkElement button,
-        bool compact)
-    {
-        grid.RowDefinitions[1].Height = compact ? GridLength.Auto : new GridLength(0);
-        textColumn.Width = new GridLength(1, GridUnitType.Star);
-        buttonColumn.Width = compact ? new GridLength(0) : GridLength.Auto;
-        Grid.SetRow(textBox, 0);
-        Grid.SetColumn(textBox, 0);
-        Grid.SetColumnSpan(textBox, compact ? 2 : 1);
-        Grid.SetRow(button, compact ? 1 : 0);
-        Grid.SetColumn(button, compact ? 0 : 1);
-        Grid.SetColumnSpan(button, compact ? 2 : 1);
-        button.HorizontalAlignment = compact ? HorizontalAlignment.Left : HorizontalAlignment.Stretch;
     }
 
     private void ApplyReportFilterLayout(bool compact)

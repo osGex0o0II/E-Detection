@@ -41,19 +41,16 @@
                     <StackPanel Spacing="8">
                         <TextBlock Text="输入目录" FontWeight="SemiBold" />
                         <Grid x:Name="InputPathGrid"
-                              ColumnSpacing="8"
-                              RowSpacing="8">
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="0" />
-                            </Grid.RowDefinitions>
+                              ColumnSpacing="0">
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition x:Name="InputPathTextColumn" Width="*" />
-                                <ColumnDefinition x:Name="InputPathButtonColumn" Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
                             <TextBox x:Name="InputDirectoryTextBox"
                                      Text="{Binding InputDirectory, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
                                      IsEnabled="{Binding CanEditRunConfiguration}"
+                                     CornerRadius="4,0,0,4"
+                                     TextWrapping="NoWrap"
                                      AutomationProperties.Name="输入目录"
                                      AutomationProperties.HelpText="{Binding InputDirectory}"
                                      ToolTipService.ToolTip="{Binding InputDirectory}"
@@ -62,9 +59,9 @@
                                     Grid.Column="1"
                                     Click="BrowseInputDirectory_Click"
                                     IsEnabled="{Binding IsIdle}"
-                                    Style="{StaticResource UtilityIconButtonStyle}"
+                                    Style="{StaticResource PathTrailingButtonStyle}"
                                     AutomationProperties.Name="选择输入目录" ToolTipService.ToolTip="选择输入目录">
-                                <FontIcon Glyph="&#xE8B7;" FontSize="14" />
+                                <FontIcon Glyph="&#xE8B7;" FontSize="14" IsTextScaleFactorEnabled="False" />
                             </Button>
                         </Grid>
                     </StackPanel>
@@ -72,19 +69,16 @@
                     <StackPanel Spacing="8">
                         <TextBlock Text="报告目录" FontWeight="SemiBold" />
                         <Grid x:Name="OutputPathGrid"
-                              ColumnSpacing="8"
-                              RowSpacing="8">
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="0" />
-                            </Grid.RowDefinitions>
+                              ColumnSpacing="0">
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition x:Name="OutputPathTextColumn" Width="*" />
-                                <ColumnDefinition x:Name="OutputPathButtonColumn" Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
                             <TextBox x:Name="OutputDirectoryTextBox"
                                      Text="{Binding OutputDirectory, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
                                      IsEnabled="{Binding CanEditRunConfiguration}"
+                                     CornerRadius="4,0,0,4"
+                                     TextWrapping="NoWrap"
                                      AutomationProperties.Name="报告目录"
                                      AutomationProperties.HelpText="{Binding OutputDirectory}"
                                      ToolTipService.ToolTip="{Binding OutputDirectory}"
@@ -93,9 +87,9 @@
                                     Grid.Column="1"
                                     Click="BrowseOutputDirectory_Click"
                                     IsEnabled="{Binding IsIdle}"
-                                    Style="{StaticResource UtilityIconButtonStyle}"
+                                    Style="{StaticResource PathTrailingButtonStyle}"
                                     AutomationProperties.Name="选择报告目录" ToolTipService.ToolTip="选择报告目录">
-                                <FontIcon Glyph="&#xE8B7;" FontSize="14" />
+                                <FontIcon Glyph="&#xE8B7;" FontSize="14" IsTextScaleFactorEnabled="False" />
                             </Button>
                         </Grid>
                     </StackPanel>

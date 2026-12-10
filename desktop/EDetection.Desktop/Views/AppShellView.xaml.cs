@@ -33,6 +33,9 @@ public sealed partial class AppShellView : UserControl
     private const string WindowTitle = "E-Detection";
     private const double CompactSetupRowWeight = 0.45;
     private const double CompactWorkbenchRowWeight = 0.55;
+    private const double SetupColumnRatio = 0.31;
+    private const double MinSetupColumnWidth = 300;
+    private const double MaxSetupColumnWidth = 340;
     private const double StatusPanelEntranceOffset = 6;
 
     public AppShellView()
@@ -618,7 +621,13 @@ public sealed partial class AppShellView : UserControl
         Grid.SetColumn(PoetryPanel, showProgress ? 2 : 1);
         Grid.SetColumnSpan(PoetryPanel, showProgress ? 1 : 2);
 
-        SetupColumn.Width = new GridLength(reduced ? 340 : 380);
+        // Grow the setup rail with the window but keep it compact enough for
+        // the workbench metrics; the ratio only applies between the clamps.
+        var setupColumnWidth = Math.Clamp(
+            width * SetupColumnRatio,
+            MinSetupColumnWidth,
+            MaxSetupColumnWidth);
+        SetupColumn.Width = new GridLength(setupColumnWidth);
         WorkbenchColumn.Width = new GridLength(1, GridUnitType.Star);
         WorkbenchLayout.RowDefinitions[0].Height = new GridLength(1, GridUnitType.Star);
         WorkbenchLayout.RowDefinitions[0].MinHeight = 0;
