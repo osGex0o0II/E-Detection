@@ -17,6 +17,7 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
         string fileName,
         string relativePath,
         NativeLocation location,
+        string reportDate,
         NativeDetectionConfig config,
         string? parityTraceKey,
         CancellationToken cancellationToken)
@@ -255,7 +256,8 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
                     SeverityForIssueType(compactType),
                     BuildCompactIssueValue(reportableRowTypes, rowAnalyses[rowIndex]),
                     rowAnalyses[rowIndex].Time,
-                    rowAnalyses[rowIndex].ReportValues));
+                    rowAnalyses[rowIndex].ReportValues,
+                    reportDate));
                 anomalyRows++;
                 continue;
             }
@@ -274,7 +276,8 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
                     SeverityForIssueType(type),
                     BuildIssueValue(type, rowAnalyses[rowIndex], config),
                     rowAnalyses[rowIndex].Time,
-                    rowAnalyses[rowIndex].ReportValues));
+                    rowAnalyses[rowIndex].ReportValues,
+                    reportDate));
             }
 
             anomalyRows++;
@@ -325,7 +328,7 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
                 offlineIssueType,
                 "高",
                 "",
-                ExtractDateFromFileName(fileName)));
+                date: reportDate));
             foreach (var fault in sensorFaults)
             {
                 var sensorFaultIssueType = BuildSensorFaultIssueType(fault);
@@ -337,7 +340,7 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
                     sensorFaultIssueType,
                     "中",
                     "",
-                    ExtractDateFromFileName(fileName)));
+                    date: reportDate));
             }
 
             return NativeFileAnalysis.Anomaly(
@@ -372,7 +375,7 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
                 sensorFaultIssueType,
                 "中",
                 "",
-                ExtractDateFromFileName(fileName)));
+                date: reportDate));
         }
 
         var anomalyTypes = BuildFileAnomalyTypes(anomalyTypeDetails);

@@ -11,6 +11,20 @@ namespace EDetection.NativeCore.Services;
 
 public sealed partial class NativeDetectionBackendService : IDetectionBackendService
 {
+    private static void AddSensorStatusRow(
+        List<NativeSensorStatusRow> target,
+        NativeSensorStatusRow row)
+    {
+        // Early normal files (for example a temperature-only export) have no
+        // sensor columns at all.  Adding their Empty placeholder produced an
+        // all-blank "sensor status" row in the old report; keep it out of the
+        // summary as well.
+        if (!string.IsNullOrWhiteSpace(row.SourceFile))
+        {
+            target.Add(row);
+        }
+    }
+
     public async Task<int> RunDetectionAsync(
         DetectionRequest request,
         IProgress<DetectionBackendEvent> progress,
@@ -66,7 +80,7 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
         var anomalyFiles = 0;
         var anomalyRecords = 0;
         var sensorStatusRows = new List<NativeSensorStatusRow>();
-        var skippedStatusRows = new List<NativeSensorStatusRow>();
+        var reportFileRows = new List<NativeReportFileRow>();
         var skippedDetails = 0;
         var detailPreview = new List<ReportDetailPreview>();
         IReadOnlyList<ReportDetailPreview> reportDetails = [];
@@ -91,10 +105,19 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
             var fileName = Path.GetFileName(path);
             var relativePath = Path.GetRelativePath(inputRoot, path);
             var location = ExtractLocation(path, inputRoot);
+            var reportDate = ExtractReportDate(fileName, inputRoot);
             var isHighVoltage = fileName.Contains("高压", StringComparison.OrdinalIgnoreCase);
             var analysis = isHighVoltage
                 ? NativeFileAnalysis.Skipped($"跳过高压设备: {fileName}")
-                : AnalyzeFile(path, fileName, relativePath, location, config, parityTraceKey, cancellationToken);
+                : AnalyzeFile(
+                    path,
+                    fileName,
+                    relativePath,
+                    location,
+                    reportDate,
+                    config,
+                    parityTraceKey,
+                    cancellationToken);
             if (parityTraceKey is not null && analysis.ParityTrace is null)
             {
                 analysis = analysis with
@@ -107,26 +130,33 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
             {
                 skippedFiles++;
                 skippedDetails++;
-                skippedStatusRows.Add(NativeSensorStatusRow.Skipped(fileName, relativePath, location, analysis.Message));
             }
             else if (analysis.Status == "skipped")
             {
                 skippedFiles++;
                 skippedDetails++;
-                skippedStatusRows.Add(NativeSensorStatusRow.Skipped(fileName, relativePath, location, analysis.Message));
-            }
-            else if (analysis.AnomalyCount > 0)
-            {
-                anomalyFiles++;
-                anomalyRecords += analysis.AnomalyCount;
-                sensorStatusRows.Add(analysis.SensorStatus);
-                AddDetailPreview(detailPreview, analysis.DetailPreview, relativePath);
             }
             else
             {
-                normalFiles++;
-                sensorStatusRows.Add(analysis.SensorStatus);
+                if (analysis.AnomalyCount > 0)
+                {
+                    anomalyFiles++;
+                    anomalyRecords += analysis.AnomalyCount;
+                }
+                else
+                {
+                    normalFiles++;
+                }
+
+                AddSensorStatusRow(sensorStatusRows, analysis.SensorStatus);
                 AddDetailPreview(detailPreview, analysis.DetailPreview, relativePath);
+                reportFileRows.Add(new NativeReportFileRow(
+                    fileName,
+                    relativePath,
+                    location.Building,
+                    location.Transformer,
+                    reportDate,
+                    analysis.Status));
             }
 
             progress.Report(new DetectionBackendEvent
@@ -154,7 +184,10 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
             });
         }
 
-        if (anomalyRecords > 0 || sensorStatusRows.Count > 0 || skippedDetails > 0)
+        if (anomalyRecords > 0
+            || sensorStatusRows.Count > 0
+            || skippedDetails > 0
+            || reportFileRows.Count > 0)
         {
             var sortedDetailPreview = detailPreview
                 .OrderBy(detail =>
@@ -198,17 +231,14 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
             progress.Report(reportSummary);
         }
 
-        if (request.WriteReport && reportSummary is not null)
+        if (request.WriteReport && reportFileRows.Count > 0)
         {
             try
             {
                 reportPath = WriteNativeExcelReport(
                     outputRoot,
-                    generatedAt,
-                    reportSummary,
-                    config,
+                    reportFileRows,
                     reportDetails,
-                    sensorStatusRows.Concat(skippedStatusRows).ToList(),
                     cancellationToken);
             }
             catch (Exception ex) when (ex is IOException

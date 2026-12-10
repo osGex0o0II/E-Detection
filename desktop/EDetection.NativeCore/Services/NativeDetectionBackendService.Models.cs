@@ -119,13 +119,6 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
         string Reason)
     {
         public static NativeSensorStatusRow Empty { get; } = new("", "", "", "", false, [], [], "", "");
-
-        public static NativeSensorStatusRow Skipped(
-            string fileName,
-            string relativePath,
-            NativeLocation location,
-            string reason) =>
-            new(fileName, location.Building, relativePath, location.Transformer, false, [], [], "跳过", reason);
     }
 
     private sealed record NativeSensorFault(
@@ -141,3 +134,16 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
         public int FaultCount { get; set; }
     }
 }
+
+/// <summary>
+/// A processed CSV file as seen by the daily device report.  Skipped files
+/// never become rows; one file contributes exactly one device-day before the
+/// composer merges files that share a device and date.
+/// </summary>
+public sealed record NativeReportFileRow(
+    string SourceFile,
+    string RelativePath,
+    string Building,
+    string Transformer,
+    string Date,
+    string Status);

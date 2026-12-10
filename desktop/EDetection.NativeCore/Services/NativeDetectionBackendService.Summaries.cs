@@ -20,14 +20,15 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
         string severity,
         string issueValue,
         string? time = null,
-        IReadOnlyDictionary<string, double>? reportValues = null) =>
+        IReadOnlyDictionary<string, double>? reportValues = null,
+        string? date = null) =>
         new()
         {
             Building = location.Building,
             Transformer = location.Transformer,
             RelativePath = relativePath,
             SourceFile = fileName,
-            Date = ExtractDateFromFileName(fileName),
+            Date = date ?? ExtractDateFromFileName(fileName),
             Time = time,
             Severity = severity,
             IssueType = issueType,
@@ -133,25 +134,41 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
     private static string BuildSensorFaultIssueType(NativeSensorFault fault) =>
         $"传感器故障({fault.Name}:2867.2°C,共{fault.Count}点)";
 
-    private static string ExtractDateFromFileName(string fileName)
+    private static string ExtractDateFromFileName(string fileName) =>
+        TryExtractLastDate(fileName) ?? DailyReportComposer.UnknownDate;
+
+    // The daily report prefers the last valid date in the file name, then the
+    // date carried by the input root directory, and only then "日期未知".
+    // A file may contain several date-like fragments; the last one wins.
+    private static string ExtractReportDate(string fileName, string inputRoot) =>
+        TryExtractLastDate(fileName)
+        ?? TryExtractLastDate(inputRoot)
+        ?? DailyReportComposer.UnknownDate;
+
+    private static string? TryExtractLastDate(string text)
     {
-        var matches = DatePattern().Matches(fileName);
-        if (matches.Count == 0)
+        var matches = DatePattern().Matches(text);
+        for (var index = matches.Count - 1; index >= 0; index--)
         {
-            return "日期未知";
+            var candidate = matches[index].Value;
+            foreach (var format in DateFormats)
+            {
+                if (DateTime.TryParseExact(
+                        candidate,
+                        format,
+                        CultureInfo.InvariantCulture,
+                        DateTimeStyles.None,
+                        out var parsed))
+                {
+                    return parsed.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+                }
+            }
         }
 
-        var candidate = matches[^1].Value
-            .Replace("_", "", StringComparison.Ordinal)
-            .Replace("-", "", StringComparison.Ordinal)
-            .Replace("/", "", StringComparison.Ordinal);
-        if (candidate.Length != 8)
-        {
-            return "日期未知";
-        }
-
-        return $"{candidate[..4]}-{candidate.Substring(4, 2)}-{candidate.Substring(6, 2)}";
+        return null;
     }
+
+    private static readonly string[] DateFormats = ["yyyyMMdd", "yyyy-MM-dd", "yyyy_MM_dd"];
 
     private static NativeLocation ExtractLocation(string path, string inputRoot)
     {
@@ -169,7 +186,7 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
     [GeneratedRegex("(\\d+TM[a-zA-Z]*\\d*|充电桩)", RegexOptions.CultureInvariant)]
     private static partial Regex TransformerRegex();
 
-    [GeneratedRegex("(\\d{4}[_\\-]?[01]\\d[_\\-]?[0-3]\\d|\\d{8})", RegexOptions.CultureInvariant)]
+    [GeneratedRegex("(?<!\\d)(\\d{4}[_\\-]?\\d{2}[_\\-]?\\d{2}|\\d{8})(?!\\d)", RegexOptions.CultureInvariant)]
     private static partial Regex DatePattern();
 
     private static IReadOnlyList<ReportDeviceSummary> BuildDeviceSummaries(
@@ -244,84 +261,6 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
             .OrderByDescending(static issue => issue.Count)
             .ToList();
     }
-
-    private static string FirstDetailTime(
-        IReadOnlyList<ReportDetailPreview> details,
-        string building,
-        string devicePath,
-        string transformer) =>
-        ChronologicalDetailTime(details, building, devicePath, transformer, earliest: true);
-
-    private static string LastDetailTime(
-        IReadOnlyList<ReportDetailPreview> details,
-        string building,
-        string devicePath,
-        string transformer) =>
-        ChronologicalDetailTime(details, building, devicePath, transformer, earliest: false);
-
-    private static string ChronologicalDetailTime(
-        IReadOnlyList<ReportDetailPreview> details,
-        string building,
-        string devicePath,
-        string transformer,
-        bool earliest)
-    {
-        var matching = details
-            .Where(detail => DetailMatchesDevice(detail, building, devicePath, transformer))
-            .ToList();
-        var parsed = matching
-            .Select((detail, index) => TryParseDetailTimestamp(detail, out var timestamp)
-                ? (Detail: detail, Timestamp: (DateTime?)timestamp, Index: index)
-                : (Detail: detail, Timestamp: (DateTime?)null, Index: index))
-            .Where(static item => item.Timestamp.HasValue)
-            .ToList();
-        if (parsed.Count > 0)
-        {
-            var selected = earliest
-                ? parsed.MinBy(static item => (item.Timestamp!.Value, item.Index))
-                : parsed.MaxBy(static item => (item.Timestamp!.Value, -item.Index));
-            return selected.Detail.TimeText;
-        }
-
-        var fallback = matching
-            .Select(static detail => detail.TimeText)
-            .Where(static value => !string.IsNullOrWhiteSpace(value));
-        return (earliest ? fallback.FirstOrDefault() : fallback.LastOrDefault()) ?? "";
-    }
-
-    private static bool TryParseDetailTimestamp(
-        ReportDetailPreview detail,
-        out DateTime timestamp)
-    {
-        var text = string.Join(
-            " ",
-            new[] { detail.Date, detail.Time }.Where(static value => !string.IsNullOrWhiteSpace(value)));
-        return DateTime.TryParse(
-                   text,
-                   CultureInfo.InvariantCulture,
-                   DateTimeStyles.AllowWhiteSpaces,
-                   out timestamp)
-               || DateTime.TryParse(
-                   text,
-                   CultureInfo.CurrentCulture,
-                   DateTimeStyles.AllowWhiteSpaces,
-                   out timestamp);
-    }
-
-    private static bool DetailMatchesDevice(
-        ReportDetailPreview detail,
-        string building,
-        string devicePath,
-        string transformer) =>
-        string.Equals(
-            string.IsNullOrWhiteSpace(detail.Building) ? "根目录" : detail.Building,
-            building,
-            StringComparison.Ordinal)
-        && string.Equals(DevicePathFromRelativePath(detail.RelativePath), devicePath, StringComparison.Ordinal)
-        && string.Equals(
-            string.IsNullOrWhiteSpace(detail.Transformer) ? "未知" : detail.Transformer,
-            transformer,
-            StringComparison.Ordinal);
 
     private static string DevicePathFromRelativePath(string? relativePath)
     {

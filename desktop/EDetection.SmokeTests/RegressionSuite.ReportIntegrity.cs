@@ -39,10 +39,11 @@ internal static partial class RegressionSuite
             string[] xmlEntries =
             [
                 "[Content_Types].xml",
+                "_rels/.rels",
                 "xl/workbook.xml",
+                "xl/_rels/workbook.xml.rels",
+                "xl/styles.xml",
                 "xl/worksheets/sheet1.xml",
-                "xl/worksheets/sheet2.xml",
-                "xl/worksheets/sheet3.xml",
             ];
 
             foreach (var entryName in xmlEntries)

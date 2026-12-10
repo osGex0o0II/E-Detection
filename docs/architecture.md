@@ -63,11 +63,12 @@ Desktop
 | `Detection/FreezeRowDetector.cs` | 行序列冻结/恒定检测、待机行抑制与 `FreezeDetectionRow`。 |
 | `Detection/DetectionMath.cs` | 相别映射、中位数、电流活跃判断等辅助。 |
 | `NativeDetectionBackendService.Details.cs` | 异常详情、PT/不平衡/CT 文本、HMAC 对等追踪。 |
-| `NativeDetectionBackendService.Summaries.cs` | 设备汇总、问题类型统计、严重等级、时间顺序。 |
-| `NativeDetectionBackendService.Reporting.cs` | OpenXML 工作簿生成、样式、XML 校验与原子发布。 |
-| `NativeDetectionBackendService.Models.cs` | 内部配置、列组、位置、行/文件分析记录。 |
+| `NativeDetectionBackendService.Summaries.cs` | 设备汇总、问题类型统计、严重等级、时间顺序、日报日期提取。 |
+| `DailyReportComposer.cs` | 纯设备日聚合：设备显示名、日期、正常/故障结论、异常摘要去重与排序。 |
+| `NativeDetectionBackendService.Reporting.cs` | 单表 `设备日检` OpenXML 工作簿、样式、日期序列、冻结/筛选、XML 校验与原子发布。 |
+| `NativeDetectionBackendService.Models.cs` | 内部配置、列组、位置、行/文件分析记录与 `NativeReportFileRow`。 |
 
-公开类型包括 `DetectionRequest`、`DetectionBackendEvent`、`IDetectionBackendService`、`DetectionExecutionService`、`NativeDetectionBackendService`、`DetectionBackendServiceFactory`、`NativeParityTrace`、`ReportDetailPreview`、`ReportDeviceSummary`、`ReportIssueType`、`ReportSensorOverview`、`DetectionRowContext`、`DetectionRuleOptions`、`IDetectionRowRule`、`DetectionRowRulePipeline`、`FreezeDetectionRow`、`FreezeRowDetector` 与 `SemanticVersionComparer`。配置、列组、行与文件分析、传感器状态等辅助类型保持 `private`；规则可脱离后端服务独立测试。
+公开类型包括 `DetectionRequest`、`DetectionBackendEvent`、`IDetectionBackendService`、`DetectionExecutionService`、`NativeDetectionBackendService`、`DetectionBackendServiceFactory`、`NativeParityTrace`、`ReportDetailPreview`、`ReportDeviceSummary`、`ReportIssueType`、`ReportSensorOverview`、`NativeReportFileRow`、`DailyReportRow`、`DailyReportComposer`、`DetectionRowContext`、`DetectionRuleOptions`、`IDetectionRowRule`、`DetectionRowRulePipeline`、`FreezeDetectionRow`、`FreezeRowDetector` 与 `SemanticVersionComparer`。配置、列组、行与文件分析、传感器状态等辅助类型保持 `private`；规则可脱离后端服务独立测试，日报聚合器不执行文件 IO。
 
 ### 检测规则管线
 
@@ -233,8 +234,8 @@ MainWindow / RunSetupView
 3. 枚举 `*.csv`（递归、忽略不可访问目录、跳过 reparse point、按 `OrdinalIgnoreCase` 排序）。
 4. 发出 `run_started`。
 5. 逐文件分析，每个文件发出 `file_result` 与 `file_progress`。
-6. 有可报告内容时构建 `report_summary`（高风险设备 Top 10、问题类型 Top 8、明细预览前 100 条）。
-7. `WriteReport=true` 且存在汇总时生成工作簿，发出 `report_written`。
+6. 有可报告内容或已处理文件时构建 `report_summary`（高风险设备 Top 10、问题类型 Top 8、明细预览前 100 条）。
+7. `WriteReport=true` 且至少有一个已处理 CSV（至少一个设备日）时生成单表设备日报，发出 `report_written`；全为跳过文件时不写报告。
 8. 发出 `run_completed`（总数、正常/异常文件、异常记录、跳过文件、报告路径、耗时）。
 
 ### 事件契约
@@ -244,7 +245,7 @@ MainWindow / RunSetupView
 | `run_started` | 输入/配置校验并完成文件枚举后 | `input_dir`、`output_dir`、`total_files`、`write_report`、`generated_at` |
 | `file_result` | 每个文件处理结束 | `source_file`、`relative_path`、`building`、`transformer`、`status`、`message`、`anomaly_count`、`anomaly_types`、`native_parity_trace` |
 | `file_progress` | 每个文件处理结束，紧随 `file_result` | `processed_files`、`total_files`、`percent` |
-| `report_summary` | 存在异常、传感器状态行或跳过行 | `normal_files`、`anomaly_files`、`anomaly_records`、`skipped_files`、`device_count`、`high_risk_devices`、`top_issue_types`、`sensor_overview`、`detail_preview_count`、`detail_preview` |
+| `report_summary` | 存在异常、非空传感器状态行、跳过行或已处理文件 | `normal_files`、`anomaly_files`、`anomaly_records`、`skipped_files`、`device_count`、`high_risk_devices`、`top_issue_types`、`sensor_overview`、`detail_preview_count`、`detail_preview` |
 | `report_written` | 工作簿成功发布后 | `report_path`、`anomaly_records` |
 | `run_completed` | 正常运行结束（无论是否写报告） | 汇总计数、`report_path`、`duration_seconds`、`generated_at` |
 | `error` | 输入/配置无效或报告写入失败 | `error_type`、`message`；返回退出码 1，不再发 `run_completed` |
@@ -263,30 +264,35 @@ MainWindow / RunSetupView
 ## 报告生成与 OpenXML 工作簿
 
 ```text
-reportDetails（按严重等级排序的全部明细）
-  ├─ BuildOverviewRows        → 检测概览
-  ├─ BuildDetailRows          → 异常明细（23 列）
-  ├─ BuildDeviceRows          → 设备汇总（按 P1/P2/P3 + 异常数排序）
-  ├─ BuildIssueRows           → 异常分类统计（类型/建筑/变压器）
-  ├─ BuildSensorRows          → 传感器状态（含跳过行）
-  └─ BuildConfigRows          → 检测配置 + 运行信息
-        └─ ZipArchive 临时文件
-            ├─ [Content_Types].xml
-            ├─ _rels/.rels
-            ├─ xl/workbook.xml
-            ├─ xl/_rels/workbook.xml.rels
-            ├─ xl/styles.xml
-            └─ xl/worksheets/sheet1.xml … sheet6.xml
-                └─ ValidateWorkbookArchive（条目存在 + XML 可解析）
-                    └─ File.Move → 电气异常报告_yyyyMMdd_HHmmss.xlsx
+reportFileRows（每个已处理 CSV 的正常/异常状态 + 设备 + 日期）
+reportDetails（全部异常明细）
+  └─ DailyReportComposer
+        ├─ 按设备显示名 + 日期合并（同设备同日多文件合并）
+        ├─ 结论：任一异常 → 故障，否则正常
+        ├─ 摘要：等级｜中文异常类型（测点），去重并保留最高等级
+        └─ 排序：日期升序 → 故障优先 → 高/中/低 → 设备名
+              └─ 单表 writer
+                    ├─ 设备日检（A 设备 / B 日期 / C 结论 / D 异常摘要）
+                    ├─ Excel 日期序列 + numFmt 164
+                    ├─ 冻结 B2、A1:D{last} 自动筛选、固定列宽
+                    └─ ZipArchive 临时文件
+                          ├─ [Content_Types].xml
+                          ├─ _rels/.rels
+                          ├─ xl/workbook.xml
+                          ├─ xl/_rels/workbook.xml.rels
+                          ├─ xl/styles.xml
+                          └─ xl/worksheets/sheet1.xml
+                                └─ ValidateWorkbookArchive（条目、XML、单表、日期格式、冻结/筛选/列宽/四列校验）
+                                      └─ File.Move → 电气异常报告_yyyyMMdd_HHmmss.xlsx
 ```
 
 - 输出文件名使用本地时间 `yyyyMMdd_HHmmss`；同名时追加 `_1` 到 `_99`，仍冲突则追加 GUID。
 - 工作簿先写入同目录的 `.{reportName}.{guid}.tmp`，校验后 `File.Move` 到最终名；异常时删除临时文件，避免留下半成品 `.xlsx`。
-- 工作表首行冻结并启用自动筛选；列宽按内容截断到 42 个字符；表头使用深蓝底白字。
-- 明细表按严重等级着色，高/中/低使用不同底色；与异常类型对应的测点值使用强调色。
+- 工作簿只有 `设备日检` 一张表，表头深蓝底白字；故障结论红底、正常结论绿底，文字同时写明 `故障`/`正常`。
+- 日期优先取文件名最后一个合法日期，其次输入根目录日期，否则写文本 `日期未知` 并排在最后；不使用当前时间顶替。
+- 正常文件不再产生旧“传感器状态”空行；报告只包含设备日行。
 - 单元格以 `inlineStr` 写入；以 `= + - @` 开头的文本加前导单引号，防止 Excel 公式注入；XML 1.0 不允许的控制字符丢弃，合法代理对保留。
-- 零 CSV 文件时不产生 `report_summary`，也不写报告；只要处理过文件（包括全部正常），传感器状态行会触发汇总与报告。
+- 零 CSV 或全部跳过时不写报告；只要处理过有效 CSV（包括全部正常），就会生成设备日报。
 - 工作簿列定义、工作表名和逐列含义见 [`data-model.md`](data-model.md#报告工作簿)。
 
 ## 发布与打包模型

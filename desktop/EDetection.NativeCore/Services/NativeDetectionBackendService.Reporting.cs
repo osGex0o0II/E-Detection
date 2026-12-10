@@ -1,26 +1,29 @@
 using System.Globalization;
 using System.IO.Compression;
 using System.Security;
-using System.Security.Cryptography;
-using System.Text.RegularExpressions;
 using System.Text;
-using System.Text.Json;
+using System.Xml.Linq;
 using EDetection.NativeCore.Models;
 
 namespace EDetection.NativeCore.Services;
 
 public sealed partial class NativeDetectionBackendService : IDetectionBackendService
 {
+    private const string DailySheetName = "设备日检";
+
     private static string WriteNativeExcelReport(
         string outputRoot,
-        string generatedAt,
-        DetectionBackendEvent summary,
-        NativeDetectionConfig config,
-        IReadOnlyList<ReportDetailPreview> reportDetails,
-        IReadOnlyList<NativeSensorStatusRow> sensorRows,
+        IReadOnlyList<NativeReportFileRow> reportFiles,
+        IReadOnlyList<ReportDetailPreview> details,
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        var rows = DailyReportComposer.Compose(reportFiles, details, cancellationToken);
+        if (rows.Count == 0)
+        {
+            throw new InvalidDataException("没有可写入的设备日检行。");
+        }
+
         Directory.CreateDirectory(outputRoot);
         var reportPath = GetUniqueReportPath(outputRoot);
         var temporaryPath = Path.Combine(
@@ -34,45 +37,32 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
                     archive,
                     "[Content_Types].xml",
                     """
-            <?xml version="1.0" encoding="UTF-8"?>
-            <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
-              <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
-              <Default Extension="xml" ContentType="application/xml"/>
-              <Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>
-              <Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
-              <Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
-              <Override PartName="/xl/worksheets/sheet3.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
-              <Override PartName="/xl/worksheets/sheet4.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
-              <Override PartName="/xl/worksheets/sheet5.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
-              <Override PartName="/xl/worksheets/sheet6.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
-              <Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>
-            </Types>
-            """);
+                    <?xml version="1.0" encoding="UTF-8"?>
+                    <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+                      <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+                      <Default Extension="xml" ContentType="application/xml"/>
+                      <Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>
+                      <Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
+                      <Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>
+                    </Types>
+                    """);
                 AddZipEntry(
                     archive,
                     "_rels/.rels",
                     """
-            <?xml version="1.0" encoding="UTF-8"?>
-            <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
-              <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>
-            </Relationships>
-            """);
+                    <?xml version="1.0" encoding="UTF-8"?>
+                    <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+                      <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>
+                    </Relationships>
+                    """);
                 AddZipEntry(archive, "xl/workbook.xml", BuildWorkbookXml());
                 AddZipEntry(archive, "xl/_rels/workbook.xml.rels", BuildWorkbookRelationshipsXml());
                 AddZipEntry(archive, "xl/styles.xml", BuildStylesXml());
-
-                var details = reportDetails;
-                cancellationToken.ThrowIfCancellationRequested();
-                AddZipEntry(archive, "xl/worksheets/sheet1.xml", BuildWorksheetXml(BuildOverviewRows(summary, generatedAt), cancellationToken));
-                AddZipEntry(archive, "xl/worksheets/sheet2.xml", BuildDetailWorksheetXml(details, cancellationToken));
-                AddZipEntry(archive, "xl/worksheets/sheet3.xml", BuildWorksheetXml(BuildDeviceRows(details, cancellationToken), cancellationToken));
-                AddZipEntry(archive, "xl/worksheets/sheet4.xml", BuildWorksheetXml(BuildIssueRows(details, cancellationToken), cancellationToken));
-                AddZipEntry(archive, "xl/worksheets/sheet5.xml", BuildWorksheetXml(BuildSensorRows(sensorRows, cancellationToken), cancellationToken));
-                AddZipEntry(archive, "xl/worksheets/sheet6.xml", BuildWorksheetXml(BuildConfigRows(config, summary, generatedAt), cancellationToken));
+                AddZipEntry(archive, "xl/worksheets/sheet1.xml", BuildDailyWorksheetXml(rows, cancellationToken));
                 cancellationToken.ThrowIfCancellationRequested();
             }
 
-            ValidateWorkbookArchive(temporaryPath);
+            ValidateWorkbookArchive(temporaryPath, rows.Count);
             cancellationToken.ThrowIfCancellationRequested();
             File.Move(temporaryPath, reportPath);
             return reportPath;
@@ -84,7 +74,147 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
         }
     }
 
-    private static void ValidateWorkbookArchive(string path)
+    private static string BuildWorkbookXml() =>
+        """
+        <?xml version="1.0" encoding="UTF-8"?>
+        <workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+          <sheets>
+            <sheet name="设备日检" sheetId="1" r:id="rId1"/>
+          </sheets>
+        </workbook>
+        """;
+
+    private static string BuildWorkbookRelationshipsXml() =>
+        """
+        <?xml version="1.0" encoding="UTF-8"?>
+        <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+          <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>
+          <Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>
+        </Relationships>
+        """;
+
+    private static string BuildStylesXml() =>
+        """
+        <?xml version="1.0" encoding="UTF-8"?>
+        <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+          <numFmts count="1">
+            <numFmt numFmtId="164" formatCode="yyyy-mm-dd"/>
+          </numFmts>
+          <fonts count="4">
+            <font><sz val="11"/><name val="Calibri"/></font>
+            <font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font>
+            <font><b/><sz val="11"/><color rgb="FF9C0006"/><name val="Calibri"/></font>
+            <font><b/><sz val="11"/><color rgb="FF006100"/><name val="Calibri"/></font>
+          </fonts>
+          <fills count="5">
+            <fill><patternFill patternType="none"/></fill>
+            <fill><patternFill patternType="gray125"/></fill>
+            <fill><patternFill patternType="solid"><fgColor rgb="FF1F4E78"/><bgColor indexed="64"/></patternFill></fill>
+            <fill><patternFill patternType="solid"><fgColor rgb="FFFFC7CE"/><bgColor indexed="64"/></patternFill></fill>
+            <fill><patternFill patternType="solid"><fgColor rgb="FFC6EFCE"/><bgColor indexed="64"/></patternFill></fill>
+          </fills>
+          <borders count="2">
+            <border><left/><right/><top/><bottom/><diagonal/></border>
+            <border><left style="thin"><color rgb="FFD9E2F3"/></left><right style="thin"><color rgb="FFD9E2F3"/></right><top style="thin"><color rgb="FFD9E2F3"/></top><bottom style="thin"><color rgb="FFD9E2F3"/></bottom><diagonal/></border>
+          </borders>
+          <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
+          <cellXfs count="5">
+            <xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf>
+            <xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
+            <xf numFmtId="164" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+            <xf numFmtId="0" fontId="2" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+            <xf numFmtId="0" fontId="3" fillId="4" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+          </cellXfs>
+          <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
+        </styleSheet>
+        """;
+
+    private static string BuildDailyWorksheetXml(
+        IReadOnlyList<DailyReportRow> rows,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var lastRow = rows.Count + 1;
+        var builder = new StringBuilder();
+        builder.AppendLine("""<?xml version="1.0" encoding="UTF-8"?>""");
+        builder.AppendLine("""<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">""");
+        builder.AppendLine("""<sheetViews><sheetView workbookViewId="0"><pane xSplit="1" ySplit="1" topLeftCell="B2" activePane="bottomRight" state="frozen"/><selection pane="bottomRight" activeCell="B2" sqref="B2"/></sheetView></sheetViews>""");
+        builder.AppendLine("""<cols><col min="1" max="1" width="28" customWidth="1"/><col min="2" max="2" width="12" customWidth="1"/><col min="3" max="3" width="10" customWidth="1"/><col min="4" max="4" width="70" customWidth="1"/></cols>""");
+        builder.AppendLine("<sheetData>");
+        AppendHeaderRow(builder);
+        for (var index = 0; index < rows.Count; index++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            AppendDailyRow(builder, rows[index], index + 2);
+        }
+
+        builder.AppendLine("</sheetData>");
+        builder.AppendLine(CultureInfo.InvariantCulture, $"<autoFilter ref=\"A1:D{lastRow}\"/>");
+        builder.AppendLine("</worksheet>");
+        return builder.ToString();
+    }
+
+    private static void AppendHeaderRow(StringBuilder builder)
+    {
+        builder.AppendLine("""<row r="1" ht="22" customHeight="1">""");
+        AppendTextCell(builder, "设备", "A", 1, 1);
+        AppendTextCell(builder, "日期", "B", 1, 1);
+        AppendTextCell(builder, "结论", "C", 1, 1);
+        AppendTextCell(builder, "异常摘要", "D", 1, 1);
+        builder.AppendLine("</row>");
+    }
+
+    private static void AppendDailyRow(StringBuilder builder, DailyReportRow row, int rowIndex)
+    {
+        builder.Append(CultureInfo.InvariantCulture, $"<row r=\"{rowIndex}\">");
+        AppendTextCell(builder, row.Device, "A", rowIndex, 0);
+        if (row.Date.HasValue)
+        {
+            AppendNumberCell(
+                builder,
+                row.Date.Value.Date.ToOADate(),
+                "B",
+                rowIndex,
+                2);
+        }
+        else
+        {
+            AppendTextCell(builder, DailyReportComposer.UnknownDate, "B", rowIndex, 2);
+        }
+
+        AppendTextCell(
+            builder,
+            row.Conclusion,
+            "C",
+            rowIndex,
+            string.Equals(row.Conclusion, DailyReportComposer.FaultConclusion, StringComparison.Ordinal) ? 3 : 4);
+        AppendTextCell(builder, row.Summary, "D", rowIndex, 0);
+        builder.AppendLine("</row>");
+    }
+
+    private static void AppendTextCell(
+        StringBuilder builder,
+        string value,
+        string columnName,
+        int rowIndex,
+        int styleIndex)
+    {
+        var cellReference = $"{columnName}{rowIndex}";
+        builder.Append(CultureInfo.InvariantCulture, $"<c r=\"{cellReference}\" s=\"{styleIndex}\" t=\"inlineStr\"><is><t>{EscapeXml(EscapeExcelFormulaText(value))}</t></is></c>");
+    }
+
+    private static void AppendNumberCell(
+        StringBuilder builder,
+        double value,
+        string columnName,
+        int rowIndex,
+        int styleIndex)
+    {
+        var cellReference = $"{columnName}{rowIndex}";
+        builder.Append(CultureInfo.InvariantCulture, $"<c r=\"{cellReference}\" s=\"{styleIndex}\"><v>{value.ToString("R", CultureInfo.InvariantCulture)}</v></c>");
+    }
+
+    private static void ValidateWorkbookArchive(string path, int expectedDataRows)
     {
         string[] requiredEntries =
         [
@@ -94,11 +224,6 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
             "xl/_rels/workbook.xml.rels",
             "xl/styles.xml",
             "xl/worksheets/sheet1.xml",
-            "xl/worksheets/sheet2.xml",
-            "xl/worksheets/sheet3.xml",
-            "xl/worksheets/sheet4.xml",
-            "xl/worksheets/sheet5.xml",
-            "xl/worksheets/sheet6.xml",
         ];
         using var archive = ZipFile.OpenRead(path);
         foreach (var entryName in requiredEntries)
@@ -115,13 +240,102 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
             try
             {
                 using var stream = entry.Open();
-                _ = System.Xml.Linq.XDocument.Load(stream);
+                _ = XDocument.Load(stream);
             }
             catch (System.Xml.XmlException ex)
             {
                 throw new InvalidDataException($"报告工作簿条目不是合法 XML: {entryName} ({ex.Message})", ex);
             }
         }
+
+        var worksheetEntries = archive.Entries
+            .Where(static entry => entry.FullName.StartsWith("xl/worksheets/", StringComparison.Ordinal))
+            .Select(static entry => entry.FullName)
+            .ToList();
+        if (worksheetEntries.Count != 1
+            || !string.Equals(worksheetEntries[0], "xl/worksheets/sheet1.xml", StringComparison.Ordinal))
+        {
+            throw new InvalidDataException("报告工作簿必须只包含一个设备日检工作表。");
+        }
+
+        XNamespace ns = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+        var workbook = LoadArchiveXml(archive, "xl/workbook.xml");
+        var sheets = workbook.Descendants(ns + "sheet").ToList();
+        if (sheets.Count != 1
+            || !string.Equals((string?)sheets[0].Attribute("name"), DailySheetName, StringComparison.Ordinal))
+        {
+            throw new InvalidDataException($"报告工作簿必须只包含“{DailySheetName}”工作表。");
+        }
+
+        var styles = LoadArchiveXml(archive, "xl/styles.xml");
+        var numberFormat = styles.Descendants(ns + "numFmt").SingleOrDefault();
+        if (numberFormat is null
+            || !string.Equals((string?)numberFormat.Attribute("numFmtId"), "164", StringComparison.Ordinal)
+            || !string.Equals((string?)numberFormat.Attribute("formatCode"), "yyyy-mm-dd", StringComparison.Ordinal))
+        {
+            throw new InvalidDataException("报告工作簿缺少 yyyy-mm-dd 日期格式。");
+        }
+
+        var worksheet = LoadArchiveXml(archive, "xl/worksheets/sheet1.xml");
+        var rows = worksheet.Descendants(ns + "row").ToList();
+        if (rows.Count != expectedDataRows + 1)
+        {
+            throw new InvalidDataException("报告工作簿行数与设备日检行数不一致。");
+        }
+
+        foreach (var row in rows)
+        {
+            if (row.Elements(ns + "c").Count() != 4)
+            {
+                throw new InvalidDataException("报告工作簿每行必须恰好包含四列。");
+            }
+        }
+
+        var header = rows[0]
+            .Elements(ns + "c")
+            .Select(cell => cell.Descendants(ns + "t").FirstOrDefault()?.Value ?? "")
+            .ToArray();
+        if (!header.SequenceEqual(["设备", "日期", "结论", "异常摘要"], StringComparer.Ordinal))
+        {
+            throw new InvalidDataException("报告工作簿表头不符合设备日检契约。");
+        }
+
+        var pane = worksheet.Descendants(ns + "pane").SingleOrDefault();
+        if (pane is null
+            || !string.Equals((string?)pane.Attribute("topLeftCell"), "B2", StringComparison.Ordinal)
+            || !string.Equals((string?)pane.Attribute("state"), "frozen", StringComparison.Ordinal))
+        {
+            throw new InvalidDataException("报告工作簿必须冻结 B2。");
+        }
+
+        var autoFilter = worksheet.Descendants(ns + "autoFilter").SingleOrDefault();
+        if (autoFilter is null
+            || !string.Equals((string?)autoFilter.Attribute("ref"), $"A1:D{expectedDataRows + 1}", StringComparison.Ordinal))
+        {
+            throw new InvalidDataException("报告工作簿必须覆盖设备日检数据区自动筛选。");
+        }
+
+        if (worksheet.Descendants(ns + "mergeCells").Any())
+        {
+            throw new InvalidDataException("报告工作簿不得包含合并单元格。");
+        }
+
+        var widths = worksheet
+            .Descendants(ns + "col")
+            .Select(static column => (string?)column.Attribute("width"))
+            .ToArray();
+        if (!widths.SequenceEqual(["28", "12", "10", "70"], StringComparer.Ordinal))
+        {
+            throw new InvalidDataException("报告工作簿列宽不符合设备日检契约。");
+        }
+    }
+
+    private static XDocument LoadArchiveXml(ZipArchive archive, string entryName)
+    {
+        var entry = archive.GetEntry(entryName)
+            ?? throw new InvalidDataException($"报告工作簿缺少条目: {entryName}");
+        using var stream = entry.Open();
+        return XDocument.Load(stream);
     }
 
     private static void TryDeleteFile(string path)
@@ -164,206 +378,6 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
         using var stream = entry.Open();
         using var writer = new StreamWriter(stream, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
         writer.Write(content);
-    }
-
-    private static string BuildWorkbookXml() =>
-        """
-        <?xml version="1.0" encoding="UTF-8"?>
-        <workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
-          <sheets>
-            <sheet name="检测概览" sheetId="1" r:id="rId1"/>
-            <sheet name="异常明细" sheetId="2" r:id="rId2"/>
-            <sheet name="设备汇总" sheetId="3" r:id="rId3"/>
-            <sheet name="异常分类统计" sheetId="4" r:id="rId4"/>
-            <sheet name="传感器状态" sheetId="5" r:id="rId5"/>
-            <sheet name="检测配置" sheetId="6" r:id="rId6"/>
-          </sheets>
-        </workbook>
-        """;
-
-    private static string BuildWorkbookRelationshipsXml() =>
-        """
-        <?xml version="1.0" encoding="UTF-8"?>
-        <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
-          <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>
-          <Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/>
-          <Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet3.xml"/>
-          <Relationship Id="rId4" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet4.xml"/>
-          <Relationship Id="rId5" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet5.xml"/>
-          <Relationship Id="rId6" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet6.xml"/>
-          <Relationship Id="rId7" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>
-        </Relationships>
-        """;
-
-    private static string BuildStylesXml() =>
-        """
-        <?xml version="1.0" encoding="UTF-8"?>
-        <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
-          <fonts count="2">
-            <font><sz val="11"/><name val="Calibri"/></font>
-            <font><b/><color rgb="FFFFFFFF"/><sz val="11"/><name val="Calibri"/></font>
-          </fonts>
-          <fills count="7">
-            <fill><patternFill patternType="none"/></fill>
-            <fill><patternFill patternType="gray125"/></fill>
-            <fill><patternFill patternType="solid"><fgColor rgb="FF1F4E78"/><bgColor indexed="64"/></patternFill></fill>
-            <fill><patternFill patternType="solid"><fgColor rgb="FFF4CCCC"/><bgColor indexed="64"/></patternFill></fill>
-            <fill><patternFill patternType="solid"><fgColor rgb="FFFCE5CD"/><bgColor indexed="64"/></patternFill></fill>
-            <fill><patternFill patternType="solid"><fgColor rgb="FFD9EAD3"/><bgColor indexed="64"/></patternFill></fill>
-            <fill><patternFill patternType="solid"><fgColor rgb="FFFFF2CC"/><bgColor indexed="64"/></patternFill></fill>
-          </fills>
-          <borders count="2">
-            <border><left/><right/><top/><bottom/><diagonal/></border>
-            <border><left style="thin"><color rgb="FFD9E2F3"/></left><right style="thin"><color rgb="FFD9E2F3"/></right><top style="thin"><color rgb="FFD9E2F3"/></top><bottom style="thin"><color rgb="FFD9E2F3"/></bottom><diagonal/></border>
-          </borders>
-          <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-          <cellXfs count="6">
-            <xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf>
-            <xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
-            <xf numFmtId="0" fontId="0" fillId="3" borderId="1" xfId="0" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf>
-            <xf numFmtId="0" fontId="0" fillId="4" borderId="1" xfId="0" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf>
-            <xf numFmtId="0" fontId="0" fillId="5" borderId="1" xfId="0" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf>
-            <xf numFmtId="0" fontId="0" fillId="6" borderId="1" xfId="0" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf>
-          </cellXfs>
-          <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
-        </styleSheet>
-        """;
-
-    private static string BuildWorksheetXml(
-        IEnumerable<IReadOnlyList<object?>> rows,
-        CancellationToken cancellationToken,
-        Func<int, int, object?, int?>? styleSelector = null)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
-        var materializedRows = rows.ToList();
-        cancellationToken.ThrowIfCancellationRequested();
-        var maxColumns = materializedRows.Count == 0 ? 0 : materializedRows.Max(static row => row.Count);
-        var maxRows = materializedRows.Count;
-        var builder = new StringBuilder();
-        builder.AppendLine("""<?xml version="1.0" encoding="UTF-8"?>""");
-        builder.AppendLine("""<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">""");
-        builder.AppendLine("""<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>""");
-        AppendColumns(builder, materializedRows, maxColumns, cancellationToken);
-        builder.AppendLine("<sheetData>");
-
-        var rowIndex = 1;
-        foreach (var row in materializedRows)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            builder.Append(CultureInfo.InvariantCulture, $"<row r=\"{rowIndex}\">");
-            for (var columnIndex = 0; columnIndex < row.Count; columnIndex++)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                var value = row[columnIndex];
-                var styleIndex = rowIndex == 1
-                    ? 1
-                    : styleSelector?.Invoke(rowIndex, columnIndex + 1, value) ?? 0;
-                AppendCell(builder, value, ColumnName(columnIndex + 1), rowIndex, styleIndex);
-            }
-
-            builder.AppendLine("</row>");
-            rowIndex++;
-        }
-
-        builder.AppendLine("</sheetData>");
-        if (maxColumns > 1 && maxRows > 1)
-        {
-            builder.AppendLine(CultureInfo.InvariantCulture, $"<autoFilter ref=\"A1:{ColumnName(maxColumns)}{maxRows}\"/>");
-        }
-
-        builder.AppendLine("</worksheet>");
-        return builder.ToString();
-    }
-
-    private static string BuildDetailWorksheetXml(
-        IReadOnlyList<ReportDetailPreview> details,
-        CancellationToken cancellationToken)
-    {
-        var rows = BuildDetailRows(details, cancellationToken);
-        return BuildWorksheetXml(
-            rows,
-            cancellationToken,
-            (rowIndex, columnIndex, _) =>
-            {
-                if (rowIndex < 2 || rowIndex - 2 >= details.Count)
-                {
-                    return 0;
-                }
-
-                var detail = details[rowIndex - 2];
-                var reportValueColumnIndex = columnIndex - 11;
-                if (reportValueColumnIndex >= 0
-                    && reportValueColumnIndex < ReportValueColumns.Length
-                    && IsAffectedReportColumn(detail, ReportValueColumns[reportValueColumnIndex]))
-                {
-                    return 5;
-                }
-
-                return SeverityStyleIndex(detail.Severity);
-            });
-    }
-
-    private static void AppendColumns(
-        StringBuilder builder,
-        IReadOnlyList<IReadOnlyList<object?>> rows,
-        int maxColumns,
-        CancellationToken cancellationToken)
-    {
-        if (maxColumns == 0)
-        {
-            return;
-        }
-
-        builder.AppendLine("<cols>");
-        for (var columnIndex = 1; columnIndex <= maxColumns; columnIndex++)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            var width = 10;
-            foreach (var row in rows)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                if (columnIndex - 1 < row.Count)
-                {
-                    var value = row[columnIndex - 1]?.ToString() ?? "";
-                    width = Math.Max(width, Math.Min(value.Length + 2, 42));
-                }
-            }
-
-            builder.AppendLine(CultureInfo.InvariantCulture, $"<col min=\"{columnIndex}\" max=\"{columnIndex}\" width=\"{width}\" customWidth=\"1\"/>");
-        }
-
-        builder.AppendLine("</cols>");
-    }
-
-    private static void AppendCell(StringBuilder builder, object? value, string columnName, int rowIndex, int styleIndex)
-    {
-        var cellReference = $"{columnName}{rowIndex}";
-        var styleAttribute = styleIndex > 0 ? $" s=\"{styleIndex}\"" : "";
-        switch (value)
-        {
-            case null:
-                builder.Append(CultureInfo.InvariantCulture, $"<c r=\"{cellReference}\"{styleAttribute}/>");
-                break;
-            case int or long or double or float or decimal:
-                builder.Append(CultureInfo.InvariantCulture, $"<c r=\"{cellReference}\"{styleAttribute}><v>{Convert.ToString(value, CultureInfo.InvariantCulture)}</v></c>");
-                break;
-            default:
-                builder.Append(CultureInfo.InvariantCulture, $"<c r=\"{cellReference}\"{styleAttribute} t=\"inlineStr\"><is><t>{EscapeXml(EscapeExcelFormulaText(value.ToString() ?? ""))}</t></is></c>");
-                break;
-        }
-    }
-
-    private static string ColumnName(int columnNumber)
-    {
-        var name = "";
-        while (columnNumber > 0)
-        {
-            columnNumber--;
-            name = (char)('A' + columnNumber % 26) + name;
-            columnNumber /= 26;
-        }
-
-        return name;
     }
 
     private static string EscapeXml(string value) =>
@@ -432,258 +446,4 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
             ? $"'{value}"
             : value;
     }
-
-    private static int SeverityStyleIndex(string? severity) =>
-        severity switch
-        {
-            "高" => 2,
-            "中" => 3,
-            "低" => 4,
-            _ => 0,
-        };
-
-    private static bool IsAffectedReportColumn(ReportDetailPreview detail, string column)
-    {
-        var issueText = $"{detail.IssueType} {detail.IssueDetail}";
-        if (!detail.ReportValues.ContainsKey(column))
-        {
-            return false;
-        }
-
-        if ((issueText.Contains("电压", StringComparison.Ordinal)
-             || issueText.Contains("PT", StringComparison.Ordinal))
-            && column is "Uab" or "Ubc" or "Uca")
-        {
-            return true;
-        }
-
-        if (issueText.Contains("电流", StringComparison.Ordinal)
-            && column is "Ia" or "Ib" or "Ic")
-        {
-            return true;
-        }
-
-        if ((issueText.Contains("CT", StringComparison.Ordinal)
-             || issueText.Contains("有功", StringComparison.Ordinal))
-            && column is "Ia" or "Ib" or "Ic" or "有功功率")
-        {
-            return true;
-        }
-
-        if (issueText.Contains("功率因数", StringComparison.Ordinal)
-            && column == "功率因数")
-        {
-            return true;
-        }
-
-        if ((issueText.Contains("温度", StringComparison.Ordinal)
-             || issueText.Contains("传感器", StringComparison.Ordinal))
-            && column is "A相温度" or "B相温度" or "C相温度")
-        {
-            return true;
-        }
-
-        if (issueText.Contains("冻结", StringComparison.Ordinal)
-            || issueText.Contains("恒定", StringComparison.Ordinal))
-        {
-            return true;
-        }
-
-        return false;
-    }
-
-    private static IReadOnlyList<IReadOnlyList<object?>> BuildOverviewRows(
-        DetectionBackendEvent summary,
-        string generatedAt)
-    {
-        var rows = new List<IReadOnlyList<object?>>
-        {
-            new object?[] { "指标", "值" },
-            new object?[] { "输入目录", summary.InputDirectory },
-            new object?[] { "输出目录", summary.OutputDirectory },
-            new object?[] { "文件总数", summary.TotalFiles },
-            new object?[] { "已处理文件", summary.ProcessedFiles },
-            new object?[] { "正常文件", summary.NormalFiles },
-            new object?[] { "异常文件", summary.AnomalyFiles },
-            new object?[] { "异常记录", summary.AnomalyRecords },
-            new object?[] { "跳过文件", summary.SkippedFiles },
-            new object?[] { "生成时间", generatedAt },
-            Array.Empty<object?>(),
-            new object?[] { "高风险设备 Top 10", "异常记录数" },
-        };
-
-        foreach (var device in summary.HighRiskDevices ?? [])
-        {
-            rows.Add(new object?[] { $"{device.Building} / {device.Transformer} ({device.DevicePath})", device.AnomalyRecords });
-        }
-
-        return rows;
-    }
-
-    private static IReadOnlyList<IReadOnlyList<object?>> BuildDetailRows(
-        IReadOnlyList<ReportDetailPreview> details,
-        CancellationToken cancellationToken)
-    {
-        var rows = new List<IReadOnlyList<object?>>
-        {
-            new object?[] { "建筑", "相对路径", "变压器", "来源文件", "日期", "时间", "严重等级", "异常类型", "异常详情", "异常值" }
-                .Concat(ReportValueColumns.Cast<object?>())
-                .Concat(new object?[] { "建议处置" })
-                .ToArray(),
-        };
-        foreach (var detail in details)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            rows.Add(new object?[]
-                {
-                    detail.Building,
-                    detail.RelativePath,
-                    detail.Transformer,
-                    detail.SourceFile,
-                    detail.Date,
-                    detail.Time,
-                    detail.Severity,
-                    detail.IssueType,
-                    detail.IssueDetail,
-                    detail.IssueValue,
-                }
-                .Concat(ReportValueColumns.Select(column =>
-                    detail.ReportValues.TryGetValue(column, out var value) ? value : (object?)null))
-                .Concat(new object?[] { detail.RecommendedAction })
-                .ToArray());
-        }
-
-        return rows;
-    }
-
-    private static IReadOnlyList<IReadOnlyList<object?>> BuildDeviceRows(
-        IReadOnlyList<ReportDetailPreview> details,
-        CancellationToken cancellationToken)
-    {
-        var rows = new List<IReadOnlyList<object?>>
-        {
-            new object?[] { "建筑", "设备路径", "变压器", "异常记录数", "主要异常类型", "首次异常时间", "末次异常时间", "最高严重等级", "建议优先级" },
-        };
-        foreach (var device in BuildDeviceSummaries(details, cancellationToken))
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            rows.Add(new object?[]
-            {
-                device.Building,
-                device.DevicePath,
-                device.Transformer,
-                device.AnomalyRecords,
-                device.MainIssueTypes,
-                FirstDetailTime(details, device.Building, device.DevicePath, device.Transformer),
-                LastDetailTime(details, device.Building, device.DevicePath, device.Transformer),
-                device.HighestSeverity,
-                device.Priority,
-            });
-        }
-
-        return rows;
-    }
-
-    private static IReadOnlyList<IReadOnlyList<object?>> BuildIssueRows(
-        IReadOnlyList<ReportDetailPreview> details,
-        CancellationToken cancellationToken)
-    {
-        var rows = new List<IReadOnlyList<object?>>
-        {
-            new object?[] { "统计维度", "名称", "数量" },
-        };
-        foreach (var issue in BuildIssueTypeStatistics(details))
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            rows.Add(new object?[] { "异常类型", issue.Name, issue.Count });
-        }
-
-        foreach (var group in details
-                     .GroupBy(static detail => string.IsNullOrWhiteSpace(detail.Building) ? "根目录" : detail.Building)
-                     .OrderBy(static group => group.Key, StringComparer.Ordinal))
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            rows.Add(new object?[] { "建筑", group.Key, group.Count() });
-        }
-
-        foreach (var group in details
-                     .GroupBy(static detail => string.IsNullOrWhiteSpace(detail.Transformer) ? "未知" : detail.Transformer)
-                     .OrderBy(static group => group.Key, StringComparer.Ordinal))
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            rows.Add(new object?[] { "变压器", group.Key, group.Count() });
-        }
-
-        return rows;
-    }
-
-    private static IReadOnlyList<IReadOnlyList<object?>> BuildSensorRows(
-        IReadOnlyList<NativeSensorStatusRow> sensorRows,
-        CancellationToken cancellationToken)
-    {
-        var rows = new List<IReadOnlyList<object?>>
-        {
-            new object?[] { "来源文件", "建筑", "相对路径", "变压器", "是否离线", "传感器故障", "传感器未配置", "状态", "原因" },
-        };
-        foreach (var row in sensorRows)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            rows.Add(new object?[]
-            {
-                row.SourceFile,
-                row.Building,
-                row.RelativePath,
-                row.Transformer,
-                row.IsOffline ? "是" : "否",
-                string.Join("；", row.SensorFaults),
-                string.Join("；", row.SensorMissing),
-                row.Status,
-                row.Reason,
-            });
-        }
-
-        return rows;
-    }
-
-    private static IReadOnlyList<IReadOnlyList<object?>> BuildConfigRows(
-        NativeDetectionConfig config,
-        DetectionBackendEvent summary,
-        string generatedAt)
-    {
-        var rows = new List<IReadOnlyList<object?>>
-        {
-            new object?[] { "配置项", "值" },
-            new object?[] { "backend_mode", "native" },
-            new object?[] { "report_backend", nameof(NativeDetectionBackendService) },
-            new object?[] { "V_MIN_THRESHOLD", config.VoltageMinThreshold },
-            new object?[] { "V_MAX_THRESHOLD", config.VoltageMaxThreshold },
-            new object?[] { "V_IMBALANCE_THRESHOLD", config.VoltageImbalanceThreshold },
-            new object?[] { "I_MAX_THRESHOLD", config.CurrentMaxThreshold },
-            new object?[] { "I_UNBALANCE_MAX_THRESHOLD", config.CurrentUnbalanceMaxThreshold },
-            new object?[] { "I_MIN_ACTIVE_THRESHOLD", config.CurrentActiveMinThreshold },
-            new object?[] { "P_ACTIVE_MIN_THRESHOLD", config.ActivePowerMinThreshold },
-            new object?[] { "PF_MIN_THRESHOLD", config.PowerFactorMinThreshold },
-            new object?[] { "T_MIN_THRESHOLD", config.TemperatureMinThreshold },
-            new object?[] { "T_MAX_THRESHOLD", config.TemperatureMaxThreshold },
-            new object?[] { "current_overload", config.CurrentOverloadEnabled.ToString(CultureInfo.InvariantCulture) },
-            new object?[] { "current_unbalance", config.CurrentUnbalanceEnabled.ToString(CultureInfo.InvariantCulture) },
-            new object?[] { "power_factor", config.PowerFactorEnabled.ToString(CultureInfo.InvariantCulture) },
-            new object?[] { "detail_output", config.DetailOutputEnabled.ToString(CultureInfo.InvariantCulture) },
-            new object?[] { "FREEZE_COUNT_THRESHOLD", config.FreezeCountThreshold },
-            new object?[] { "FREEZE_STD_THRESHOLD", config.FreezeStdThreshold },
-            Array.Empty<object?>(),
-            new object?[] { "运行信息", "值" },
-            new object?[] { "input_dir", summary.InputDirectory },
-            new object?[] { "output_dir", summary.OutputDirectory },
-            new object?[] { "total_files", summary.TotalFiles },
-            new object?[] { "processed_files", summary.ProcessedFiles },
-            new object?[] { "normal_files", summary.NormalFiles },
-            new object?[] { "anomaly_files", summary.AnomalyFiles },
-            new object?[] { "anomaly_records", summary.AnomalyRecords },
-            new object?[] { "skipped_files", summary.SkippedFiles },
-            new object?[] { "generated_at", generatedAt },
-        };
-        return rows;
-    }
-
 }

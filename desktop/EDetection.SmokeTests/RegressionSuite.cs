@@ -16,6 +16,8 @@ internal static partial class RegressionSuite
             ["cancellation-interrupts-large-file"] = CancellationInterruptsLargeFileAsync,
             ["chronological-device-times"] = ChronologicalDeviceTimesAsync,
             ["control-characters-produce-readable-workbook"] = ControlCharactersProduceReadableWorkbookAsync,
+            ["daily-device-report"] = DailyDeviceReportAsync,
+            ["daily-device-report-unknown-date"] = DailyDeviceReportUnknownDateAsync,
             ["diagnostics-redaction-removes-secrets"] = DiagnosticsRedactionRemovesSecretsAsync,
             ["harness"] = HarnessAsync,
             ["phase-current-unit-suffix"] = PhaseCurrentUnitSuffixAsync,
@@ -166,18 +168,24 @@ internal static partial class RegressionSuite
                 ?? throw new InvalidOperationException("The report-written event must include a path.");
 
             using var archive = ZipFile.OpenRead(reportPath);
-            var entry = archive.GetEntry("xl/worksheets/sheet3.xml")
-                ?? throw new InvalidOperationException("The report must contain the device summary worksheet.");
+            TestSupport.True(
+                archive.GetEntry("xl/worksheets/sheet3.xml") is null,
+                "The retired device-summary worksheet must not exist in the daily report.");
+            var entry = archive.GetEntry("xl/worksheets/sheet1.xml")
+                ?? throw new InvalidOperationException("The report must contain the daily worksheet.");
             using var stream = entry.Open();
             var worksheet = XDocument.Load(stream);
+            var serial = double.Parse(
+                ReadWorksheetCell(worksheet, "B2"),
+                System.Globalization.CultureInfo.InvariantCulture);
             TestSupport.Equal(
-                "2026-07-12 01:00",
-                ReadWorksheetCell(worksheet, "F2"),
-                "The first anomaly time must be the earliest timestamp, independent of severity order.");
+                new DateTime(2026, 7, 12).ToOADate(),
+                serial,
+                "The daily row must carry the file date as a real Excel date.");
             TestSupport.Equal(
-                "2026-07-12 23:00",
-                ReadWorksheetCell(worksheet, "G2"),
-                "The last anomaly time must be the latest timestamp, independent of severity order.");
+                "故障",
+                ReadWorksheetCell(worksheet, "C2"),
+                "Both anomalous hours must aggregate into one fault device-day.");
         }
         finally
         {
