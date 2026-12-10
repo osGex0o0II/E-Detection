@@ -706,7 +706,12 @@
                                         duplicated in two categories.
                                     -->
                                     <controls:SettingsCard x:Name="UpdateStatusRow" Header="更新状态">
-                                        <TextBlock MaxWidth="420" Text="{Binding UpdateStatusText}" TextWrapping="WrapWholeWords" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" AutomationProperties.Name="{Binding UpdateStatusToolTipText}" ToolTipService.ToolTip="{Binding UpdateStatusToolTipText}" />
+                                        <TextBlock MaxWidth="420"
+                                                   Text="版本信息在“关于”中查看；使用下方“检查更新”获取最新版本。"
+                                                   TextWrapping="WrapWholeWords"
+                                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                                   VerticalAlignment="Center"
+                                                   AutomationProperties.AutomationId="UpdateStatusHint" />
                                     </controls:SettingsCard>
                                     <controls:SettingsCard Header="更新操作">
                                         <Grid x:Name="UpdateActionGrid"

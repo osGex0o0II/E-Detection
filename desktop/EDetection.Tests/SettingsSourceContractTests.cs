@@ -601,6 +601,8 @@ public sealed class SettingsSourceContractTests
 
         Assert.DoesNotContain("Header=\"当前版本\"", settings);
         Assert.Contains("Header=\"更新状态\"", settings);
+        Assert.Contains("版本信息在“关于”中查看", settings);
+        Assert.DoesNotContain("Text=\"{Binding UpdateStatusText}\"", settings);
         Assert.Contains("Text=\"{Binding About.ProductVersion}\"", about);
         Assert.DoesNotContain("当前版本", settings);
     }

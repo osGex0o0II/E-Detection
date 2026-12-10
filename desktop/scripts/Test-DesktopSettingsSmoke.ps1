@@ -252,6 +252,7 @@ foreach ($required in @(
     'new("启用 Bark 推送"',
     'new("检查更新"',
     'new("获取更新"',
+    'new("更新状态"',
     'new("生成 Excel 报告"',
     'new("重置设置"',
     'new("清除已保存的密钥"',
@@ -2236,29 +2237,18 @@ try {
 
     Select-SettingsCategory $mainWindow.Handle "应用更新"
     $updatesSection = Wait-ForAutomationName $mainWindow.Handle "应用更新" $WaitSeconds
-    $updateStatusText = Wait-ForAutomationName $mainWindow.Handle "尚未检查更新" $WaitSeconds
-    $updateStatusElement = Get-AutomationElementByName $mainWindow.Handle $updateStatusText $WaitSeconds
+    $updateStatusElement = Get-AutomationElementById $mainWindow.Handle "UpdateStatusHint" $WaitSeconds
+    $updateStatusText = $updateStatusElement.Current.Name
     $updateStatusVisibleText = $updateStatusText
-    try {
-        $textPattern = [System.Windows.Automation.TextPattern]$updateStatusElement.GetCurrentPattern(
-            [System.Windows.Automation.TextPattern]::Pattern)
-        $visibleText = $textPattern.DocumentRange.GetText(-1)
-        if (![string]::IsNullOrWhiteSpace($visibleText)) {
-            $updateStatusVisibleText = $visibleText.Trim()
-        }
-    }
-    catch {
-        # TextBlock may not expose TextPattern in every WinUI build; the
-        # automation name is still checked below.
-    }
 
     # The About page owns the single primary version display.  The update
     # category must not print the version a second time.
     $fullVersionHash = $null
     $shortVersionHash = $null
     $updateCategoryShowsVersion = $updateStatusText -match '\d+\.\d+\.\d+'
-    if ($updateCategoryShowsVersion) {
-        throw "Settings smoke: the update category still duplicates the version: '$updateStatusText'."
+    if ($updateCategoryShowsVersion -or
+        $updateStatusText -notmatch '版本信息在.*关于.*查看') {
+        throw "Settings smoke: the update category status hint is wrong: '$updateStatusText'."
     }
 
     $expectedVersion = $null
