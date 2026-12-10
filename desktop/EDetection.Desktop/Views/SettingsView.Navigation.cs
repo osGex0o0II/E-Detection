@@ -52,16 +52,20 @@ public sealed partial class SettingsView
             categorySectionName,
             StringComparison.Ordinal);
         _lastCategorySectionName = categorySectionName;
-        // Apply only commits detector settings.  Every other category hides it
-        // (and the detector hint) so the footer never implies their auto-saved
-        // preferences need a manual save.
+        // Apply only commits detector settings.  Every other category hides
+        // the header action (and the detector hint lives only in the cached
+        // Detection panel), so their auto-saved preferences never imply a
+        // manual save is required.
         _isDetectionCategory = string.Equals(
             categorySectionName,
             "DefaultsSection",
             StringComparison.Ordinal);
+        ApplyDetectionSettingsButton.Visibility = _isDetectionCategory
+            ? Visibility.Visible
+            : Visibility.Collapsed;
 
-        // Footer feedback belongs to the category where the action ran; leaving
-        // it open while navigating makes the new category look like it failed.
+        // Feedback belongs to the category where the action ran; leaving it
+        // open while navigating makes the new category look like it failed.
         SettingsFeedbackBar.IsOpen = false;
 
         var panel = GetCategoryPanel(categorySectionName);

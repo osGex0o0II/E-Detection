@@ -160,24 +160,40 @@ public sealed class SettingsSourceContractTests
     }
 
     [Fact]
-    public void ApplyOnlyAppearsOnTheDetectionCategoryAndTheHintAlwaysWraps()
+    public void ApplyOnlyAppearsOnTheDetectionCategoryAndTheHintOpensItsContent()
     {
         var xaml = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.xaml");
         var responsive = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.Responsive.cs");
         var navigation = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.Navigation.cs");
         var commands = ReadSource("desktop/EDetection.Desktop/ViewModels/MainViewModel.SettingsCommands.cs");
-        var footer = Regex.Match(
+        var header = Regex.Match(
             xaml,
-            @"<Border x:Name=""SettingsFooter""[\s\S]*?</Border>\s*</Grid>").Value;
+            @"<Grid x:Name=""SettingsHeaderLayout""[\s\S]*?</Grid>").Value;
 
-        Assert.NotEmpty(footer);
-        Assert.Contains("x:Name=\"SettingsFooterHint\"", footer);
-        Assert.Contains("Text=\"{Binding DetectionApplyHintText}\"", footer);
-        Assert.Contains("TextWrapping=\"Wrap\"", footer);
+        Assert.NotEmpty(header);
+        Assert.Contains("x:Name=\"SettingsBackButton\"", header);
+        Assert.Contains("x:Name=\"ApplyDetectionSettingsButton\"", header);
+        Assert.Contains("x:Name=\"SettingsPageTitle\"", header);
+
+        // The persistent footer is gone; only the transient feedback InfoBar
+        // remains below the navigation content.
+        Assert.DoesNotContain("x:Name=\"SettingsFooter\"", xaml);
+        Assert.DoesNotContain("x:Name=\"SettingsFooterButtonGrid\"", xaml);
+        Assert.DoesNotContain("x:Name=\"SettingsFooterHint\"", xaml);
+        Assert.DoesNotContain("SettingsFooterHint", responsive);
         Assert.DoesNotContain("SettingsCompactFooterHint", xaml);
         Assert.DoesNotContain("FooterHintMinimumWidth", responsive);
-        Assert.Contains("SettingsFooterHint.Visibility = _isDetectionCategory", responsive);
-        Assert.Contains("ApplyDetectionSettingsButton.Visibility = _isDetectionCategory", responsive);
+
+        // The manual-save hint opens the Detection content instead of owning
+        // a footer row, and it is not duplicated in another category.
+        var hintIndex = xaml.IndexOf("x:Name=\"SettingsApplyHint\"", StringComparison.Ordinal);
+        var thresholdsIndex = xaml.IndexOf("x:Name=\"ThresholdsSection\"", StringComparison.Ordinal);
+        Assert.True(hintIndex > 0, "The Detection apply hint is missing.");
+        Assert.True(hintIndex < thresholdsIndex, "The apply hint must open the Detection content.");
+        Assert.Contains("Text=\"{Binding DetectionApplyHintText}\"", xaml);
+        Assert.Contains("TextWrapping=\"Wrap\"", xaml);
+
+        Assert.Contains("ApplyDetectionSettingsButton.Visibility = _isDetectionCategory", navigation);
         Assert.Contains("_isDetectionCategory = string.Equals(", navigation);
         Assert.Contains("检测设置修改后点击“应用”；其他设置自动保存", commands);
         Assert.Contains("检测运行中：运行结束后可应用；其他设置自动保存", commands);
@@ -430,50 +446,61 @@ public sealed class SettingsSourceContractTests
     }
 
     [Fact]
-    public void FooterUsesMinimumSizesAndWrapsWithoutFixedDimensions()
+    public void HeaderActionsUseNativePlacementMinimumSizesAndEllipsis()
     {
         var xaml = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.xaml");
         var responsive = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.Responsive.cs");
-        var footer = Regex.Match(
+        var header = Regex.Match(
             xaml,
-            @"<Grid x:Name=""SettingsFooterButtonGrid""[\s\S]*?</Grid>").Value;
+            @"<Grid x:Name=""SettingsHeaderLayout""[\s\S]*?</Grid>").Value;
 
-        Assert.NotEmpty(footer);
-        Assert.Equal(2, Regex.Matches(footer, "<ColumnDefinition").Count);
-        Assert.Contains("x:Name=\"SettingsBackButton\"", footer);
-        Assert.Contains("Click=\"BackButton_Click\"", footer);
-        Assert.Contains("x:Name=\"ApplyDetectionSettingsButton\"", footer);
-        Assert.Contains("AutomationProperties.Name=\"应用检测设置\"", footer);
-        Assert.Contains("Style=\"{StaticResource AccentButtonStyle}\"", footer);
+        Assert.NotEmpty(header);
+        Assert.Equal(3, Regex.Matches(header, "<ColumnDefinition").Count);
+        Assert.Contains("x:Name=\"SettingsBackButton\"", header);
+        Assert.Contains("Click=\"BackButton_Click\"", header);
+        Assert.Contains("x:Name=\"ApplyDetectionSettingsButton\"", header);
+        Assert.Contains("AutomationProperties.Name=\"应用检测设置\"", header);
+        Assert.Contains("Style=\"{StaticResource AccentButtonStyle}\"", header);
+        Assert.Contains("TextTrimming=\"CharacterEllipsis\"", header);
+        Assert.Contains("TextWrapping=\"NoWrap\"", header);
 
         var backButton = Regex.Match(
-            footer,
+            header,
             "<Button x:Name=\"SettingsBackButton\"[\\s\\S]*?>").Value;
         var applyButton = Regex.Match(
-            footer,
+            header,
             "<Button x:Name=\"ApplyDetectionSettingsButton\"[\\s\\S]*?>").Value;
         Assert.NotEmpty(backButton);
         Assert.NotEmpty(applyButton);
-        Assert.DoesNotContain(" Width=\"", backButton);
-        Assert.DoesNotContain(" Height=\"", backButton);
+
+        // Back is a persistent 32x32 icon action; Apply keeps its text,
+        // minimum target and accent style while remaining detection-only.
+        Assert.Contains("Width=\"32\"", backButton);
+        Assert.Contains("Height=\"32\"", backButton);
+        Assert.Contains("MinWidth=\"32\"", backButton);
+        Assert.Contains("MinHeight=\"32\"", backButton);
+        Assert.Contains("AutomationProperties.AutomationId=\"SettingsBackButton\"", backButton);
+        Assert.Contains("AutomationProperties.Name=\"返回工作台\"", backButton);
+        Assert.DoesNotContain("Visibility=", backButton);
+        Assert.Contains("MinWidth=\"128\"", applyButton);
+        Assert.Contains("MinHeight=\"40\"", applyButton);
+        Assert.Contains("Padding=\"12,8\"", applyButton);
+        Assert.Contains("Visibility=\"Collapsed\"", applyButton);
+        Assert.Contains("Text=\"应用\"", header);
         Assert.DoesNotContain(" Width=\"", applyButton);
         Assert.DoesNotContain(" Height=\"", applyButton);
-        Assert.Contains("MinWidth=\"104\"", backButton);
-        Assert.Contains("MinWidth=\"128\"", applyButton);
-        Assert.Contains("MinHeight=\"40\"", backButton);
-        Assert.Contains("MinHeight=\"40\"", applyButton);
-        Assert.Contains("Padding=\"12,8\"", backButton);
-        Assert.Contains("Padding=\"12,8\"", applyButton);
         Assert.True(
-            Regex.Matches(footer, "IsTextScaleFactorEnabled=\"False\"").Count >= 1,
-            "Footer glyph icons must not grow with the system text scale factor.");
-        Assert.Contains("IsTextScaleFactorEnabled=\"False\"", footer);
+            Regex.Matches(header, "IsTextScaleFactorEnabled=\"False\"").Count >= 1,
+            "Header glyph icons must not grow with the system text scale factor.");
+        Assert.Contains("IsTextScaleFactorEnabled=\"False\"", header);
 
-        // Narrow widths and 200% text put the hint on a full-width row and the
-        // actions on a right-aligned second row; no per-width MinWidth switch.
-        Assert.Contains("Grid.SetRow(SettingsFooterButtonGrid, 1)", responsive);
-        Assert.Contains("Grid.SetColumnSpan(SettingsFooterButtonGrid, 2)", responsive);
-        Assert.Contains("FooterStackedBreakpoint", responsive);
+        // The content owns the old footer space: no footer layout code and a
+        // stable 24 DIP bottom padding in both density modes.
+        Assert.DoesNotContain("FooterStackedBreakpoint", responsive);
+        Assert.DoesNotContain("Grid.SetRow(SettingsFooterButtonGrid", responsive);
+        Assert.DoesNotContain("ApplyFooterButtonLayout", responsive);
+        Assert.Contains("new Thickness(0, 0, 16, 24)", responsive);
+        Assert.Contains("new Thickness(0, 0, 12, 24)", responsive);
         Assert.Contains("GetTextScaleFactor", responsive);
         Assert.DoesNotContain(".MinWidth = compact", responsive);
         Assert.DoesNotContain("x:Name=\"SaveDetectionSettingsButton\"", xaml);

@@ -369,22 +369,61 @@ try {
 
     $backButton = Get-AutomationElementById $mainWindow.Handle "SettingsBackButton" $WaitSeconds
     $applyButton = Get-AutomationElementById $mainWindow.Handle "ApplyDetectionSettingsButton" $WaitSeconds
-    $footerHint = Get-AutomationElementById $mainWindow.Handle "SettingsFooterHint" $WaitSeconds
+    $applyHint = Get-AutomationElementById $mainWindow.Handle "SettingsApplyHint" $WaitSeconds
     $backVisible = Test-ElementOnScreen $backButton $clientScreenRect
     $applyVisible = Test-ElementOnScreen $applyButton $clientScreenRect
-    $footerHintVisible = Test-ElementOnScreen $footerHint $clientScreenRect
-    $footerHintText = $footerHint.Current.Name
+    $applyHintVisible = Test-ElementOnScreen $applyHint $clientScreenRect
+    $applyHintText = $applyHint.Current.Name
     if (!$backVisible -or !$applyVisible) {
-        throw "Text-scale smoke: footer actions are clipped at ${TextScalePercent}% text."
+        throw "Text-scale smoke: header actions are clipped at ${TextScalePercent}% text."
     }
-    if (!$footerHintVisible) {
-        throw "Text-scale smoke: the detector footer hint is hidden at ${TextScalePercent}% text."
+    if (!$applyHintVisible) {
+        throw "Text-scale smoke: the detector apply hint is hidden at ${TextScalePercent}% text."
     }
-    if ($footerHintText -notmatch '检测设置修改后点击' -or $footerHintText -notmatch '其他设置自动保存') {
-        throw "Text-scale smoke: the detector footer hint is truncated at ${TextScalePercent}% text: '$footerHintText'."
+    if ($applyHintText -notmatch '检测设置修改后点击' -or $applyHintText -notmatch '其他设置自动保存') {
+        throw "Text-scale smoke: the detector apply hint is truncated at ${TextScalePercent}% text: '$applyHintText'."
     }
 
-    $scroll = Get-AutomationElementById $mainWindow.Handle "SettingsScroll" $WaitSeconds
+    # The fixed header must stay one row at 200% text: title trims with an
+    # ellipsis, back/apply keep their full target and never overlap it, and
+    # the row ends above the scrolling content.
+    $backBounds = $backButton.Current.BoundingRectangle
+    $applyBounds = $applyButton.Current.BoundingRectangle
+    $settingsScroll = Get-AutomationElementById $mainWindow.Handle "SettingsScroll" $WaitSeconds
+    $scrollBounds = $settingsScroll.Current.BoundingRectangle
+    $backRight = $backBounds.Right
+    $backBottom = $backBounds.Bottom
+    $applyLeft = $applyBounds.Left
+    $applyBottom = $applyBounds.Bottom
+    $titleRightForHeader = $settingsTitleBounds.X + $settingsTitleBounds.Width
+    $headerTitleSeparated = $backRight -le ($settingsTitleBounds.X + 1) -and
+        $titleRightForHeader -le ($applyLeft + 1)
+    $headerActionsOnOneRow = [Math]::Abs(
+        ($backBounds.Top + $backBounds.Height / 2) -
+        ($applyBounds.Top + $applyBounds.Height / 2)) -le (4 * $scale)
+    $headerAboveContent = $backBottom -le ($scrollBounds.Top + 1) -and
+        $applyBottom -le ($scrollBounds.Top + 1)
+    $headerFullyVisible = $backBounds.Left -ge $clientScreenRect.Left -and
+        $backBounds.Top -ge $clientScreenRect.Top -and
+        $backRight -le $clientScreenRect.Right -and
+        $backBottom -le $clientScreenRect.Bottom -and
+        $applyBounds.Left -ge $clientScreenRect.Left -and
+        $applyBounds.Top -ge $clientScreenRect.Top -and
+        $applyBounds.Right -le $clientScreenRect.Right -and
+        $applyBottom -le $clientScreenRect.Bottom
+    if (!$headerTitleSeparated -or !$headerActionsOnOneRow -or !$headerAboveContent -or !$headerFullyVisible) {
+        throw "Text-scale smoke: the header overlaps or leaves the viewport at ${TextScalePercent}% text (titleSeparated=$headerTitleSeparated, oneRow=$headerActionsOnOneRow, aboveContent=$headerAboveContent, fullyVisible=$headerFullyVisible)."
+    }
+    $backWidthDip = $backBounds.Width / $scale
+    $backHeightDip = $backBounds.Height / $scale
+    $applyWidthDip = $applyBounds.Width / $scale
+    $applyHeightDip = $applyBounds.Height / $scale
+    if ($backWidthDip -lt 32 -or $backHeightDip -lt 32 -or
+        $applyWidthDip -lt 128 -or $applyHeightDip -lt 40) {
+        throw "Text-scale smoke: header targets shrink at ${TextScalePercent}% text (back=$([Math]::Round($backWidthDip, 1))x$([Math]::Round($backHeightDip, 1)), apply=$([Math]::Round($applyWidthDip, 1))x$([Math]::Round($applyHeightDip, 1)))."
+    }
+
+    $scroll = $settingsScroll
     $scrollPattern = [System.Windows.Automation.ScrollPattern]$scroll.GetCurrentPattern(
         [System.Windows.Automation.ScrollPattern]::Pattern)
     $noHorizontalScroll = $scrollPattern.Current.HorizontallyScrollable -eq $false -or
@@ -392,6 +431,13 @@ try {
         $scrollPattern.Current.HorizontalViewSize -ge 100
     if (!$noHorizontalScroll) {
         throw "Text-scale smoke: settings content scrolls horizontally at ${TextScalePercent}% text."
+    }
+
+    # Removing the footer lets the scroll surface use the full remaining
+    # height.  A persistent footer would leave a visible band at the bottom.
+    $contentUsesFooterSpace = $scrollBounds.Bottom -ge ($clientScreenRect.Bottom - (16 * $scale))
+    if (!$contentUsesFooterSpace) {
+        throw "Text-scale smoke: a footer-like band still covers the bottom of the settings content (scroll bottom=$([Math]::Round($scrollBounds.Bottom, 1)), client bottom=$($clientScreenRect.Bottom))."
     }
 
     Select-SettingsCategory $mainWindow.Handle "SettingsNav_Detection"
@@ -435,7 +481,7 @@ try {
     Select-SettingsCategory $mainWindow.Handle "SettingsNav_About"
     Start-Sleep -Milliseconds 500
     $applyHiddenInAbout = -not (Test-ElementOnScreen $applyButton $clientScreenRect)
-    $hintHiddenInAbout = -not (Test-ElementOnScreen $footerHint $clientScreenRect)
+    $hintHiddenInAbout = -not (Test-ElementOnScreen $applyHint $clientScreenRect)
     if (!$applyHiddenInAbout -or !$hintHiddenInAbout) {
         throw "Text-scale smoke: Apply and the detector hint must be hidden in About (applyHidden=$applyHiddenInAbout, hintHidden=$hintHiddenInAbout)."
     }
@@ -475,8 +521,15 @@ try {
         SearchVisible = $settingsSearchVisible
         BackVisible = $backVisible
         ApplyVisible = $applyVisible
-        FooterHintVisible = $footerHintVisible
-        FooterHintText = $footerHintText
+        ApplyHintVisible = $applyHintVisible
+        ApplyHintText = $applyHintText
+        HeaderTitleSeparated = $headerTitleSeparated
+        HeaderActionsOnOneRow = $headerActionsOnOneRow
+        HeaderAboveContent = $headerAboveContent
+        HeaderFullyVisible = $headerFullyVisible
+        HeaderBackSizeDip = "$([Math]::Round($backWidthDip, 1))x$([Math]::Round($backHeightDip, 1))"
+        HeaderApplySizeDip = "$([Math]::Round($applyWidthDip, 1))x$([Math]::Round($applyHeightDip, 1))"
+        ContentUsesFooterSpace = $contentUsesFooterSpace
         ApplyHiddenInAbout = $applyHiddenInAbout
         HintHiddenInAbout = $hintHiddenInAbout
         ThresholdsStacked = $thresholdsStacked

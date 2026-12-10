@@ -182,36 +182,65 @@ if ($settingsXaml -notmatch 'x:Name="AboutCategoryPanel"' -or
     throw "Settings smoke: the About page contract is incomplete."
 }
 
-# The footer must switch between the full and compact manual-save hints and
-# stack the actions when width or text scaling requires it.
+# Page actions live in one fixed header row: back on the leading edge, the
+# title in the middle, and the detection-only Apply action on the trailing
+# edge.  The old footer (hint, button grid, stacking code) must not return.
+$settingsHeader = [regex]::Match(
+    $settingsXaml,
+    '<Grid x:Name="SettingsHeaderLayout"[\s\S]*?</Grid>').Value
+if ([string]::IsNullOrWhiteSpace($settingsHeader)) {
+    throw "Settings smoke: the fixed settings header layout is missing."
+}
+if (([regex]::Matches($settingsHeader, '<ColumnDefinition')).Count -ne 3) {
+    throw "Settings smoke: the settings header must be a single three-column row."
+}
 foreach ($required in @(
-    'x:Name="SettingsFooterHint"',
-    'Text="{Binding DetectionApplyHintText}"',
-    'TextWrapping="Wrap"',
-    'x:Name="SettingsFooterButtonGrid"',
-    'x:Name="ApplyDetectionSettingsButton"',
-    'AutomationProperties.Name="应用检测设置"',
     'x:Name="SettingsBackButton"',
+    'Click="BackButton_Click"',
+    'AutomationProperties.Name="返回工作台"',
+    'Width="32"',
+    'Height="32"',
+    'x:Name="SettingsPageTitle"',
+    'TextTrimming="CharacterEllipsis"',
+    'x:Name="ApplyDetectionSettingsButton"',
+    'Command="{Binding ApplyDetectionSettingsCommand}"',
+    'Style="{StaticResource AccentButtonStyle}"',
+    'AutomationProperties.Name="应用检测设置"',
+    'Text="应用"',
     'MinHeight="40"',
     'Padding="12,8"'
 )) {
-    if ($settingsXaml -notmatch [regex]::Escape($required)) {
-        throw "Settings smoke: the adaptive footer contract is missing '$required'."
+    if ($settingsHeader -notmatch [regex]::Escape($required)) {
+        throw "Settings smoke: the fixed header contract is missing '$required'."
     }
 }
-if ($settingsXaml -match 'SettingsCompactFooterHint' -or $settingsResponsive -match 'FooterHintMinimumWidth') {
-    throw "Settings smoke: the detector hint must wrap instead of being replaced or hidden by the 1120 DIP threshold."
-}
-foreach ($required in @(
+foreach ($forbidden in @(
+    'SettingsFooter',
+    'SettingsFooterHint',
+    'SettingsFooterButtonGrid',
     'FooterStackedBreakpoint',
-    'GetTextScaleFactor',
     'UpdateFooterLayout',
-    '_isDetectionCategory',
-    'ApplyDetectionSettingsButton.Visibility = _isDetectionCategory'
+    'ApplyFooterButtonLayout'
 )) {
-    if ($settingsResponsive -notmatch [regex]::Escape($required)) {
-        throw "Settings smoke: the adaptive footer code is missing '$required'."
+    if ($settingsXaml -match [regex]::Escape($forbidden) -or
+        $settingsResponsive -match [regex]::Escape($forbidden) -or
+        $settingsNavigation -match [regex]::Escape($forbidden)) {
+        throw "Settings smoke: obsolete footer contract '$forbidden' must not return."
     }
+}
+$settingsHintIndex = $settingsXaml.IndexOf('x:Name="SettingsApplyHint"', [System.StringComparison]::Ordinal)
+$settingsThresholdsIndex = $settingsXaml.IndexOf('x:Name="ThresholdsSection"', [System.StringComparison]::Ordinal)
+if ($settingsHintIndex -lt 0 -or $settingsThresholdsIndex -lt 0 -or
+    $settingsHintIndex -ge $settingsThresholdsIndex) {
+    throw "Settings smoke: the apply hint must open the Detection content exactly once."
+}
+if ($settingsXaml -notmatch [regex]::Escape('Text="{Binding DetectionApplyHintText}"') -or
+    $settingsXaml -notmatch 'TextWrapping="Wrap"') {
+    throw "Settings smoke: the Detection apply hint must stay wrapping and bound."
+}
+if ($settingsResponsive -notmatch 'GetTextScaleFactor' -or
+    $settingsNavigation -notmatch 'ApplyDetectionSettingsButton.Visibility = _isDetectionCategory') {
+    throw "Settings smoke: the header must keep text-scale-aware layout and detection-only Apply."
 }
 if ($settingsXaml -match 'IsOn="\{Binding WriteReport') {
     throw "Settings smoke: the report-generation switch must only live on the main run-setup page."
@@ -291,9 +320,10 @@ if ($settingsCode -notmatch 'if \(_motionSettings\.AnimationsEnabled\)' -or
 if ($settingsXaml -match 'x:Name="SaveDetectionSettingsButton"') {
     throw "Settings smoke: the old save button must not return."
 }
-if ($settingsXaml -notmatch 'x:Name="SettingsFooterButtonGrid"' -or
-    $settingsXaml -notmatch 'x:Name="SettingsBackButton"') {
-    throw "Settings smoke: the footer must keep the back and apply actions."
+if ($settingsXaml -notmatch 'x:Name="SettingsHeaderLayout"' -or
+    $settingsXaml -notmatch 'x:Name="SettingsBackButton"' -or
+    $settingsXaml -notmatch 'x:Name="ApplyDetectionSettingsButton"') {
+    throw "Settings smoke: the header must keep the back and apply actions."
 }
 
 if (![string]::IsNullOrWhiteSpace($PackagePath) -and [string]::IsNullOrWhiteSpace($AppPath)) {
@@ -1725,16 +1755,46 @@ try {
     $backBounds = Get-ElementBounds $backElement
     $applyElement = Get-AutomationElementById $mainWindow.Handle "ApplyDetectionSettingsButton" $WaitSeconds
     $applyBounds = Get-ElementBounds $applyElement
+    $settingsTitleElement = Get-AutomationElementById $mainWindow.Handle "SettingsPageTitle" $WaitSeconds
+    $settingsTitleBounds = Get-ElementBounds $settingsTitleElement
+    $settingsScrollElementForHeader = Get-AutomationElementById $mainWindow.Handle "SettingsScroll" $WaitSeconds
+    $settingsScrollBoundsForHeader = Get-ElementBounds $settingsScrollElementForHeader
     $windowCenterX = ($windowRect.Left + $windowRect.Right) / 2
     $windowCenterY = ($windowRect.Top + $windowRect.Bottom) / 2
-    # The back action moved from the header to the footer; it must sit below
-    # the content and to the left of Apply.
-    $backInFooter = $backBounds.Y -gt $windowCenterY
-    if (!$backInFooter) {
-        throw "Settings smoke: the back button is not in the footer (Y=$($backBounds.Y), center=$windowCenterY)."
+    # Native page actions stay in the fixed header: back on the leading edge,
+    # title in the middle, Apply on the trailing edge and above the content.
+    $backRight = $backBounds.X + $backBounds.Width
+    $backBottom = $backBounds.Y + $backBounds.Height
+    $applyRight = $applyBounds.X + $applyBounds.Width
+    $applyBottom = $applyBounds.Y + $applyBounds.Height
+    $titleRight = $settingsTitleBounds.X + $settingsTitleBounds.Width
+    $backInHeader = $backBounds.Y -lt $windowCenterY -and
+        $applyBounds.Y -lt $windowCenterY -and
+        $backBottom -le ($settingsScrollBoundsForHeader.Y + 1)
+    if (!$backInHeader) {
+        throw "Settings smoke: page actions are not in the fixed header (back Y=$($backBounds.Y), apply Y=$($applyBounds.Y), scroll top=$($settingsScrollBoundsForHeader.Y))."
     }
-    if ($backBounds.X -ge $applyBounds.X) {
-        throw "Settings smoke: the back button is not to the left of Apply (back X=$($backBounds.X), apply X=$($applyBounds.X))."
+    $backCenterY = $backBounds.Y + ($backBounds.Height / 2)
+    $applyCenterY = $applyBounds.Y + ($applyBounds.Height / 2)
+    $headerActionsOnOneRow = [Math]::Abs($backCenterY - $applyCenterY) -le (4 * $scale)
+    if (!$headerActionsOnOneRow) {
+        throw "Settings smoke: back and Apply are not on the same header row (centers $backCenterY / $applyCenterY)."
+    }
+    $headerTitleSeparated = $backRight -le ($settingsTitleBounds.X + 1) -and
+        $titleRight -le ($applyBounds.X + 1)
+    if (!$headerTitleSeparated) {
+        throw "Settings smoke: the header title overlaps back or Apply (back right=$backRight, title=$($settingsTitleBounds.X)..$titleRight, apply left=$($applyBounds.X))."
+    }
+    $headerFullyVisible = $backBounds.X -ge $clientScreenRect.Left -and
+        $backBounds.Y -ge $clientScreenRect.Top -and
+        $backRight -le $clientScreenRect.Right -and
+        $backBottom -le $clientScreenRect.Bottom -and
+        $applyBounds.X -ge $clientScreenRect.Left -and
+        $applyBounds.Y -ge $clientScreenRect.Top -and
+        $applyRight -le $clientScreenRect.Right -and
+        $applyBottom -le $clientScreenRect.Bottom
+    if (!$headerFullyVisible) {
+        throw "Settings smoke: the header actions are clipped by the client area."
     }
 
     $settingsSearchElement = Get-AutomationElementByName $mainWindow.Handle "搜索设置" $WaitSeconds
@@ -1869,34 +1929,27 @@ try {
         throw "Settings smoke: Apply must start disabled when the loaded detector settings are clean."
     }
 
-    $footerHintElement = Get-AutomationElementById $mainWindow.Handle "SettingsFooterHint" $WaitSeconds
-    $settingsFooterHintVisible = Test-ElementOnScreen $footerHintElement $clientScreenRect
-    if (!$settingsFooterHintVisible) {
+    $applyHintElement = Get-AutomationElementById $mainWindow.Handle "SettingsApplyHint" $WaitSeconds
+    $settingsApplyHintVisible = Test-ElementOnScreen $applyHintElement $clientScreenRect
+    if (!$settingsApplyHintVisible) {
         throw "Settings smoke: the detector manual-save hint is not visible on the Detection category."
     }
-    $footerHintText = $footerHintElement.Current.Name
-    if ($footerHintText -notmatch '检测设置修改后点击' -or $footerHintText -notmatch '其他设置自动保存') {
-        throw "Settings smoke: the detector footer hint is truncated or incomplete: '$footerHintText'."
+    $applyHintText = $applyHintElement.Current.Name
+    if ($applyHintText -notmatch '检测设置修改后点击' -or $applyHintText -notmatch '其他设置自动保存') {
+        throw "Settings smoke: the detector apply hint is truncated or incomplete: '$applyHintText'."
+    }
+    $applyHintBounds = Get-ElementBounds $applyHintElement
+    if ($applyHintBounds.Y -lt ($backBottom - 1)) {
+        throw "Settings smoke: the apply hint overlaps the fixed header (hint Y=$($applyHintBounds.Y), header bottom=$backBottom)."
     }
 
     $backWidthDip = $backBounds.Width / $scale
     $backHeightDip = $backBounds.Height / $scale
     $applyWidthDip = $applyBounds.Width / $scale
     $applyHeightDip = $applyBounds.Height / $scale
-    if ($backWidthDip -lt 104 -or $applyWidthDip -lt 128 -or
-        $backHeightDip -lt 40 -or $applyHeightDip -lt 40) {
-        throw "Settings smoke: footer targets are undersized (back=$([Math]::Round($backWidthDip, 1))x$([Math]::Round($backHeightDip, 1)), apply=$([Math]::Round($applyWidthDip, 1))x$([Math]::Round($applyHeightDip, 1)))."
-    }
-
-    $visibleFooterHintBounds = Get-ElementBounds $footerHintElement
-    $footerStacked = $actualClientHeightDip -lt 560
-    if ($footerStacked) {
-        if ($backBounds.Y -lt ($visibleFooterHintBounds.Y + $visibleFooterHintBounds.Height - 4)) {
-            throw "Settings smoke: footer actions are not below the hint in the compact-height layout (hint bottom=$([Math]::Round($visibleFooterHintBounds.Y + $visibleFooterHintBounds.Height, 1)), back Y=$($backBounds.Y))."
-        }
-    }
-    elseif ($backBounds.X -lt ($visibleFooterHintBounds.X + $visibleFooterHintBounds.Width - 4)) {
-        throw "Settings smoke: footer actions are not to the right of the hint in the wide layout."
+    if ($backWidthDip -lt 32 -or $backHeightDip -lt 32 -or
+        $applyWidthDip -lt 128 -or $applyHeightDip -lt 40) {
+        throw "Settings smoke: header targets are undersized (back=$([Math]::Round($backWidthDip, 1))x$([Math]::Round($backHeightDip, 1)), apply=$([Math]::Round($applyWidthDip, 1))x$([Math]::Round($applyHeightDip, 1)))."
     }
 
     $thresholdsSection = Wait-ForAutomationName $mainWindow.Handle "检测设置" $WaitSeconds
@@ -1911,9 +1964,11 @@ try {
     $exportVisibleInDetection = Test-ElementOnScreen $exportDetectionElement $clientScreenRect
     $importBounds = Get-ElementBounds $importDetectionElement
     $exportBounds = Get-ElementBounds $exportDetectionElement
-    $importExportAboveFooter = $importBounds.Y -lt $backBounds.Y -and $exportBounds.Y -lt $backBounds.Y
-    if (!$importVisibleInDetection -or !$exportVisibleInDetection -or !$importExportAboveFooter) {
-        throw "Settings smoke: import/export are not visible at the bottom of Detection above the footer (import Y=$($importBounds.Y), export Y=$($exportBounds.Y), footer Y=$($backBounds.Y))."
+    $importExportBelowHeader = $importBounds.Y -gt $backBottom -and $exportBounds.Y -gt $backBottom
+    $importExportWithinClient = ($importBounds.Y + $importBounds.Height) -le ($clientScreenRect.Bottom + 1) -and
+        ($exportBounds.Y + $exportBounds.Height) -le ($clientScreenRect.Bottom + 1)
+    if (!$importVisibleInDetection -or !$exportVisibleInDetection -or !$importExportBelowHeader -or !$importExportWithinClient) {
+        throw "Settings smoke: import/export are not visible in the Detection content below the header (import Y=$($importBounds.Y), export Y=$($exportBounds.Y), header bottom=$backBottom, client bottom=$($clientScreenRect.Bottom))."
     }
     if ($importBounds.Y -gt $exportBounds.Y) {
         throw "Settings smoke: import must precede export in the Detection category."
@@ -2138,7 +2193,7 @@ try {
     $dataCleanupSection = Wait-ForAutomationName $mainWindow.Handle "数据与清理" $WaitSeconds
     $clearRuntimeLogButton = Wait-ForAutomationName $mainWindow.Handle "清空运行记录" $WaitSeconds
     $applyHiddenOutsideDetection = -not (Test-ElementOnScreen $applySettingsElement $clientScreenRect)
-    $detectionHintHiddenOutsideDetection = -not (Test-ElementOnScreen $footerHintElement $clientScreenRect)
+    $detectionHintHiddenOutsideDetection = -not (Test-ElementOnScreen $applyHintElement $clientScreenRect)
     if (!$applyHiddenOutsideDetection -or !$detectionHintHiddenOutsideDetection) {
         throw "Settings smoke: Apply and the detector hint must be hidden outside the Detection category (applyHidden=$applyHiddenOutsideDetection, hintHidden=$detectionHintHiddenOutsideDetection)."
     }
@@ -2692,8 +2747,8 @@ try {
     # enough to open Settings and observe the running banner.
     Send-EscapeToWindow $mainWindow.Handle
     if (Test-SettingsPageVisible $mainWindow.Handle) {
-        $footerBack = Get-AutomationElementById $mainWindow.Handle "SettingsBackButton" $WaitSeconds
-        $footerBack.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+        $headerBack = Get-AutomationElementById $mainWindow.Handle "SettingsBackButton" $WaitSeconds
+        $headerBack.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
         Start-Sleep -Milliseconds 900
     }
     $runStartElement = Get-AutomationElementByNameAndControlType $mainWindow.Handle "开始检测" "ControlType.Button" $WaitSeconds
@@ -2706,7 +2761,8 @@ try {
     $runningBannerElement = Get-AutomationElementById $mainWindow.Handle "SettingsRunningBanner" 5
     $runningBannerVisible = Test-ElementOnScreen $runningBannerElement $clientScreenRect
     $applyDisabledWhileRunning = -not $applySettingsElement.Current.IsEnabled
-    $runningHintText = $footerHintElement.Current.Name
+    $runningHintElement = Get-AutomationElementById $mainWindow.Handle "SettingsApplyHint" $WaitSeconds
+    $runningHintText = $runningHintElement.Current.Name
     $runningHintExplainsWait = $runningHintText -match '运行结束后可应用'
     if (!$runningBannerVisible -or !$applyDisabledWhileRunning -or !$runningHintExplainsWait) {
         throw "Settings smoke: while running Apply must be disabled and the hint must say 运行结束后可应用 (banner=$runningBannerVisible, disabled=$applyDisabledWhileRunning, hint='$runningHintText')."
@@ -2752,7 +2808,8 @@ try {
         ExportDetectionButton = $exportDetectionButton
         ImportVisibleInDetection = $importVisibleInDetection
         ExportVisibleInDetection = $exportVisibleInDetection
-        ImportExportAboveFooter = $importExportAboveFooter
+        ImportExportBelowHeader = $importExportBelowHeader
+        ImportExportWithinClient = $importExportWithinClient
         ImportButtonBounds = $importBounds
         ExportButtonBounds = $exportBounds
         ImportValidSucceeded = $importValidSucceeded
@@ -2864,8 +2921,11 @@ try {
         SettingsNavigationCount = 7
         SettingsNavigationNames = $settingsNavigationNames
         SettingsBackButtonBounds = $backBounds
-        SettingsBackButtonInFooter = $backInFooter
+        SettingsBackButtonInHeader = $backInHeader
         ApplyButtonBounds = $applyBounds
+        SettingsHeaderActionsOnOneRow = $headerActionsOnOneRow
+        SettingsHeaderTitleSeparated = $headerTitleSeparated
+        SettingsHeaderFullyVisible = $headerFullyVisible
         SettingsSearchBounds = $settingsSearchBounds
         SettingsSearchInPane = $settingsSearchInPane
         SettingsSearchVisible = $settingsSearchVisible
@@ -2877,9 +2937,9 @@ try {
         WorkbenchAccessibleNames = $workbenchAccessibleNames
         SettingsSaveVisible = $settingsSaveVisible
         SettingsResetVisible = $settingsResetVisible
-        SettingsFooterHintVisible = $settingsFooterHintVisible
-        SettingsFooterHintText = $footerHintText
-        SettingsFooterStacked = $footerStacked
+        SettingsApplyHintVisible = $settingsApplyHintVisible
+        SettingsApplyHintText = $applyHintText
+        SettingsApplyHintBounds = $applyHintBounds
         DesktopNotificationStatusVisible = $desktopNotificationStatusVisible
         DesktopNotificationStatusText = $desktopNotificationStatusText
         AboutClipboardText = $aboutClipboardText

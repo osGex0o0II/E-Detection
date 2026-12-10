@@ -338,6 +338,7 @@ public sealed class MotionSourceContractTests
         var shell = ReadSource("desktop/EDetection.Desktop/Views/AppShellView.xaml.cs");
         var settingsXaml = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.xaml");
         var settingsResponsive = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.Responsive.cs");
+        var settingsNavigation = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.Navigation.cs");
         var workbench = ReadSource("desktop/EDetection.Desktop/Views/DetectionWorkbenchView.xaml.cs");
         var viewModel = ReadSource("desktop/EDetection.Desktop/ViewModels/MainViewModel.cs");
 
@@ -363,15 +364,15 @@ public sealed class MotionSourceContractTests
         Assert.Contains("PoetrySourceRow.Height = compactHeight", shell);
         Assert.Contains("PoetrySourceColumn.Width = compactHeight", shell);
 
-        // The detector hint always wraps, and the save action gets its own row
-        // at compact height or 200% text.  The hint itself is never dropped at
-        // a width threshold.
-        Assert.Contains("SettingsFooterHint.Visibility = _isDetectionCategory", settingsResponsive);
-        Assert.Contains("ApplyDetectionSettingsButton.Visibility = _isDetectionCategory", settingsResponsive);
-        Assert.Contains("ApplyFooterButtonLayout(compact)", settingsResponsive);
-        Assert.Contains("FooterStackedBreakpoint", settingsResponsive);
+        // Page actions live in the fixed header, not a footer: back stays
+        // visible, Apply is detection-only, and the hint opens the content.
+        Assert.Contains("ApplyDetectionSettingsButton.Visibility = _isDetectionCategory", settingsNavigation);
+        Assert.Contains("x:Name=\"SettingsHeaderLayout\"", settingsXaml);
+        Assert.Contains("x:Name=\"SettingsApplyHint\"", settingsXaml);
+        Assert.DoesNotContain("SettingsFooter", settingsXaml);
+        Assert.DoesNotContain("ApplyFooterButtonLayout", settingsResponsive);
+        Assert.DoesNotContain("FooterStackedBreakpoint", settingsResponsive);
         Assert.DoesNotContain("FooterHintMinimumWidth", settingsResponsive);
-        Assert.Contains("x:Name=\"SettingsFooterButtonGrid\"", settingsXaml);
 
         // Fixed content widths cannot squeeze the primary controls.
         foreach (var fixedWidth in new[] { " Width=\"520\"", " Width=\"420\"", " Width=\"320\"" })

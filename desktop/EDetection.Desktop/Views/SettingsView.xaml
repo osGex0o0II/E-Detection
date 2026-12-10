@@ -7,20 +7,87 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
+        <!--
+            Page actions stay in one fixed header row: back on the leading
+            edge, the title in the flexible middle, and the detection-only
+            Apply action on the trailing edge.  This follows the Windows
+            title-bar guidance (back left of the title) and the platform
+            pattern of placing page commands at the trailing edge, so the
+            footer is no longer needed to host persistent actions.
+        -->
         <Border x:Name="SettingsHeaderBand"
                 BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
                 BorderThickness="0,1,0,1"
                 Padding="24,16">
-            <TextBlock x:Name="SettingsPageTitle"
-                       Text="设置"
-                       FontSize="28"
-                       FontWeight="SemiBold"
-                       Margin="4,0,0,0"
-                       VerticalAlignment="Center"
-                       AutomationProperties.AutomationId="SettingsPageTitle"
-                       AutomationProperties.HeadingLevel="Level1" />
+            <Grid x:Name="SettingsHeaderLayout" ColumnSpacing="12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <Button x:Name="SettingsBackButton"
+                        Grid.Column="0"
+                        Click="BackButton_Click"
+                        PointerEntered="SettingsBackButton_PointerEntered"
+                        PointerExited="SettingsBackButton_PointerExited"
+                        Width="32"
+                        Height="32"
+                        MinWidth="32"
+                        MinHeight="32"
+                        Padding="0"
+                        Background="Transparent"
+                        BorderThickness="0"
+                        HorizontalContentAlignment="Center"
+                        VerticalContentAlignment="Center"
+                        VerticalAlignment="Center"
+                        AutomationProperties.AutomationId="SettingsBackButton"
+                        AutomationProperties.Name="返回工作台"
+                        ToolTipService.ToolTip="返回工作台（Esc）">
+                    <AnimatedIcon x:Name="SettingsBackAnimatedIcon"
+                                  Width="16"
+                                  Height="16"
+                                  AnimatedIcon.State="Normal"
+                                  AutomationProperties.AccessibilityView="Raw">
+                        <AnimatedIcon.Source>
+                            <animatedvisuals:AnimatedBackVisualSource />
+                        </AnimatedIcon.Source>
+                        <AnimatedIcon.FallbackIconSource>
+                            <FontIconSource FontFamily="Segoe MDL2 Assets" Glyph="&#xE72B;" />
+                        </AnimatedIcon.FallbackIconSource>
+                    </AnimatedIcon>
+                </Button>
+                <TextBlock x:Name="SettingsPageTitle"
+                           Grid.Column="1"
+                           Text="设置"
+                           FontSize="28"
+                           FontWeight="SemiBold"
+                           Margin="4,0,0,0"
+                           MinWidth="0"
+                           VerticalAlignment="Center"
+                           TextWrapping="NoWrap"
+                           TextTrimming="CharacterEllipsis"
+                           AutomationProperties.AutomationId="SettingsPageTitle"
+                           AutomationProperties.HeadingLevel="Level1" />
+                <Button x:Name="ApplyDetectionSettingsButton"
+                        Grid.Column="2"
+                        Click="ApplyDetectionSettings_Click"
+                        Command="{Binding ApplyDetectionSettingsCommand}"
+                        Style="{StaticResource AccentButtonStyle}"
+                        MinWidth="128"
+                        MinHeight="40"
+                        Padding="12,8"
+                        Visibility="Collapsed"
+                        VerticalAlignment="Center"
+                        AutomationProperties.AutomationId="ApplyDetectionSettingsButton"
+                        AutomationProperties.Name="应用检测设置"
+                        ToolTipService.ToolTip="校验并保存检测设置；成功后立即生效，其他设置自动保存。">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <FontIcon Glyph="&#xE73E;" FontSize="14" IsTextScaleFactorEnabled="False" />
+                        <TextBlock Text="应用" TextWrapping="WrapWholeWords" />
+                    </StackPanel>
+                </Button>
+            </Grid>
         </Border>
         <!--
             The category rail is a native NavigationView.  It always stays in
@@ -153,6 +220,19 @@
                             <!-- Panels leave this cache for the host on first show. -->
                             <Grid x:Name="SettingsCategoryPanelCache" Visibility="Collapsed">
                                 <StackPanel x:Name="DetectionCategoryPanel" Spacing="16">
+                            <!--
+                                The manual-save explanation now opens the
+                                Detection content.  Apply lives in the fixed
+                                page header, so the hint no longer needs a
+                                footer row of its own and scrolls with the
+                                settings it explains.
+                            -->
+                            <TextBlock x:Name="SettingsApplyHint"
+                                       Text="{Binding DetectionApplyHintText}"
+                                       FontSize="12"
+                                       TextWrapping="Wrap"
+                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                       AutomationProperties.AutomationId="SettingsApplyHint" />
                             <StackPanel x:Name="ThresholdsSection" Spacing="8">
                                 <TextBlock Text="检测设置" Style="{StaticResource SectionTitleTextStyle}" TextWrapping="Wrap" />
                                 <!--
@@ -808,10 +888,10 @@
             </NavigationView.Content>
         </NavigationView>
         <!--
-            Feedback sits above the footer instead of inside it so a long
-            message can never grow or squeeze the primary actions.  The footer
-            itself keeps one wrapping hint on the Detection category and only
-            the back action on every other category.
+            Page-level feedback remains a transient row below the navigation
+            content.  It has no border, hint, or persistent action area, so a
+            closed InfoBar costs no vertical space and the content can use the
+            height that previously belonged to the footer.
         -->
         <InfoBar x:Name="SettingsFeedbackBar"
                  Grid.Row="2"
@@ -825,77 +905,5 @@
                  HorizontalAlignment="Left"
                  AutomationProperties.AutomationId="SettingsFeedbackBar"
                  AutomationProperties.LiveSetting="Polite" />
-        <Border x:Name="SettingsFooter" Grid.Row="3" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="0,1,0,0" Padding="24,12">
-            <Grid x:Name="SettingsFooterLayout" ColumnSpacing="16" RowSpacing="8">
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="Auto" />
-                </Grid.RowDefinitions>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-                <TextBlock x:Name="SettingsFooterHint"
-                           Grid.Row="0"
-                           Text="{Binding DetectionApplyHintText}"
-                           FontSize="12"
-                           VerticalAlignment="Center"
-                           TextWrapping="Wrap"
-                           Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                           AutomationProperties.AutomationId="SettingsFooterHint" />
-                <Grid x:Name="SettingsFooterButtonGrid"
-                      Grid.Column="1"
-                      ColumnSpacing="8"
-                      VerticalAlignment="Center">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-                    <Button x:Name="SettingsBackButton"
-                            Click="BackButton_Click"
-                            PointerEntered="SettingsBackButton_PointerEntered"
-                            PointerExited="SettingsBackButton_PointerExited"
-                            MinWidth="104"
-                            MinHeight="40"
-                            Padding="12,8"
-                            VerticalAlignment="Center"
-                            AutomationProperties.AutomationId="SettingsBackButton"
-                            AutomationProperties.Name="返回工作台"
-                            ToolTipService.ToolTip="返回工作台（Esc）">
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <AnimatedIcon x:Name="SettingsBackAnimatedIcon"
-                                          Width="16"
-                                          Height="16"
-                                          AnimatedIcon.State="Normal"
-                                          AutomationProperties.AccessibilityView="Raw">
-                                <AnimatedIcon.Source>
-                                    <animatedvisuals:AnimatedBackVisualSource />
-                                </AnimatedIcon.Source>
-                                <AnimatedIcon.FallbackIconSource>
-                                    <FontIconSource FontFamily="Segoe MDL2 Assets" Glyph="&#xE72B;" />
-                                </AnimatedIcon.FallbackIconSource>
-                            </AnimatedIcon>
-                            <TextBlock Text="返回" TextWrapping="WrapWholeWords" />
-                        </StackPanel>
-                    </Button>
-                    <Button x:Name="ApplyDetectionSettingsButton"
-                            Grid.Column="1"
-                            Click="ApplyDetectionSettings_Click"
-                            Command="{Binding ApplyDetectionSettingsCommand}"
-                            Style="{StaticResource AccentButtonStyle}"
-                            MinWidth="128"
-                            MinHeight="40"
-                            Padding="12,8"
-                            AutomationProperties.AutomationId="ApplyDetectionSettingsButton"
-                            AutomationProperties.Name="应用检测设置"
-                            ToolTipService.ToolTip="校验并保存检测设置；成功后立即生效，其他设置自动保存。">
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <FontIcon Glyph="&#xE73E;" FontSize="14" IsTextScaleFactorEnabled="False" />
-                            <TextBlock Text="应用" TextWrapping="WrapWholeWords" />
-                        </StackPanel>
-                    </Button>
-                </Grid>
-            </Grid>
-        </Border>
     </Grid>
 </UserControl>
