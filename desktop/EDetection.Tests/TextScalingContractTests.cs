@@ -27,6 +27,19 @@ public sealed class TextScalingContractTests
         Assert.NotEmpty(button);
         Assert.Contains("<Setter Property=\"Width\" Value=\"32\" />", button);
         Assert.Contains("<Setter Property=\"Height\" Value=\"32\" />", button);
+
+        // The browse button attached to a path TextBox is the same 32 DIP
+        // target.  It stretches to the text box height so 200% text cannot
+        // leave a shorter hit area beside the grown field.
+        var pathButton = Regex.Match(
+            styles,
+            @"<Style x:Key=""PathTrailingButtonStyle""[\s\S]*?</Style>").Value;
+        Assert.NotEmpty(pathButton);
+        Assert.Contains("<Setter Property=\"Width\" Value=\"32\" />", pathButton);
+        Assert.Contains("<Setter Property=\"MinHeight\" Value=\"32\" />", pathButton);
+        Assert.Contains("<Setter Property=\"VerticalAlignment\" Value=\"Stretch\" />", pathButton);
+        Assert.Contains("<Setter Property=\"CornerRadius\" Value=\"0,4,4,0\" />", pathButton);
+        Assert.Contains("<Setter Property=\"BorderThickness\" Value=\"0,1,1,1\" />", pathButton);
     }
 
     [Fact]
@@ -67,10 +80,11 @@ public sealed class TextScalingContractTests
     }
 
     [Fact]
-    public void ReportFilterAndStatusColumnsAreContentSizedWithMinimums()
+    public void SetupPaneKeepsContentSizedColumnsAndInlinePathRows()
     {
         var runSetup = ReadSource("desktop/EDetection.Desktop/Views/RunSetupView.xaml");
         var behind = ReadSource("desktop/EDetection.Desktop/Views/RunSetupView.xaml.cs");
+        var shell = ReadSource("desktop/EDetection.Desktop/Views/AppShellView.xaml.cs");
 
         Assert.Contains("x:Name=\"ReportFilterColumn\" Width=\"Auto\" MinWidth=\"118\"", runSetup);
         Assert.Contains("MinWidth=\"64\"", runSetup);
@@ -78,6 +92,59 @@ public sealed class TextScalingContractTests
         Assert.Contains("TextWrapping=\"WrapWholeWords\"", runSetup);
         Assert.Contains("ReportFilterColumn.Width = compact ? new GridLength(0) : GridLength.Auto;", behind);
         Assert.Contains("e.NewSize.Width / GetTextScaleFactor() < CompactSetupPaneWidth", behind);
+
+        var inputGrid = Regex.Match(
+            runSetup,
+            @"<Grid x:Name=""InputPathGrid""[\s\S]*?</Grid>").Value;
+        var outputGrid = Regex.Match(
+            runSetup,
+            @"<Grid x:Name=""OutputPathGrid""[\s\S]*?</Grid>").Value;
+        Assert.NotEmpty(inputGrid);
+        Assert.NotEmpty(outputGrid);
+
+        foreach (var path in new[]
+        {
+            (Grid: inputGrid, TextBox: "InputDirectoryTextBox", Button: "InputDirectoryButton", Label: "输入目录", Browse: "选择输入目录", Binding: "InputDirectory"),
+            (Grid: outputGrid, TextBox: "OutputDirectoryTextBox", Button: "OutputDirectoryButton", Label: "报告目录", Browse: "选择报告目录", Binding: "OutputDirectory")
+        })
+        {
+            Assert.Contains("ColumnSpacing=\"0\"", path.Grid);
+            Assert.DoesNotContain("<RowDefinition", path.Grid);
+            Assert.Contains("<ColumnDefinition Width=\"*\" />", path.Grid);
+            Assert.Contains("<ColumnDefinition Width=\"Auto\" />", path.Grid);
+            Assert.Contains("x:Name=\"" + path.TextBox + "\"", path.Grid);
+            Assert.Contains("CornerRadius=\"4,0,0,4\"", path.Grid);
+            Assert.Contains("TextWrapping=\"NoWrap\"", path.Grid);
+            Assert.Contains("AutomationProperties.Name=\"" + path.Label + "\"", path.Grid);
+            Assert.Contains("AutomationProperties.HelpText=\"{Binding " + path.Binding + "}\"", path.Grid);
+            Assert.Contains("ToolTipService.ToolTip=\"{Binding " + path.Binding + "}\"", path.Grid);
+            Assert.Contains("x:Name=\"" + path.Button + "\"", path.Grid);
+            Assert.Contains("Grid.Column=\"1\"", path.Grid);
+            Assert.Contains("Style=\"{StaticResource PathTrailingButtonStyle}\"", path.Grid);
+            Assert.Contains("AutomationProperties.Name=\"" + path.Browse + "\"", path.Grid);
+            Assert.Contains("IsTextScaleFactorEnabled=\"False\"", path.Grid);
+        }
+
+        Assert.DoesNotContain("ApplyPathLayout(", behind);
+        Assert.DoesNotContain("InputPathTextColumn", behind);
+        Assert.DoesNotContain("OutputPathButtonColumn", behind);
+        Assert.Contains("private async void BrowseInputDirectory_Click", behind);
+        Assert.Contains("private async void BrowseOutputDirectory_Click", behind);
+        Assert.Contains("new FolderPicker()", behind);
+        Assert.Contains("PickSingleFolderAsync()", behind);
+        Assert.Contains("ViewModel.InputDirectory = folder.Path;", behind);
+        Assert.Contains("ViewModel.OutputDirectory = folder.Path;", behind);
+        Assert.Contains("if (string.IsNullOrWhiteSpace(ViewModel.OutputDirectory))", behind);
+
+        Assert.Contains("private const double SetupColumnRatio = 0.31;", shell);
+        Assert.Contains("private const double MinSetupColumnWidth = 300;", shell);
+        Assert.Contains("private const double MaxSetupColumnWidth = 340;", shell);
+        Assert.Contains("width * SetupColumnRatio", shell);
+        Assert.Contains("MinSetupColumnWidth", shell);
+        Assert.Contains("MaxSetupColumnWidth", shell);
+        Assert.Contains("SetupColumn.Width = new GridLength(setupColumnWidth);", shell);
+        Assert.DoesNotContain("reduced ? 340 : 380", shell);
+        Assert.DoesNotContain("new GridLength(380)", shell);
     }
 
     [Fact]

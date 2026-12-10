@@ -260,10 +260,45 @@ jobs:
         shell: pwsh
         run: ./artifacts/desktop/win-x64/publish/Test-DesktopSettingsTextScaleSmoke.ps1 -PackagePath ./artifacts/desktop/win-x64/publish -OutputDirectory ./artifacts/desktop/settings-textscale-smoke -Width 960 -Height 520 -TextScalePercent 200
 
+      - name: Visual smoke (960x520)
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_desktop_ui_smoke == true }}
+        shell: pwsh
+        run: ./artifacts/desktop/win-x64/publish/Test-DesktopVisualSmoke.ps1 -PackagePath ./artifacts/desktop/win-x64/publish -OutputDirectory ./artifacts/desktop/visual-smoke-960x520 -Width 960 -Height 520
+
+      - name: Visual smoke (960x700)
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_desktop_ui_smoke == true }}
+        shell: pwsh
+        run: ./artifacts/desktop/win-x64/publish/Test-DesktopVisualSmoke.ps1 -PackagePath ./artifacts/desktop/win-x64/publish -OutputDirectory ./artifacts/desktop/visual-smoke-960x700 -Width 960 -Height 700
+
+      - name: Visual smoke (1080x700)
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_desktop_ui_smoke == true }}
+        shell: pwsh
+        run: ./artifacts/desktop/win-x64/publish/Test-DesktopVisualSmoke.ps1 -PackagePath ./artifacts/desktop/win-x64/publish -OutputDirectory ./artifacts/desktop/visual-smoke-1080x700 -Width 1080 -Height 700
+
       - name: Visual smoke
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_desktop_ui_smoke == true }}
         shell: pwsh
         run: ./artifacts/desktop/win-x64/publish/Test-DesktopVisualSmoke.ps1 -PackagePath ./artifacts/desktop/win-x64/publish -OutputDirectory ./artifacts/desktop/visual-smoke
+
+      - name: Layout text-scale smoke (960x520, 200%)
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_desktop_ui_smoke == true }}
+        shell: pwsh
+        run: ./eng/Test-DesktopLayoutTextScaleSmoke.ps1 -AppPath ./artifacts/desktop/win-x64/publish/EDetection.exe -OutputDirectory ./artifacts/desktop/layout-textscale-smoke-960x520 -Width 960 -Height 520 -TextScalePercent 200
+
+      - name: Layout text-scale smoke (960x700, 200%)
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_desktop_ui_smoke == true }}
+        shell: pwsh
+        run: ./eng/Test-DesktopLayoutTextScaleSmoke.ps1 -AppPath ./artifacts/desktop/win-x64/publish/EDetection.exe -OutputDirectory ./artifacts/desktop/layout-textscale-smoke-960x700 -Width 960 -Height 700 -TextScalePercent 200
+
+      - name: Layout text-scale smoke (960x520, 200%, high contrast)
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_desktop_ui_smoke == true }}
+        shell: pwsh
+        run: ./eng/Test-DesktopLayoutTextScaleSmoke.ps1 -AppPath ./artifacts/desktop/win-x64/publish/EDetection.exe -OutputDirectory ./artifacts/desktop/layout-textscale-smoke-highcontrast -Width 960 -Height 520 -TextScalePercent 200 -HighContrast
+
+      - name: Layout text-scale smoke (960x520, 200%, reduced motion)
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_desktop_ui_smoke == true }}
+        shell: pwsh
+        run: ./eng/Test-DesktopLayoutTextScaleSmoke.ps1 -AppPath ./artifacts/desktop/win-x64/publish/EDetection.exe -OutputDirectory ./artifacts/desktop/layout-textscale-smoke-reducedmotion -Width 960 -Height 520 -TextScalePercent 200 -ReducedMotion
 
       - name: Package health after UI smoke
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_desktop_ui_smoke == true }}
@@ -282,6 +317,13 @@ jobs:
             artifacts/desktop/settings-smoke-960x700/**
             artifacts/desktop/settings-textscale-smoke/**
             artifacts/desktop/visual-smoke/**
+            artifacts/desktop/visual-smoke-960x520/**
+            artifacts/desktop/visual-smoke-960x700/**
+            artifacts/desktop/visual-smoke-1080x700/**
+            artifacts/desktop/layout-textscale-smoke-960x520/**
+            artifacts/desktop/layout-textscale-smoke-960x700/**
+            artifacts/desktop/layout-textscale-smoke-highcontrast/**
+            artifacts/desktop/layout-textscale-smoke-reducedmotion/**
           if-no-files-found: warn
           retention-days: 14
 

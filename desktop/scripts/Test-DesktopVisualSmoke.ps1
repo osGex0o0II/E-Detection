@@ -260,6 +260,84 @@ function Get-ElementBounds([System.Windows.Automation.AutomationElement]$Element
     }
 }
 
+function Get-InlinePathRowState(
+    [System.Windows.Automation.AutomationElement]$TextBox,
+    [System.Windows.Automation.AutomationElement]$Button,
+    [string]$ExpectedTextBoxName,
+    [string]$ExpectedButtonName,
+    [double]$Scale) {
+    $textBoxBounds = Get-ElementBounds $TextBox
+    $buttonBounds = Get-ElementBounds $Button
+    $textBoxHeightDip = $textBoxBounds.Height / $Scale
+    $buttonHeightDip = $buttonBounds.Height / $Scale
+    $buttonWidthDip = $buttonBounds.Width / $Scale
+    $topDeltaDip = [Math]::Abs($textBoxBounds.Y - $buttonBounds.Y) / $Scale
+    $bottomDeltaDip = [Math]::Abs(
+        ($textBoxBounds.Y + $textBoxBounds.Height) -
+        ($buttonBounds.Y + $buttonBounds.Height)) / $Scale
+    $gapDip = ($buttonBounds.X - ($textBoxBounds.X + $textBoxBounds.Width)) / $Scale
+
+    $value = ""
+    try {
+        $valuePattern = [System.Windows.Automation.ValuePattern]$TextBox.GetCurrentPattern(
+            [System.Windows.Automation.ValuePattern]::Pattern)
+        $value = $valuePattern.Current.Value
+    }
+    catch {
+        $value = ""
+    }
+
+    # The TextBox ToolTip and HelpText both bind to the full path; UIA exposes
+    # the HelpText directly, so comparing it with the live value catches a
+    # binding that silently drops to a file-name-only projection.
+    $helpText = $TextBox.Current.HelpText
+    $fullPathToolTip = $helpText -eq $value
+    if (![string]::IsNullOrWhiteSpace($value)) {
+        $fullPathToolTip = $fullPathToolTip `
+            -and -not $helpText.Contains([char]0x2026) `
+            -and -not $helpText.Contains("...")
+    }
+
+    $sameVerticalBand = $topDeltaDip -le 2 -and $bottomDeltaDip -le 2
+    $inlineWithoutGap = $gapDip -ge -1.5 -and $gapDip -le 2
+    $buttonSizeOk = [Math]::Abs($buttonWidthDip - 32) -le 1 `
+        -and $buttonHeightDip -ge 31
+    $buttonTracksTextBoxHeight = $buttonHeightDip -ge $textBoxHeightDip - 1.5
+    # A second row would put the button top at or below the TextBox bottom.
+    $noSecondRow = $buttonBounds.Y -lt ($textBoxBounds.Y + $textBoxBounds.Height - (4 * $Scale))
+
+    [pscustomobject]@{
+        TextBoxName = $TextBox.Current.Name
+        ButtonName = $Button.Current.Name
+        TextBoxBounds = $textBoxBounds
+        ButtonBounds = $buttonBounds
+        TextBoxHeightDip = [Math]::Round($textBoxHeightDip, 1)
+        ButtonWidthDip = [Math]::Round($buttonWidthDip, 1)
+        ButtonHeightDip = [Math]::Round($buttonHeightDip, 1)
+        TopDeltaDip = [Math]::Round($topDeltaDip, 1)
+        BottomDeltaDip = [Math]::Round($bottomDeltaDip, 1)
+        GapDip = [Math]::Round($gapDip, 1)
+        Value = $value
+        HelpText = $helpText
+        NamesOk = $TextBox.Current.Name -eq $ExpectedTextBoxName `
+            -and $Button.Current.Name -eq $ExpectedButtonName
+        SameVerticalBand = $sameVerticalBand
+        InlineWithoutGap = $inlineWithoutGap
+        ButtonSizeOk = $buttonSizeOk
+        ButtonTracksTextBoxHeight = $buttonTracksTextBoxHeight
+        NoSecondRow = $noSecondRow
+        FullPathToolTip = $fullPathToolTip
+        Ok = $sameVerticalBand `
+            -and $inlineWithoutGap `
+            -and $buttonSizeOk `
+            -and $buttonTracksTextBoxHeight `
+            -and $noSecondRow `
+            -and $fullPathToolTip `
+            -and $TextBox.Current.Name -eq $ExpectedTextBoxName `
+            -and $Button.Current.Name -eq $ExpectedButtonName
+    }
+}
+
 function Set-AutomationScrollPercent(
     [System.Windows.Automation.AutomationElement]$Element,
     [double]$VerticalPercent) {
@@ -536,6 +614,22 @@ try {
         -and $detailTableElement.Current.Name -eq "异常明细表"
     $setupScrollElement = Find-AutomationElementById $handle "SetupScroll" $WaitSeconds
     $workbenchScrollElement = Find-AutomationElementById $handle "WorkbenchScroll" $WaitSeconds
+    $inputPathTextBoxElement = Find-AutomationElementById $handle "InputDirectoryTextBox" $WaitSeconds
+    $inputPathButtonElement = Find-AutomationElementById $handle "InputDirectoryButton" $WaitSeconds
+    $outputPathTextBoxElement = Find-AutomationElementById $handle "OutputDirectoryTextBox" $WaitSeconds
+    $outputPathButtonElement = Find-AutomationElementById $handle "OutputDirectoryButton" $WaitSeconds
+
+    # Start-up focus can leave either pane scrolled to its previous/focused
+    # element (especially at 200% text).  Metric cards and the first path row
+    # are only meaningful from the top of their scroll viewers.
+    $setupScrollState = Get-AutomationScrollState $setupScrollElement
+    $workbenchScrollState = Get-AutomationScrollState $workbenchScrollElement
+    if ($setupScrollState -ne $null -and $setupScrollState.VerticallyScrollable) {
+        [void](Set-AutomationScrollPercent $setupScrollElement 0)
+    }
+    if ($workbenchScrollState -ne $null -and $workbenchScrollState.VerticallyScrollable) {
+        [void](Set-AutomationScrollPercent $workbenchScrollElement 0)
+    }
 
     $rect = Get-VisibleWindowRect $handle
     $clientRect = New-Object DesktopSmokeNative+RECT
@@ -702,8 +796,9 @@ try {
     $workbenchPaneVisible = Test-ElementOnScreen $workbenchScrollElement $clientScreenRect
     $workbenchPaneWidthDip = $workbenchBounds.Width / $scale
 
-    # At 960 DIP the shell keeps the setup rail and the workbench side by side;
-    # the right column is roughly 584 DIP in the exact 960x520 DIP client.
+    # The setup rail is 31% of the client width clamped to 300..340 DIP.
+    # SettingsRailStyle adds 12 DIP padding and a 1 DIP border per side, so the
+    # inner SetupScroll the UIA tree exposes is 26 DIP narrower than the column.
     $setupBounds = Get-ElementBounds $setupScrollElement
     $setupColumnsGapDip = (($workbenchBounds.X - $setupBounds.X) / $scale) - ($setupBounds.Width / $scale)
     $setupToWorkbenchOffsetDip = ($workbenchBounds.X - $setupBounds.X) / $scale
@@ -711,9 +806,65 @@ try {
         -and $setupToWorkbenchOffsetDip -ge 250
     $expectedSideBySide = $actualClientWidthDip -ge 900
     $columnsLayoutMatches = $columnsSideBySide -eq $expectedSideBySide
-    $paneWidthExpected = $actualClientWidthDip -ge 930 -and $actualClientWidthDip -le 980
+    $setupRailChromeDip = 26
+    $setupScrollWidthDip = $setupBounds.Width / $scale
+    $setupColumnWidthDip = $setupScrollWidthDip + $setupRailChromeDip
+    $expectedSetupColumnWidthDip = [Math]::Min(
+        340,
+        [Math]::Max(300, $actualClientWidthDip * 0.31))
+    $setupColumnWidthMatches = -not $expectedSideBySide -or [Math]::Abs(
+        $setupColumnWidthDip - $expectedSetupColumnWidthDip) -le 2
+
+    # At 960 DIP client the right column is 595..630 DIP (624 at 520 height,
+    # 612 at 700 height) and the workbench content keeps at least 590 DIP after
+    # its 20 DIP scrollbar gutter.
+    $paneWidthExpected = -not $sizeClamped `
+        -and $actualClientWidthDip -ge 930 `
+        -and $actualClientWidthDip -le 980
     $paneWidthMatches = -not $paneWidthExpected `
-        -or ($workbenchPaneWidthDip -ge 550 -and $workbenchPaneWidthDip -le 600)
+        -or ($workbenchPaneWidthDip -ge 595 -and $workbenchPaneWidthDip -le 630)
+    $workbenchContentWidthMatches = -not $paneWidthExpected `
+        -or $workbenchWidthDip -ge 590
+
+    $inputPathRow = Get-InlinePathRowState `
+        $inputPathTextBoxElement `
+        $inputPathButtonElement `
+        "输入目录" `
+        "选择输入目录" `
+        $scale
+    $inputPathRowVisible = (Test-ElementOnScreen $inputPathTextBoxElement $clientScreenRect) `
+        -and (Test-ElementOnScreen $inputPathButtonElement $clientScreenRect)
+
+    $outputPathRowVisible = (Test-ElementOnScreen $outputPathTextBoxElement $clientScreenRect) `
+        -and (Test-ElementOnScreen $outputPathButtonElement $clientScreenRect)
+    if (!$outputPathRowVisible) {
+        [void](Bring-AutomationElementIntoView $outputPathTextBoxElement)
+        $outputPathRowVisible = (Test-ElementOnScreen $outputPathTextBoxElement $clientScreenRect) `
+            -and (Test-ElementOnScreen $outputPathButtonElement $clientScreenRect)
+    }
+
+    $outputPathRow = Get-InlinePathRowState `
+        $outputPathTextBoxElement `
+        $outputPathButtonElement `
+        "报告目录" `
+        "选择报告目录" `
+        $scale
+
+    # Re-read the input row after the possible output-row scroll so a clipped
+    # transient measurement cannot mask the settled inline row.
+    [void](Set-AutomationScrollPercent $setupScrollElement 0)
+    Start-Sleep -Milliseconds 300
+    $inputPathRow = Get-InlinePathRowState `
+        $inputPathTextBoxElement `
+        $inputPathButtonElement `
+        "输入目录" `
+        "选择输入目录" `
+        $scale
+    $inputPathRowVisible = (Test-ElementOnScreen $inputPathTextBoxElement $clientScreenRect) `
+        -and (Test-ElementOnScreen $inputPathButtonElement $clientScreenRect)
+
+    $pathRowsOk = $inputPathRow.Ok -and $outputPathRow.Ok
+    $pathRowsVisible = $inputPathRowVisible -and $outputPathRowVisible
 
     $highRiskVisible = Test-ElementOnScreen $highRiskElement $clientScreenRect
     $highRiskBounds = Get-ElementBounds $highRiskElement
@@ -880,7 +1031,11 @@ try {
         -and $metricVisible `
         -and $workbenchPaneVisible `
         -and $columnsLayoutMatches `
+        -and $setupColumnWidthMatches `
         -and $paneWidthMatches `
+        -and $workbenchContentWidthMatches `
+        -and $pathRowsVisible `
+        -and $pathRowsOk `
         -and $metricLayoutMatches `
         -and $riskLayoutMatches `
         -and $filterLayoutMatches `
@@ -974,6 +1129,16 @@ try {
         ColumnsLayoutMatches = $columnsLayoutMatches
         PaneWidthExpected = $paneWidthExpected
         PaneWidthMatches = $paneWidthMatches
+        SetupScrollWidthDip = [Math]::Round($setupScrollWidthDip, 1)
+        SetupColumnWidthDip = [Math]::Round($setupColumnWidthDip, 1)
+        ExpectedSetupColumnWidthDip = [Math]::Round($expectedSetupColumnWidthDip, 1)
+        SetupColumnWidthMatches = $setupColumnWidthMatches
+        WorkbenchContentWidthDip = [Math]::Round($workbenchWidthDip, 1)
+        WorkbenchContentWidthMatches = $workbenchContentWidthMatches
+        PathRowsVisible = $pathRowsVisible
+        PathRowsOk = $pathRowsOk
+        InputPathRow = $inputPathRow
+        OutputPathRow = $outputPathRow
         SetupBounds = $setupBounds
         SetupColumnsGapDip = [Math]::Round($setupColumnsGapDip, 1)
         SetupToWorkbenchOffsetDip = [Math]::Round($setupToWorkbenchOffsetDip, 1)
@@ -1067,8 +1232,24 @@ try {
         throw "Visual smoke failed: the shell columns are not $(if ($expectedSideBySide) { 'side-by-side' } else { 'stacked' }) at $([Math]::Round($actualClientWidthDip, 1)) DIP client width (sideBySide=$columnsSideBySide, setup-to-workbench=$([Math]::Round($setupToWorkbenchOffsetDip, 1)) DIP)."
     }
 
+    if (!$setupColumnWidthMatches) {
+        throw "Visual smoke failed: the setup column is $([Math]::Round($setupColumnWidthDip, 1)) DIP at $([Math]::Round($actualClientWidthDip, 1)) DIP client width, expected $([Math]::Round($expectedSetupColumnWidthDip, 1)) DIP (31% clamped to 300..340)."
+    }
+
     if (!$paneWidthMatches) {
-        throw "Visual smoke failed: the workbench column is $([Math]::Round($workbenchPaneWidthDip, 1)) DIP at $([Math]::Round($actualClientWidthDip, 1)) DIP client width, expected about 584 DIP."
+        throw "Visual smoke failed: the workbench column is $([Math]::Round($workbenchPaneWidthDip, 1)) DIP at $([Math]::Round($actualClientWidthDip, 1)) DIP client width, expected 595..630 DIP."
+    }
+
+    if (!$workbenchContentWidthMatches) {
+        throw "Visual smoke failed: the workbench content is $([Math]::Round($workbenchWidthDip, 1)) DIP wide, expected at least 590 DIP."
+    }
+
+    if (!$pathRowsVisible) {
+        throw "Visual smoke failed: the input/output path rows are not on-screen (input=$inputPathRowVisible, output=$outputPathRowVisible)."
+    }
+
+    if (!$pathRowsOk) {
+        throw "Visual smoke failed: a path row is no longer an inline 32 DIP browse field (input=$($inputPathRow | ConvertTo-Json -Compress), output=$($outputPathRow | ConvertTo-Json -Compress))."
     }
 
     if (!$workbenchNoHorizontalScroll -or !$setupNoHorizontalScroll) {
