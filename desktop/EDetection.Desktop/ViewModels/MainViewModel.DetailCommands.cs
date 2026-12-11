@@ -161,6 +161,11 @@ public partial class MainViewModel
     [RelayCommand(CanExecute = nameof(CanCheckForUpdates))]
     private async Task CheckForUpdatesAsync()
     {
+        if (IsCheckingForUpdates)
+        {
+            return;
+        }
+
         await CheckForUpdatesCoreAsync();
     }
 
@@ -172,25 +177,104 @@ public partial class MainViewModel
         try
         {
             var currentVersion = new AppInfoService().GetInfo(typeof(MainViewModel).Assembly).Version;
-            var result = await _updateCheck.CheckLatestAsync(
-                UpdateCheckService.OfficialLatestReleaseUrl,
-                currentVersion);
-            UpdateCheckStatus.Succeed(result.IsUpdateAvailable
-                ? $"发现新版本 {result.LatestVersion}"
-                : "已是最新版本");
-            AddLog("更新", result.IsUpdateAvailable
-                ? BuildUpdateAvailableLogText(result)
-                : $"已是最新版本 {AppInfoService.FormatProductVersion(currentVersion)}");
+            var result = await _updateCheck.CheckLatestAsync(currentVersion);
+            if (!result.IsUpdateAvailable)
+            {
+                var notice = string.IsNullOrWhiteSpace(result.Notice)
+                    ? ""
+                    : $" · {result.Notice}";
+                UpdateCheckStatus.Succeed(
+                    $"已是最新版本 {AppInfoService.FormatProductVersion(currentVersion)}{notice}");
+                AddLog("更新", $"已是最新版本 {AppInfoService.FormatProductVersion(currentVersion)}");
+                return result;
+            }
+
+            if (!UpdateTrustPolicy.CanAutoDownload(result))
+            {
+                var reason = result.HasInstallerDownload
+                    ? "发布信息缺少官方 SHA-256 摘要"
+                    : "官方发布页暂未提供可自动下载的安装包信息";
+                var notice = string.IsNullOrWhiteSpace(result.Notice)
+                    ? ""
+                    : $" {result.Notice}";
+                UpdateCheckStatus.Fail($"{reason}，已打开发布页面。{notice}");
+                AddLog("更新提醒", $"{reason}，未自动下载 {result.LatestVersion}。{notice}");
+                OpenUri(ResolveReleasePageUrl(result));
+                return result;
+            }
+
+            var sources = await _updateSources.SelectDownloadSourcesAsync(result);
+            if (sources.Count == 0)
+            {
+                UpdateCheckStatus.Fail("没有可用的下载源，已打开发布页面。");
+                AddLog("更新提醒", "没有可用的安装包下载源。");
+                OpenUri(ResolveReleasePageUrl(result));
+                return result;
+            }
+
+            UpdateCheckStatus.Run($"正在下载 {result.LatestVersion}…");
+            var lastPercent = -1;
+            var progress = new Progress<UpdateDownloadProgress>(value =>
+            {
+                if (!IsCheckingForUpdates || value.TotalBytes is not > 0)
+                {
+                    return;
+                }
+
+                var percent = (int)(value.BytesReceived * 100 / value.TotalBytes.Value);
+                if (percent == lastPercent)
+                {
+                    return;
+                }
+
+                lastPercent = percent;
+                UpdateCheckStatus.Run($"正在下载 {result.LatestVersion} {percent}%…");
+            });
+            var download = await _updateDownload.DownloadAsync(
+                result,
+                sources,
+                UpdateDownloadService.DefaultDownloadDirectory,
+                progress: progress);
+            if (!download.Success)
+            {
+                var notice = string.IsNullOrWhiteSpace(result.Notice)
+                    ? ""
+                    : $" {result.Notice}";
+                UpdateCheckStatus.Fail($"{download.Message}{notice}");
+                AddLog("更新提醒", $"{download.Message}{notice}");
+                OpenUri(ResolveReleasePageUrl(result));
+                return result;
+            }
+
+            OpenContainingFolder(download.FilePath);
+            var immutableHint = result.IsImmutable
+                ? ""
+                : " · 该资产未标记为不可变，可能被替换";
+            var sourceHint = string.IsNullOrWhiteSpace(result.Notice)
+                ? ""
+                : $" · {result.Notice}";
+            UpdateCheckStatus.Succeed(
+                $"{UpdateTrustPolicy.IntegrityVerifiedUnsignedText} · 已打开文件夹{immutableHint}{sourceHint}");
+            AddLog(
+                "更新",
+                $"已下载并校验 {result.LatestVersion}（{download.SourceId}），未自动运行安装器。");
             return result;
+        }
+        catch (UpdateCheckException ex)
+        {
+            UpdateCheckStatus.Fail($"检查更新失败：{ex.Message}");
+            AddLog("更新提醒", $"检查更新失败: {ex.Message}");
+            return null;
         }
         catch (Exception ex) when (ex is HttpRequestException
                                    or JsonException
                                    or ArgumentException
                                    or InvalidOperationException
                                    or TaskCanceledException
+                                   or OperationCanceledException
                                    or UriFormatException)
         {
-            UpdateCheckStatus.Fail("检查更新失败");
+            UpdateCheckStatus.Fail("检查更新失败：网络不可用，请稍后重试或打开发布页面。");
             AddLog("更新提醒", $"检查更新失败: {ex.Message}");
             return null;
         }
@@ -200,8 +284,10 @@ public partial class MainViewModel
         }
     }
 
-    private static string BuildUpdateAvailableLogText(UpdateCheckResult result) =>
-        $"发现新版本 {result.LatestVersion}: {result.ReleaseName}";
+    private static string ResolveReleasePageUrl(UpdateCheckResult result) =>
+        string.IsNullOrWhiteSpace(result.ReleaseUrl)
+            ? UpdateCheckService.OfficialLatestReleaseUrl
+            : result.ReleaseUrl;
 
     private bool CanCopySelectedDetail() => SelectedDetail is not null;
 

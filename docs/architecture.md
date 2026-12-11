@@ -118,7 +118,8 @@ WinUI-free 应用服务，供 WinUI 壳与无界面测试引用：
 - `RuntimeLogService`、`RunTelemetryService`、`RunEventService`、`RunStateService`：运行日志、遥测、事件映射与状态快照。
 - `ReportDetailPreviewService`：异常明细的搜索、等级/类型筛选、排序。
 - `ReportSummaryComposer`：生成可复制的检测汇报文本。
-- `BarkNotificationService`、`NtfyNotificationService`、`RemoteNotificationDispatcher`、`LlmAssistantService`、`UpdateCheckService`、`PoetryStatusService`、`PoetryRefreshPolicy`、`PoetryGenreCatalog`、`PoetryPanelRestorePolicy`、`PoetryVisibleUpdateTracker`：可选网络能力与诗词状态策略。
+- `BarkNotificationService`、`NtfyNotificationService`、`RemoteNotificationDispatcher`、`LlmAssistantService`、`PoetryStatusService`、`PoetryRefreshPolicy`、`PoetryGenreCatalog`、`PoetryPanelRestorePolicy`、`PoetryVisibleUpdateTracker`：可选网络能力与诗词状态策略。
+- `UpdateCheckService`、`UpdateCacheStore`、`UpdateSourceCatalog`、`UpdateSourceSelector`、`UpdateDownloadService`、`UpdateTrustPolicy`：官方 Release 元数据、24 小时 ETag 缓存、镜像健康排序、SHA-256 下载校验与发布者信任边界；镜像只做下载加速。
 - `StartupService`、`StartupDiagnostics`：登录启动与启动诊断。
 
 ### `EDetection.Desktop`
@@ -153,7 +154,9 @@ WinUI 3 壳只负责界面与系统集成：
 
 - 设置 section 保持单一持久实例，分属 6 个缓存面板：检测（阈值/规则）、报告（报告/记录/数据与清理）、通用（窗口/外观）、通知、智能助手、关于。维护诊断不占独立设置 section，集中在“关于”的“诊断”展开区；“重置设置”与“清除已保存的密钥”位于“关于 > 维护与安全”，报告历史清空只保留工作台“报告历史”标签入口。
 - “关于”数据懒加载：`SystemInfoService` 只在首次显示该分类时读取 Windows 版本/UBR、CPU 名称、`GlobalMemoryStatusEx` 内存与 `RuntimeInformation` 架构；构建信息优先来自发布包的 `release-info.txt`（提交、配置、日期），开发构建回退到程序集元数据与本地 `.git`。任一项失败显示“未知”；首次加载显示占位骨架，避免文字从“读取中…”跳到实际值。`复制诊断信息` 合并桌面健康、系统/构建快照与运行诊断并统一脱敏；工作台失败面板的 `复制状态详情` 只复制运行/报告诊断，避免粘贴整页硬件信息。页面不读取或显示用户名、设备名、IP、MAC 或序列号；安装路径与完整提交只放在“技术信息”折叠区。
-- “数据与清理”只保留清空运行记录；重置设置与清除已保存密钥位于“关于 > 维护与安全”，报告历史清空只在工作台“报告历史”标签，每项保留独立确认。独立“应用更新”页已删除：关于页提供单个“检查更新”按钮、`UpdateCheckStatus` inline 状态与发布页面链接。检查固定使用 `UpdateCheckService.OfficialLatestReleaseUrl`，旧自定义 feed 不影响结果；自动启动检查、检查方式、获取更新、下载/打开安装器命令与下载链路均不在 A 链路中，后续更新阶段再接入加速源与下载校验。
+- “数据与清理”只保留清空运行记录；重置设置与清除已保存密钥位于“关于 > 维护与安全”，报告历史清空只在工作台“报告历史”标签，每项保留独立确认。独立“应用更新”页已删除：关于页只有一个“检查更新”按钮、`UpdateCheckStatus` inline 状态与发布页面链接。点击后依次检查、选择下载源、下载、校验并打开所在文件夹，不会自动运行安装器。
+- 更新信任根固定为官方 GitHub Release 元数据：`api.github.com` 6 秒超时、ETag 条件请求与 15 秒总预算；API 不可达或 403/429 限流时只回退一次官方 `releases/latest` 302 与 Atom 源，不循环重试，也不用第三方元数据触发下载。官方元数据和 ETag 缓存在 `%LOCALAPPDATA%\E-Detection\Desktop\update-cache.json`，最多 24 小时。下载 URL 从官方 `browser_download_url` 派生到 `gh-proxy.com`、`gh-proxy.org/v4`、`ghfast.top`、`ghproxy.net` 等镜像；HEAD 健康检查 2 秒（2xx、非 HTML、Content-Length 与官方 size 一致），成功缓存 10 分钟、失败 2 分钟，镜像优先、官方最后。旧 `SelectedUpdateChannelIndex`、`UpdateFeedUrl`、`EnableUpdateChecks` 只做一次重写清理，不再影响行为。
+- 下载只接受精确的 `EDetection-Setup-win-x64.exe`，`Content-Length` 必须等于官方 size，必须有官方 `digest` 或官方 `.sha256.txt`；手动 HTTPS 重定向最多 5 跳且禁止 userinfo，先写 `.download` 临时文件，SHA-256 通过后再原子移动。资产未标记 `immutable` 时提示可能被替换。当前安装包未签名，界面只显示“完整性通过，发布者未验证”；`UpdateTrustPolicy.DescribePublisher` 预留 Authenticode 固定证书校验。
 - 窗口背景使用三个 `RadioButton` 官方英文名 `Mica` / `Mica Alt` / `Acrylic`，不标注推荐；`BackdropSupportPolicy` 根据 `MicaController.IsSupported()` / `DesktopAcrylicController.IsSupported()` 禁用不可用项并说明回退。`SelectedBackdropMaterial` 是主设置，`SelectedBackdropIndex` 只做旧版兼容读取（0→Mica、1→Acrylic、2→Mica）并双写（Mica/Mica Alt→0、Acrylic→1）；高对比度、关闭透明效果或节电模式时 MainWindow 回退纯色背景。
 - 登录自启动在“常规”中只保留一个 ToggleSwitch；失败写入页面 FeedbackBar 与运行日志，不再显示系统设置按钮、状态文字或搜索项。`AutoStartOnSignIn` 仍持久化到 `settings.json` 并注册当前用户启动项。
 - 图标资产为透明背景的多帧 ICO（16/20/24/30/32/36/40/48/60/64/72/80/96/128/256），只保留 `#242427` 波形与 `#D13438` 检测点；16/20/24 做光学校正，并用细浅色 keyline 保证深色任务栏可辨认。`eng/Generate-DesktopIcons.py` 负责从同源几何重新生成 app.ico/running.ico，关于页使用内联 Path+Ellipse，不依赖白色底板。

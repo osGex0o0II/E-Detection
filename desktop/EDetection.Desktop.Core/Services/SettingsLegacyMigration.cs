@@ -10,50 +10,17 @@ namespace EDetection.Desktop.Services;
 /// </summary>
 public static class SettingsLegacyMigration
 {
-    public const string LegacyUpdateFeedUrl =
-        "https://github.com/osGex0o0II/E-Detection-OSS/releases/latest";
-
-    public const string OfficialUpdateFeedUrl =
-        "https://github.com/osGex0o0II/E-Detection/releases/latest";
-
     /// <summary>
-    /// Early builds pointed at the old E-Detection-OSS repository.  Rewrite
-    /// only that exact persisted value once; a custom feed the user typed is
-    /// never touched.
+    /// The update surface now has a single manual action.  Older files may
+    /// still contain a custom feed, a channel index or the pre-channel
+    /// <c>EnableUpdateChecks</c> flag; none of them can influence a check or a
+    /// download any more.  Their presence requests one rewrite so the next save
+    /// drops them without changing <see cref="SettingsService.CurrentSettingsVersion"/>.
     /// </summary>
-    public static bool ApplyOfficialUpdateFeed(AppSettings settings, JsonElement root)
-    {
-        if (!root.TryGetProperty(nameof(AppSettings.UpdateFeedUrl), out var feed)
-            || feed.ValueKind is not JsonValueKind.String)
-        {
-            return false;
-        }
-
-        if (!string.Equals(
-                feed.GetString()?.Trim(),
-                LegacyUpdateFeedUrl,
-                StringComparison.OrdinalIgnoreCase))
-        {
-            return false;
-        }
-
-        settings.UpdateFeedUrl = OfficialUpdateFeedUrl;
-        return true;
-    }
-
-    public static bool ApplyUpdateChecks(AppSettings settings, JsonElement root)
-    {
-        if (root.TryGetProperty(nameof(AppSettings.SelectedUpdateChannelIndex), out _)
-            || !root.TryGetProperty("EnableUpdateChecks", out var legacyUpdateChecks)
-            || legacyUpdateChecks.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
-        {
-            return false;
-        }
-
-        var legacyIndex = legacyUpdateChecks.GetBoolean() ? 0 : 1;
-        settings.SelectedUpdateChannelIndex = legacyIndex;
-        return true;
-    }
+    public static bool HasLegacyUpdateSettings(JsonElement root) =>
+        root.TryGetProperty("EnableUpdateChecks", out _)
+        || root.TryGetProperty("SelectedUpdateChannelIndex", out _)
+        || root.TryGetProperty("UpdateFeedUrl", out _);
 
     /// <summary>
     /// Settings files written before the material name existed only carry the

@@ -40,6 +40,8 @@ public partial class MainViewModel
     private readonly BarkNotificationService _barkNotifications;
     private readonly LlmAssistantService _llmAssistant;
     private readonly UpdateCheckService _updateCheck;
+    private readonly UpdateSourceSelector _updateSources;
+    private readonly UpdateDownloadService _updateDownload;
     private readonly PoetryStatusService _poetryStatus;
     private readonly ReportSummaryComposer _reportSummaryComposer;
     private readonly Stopwatch _runStopwatch = new();
@@ -69,6 +71,8 @@ public partial class MainViewModel
         BarkNotificationService? barkNotifications = null,
         LlmAssistantService? llmAssistant = null,
         UpdateCheckService? updateCheck = null,
+        UpdateSourceSelector? updateSources = null,
+        UpdateDownloadService? updateDownload = null,
         PoetryStatusService? poetryStatus = null,
         DesktopHealthService? desktopHealth = null,
         ReportSummaryComposer? reportSummaryComposer = null)
@@ -85,6 +89,8 @@ public partial class MainViewModel
         _barkNotifications = barkNotifications ?? new BarkNotificationService(_credentials);
         _llmAssistant = llmAssistant ?? new LlmAssistantService(_credentials);
         _updateCheck = updateCheck ?? new UpdateCheckService();
+        _updateSources = updateSources ?? new UpdateSourceSelector();
+        _updateDownload = updateDownload ?? new UpdateDownloadService();
         _poetryStatus = poetryStatus ?? new PoetryStatusService();
         _poetryCache = new PoetryCacheService();
         _poetryPolicy = new PoetryRefreshPolicy(
@@ -120,10 +126,6 @@ public partial class MainViewModel
             ? "https://api.day.app"
             : saved.BarkServerUrl.Trim();
         BarkGroup = saved.BarkGroup ?? "E-Detection";
-        // Older settings stored "自动检查更新" as a separate switch that could
-        // contradict the check-mode dropdown.  Honour the stricter of the two.
-        SelectedUpdateChannelIndex = Math.Clamp(saved.SelectedUpdateChannelIndex, 0, 1);
-        UpdateFeedUrl = saved.UpdateFeedUrl;
         RefreshSecureCredentialStatus();
         RuntimeLogs.SelectedRetentionIndex = Math.Clamp(saved.SelectedLogRetentionIndex, 0, 3);
         SelectedThemeIndex = Math.Clamp(saved.SelectedThemeIndex, 0, 2);

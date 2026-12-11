@@ -10,9 +10,19 @@ public sealed record UpdateCheckResult(
     string ChecksumName,
     string ChecksumDownloadUrl,
     DateTimeOffset? PublishedAt,
-    bool IsUpdateAvailable)
+    bool IsUpdateAvailable,
+    string ReleaseTag = "",
+    long InstallerSize = 0,
+    bool IsImmutable = false,
+    string MetadataTrust = "official-api",
+    string SourceId = "github-api",
+    string Notice = "")
 {
     public bool HasInstallerDownload => !string.IsNullOrWhiteSpace(InstallerDownloadUrl);
+
+    public bool HasInstallerDigest => !string.IsNullOrWhiteSpace(InstallerDigest);
+
+    public bool HasChecksumAsset => !string.IsNullOrWhiteSpace(ChecksumDownloadUrl);
 
     public string PreferredActionUrl =>
         HasInstallerDownload || string.IsNullOrWhiteSpace(ReleaseUrl)

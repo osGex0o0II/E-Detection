@@ -1,5 +1,3 @@
-using System.Text.Json.Serialization;
-
 namespace EDetection.Desktop.Models;
 
 public sealed class AppSettings
@@ -41,15 +39,6 @@ public sealed class AppSettings
     public string BarkServerUrl { get; set; } = "https://api.day.app";
 
     public string BarkGroup { get; set; } = "E-Detection";
-
-    // Legacy flag from the era of two competing update controls.  It is read
-    // only from the raw JSON during migration; new files must not persist it.
-    [JsonIgnore]
-    public bool EnableUpdateChecks { get; set; } = true;
-
-    public int SelectedUpdateChannelIndex { get; set; }
-
-    public string UpdateFeedUrl { get; set; } = "https://github.com/osGex0o0II/E-Detection/releases/latest";
 
     public int SelectedLogRetentionIndex { get; set; } = 1;
 

@@ -112,31 +112,28 @@ static void RunMigration(string settingsRoot)
 
     var loaded = new SettingsService().Load();
     Assert(!loaded.EnablePoetryStatus, "Migrating v7 settings must not opt the user into poetry networking.");
-    Assert(
-        loaded.SelectedUpdateChannelIndex == 1,
-        "A legacy EnableUpdateChecks=false must migrate to manual-only update checks.");
-    Assert(loaded.SettingsVersion == SettingsService.CurrentSettingsVersion, "Migration must update the settings version.");
+    Assert(loaded.SettingsVersion == SettingsService.CurrentSettingsVersion, "Migration must keep SettingsVersion at 10.");
     using var persisted = JsonDocument.Parse(File.ReadAllText(settingsPath));
     Assert(
         !persisted.RootElement.GetProperty("EnablePoetryStatus").GetBoolean(),
         "The migrated settings file must persist poetry as disabled.");
-    Assert(
-        persisted.RootElement.GetProperty("SelectedUpdateChannelIndex").GetInt32() == 1,
-        "The migrated settings file must persist the manual-only update mode.");
-    Assert(
-        !persisted.RootElement.TryGetProperty("EnableUpdateChecks", out _),
-        "The migrated settings file must drop the legacy EnableUpdateChecks member.");
-    Assert(
-        loaded.UpdateFeedUrl == "https://github.com/osGex0o0II/E-Detection/releases/latest",
-        "The legacy community update feed must migrate to the official release feed.");
-    Assert(
-        persisted.RootElement.GetProperty("UpdateFeedUrl").GetString() == "https://github.com/osGex0o0II/E-Detection/releases/latest",
-        "The migrated settings file must persist the official update feed.");
-    foreach (var removed in new[] { "EnableNetworkProxy", "ProxyAddress", "ProxyRequiresAuthentication", "ProxyUserName", "UseProxyForLlm", "UseProxyForNotifications", "UseProxyForUpdates" })
+    foreach (var removed in new[]
+             {
+                 "EnableUpdateChecks",
+                 "SelectedUpdateChannelIndex",
+                 "UpdateFeedUrl",
+                 "EnableNetworkProxy",
+                 "ProxyAddress",
+                 "ProxyRequiresAuthentication",
+                 "ProxyUserName",
+                 "UseProxyForLlm",
+                 "UseProxyForNotifications",
+                 "UseProxyForUpdates",
+             })
     {
         Assert(
             !persisted.RootElement.TryGetProperty(removed, out _),
-            $"The migrated settings file must drop the removed proxy setting '{removed}'.");
+            $"The migrated settings file must drop the removed setting '{removed}'.");
     }
 }
 

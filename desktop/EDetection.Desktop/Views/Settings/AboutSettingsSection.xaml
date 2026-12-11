@@ -150,7 +150,8 @@
                                 HorizontalContentAlignment="Center"
                                 AutomationProperties.AutomationId="AboutCheckForUpdatesButton"
                                 AutomationProperties.Name="检查更新"
-                                ToolTipService.ToolTip="立即检查最新发布版本">
+                                AutomationProperties.HelpText="检查、下载并校验最新安装包；完成后打开所在文件夹，不会自动运行安装器"
+                                ToolTipService.ToolTip="检查、下载并校验最新安装包">
                             <StackPanel Orientation="Horizontal" Spacing="8">
                                 <FontIcon Glyph="&#xE895;" FontSize="14" IsTextScaleFactorEnabled="False" />
                                 <TextBlock Text="检查更新" TextWrapping="WrapWholeWords" />
@@ -168,7 +169,11 @@
                                          AutomationProperties.Name="打开发布版本">
                             <TextBlock Text="打开发布页面" TextWrapping="WrapWholeWords" />
                         </HyperlinkButton>
-                        <TextBlock Text="当前仅检查最新发布版本；安装包请从发布页面获取。"
+                        <TextBlock Text="点击后自动检查、下载并校验安装包；完成后只打开所在文件夹，不会自动运行安装器。"
+                                   FontSize="12"
+                                   TextWrapping="WrapWholeWords"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        <TextBlock Text="当前安装包未签名：仅显示“完整性通过，发布者未验证”。"
                                    FontSize="12"
                                    TextWrapping="WrapWholeWords"
                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}" />

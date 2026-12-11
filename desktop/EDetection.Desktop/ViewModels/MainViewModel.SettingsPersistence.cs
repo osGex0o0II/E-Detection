@@ -90,8 +90,6 @@ public partial class MainViewModel
                 EnableBarkNotifications = EnableBarkNotifications,
                 BarkServerUrl = BarkServerUrl,
                 BarkGroup = BarkGroup,
-                SelectedUpdateChannelIndex = SelectedUpdateChannelIndex,
-                UpdateFeedUrl = UpdateFeedUrl,
                 SelectedLogRetentionIndex = SelectedLogRetentionIndex,
                 SelectedRecentReportLimitIndex = ReportHistory.SelectedRecentReportLimitIndex,
                 RecentReports = RecentReports.ToList(),
@@ -144,8 +142,6 @@ public partial class MainViewModel
         EnableBarkNotifications = defaults.EnableBarkNotifications;
         BarkServerUrl = defaults.BarkServerUrl;
         BarkGroup = defaults.BarkGroup;
-        SelectedUpdateChannelIndex = defaults.SelectedUpdateChannelIndex;
-        UpdateFeedUrl = defaults.UpdateFeedUrl;
         RuntimeLogs.SelectedRetentionIndex = defaults.SelectedLogRetentionIndex;
         ReportHistory.SelectedRecentReportLimitIndex = defaults.SelectedRecentReportLimitIndex;
         SelectedThemeIndex = defaults.SelectedThemeIndex;

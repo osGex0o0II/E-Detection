@@ -284,13 +284,20 @@ if ($settingsXaml -notmatch 'x:Name="AboutCategoryPanel"' -or
 if ($aboutXaml -notmatch 'x:Name="AboutCheckForUpdatesButton"' -or
     $aboutXaml -notmatch 'Command="{Binding CheckForUpdatesCommand}"' -or
     $aboutXaml -notmatch 'AutomationProperties\.AutomationId="UpdateCheckStatus"' -or
-    $aboutXaml -notmatch 'AutomationProperties\.AutomationId="AboutReleasesLink"') {
-    throw "Settings smoke: About must own one check-update action and the release link."
+    $aboutXaml -notmatch 'AutomationProperties\.AutomationId="AboutReleasesLink"' -or
+    $aboutXaml -notmatch '自动检查、下载并校验安装包' -or
+    $aboutXaml -notmatch '完整性通过，发布者未验证') {
+    throw "Settings smoke: About must own one check/download/verify action, inline status, release link and the unsigned-publisher note."
 }
 if ($aboutXaml -match 'OpenUpdateFeedButton' -or
     $aboutXaml -match 'UpdateFeedRow' -or
-    $aboutXaml -match 'UpdateDownloadStatus') {
-    throw "Settings smoke: About must not host a feed/download/installer control."
+    $aboutXaml -match 'UpdateDownloadStatus' -or
+    $aboutXaml -match 'SelectedUpdateChannelIndex' -or
+    $aboutXaml -match 'UpdateFeedUrl' -or
+    $aboutXaml -match 'EnableUpdateChecks' -or
+    $aboutXaml -match '自动检查更新' -or
+    $aboutXaml -match '检查方式') {
+    throw "Settings smoke: About must not host a feed/download/installer control or legacy update mode."
 }
 if ($settingsXaml -notmatch 'x:Name="AboutMaintenanceSection"' -or
     $settingsXaml -notmatch 'x:Name="ResetSettingsCard"' -or

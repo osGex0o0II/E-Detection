@@ -206,15 +206,6 @@ public partial class MainViewModel
     [NotifyCanExecuteChangedFor(nameof(SendTestBarkNotificationCommand))]
     public partial bool IsSendingTestBarkNotification { get; set; }
 
-    // Legacy update fields are still migrated for compatibility, but the
-    // reduced About page always checks the official repository and never
-    // starts a background check or downloads an installer.
-    [ObservableProperty]
-    public partial int SelectedUpdateChannelIndex { get; set; }
-
-    [ObservableProperty]
-    public partial string UpdateFeedUrl { get; set; } = "https://github.com/osGex0o0II/E-Detection/releases/latest";
-
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(CheckForUpdatesCommand))]
     public partial bool IsCheckingForUpdates { get; set; }
@@ -651,20 +642,6 @@ public partial class MainViewModel
 
         SavePreferenceSettings();
     }
-
-    partial void OnSelectedUpdateChannelIndexChanged(int value)
-    {
-        var normalized = Math.Clamp(value, 0, 1);
-        if (normalized != value)
-        {
-            SelectedUpdateChannelIndex = normalized;
-            return;
-        }
-
-        SavePreferenceSettings();
-    }
-
-    partial void OnUpdateFeedUrlChanged(string value) => SavePreferenceSettings();
 
     partial void OnWriteReportChanged(bool value)
     {

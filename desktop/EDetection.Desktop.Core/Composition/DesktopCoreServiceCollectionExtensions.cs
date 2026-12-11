@@ -26,7 +26,10 @@ public static class DesktopCoreServiceCollectionExtensions
         services.AddSingleton<BarkNotificationService>();
         services.AddSingleton<RemoteNotificationDispatcher>();
         services.AddSingleton<LlmAssistantService>();
+        services.AddSingleton<UpdateCacheStore>();
         services.AddSingleton<UpdateCheckService>();
+        services.AddSingleton<UpdateSourceSelector>();
+        services.AddSingleton<UpdateDownloadService>();
         services.AddSingleton<PoetryStatusService>();
         services.AddSingleton<StartupService>();
         return services;

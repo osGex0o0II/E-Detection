@@ -416,28 +416,44 @@ public sealed class SettingsSourceContractTests
     }
 
     [Fact]
-    public void AboutUpdateCheckUsesTheOfficialFeedAndHasNoDownloadPath()
+    public void AboutUpdateCheckDownloadsOnlyFromOfficialMetadataAndOpensTheFolder()
     {
         var commands = ReadSource("desktop/EDetection.Desktop/ViewModels/MainViewModel.DetailCommands.cs");
-        var service = ReadSource("desktop/EDetection.Desktop.Core/Services/UpdateCheckService.cs");
+        var check = ReadSource("desktop/EDetection.Desktop.Core/Services/UpdateCheckService.cs");
+        var download = ReadSource("desktop/EDetection.Desktop.Core/Services/UpdateDownloadService.cs");
 
-        Assert.Contains("UpdateCheckService.OfficialLatestReleaseUrl", commands);
+        Assert.Contains("UpdateTrustPolicy.CanAutoDownload(result)", commands);
+        Assert.Contains("_updateSources.SelectDownloadSourcesAsync(result)", commands);
+        Assert.Contains("_updateDownload.DownloadAsync(", commands);
+        Assert.Contains("OpenContainingFolder(download.FilePath)", commands);
+        Assert.DoesNotContain("OpenPath(download.FilePath)", commands);
         Assert.DoesNotContain("UpdateFeedUrl, currentVersion", commands);
         Assert.DoesNotContain("OpenUpdateFeedCommand", commands);
         Assert.DoesNotContain("DownloadUpdateInstallerAsync", commands);
         Assert.DoesNotContain("UpdateDownloadStatus", commands);
-        Assert.Contains("https://github.com/osGex0o0II/E-Detection/releases/latest", service);
+        Assert.Contains("https://github.com/osGex0o0II/E-Detection/releases/latest", check);
+        Assert.DoesNotContain("gh-proxy", check, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains(".download", download);
+        Assert.Contains("File.Move(tempPath, finalPath, overwrite: true)", download);
     }
 
     [Fact]
-    public void LegacyEnableUpdateChecksStaysReadOnlyDuringMigration()
+    public void LegacyUpdateMembersAreIgnoredAndDroppedWithoutChangingTheVersion()
     {
         var settingsModel = ReadSource("desktop/EDetection.Desktop.Core/Models/AppSettings.cs");
+        var migration = ReadSource("desktop/EDetection.Desktop.Core/Services/SettingsLegacyMigration.cs");
         var viewModel = ReadSource("desktop/EDetection.Desktop/ViewModels/MainViewModel.cs");
 
-        Assert.Contains("[JsonIgnore]", settingsModel);
-        Assert.Contains("public bool EnableUpdateChecks", settingsModel);
-        Assert.DoesNotContain("saved.EnableUpdateChecks", viewModel);
+        Assert.DoesNotContain("EnableUpdateChecks", settingsModel);
+        Assert.DoesNotContain("SelectedUpdateChannelIndex", settingsModel);
+        Assert.DoesNotContain("UpdateFeedUrl", settingsModel);
+        Assert.Contains("HasLegacyUpdateSettings", migration);
+        Assert.Contains("SelectedUpdateChannelIndex", migration);
+        Assert.Contains("UpdateFeedUrl", migration);
+        Assert.Contains("EnableUpdateChecks", migration);
+        Assert.DoesNotContain("saved.SelectedUpdateChannelIndex", viewModel);
+        Assert.DoesNotContain("saved.UpdateFeedUrl", viewModel);
+        Assert.Contains("CurrentSettingsVersion", ReadSource("desktop/EDetection.Desktop.Core/Services/SettingsService.cs"));
     }
 
     [Fact]

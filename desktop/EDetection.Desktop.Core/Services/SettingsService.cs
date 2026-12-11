@@ -84,12 +84,7 @@ public sealed class SettingsService
     {
         var changed = settings.SettingsVersion != CurrentSettingsVersion;
 
-        if (SettingsLegacyMigration.ApplyUpdateChecks(settings, root))
-        {
-            changed = true;
-        }
-
-        if (SettingsLegacyMigration.ApplyOfficialUpdateFeed(settings, root))
+        if (SettingsLegacyMigration.HasLegacyUpdateSettings(root))
         {
             changed = true;
         }
@@ -107,10 +102,6 @@ public sealed class SettingsService
             }
 
             settings.SelectedNtfyPriorityIndex = Math.Clamp(settings.SelectedNtfyPriorityIndex, 0, 4);
-            if (string.IsNullOrWhiteSpace(settings.UpdateFeedUrl))
-            {
-                settings.UpdateFeedUrl = "https://github.com/osGex0o0II/E-Detection/releases/latest";
-            }
         }
 
         if (settings.SettingsVersion < 8)

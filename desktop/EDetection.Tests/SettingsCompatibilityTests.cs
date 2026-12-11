@@ -41,7 +41,6 @@ public sealed class SettingsCompatibilityTests
         Assert.Equal("example-model", settings.LlmModel);
         Assert.True(settings.EnableNtfyNotifications);
         Assert.Equal("edetection-smoke", settings.NtfyTopic);
-        Assert.Equal(1, settings.SelectedUpdateChannelIndex);
         Assert.False(settings.EnableBarkNotifications);
         Assert.Equal("https://api.day.app", settings.BarkServerUrl);
         Assert.Equal("E-Detection", settings.BarkGroup);
@@ -99,82 +98,31 @@ public sealed class SettingsCompatibilityTests
         Assert.DoesNotContain("DeviceKey", json, StringComparison.OrdinalIgnoreCase);
     }
 
-    [Fact]
-    public void LegacyEnableUpdateChecksFalse_MigratesToManualOnly()
-    {
-        using var document = JsonDocument.Parse("""{"EnableUpdateChecks":false}""");
-        var settings = new AppSettings();
-
-        var changed = SettingsLegacyMigration.ApplyUpdateChecks(settings, document.RootElement);
-
-        Assert.True(changed);
-        Assert.Equal(1, settings.SelectedUpdateChannelIndex);
-    }
-
-    [Fact]
-    public void LegacyEnableUpdateChecksTrue_StillRequestsARewrite()
-    {
-        using var document = JsonDocument.Parse("""{"EnableUpdateChecks":true}""");
-        var settings = new AppSettings();
-
-        var changed = SettingsLegacyMigration.ApplyUpdateChecks(settings, document.RootElement);
-
-        Assert.True(changed);
-        Assert.Equal(0, settings.SelectedUpdateChannelIndex);
-    }
-
-    [Fact]
-    public void SelectedUpdateChannelWinsOverTheLegacyFlag()
-    {
-        using var document = JsonDocument.Parse(
-            """{"EnableUpdateChecks":false,"SelectedUpdateChannelIndex":0}""");
-        var settings = new AppSettings();
-
-        var changed = SettingsLegacyMigration.ApplyUpdateChecks(settings, document.RootElement);
-
-        Assert.False(changed);
-        Assert.Equal(0, settings.SelectedUpdateChannelIndex);
-    }
-
-    [Fact]
-    public void LegacyCommunityFeed_MigratesOnceToTheOfficialReleaseFeed()
-    {
-        using var document = JsonDocument.Parse(
-            $$"""{"UpdateFeedUrl":"{{SettingsLegacyMigration.LegacyUpdateFeedUrl}}"}""");
-        var settings = new AppSettings();
-
-        var changed = SettingsLegacyMigration.ApplyOfficialUpdateFeed(settings, document.RootElement);
-
-        Assert.True(changed);
-        Assert.Equal(SettingsLegacyMigration.OfficialUpdateFeedUrl, settings.UpdateFeedUrl);
-        Assert.Equal("https://github.com/osGex0o0II/E-Detection/releases/latest", settings.UpdateFeedUrl);
-    }
-
     [Theory]
-    [InlineData("https://github.com/example/custom/releases/latest")]
-    [InlineData("https://github.com/osGex0o0II/E-Detection/releases/latest")]
-    [InlineData("")]
-    public void CustomOrOfficialFeed_IsNotRewritten(string feed)
+    [InlineData("""{"EnableUpdateChecks":false}""")]
+    [InlineData("""{"SelectedUpdateChannelIndex":1}""")]
+    [InlineData("""{"UpdateFeedUrl":"https://github.com/example/custom/releases/latest"}""")]
+    public void LegacyUpdateMembers_RequestOneRewriteAndAreIgnored(string json)
     {
-        using var document = JsonDocument.Parse(
-            $$"""{"UpdateFeedUrl":"{{feed}}"}""");
-        var settings = new AppSettings { UpdateFeedUrl = feed };
+        using var document = JsonDocument.Parse(json);
 
-        var changed = SettingsLegacyMigration.ApplyOfficialUpdateFeed(settings, document.RootElement);
+        var changed = SettingsLegacyMigration.HasLegacyUpdateSettings(document.RootElement);
 
-        Assert.False(changed);
-        Assert.Equal(feed, settings.UpdateFeedUrl);
+        Assert.True(changed);
+        Assert.Equal(10, SettingsService.CurrentSettingsVersion);
     }
 
     [Fact]
-    public void SettingsServiceMigratesTheLegacyFeedOnLoad()
+    public void SettingsServiceDropsLegacyUpdateMembersWithoutChangingTheVersion()
     {
         var source = ReadSource("desktop/EDetection.Desktop.Core/Services/SettingsService.cs");
         var migration = ReadSource("desktop/EDetection.Desktop.Core/Services/SettingsLegacyMigration.cs");
 
-        Assert.Contains("SettingsLegacyMigration.ApplyOfficialUpdateFeed(settings, root)", source);
-        Assert.Contains("E-Detection-OSS/releases/latest", migration);
-        Assert.Contains("E-Detection/releases/latest", migration);
+        Assert.Contains("SettingsLegacyMigration.HasLegacyUpdateSettings(root)", source);
+        Assert.Contains("SelectedUpdateChannelIndex", migration);
+        Assert.Contains("UpdateFeedUrl", migration);
+        Assert.Contains("EnableUpdateChecks", migration);
+        Assert.DoesNotContain("ApplyOfficialUpdateFeed", source);
     }
 
     [Fact]
@@ -236,12 +184,13 @@ public sealed class SettingsCompatibilityTests
     }
 
     [Fact]
-    public void EnableUpdateChecks_IsNotPersistedByNewSettings()
+    public void LegacyUpdateMembers_AreNotPersistedByNewSettings()
     {
         var json = JsonSerializer.Serialize(new AppSettings());
 
         Assert.DoesNotContain("EnableUpdateChecks", json, StringComparison.Ordinal);
-        Assert.Contains("\"SelectedUpdateChannelIndex\"", json, StringComparison.Ordinal);
+        Assert.DoesNotContain("SelectedUpdateChannelIndex", json, StringComparison.Ordinal);
+        Assert.DoesNotContain("UpdateFeedUrl", json, StringComparison.Ordinal);
     }
 
     private static string ReadSource(string relativePath)
