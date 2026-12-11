@@ -117,11 +117,14 @@ public sealed partial class SettingsView
         SettingsSearchBox.Text = "";
         SettingsSearchBox.ItemsSource = null;
         ClearSearchEmptyState();
-        ExpandSearchEntryContainers(entry);
         DispatcherQueue.TryEnqueue(() =>
         {
             UpdateResponsiveLayout();
             SelectCategoryBySection(entry.SectionName);
+            // The About diagnostics expander lives in a nested UserControl and
+            // only enters the visual tree once its category is hosted, so the
+            // expansion has to run after the category swap.
+            ExpandSearchEntryContainers(entry);
             NavigateToElementByName(entry.TargetName ?? entry.SectionName);
             // The AutoSuggestBox popup is still closing when the category swap
             // happens, and a focus request made while it is open is rejected.
@@ -203,7 +206,7 @@ public sealed partial class SettingsView
         new("访问密钥", "智能助手", "llm api key 凭据 密钥", "LlmSection", TargetName: "LlmApiKeyRow", ExpanderName: "LlmConnectionExpander"),
         new("消息推送", "通知", "推送 通知 ntfy bark 渠道 主题 topic token 优先级 分组 测试 策略", "NotificationsSection", TargetName: "PushChannelsSection"),
         new("推送渠道", "通知", "推送 渠道 添加 删除 排序 ntfy bark", "NotificationsSection", TargetName: "PushChannelList"),
-        new("添加推送渠道", "通知", "添加 新建 推送 渠道 ntfy bark", "NotificationsSection", TargetName: "AddPushChannelButton"),
+        new("添加推送渠道", "通知", "添加 新建 推送 渠道 ntfy bark", "NotificationsSection", TargetName: "AddPushChannelToolbarButton"),
         new("推送策略", "通知", "推送 策略 全部 首个成功 首个失败 顺序 停止", "NotificationsSection", TargetName: "PushPolicyRow"),
         new("ntfy 推送", "通知", "ntfy 推送 渠道 服务地址 主题 topic 优先级 密钥", "NotificationsSection", TargetName: "PushChannelList"),
         new("Bark 推送", "通知", "bark 推送 渠道 服务地址 分组 group 设备密钥", "NotificationsSection", TargetName: "PushChannelList"),
@@ -217,7 +220,7 @@ public sealed partial class SettingsView
         new("处理器", "关于", "处理器 CPU 核心 硬件", "AboutSection", TargetName: "AboutCpuText"),
         new("内存", "关于", "内存 RAM 容量 硬件", "AboutSection", TargetName: "AboutMemoryText"),
         new("安装方式", "关于", "安装 安装版 便携版 包", "AboutSection", TargetName: "AboutInstallModeText"),
-        new("诊断", "关于", "诊断 状态 刷新 复制 应用文件 通知 启动 桌面健康", "AboutSection", TargetName: "AboutDiagnosticsExpander"),
+        new("诊断", "关于", "诊断 状态 刷新 复制 应用文件 通知 启动 桌面健康", "AboutSection", TargetName: "AboutDiagnosticsExpander", ExpanderName: "AboutDiagnosticsExpander"),
         new("维护与安全", "关于", "维护 安全 重置 设置 清除 密钥 凭据", "AboutSection", TargetName: "AboutMaintenanceSection"),
         new("重置设置", "关于", "重置 恢复 默认 设置", "AboutSection", TargetName: "ResetSettingsCard"),
         new("清除已保存的密钥", "关于", "清除 密钥 凭据 llm 推送渠道 push channel", "AboutSection", TargetName: "ClearSavedSecretsCard"),

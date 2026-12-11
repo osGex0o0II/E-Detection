@@ -413,6 +413,42 @@ public sealed class SettingsSourceContractTests
     }
 
     [Fact]
+    public void RuntimeAppearanceChangesResubscribeTheBackdropFallback()
+    {
+        var window = ReadSource("desktop/EDetection.Desktop/MainWindow.xaml.cs");
+
+        Assert.Contains("_accessibilitySettings.HighContrastChanged", window);
+        Assert.Contains("AdvancedEffectsEnabledChanged", window);
+        Assert.Contains("PowerManager.EnergySaverStatusChanged", window);
+        Assert.Contains("ApiInformation.IsEventPresent(", window);
+        Assert.Contains("AppearanceFallbackPolicy.ShouldSuppressBackdrop(", window);
+        Assert.Contains("SubscribeSystemAppearanceChanges();", window);
+        Assert.Contains("UnsubscribeSystemAppearanceChanges();", window);
+        Assert.Contains("Shell.Unloaded += Shell_Unloaded;", window);
+        Assert.Contains("Shell.Unloaded -= Shell_Unloaded;", window);
+        Assert.Contains("public void Dispose()", window);
+        Assert.Contains("QueueAppearanceRefresh();", window);
+        Assert.Contains("ApplyAppearance();", window);
+    }
+
+    [Fact]
+    public void SearchOpensThePushChannelToolbarButtonAndDiagnosticsExpander()
+    {
+        var search = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.Search.cs");
+        var navigation = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.Navigation.cs");
+
+        Assert.Contains(
+            "new(\"添加推送渠道\", \"通知\", \"添加 新建 推送 渠道 ntfy bark\", \"NotificationsSection\", TargetName: \"AddPushChannelToolbarButton\")",
+            search,
+            StringComparison.Ordinal);
+        Assert.Contains("ExpanderName: \"AboutDiagnosticsExpander\"", search);
+        Assert.Contains("is Expander plainExpander", navigation);
+        Assert.Contains("plainExpander.IsExpanded = true;", navigation);
+        Assert.Contains("FindSearchTargetCore(\"AddPushChannelButton\")", navigation);
+        Assert.Contains("ExpandSearchEntryContainers(entry);", search);
+    }
+
+    [Fact]
     public void ResetOnlyReportsSuccessWhenBothDetectionAndPreferenceWritesSucceed()
     {
         var commands = ReadSource("desktop/EDetection.Desktop/ViewModels/MainViewModel.SettingsCommands.cs");
@@ -817,6 +853,7 @@ public sealed class SettingsSourceContractTests
                      "About.InstallMode",
                      "About.CommitText",
                      "DiagnosticsRedactor.Redact",
+                     "Diagnostics.BuildClipboardText(includeHeader: false)",
                  })
         {
             Assert.Contains(required, copy);
@@ -832,7 +869,8 @@ public sealed class SettingsSourceContractTests
         var about = ReadSource("desktop/EDetection.Desktop/Views/Settings/AboutSettingsSection.xaml");
 
         Assert.Contains("private void CopyRunDiagnostics()", commands);
-        Assert.Contains("Diagnostics.BuildClipboardText()", commands);
+        Assert.Contains("Diagnostics.BuildClipboardText(includeHeader: false)", commands);
+        Assert.DoesNotContain("Diagnostics.BuildClipboardText()", commands);
         Assert.DoesNotContain("About.EnsureLoadedAsync()", Regex.Match(
             commands,
             @"private void CopyRunDiagnostics\(\)[\s\S]*?private async Task CopyAboutDiagnosticsAsync",

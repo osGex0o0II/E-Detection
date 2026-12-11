@@ -407,7 +407,7 @@ public partial class MainViewModel
 
             if (string.IsNullOrWhiteSpace(_activeDetectionConfigPath))
             {
-                return "当前检测设置尚未通过校验，请在设置中载入或另存为有效文件。";
+                return "当前检测设置尚未通过校验，请在设置中导入有效的检测设置文件。";
             }
 
             if (RunStatusText.IsFailure(StatusText))

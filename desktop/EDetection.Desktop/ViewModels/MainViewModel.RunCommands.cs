@@ -53,7 +53,7 @@ public partial class MainViewModel
 
         if (string.IsNullOrWhiteSpace(_activeDetectionConfigPath))
         {
-            LastFailureText = "当前检测设置尚未通过校验。请先载入有效设置或另存为新文件。";
+            LastFailureText = "当前检测设置尚未通过校验。请先导入有效的检测设置。";
             StatusText = RunStatusText.Blocked;
             ShowSettingsFeedback(LastFailureText, InfoBarSeverity.Warning);
             return;

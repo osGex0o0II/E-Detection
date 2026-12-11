@@ -170,7 +170,7 @@ public partial class MainViewModel
             lines.Add($"最近错误: {LastFailureText}");
         }
 
-        lines.Add(Diagnostics.BuildClipboardText());
+        lines.Add(Diagnostics.BuildClipboardText(includeHeader: false));
         try
         {
             CopyTextToClipboard(DiagnosticsRedactor.Redact(string.Join(Environment.NewLine, lines)));
@@ -223,7 +223,7 @@ public partial class MainViewModel
             $"{About.ProcessArchitectureText}",
             $"安装方式: {About.InstallMode}",
             "",
-            Diagnostics.BuildClipboardText(),
+            Diagnostics.BuildClipboardText(includeHeader: false),
         ]);
         try
         {

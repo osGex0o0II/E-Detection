@@ -107,7 +107,7 @@ public sealed partial class MainViewModel
                 || !string.Equals(resolvedPath, _activeDetectionConfigPath, StringComparison.OrdinalIgnoreCase))
             {
                 ShowSettingsFeedback(
-                    "检测设置保存失败：当前检测设置尚未安全载入，请重新选择有效文件。",
+                    "检测设置保存失败：当前检测设置尚未安全导入，请重新导入检测设置。",
                     InfoBarSeverity.Warning);
                 AddLog("设置警告", "检测设置自动保存失败：活动设置文件不可用。");
                 _detectionAutoSavePolicy.Reset();

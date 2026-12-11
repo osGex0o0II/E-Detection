@@ -33,15 +33,24 @@ public sealed partial class DiagnosticsViewModel : ObservableObject
         ActionText = action;
     }
 
-    public string BuildClipboardText() => DiagnosticsRedactor.Redact(string.Join(Environment.NewLine,
-    [
-        "诊断信息: 已脱敏本机路径和凭据",
-        $"状态摘要: {SummaryText}",
-        $"检查时间: {CheckedAtText}",
-        $"检测功能: {BackendText}",
-        $"检测设置: {ConfigText}",
-        $"输入: {InputText}",
-        $"输出: {OutputText}",
-        $"建议: {ActionText}",
-    ]));
+    public string BuildClipboardText(bool includeHeader = true)
+    {
+        var lines = new List<string>();
+        if (includeHeader)
+        {
+            lines.Add("诊断信息: 已脱敏本机路径和凭据");
+        }
+
+        lines.AddRange(new[]
+        {
+            $"状态摘要: {SummaryText}",
+            $"检查时间: {CheckedAtText}",
+            $"检测功能: {BackendText}",
+            $"检测设置: {ConfigText}",
+            $"输入: {InputText}",
+            $"输出: {OutputText}",
+            $"建议: {ActionText}",
+        });
+        return DiagnosticsRedactor.Redact(string.Join(Environment.NewLine, lines));
+    }
 }

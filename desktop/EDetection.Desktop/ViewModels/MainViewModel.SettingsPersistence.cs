@@ -173,12 +173,12 @@ public partial class MainViewModel
             if (!configLoaded)
             {
                 loadedConfig = _detectionConfig.CreateDefault();
-                configError = $"无法安全载入检测设置：{FormatPathLeaf(originalPath, "检测设置文件")}；默认设置也不可用：{fallbackError}";
+                configError = $"无法安全导入检测设置：{FormatPathLeaf(originalPath, "检测设置文件")}；默认设置也不可用：{fallbackError}";
             }
             else
             {
                 configError = requiresConfirmation
-                    ? $"原检测设置不可用：{FormatPathLeaf(originalPath, "检测设置文件")}。已展示默认阈值，但必须重新载入有效文件后才能开始检测。"
+                    ? $"原检测设置不可用：{FormatPathLeaf(originalPath, "检测设置文件")}。已展示默认阈值，但必须重新导入有效的检测设置文件后才能开始检测。"
                     : null;
             }
         }

@@ -451,6 +451,19 @@ foreach ($forbidden in @('new("获取更新"', 'new("更新状态"', 'new("更�
         throw "Settings smoke: obsolete search entry '$forbidden' must not return."
     }
 }
+foreach ($required in @(
+    'TargetName: "AddPushChannelToolbarButton"',
+    'ExpanderName: "AboutDiagnosticsExpander"',
+    'ExpandSearchEntryContainers(entry);'
+)) {
+    if ($settingsSearch -notmatch [regex]::Escape($required)) {
+        throw "Settings smoke: the search navigation contract is missing '$required'."
+    }
+}
+if ($settingsNavigation -notmatch 'is Expander plainExpander' -or
+    $settingsNavigation -notmatch 'plainExpander\.IsExpanded = true;') {
+    throw "Settings smoke: the About diagnostics expander is not opened by search."
+}
 
 if ($settingsXaml -notmatch 'HorizontalScrollMode="Disabled"' -or
     $settingsXaml -notmatch 'x:Name="SettingsContentStack" MinWidth="0"') {

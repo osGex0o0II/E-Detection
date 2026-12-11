@@ -169,6 +169,23 @@ public sealed partial class SettingsView
     /// </summary>
     private DependencyObject? FindSearchTarget(string elementName)
     {
+        var target = FindSearchTargetCore(elementName);
+        if (target is not null)
+        {
+            return target;
+        }
+
+        // The push-channel toolbar only exists once at least one channel is
+        // present; the empty state has its own add button.  Search uses the
+        // toolbar target for configured lists and falls back so a fresh profile
+        // still lands on an actionable "添加推送渠道" button.
+        return string.Equals(elementName, "AddPushChannelToolbarButton", StringComparison.Ordinal)
+            ? FindSearchTargetCore("AddPushChannelButton")
+            : null;
+    }
+
+    private DependencyObject? FindSearchTargetCore(string elementName)
+    {
         if (FindName(elementName) is DependencyObject named)
         {
             return named;
@@ -200,6 +217,15 @@ public sealed partial class SettingsView
             && FindName(entry.ExpanderName) is CommunityToolkit.WinUI.Controls.SettingsExpander expander)
         {
             expander.IsExpanded = true;
+        }
+
+        // The About section uses a plain Expander, not the toolkit
+        // SettingsExpander, for its diagnostics block.  Search must open it or
+        // the "刷新诊断/复制诊断信息" buttons stay out of view.
+        if (!string.IsNullOrWhiteSpace(entry.ExpanderName)
+            && FindSearchTarget(entry.ExpanderName) is Expander plainExpander)
+        {
+            plainExpander.IsExpanded = true;
         }
 
         UpdateResponsiveLayout();
