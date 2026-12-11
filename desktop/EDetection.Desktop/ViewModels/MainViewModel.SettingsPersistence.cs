@@ -129,6 +129,7 @@ public partial class MainViewModel
         EnableLlmAssistant = defaults.EnableLlmAssistant;
         LlmEndpoint = defaults.LlmEndpoint;
         LlmModel = defaults.LlmModel;
+        SyncLlmPresetSelectionFromSettings();
         ResetPushChannelsForDefaults();
         RuntimeLogs.SelectedRetentionIndex = defaults.SelectedLogRetentionIndex;
         ReportHistory.SelectedRecentReportLimitIndex = defaults.SelectedRecentReportLimitIndex;

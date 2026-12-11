@@ -434,7 +434,7 @@ foreach ($required in @(
     'new("清除已保存的密钥"',
     'new("诗词来源"',
     'new("诗词语言"',
-    'new("LLM 模型"',
+    'new("智能助手模型"',
     'new("关于"',
     'new("电脑配置"',
     'new("构建信息"',
@@ -2925,11 +2925,16 @@ try {
     Start-Sleep -Milliseconds 200
     $llmConnectionExpander = Expand-AutomationElement $mainWindow.Handle "连接设置（启用后生效）" $WaitSeconds
     Start-Sleep -Milliseconds 300
-    $llmEndpointControl = Wait-ForAutomationName $mainWindow.Handle "LLM 服务地址" $WaitSeconds
-    $llmTestButton = Wait-ForAutomationName $mainWindow.Handle "测试 LLM 连接" $WaitSeconds
+    $llmPresetControl = Wait-ForAutomationName $mainWindow.Handle "智能助手服务预设" $WaitSeconds
+    $llmEndpointControl = Wait-ForAutomationName $mainWindow.Handle "智能助手服务地址" $WaitSeconds
+    $llmTestButton = Wait-ForAutomationName $mainWindow.Handle "测试智能助手连接" $WaitSeconds
     $llmStatusElement = Get-AutomationElementById $mainWindow.Handle "LlmConnectionStatus" $WaitSeconds
-    if ($llmStatusElement.Current.Name -ne "LLM 连接测试状态") {
-        throw "Settings smoke: LLM status row is named '$($llmStatusElement.Current.Name)'."
+    if ($llmStatusElement.Current.Name -ne "智能助手连接测试状态") {
+        throw "Settings smoke: assistant status row is named '$($llmStatusElement.Current.Name)'."
+    }
+    $llmKeyStatusElement = Get-AutomationElementById $mainWindow.Handle "LlmApiKeyStatusText" $WaitSeconds
+    if ($llmKeyStatusElement.Current.Name -notin @("已保存到 Windows 凭据管理器", "尚未保存")) {
+        throw "Settings smoke: assistant key status is '$($llmKeyStatusElement.Current.Name)'."
     }
     $llmStatusName = $llmStatusElement.Current.Name
     $settingsScreenshots["Integrations"] = (Save-WindowScreenshot $mainWindow.Handle $outputFull "settings-integrations" $screenshotTimestamp).Path
@@ -3224,7 +3229,7 @@ try {
     Start-Sleep -Milliseconds 200
     [void](Expand-AutomationElement $mainWindow.Handle "连接设置（启用后生效）" $WaitSeconds)
     Start-Sleep -Milliseconds 400
-    $settingsTextBox = Get-AutomationElementByNameAndControlType $mainWindow.Handle "LLM 服务地址" "ControlType.Edit" $WaitSeconds
+    $settingsTextBox = Get-AutomationElementByNameAndControlType $mainWindow.Handle "智能助手服务地址" "ControlType.Edit" $WaitSeconds
     $settingsTextBox.SetFocus()
     Start-Sleep -Milliseconds 300
     Send-EscapeToWindow $mainWindow.Handle
@@ -3421,9 +3426,11 @@ try {
         AutoStartToggle = $autoStartToggle
         LlmSection = $llmSection
         LlmConnectionExpander = $llmConnectionExpander
+        LlmPresetControl = $llmPresetControl
         LlmEndpointControl = $llmEndpointControl
         LlmTestButton = $llmTestButton
         LlmStatusName = $llmStatusName
+        LlmApiKeyStatus = $llmKeyStatusElement.Current.Name
         NtfySection = $pushChannelsSection
         PushPolicyRow = $pushPolicyRow
         AddPushChannelButton = $addPushChannelButton

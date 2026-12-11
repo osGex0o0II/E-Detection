@@ -6,39 +6,48 @@ namespace EDetection.Desktop.Services;
 public sealed class SecureCredentialService : IAppCredentialStore
 {
     private const string ResourcePrefix = "E-Detection.Desktop";
-    private const string LlmApiKeyResource = $"{ResourcePrefix}.LLM.ApiKey";
     private const string NtfyTokenResource = $"{ResourcePrefix}.Ntfy.Token";
     private const string BarkDeviceKeyResource = $"{ResourcePrefix}.Bark.DeviceKey";
     private const string PushChannelResourcePrefix = $"{ResourcePrefix}.PushChannel.";
     private const string DefaultUserName = "default";
 
     private readonly PasswordVault _vault = new();
+    private readonly LlmCredentialStore _llmCredentials;
 
-    public string LlmApiKeyStatusText => BuildStatusText(LlmApiKeyResource, "访问密钥");
+    public SecureCredentialService()
+    {
+        _llmCredentials = new LlmCredentialStore(new PasswordVaultLlmCredentialVault(_vault));
+    }
 
     public string NtfyTokenStatusText => BuildStatusText(NtfyTokenResource, "ntfy 访问密钥");
 
     public string BarkDeviceKeyStatusText => BuildStatusText(BarkDeviceKeyResource, "Bark 设备密钥");
 
-    public bool HasLlmApiKey => HasSecret(LlmApiKeyResource);
-
     public bool HasNtfyToken => HasSecret(NtfyTokenResource);
 
     public bool HasBarkDeviceKey => HasSecret(BarkDeviceKeyResource);
-
-    public void SaveLlmApiKey(string secret) => SaveSecret(LlmApiKeyResource, secret);
 
     public void SaveNtfyToken(string secret) => SaveSecret(NtfyTokenResource, secret);
 
     public void SaveBarkDeviceKey(string secret) => SaveSecret(BarkDeviceKeyResource, secret);
 
-    public void ClearLlmApiKey() => ClearSecret(LlmApiKeyResource);
-
     public void ClearNtfyToken() => ClearSecret(NtfyTokenResource);
 
     public void ClearBarkDeviceKey() => ClearSecret(BarkDeviceKeyResource);
 
-    public string GetLlmApiKey() => GetSecret(LlmApiKeyResource);
+    public string GetLlmApiKey(string slot) => _llmCredentials.Get(slot);
+
+    public void SaveLlmApiKey(string slot, string secret) => _llmCredentials.Save(slot, secret);
+
+    public void ClearLlmApiKey(string slot) => _llmCredentials.Clear(slot);
+
+    public bool HasLlmApiKey(string slot) => _llmCredentials.Has(slot);
+
+    public void MigrateLegacyLlmApiKey(string slot) => _llmCredentials.MigrateLegacy(slot);
+
+    public bool HasAnySavedSecret() => _llmCredentials.HasAnySavedSecret();
+
+    public void ClearAllSavedSecrets() => _llmCredentials.ClearAllSavedSecrets();
 
     public string GetNtfyToken() => GetSecret(NtfyTokenResource);
 
@@ -61,7 +70,7 @@ public sealed class SecureCredentialService : IAppCredentialStore
 
     /// <summary>
     /// Removes every push-channel credential, including the legacy ntfy and
-    /// Bark resources.  The LLM key deliberately survives this cleanup.
+    /// Bark resources.  Assistant credentials deliberately survive cleanup.
     /// </summary>
     public void ClearAllPushChannelSecrets()
     {
@@ -226,6 +235,70 @@ public sealed class SecureCredentialService : IAppCredentialStore
                 {
                     return;
                 }
+            }
+        }
+    }
+
+    private sealed class PasswordVaultLlmCredentialVault(PasswordVault vault) : ILlmCredentialVault
+    {
+        public IReadOnlyList<string> EnumerateResources()
+        {
+            try
+            {
+                return vault.RetrieveAll()
+                    .Select(credential => credential.Resource)
+                    .Distinct(StringComparer.Ordinal)
+                    .ToArray();
+            }
+            catch
+            {
+                return [];
+            }
+        }
+
+        public string Get(string resource)
+        {
+            try
+            {
+                var credential = vault.Retrieve(resource, DefaultUserName);
+                credential.RetrievePassword();
+                return credential.Password;
+            }
+            catch
+            {
+                return "";
+            }
+        }
+
+        public bool Has(string resource)
+        {
+            try
+            {
+                vault.Retrieve(resource, DefaultUserName);
+                return true;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        public void Save(string resource, string secret)
+        {
+            Remove(resource);
+            vault.Add(new PasswordCredential(resource, DefaultUserName, secret));
+        }
+
+        public void Remove(string resource)
+        {
+            try
+            {
+                vault.Remove(vault.Retrieve(resource, DefaultUserName));
+            }
+            catch
+            {
+                // Missing entries are already removed; core retries verified
+                // failures with the readable-state check.
             }
         }
     }

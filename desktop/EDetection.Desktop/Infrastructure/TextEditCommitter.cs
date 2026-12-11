@@ -8,7 +8,7 @@ namespace EDetection.Desktop.Infrastructure;
 /// Flushes plain text editors whose bindings use the platform default
 /// LostFocus trigger.  Window close, tray hide, page switches and command
 /// boundaries run this before the view model is read, otherwise the last
-/// typed directory, LLM endpoint or push-channel field is silently lost.
+/// typed directory, assistant endpoint or push-channel field is silently lost.
 /// </summary>
 internal static class TextEditCommitter
 {

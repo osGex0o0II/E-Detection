@@ -143,7 +143,7 @@ public sealed class SettingsSourceContractTests
             "主题与背景",
             "诗词",
             "日志与报告历史上限",
-            "已保存的 LLM 密钥不会被删除",
+            "已保存的智能助手密钥不会被删除",
             "推送渠道及其密钥会被清除",
         })
         {
@@ -152,7 +152,7 @@ public sealed class SettingsSourceContractTests
 
         Assert.Contains("AutomationProperties.Name=\"清除已保存的密钥\"", xaml);
         Assert.Contains("ClearAllSavedSecretsCommand", actions);
-        Assert.Contains("_credentials.ClearLlmApiKey();", commands);
+        Assert.Contains("_credentials.ClearAllSavedSecrets();", commands);
         Assert.Contains("_credentials.ClearNtfyToken();", commands);
         Assert.Contains("_credentials.ClearBarkDeviceKey();", commands);
     }
@@ -930,7 +930,7 @@ public sealed class SettingsSourceContractTests
                      "清除已保存的密钥",
                      "诗词来源",
                      "诗词语言",
-                     "LLM 模型",
+                     "智能助手模型",
                      "ntfy 推送",
                      "Bark 推送",
                  })

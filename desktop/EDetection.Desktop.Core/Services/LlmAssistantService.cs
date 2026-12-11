@@ -2,10 +2,11 @@ using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
 
-
 namespace EDetection.Desktop.Services;
 
-public sealed class LlmAssistantService(IAppCredentialStore credentials)
+public sealed class LlmAssistantService(
+    IAppCredentialStore credentials,
+    HttpMessageHandler? httpMessageHandler = null)
 {
     private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(15);
 
@@ -65,31 +66,45 @@ public sealed class LlmAssistantService(IAppCredentialStore credentials)
 
         if (string.IsNullOrWhiteSpace(settings.LlmEndpoint))
         {
-            throw new InvalidOperationException("请填写 LLM 服务地址。");
+            throw new InvalidOperationException("请填写智能助手服务地址。");
         }
 
         if (string.IsNullOrWhiteSpace(settings.LlmModel))
         {
-            throw new InvalidOperationException("请填写 LLM 模型。");
+            throw new InvalidOperationException("请填写模型名称。");
         }
 
-        var apiKey = credentials.GetLlmApiKey();
-        if (string.IsNullOrWhiteSpace(apiKey))
-        {
-            throw new InvalidOperationException("请先保存 LLM API Key。");
-        }
-
-        using var client = new HttpClient
-        {
-            Timeout = RequestTimeout,
-        };
         var endpoint = BuildEndpoint(settings.LlmEndpoint);
-        EndpointSecurity.RequireHttpsOrLocal(endpoint, "LLM 服务地址");
+        EndpointSecurity.RequireHttpsOrLocal(endpoint, "智能助手服务地址");
+
+        var credentialSlot = LlmPresetCatalog.ResolveSlot(settings.LlmEndpoint);
+        var apiKey = credentials.GetLlmApiKey(credentialSlot);
+        var isLocal = EndpointSecurity.IsLocal(endpoint);
+        if (string.IsNullOrWhiteSpace(apiKey) && !isLocal)
+        {
+            throw new InvalidOperationException("当前服务需要访问密钥，请先在设置中保存。");
+        }
+
+        using var client = httpMessageHandler is null
+            ? new HttpClient { Timeout = RequestTimeout }
+            : new HttpClient(httpMessageHandler, disposeHandler: false)
+            {
+                Timeout = RequestTimeout,
+            };
 
         using var request = new HttpRequestMessage(HttpMethod.Post, endpoint);
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiKey);
+        if (!string.IsNullOrWhiteSpace(apiKey))
+        {
+            // Local services such as Ollama may ignore this header; a remote
+            // service never receives a key saved for a different slot.
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiKey);
+        }
+
         request.Headers.Accept.ParseAdd("application/json");
-        request.Content = new StringContent(BuildChatCompletionsPayload(settings.LlmModel, prompt, maxTokens), Encoding.UTF8, "application/json");
+        request.Content = new StringContent(
+            BuildChatCompletionsPayload(settings.LlmModel, prompt, maxTokens),
+            Encoding.UTF8,
+            "application/json");
 
         using var response = await client.SendAsync(request, cancellationToken).ConfigureAwait(false);
         response.EnsureSuccessStatusCode();
@@ -99,34 +114,54 @@ public sealed class LlmAssistantService(IAppCredentialStore credentials)
         return ExtractAssistantMessage(document.RootElement);
     }
 
-    private static Uri BuildEndpoint(string endpoint)
+    /// <summary>
+    /// Accepts any absolute HTTP(S) base path and appends the OpenAI-compatible
+    /// chat-completions route, or uses an address that already names that
+    /// route.  HTTP stays available only for loopback services.
+    /// </summary>
+    public static Uri BuildEndpoint(string endpoint)
     {
-        var uri = new Uri(endpoint.Trim(), UriKind.Absolute);
-        var path = uri.AbsolutePath.TrimEnd('/');
-        if (path.EndsWith("/chat/completions", StringComparison.OrdinalIgnoreCase))
+        if (!Uri.TryCreate((endpoint ?? "").Trim(), UriKind.Absolute, out var uri)
+            || (uri.Scheme != Uri.UriSchemeHttps && uri.Scheme != Uri.UriSchemeHttp))
         {
-            return uri;
+            throw new InvalidOperationException(
+                "智能助手服务地址格式无效，请填写完整的 HTTP 或 HTTPS 地址。");
         }
 
-        var builder = new UriBuilder(uri)
+        try
         {
-            Query = "",
-            Fragment = "",
-        };
+            var path = uri.AbsolutePath.TrimEnd('/');
+            if (path.EndsWith("/chat/completions", StringComparison.OrdinalIgnoreCase))
+            {
+                var completeBuilder = new UriBuilder(uri)
+                {
+                    Fragment = "",
+                };
+                completeBuilder.Path = path;
+                return completeBuilder.Uri;
+            }
 
-        builder.Path = string.IsNullOrWhiteSpace(path.Trim('/'))
-            ? "/v1/chat/completions"
-            : path.EndsWith("/v1", StringComparison.OrdinalIgnoreCase)
-                ? $"{path}/chat/completions"
-                : throw new InvalidOperationException("请填写 OpenAI 兼容的基础地址或 /chat/completions 地址。");
-
-        return builder.Uri;
+            var builder = new UriBuilder(uri)
+            {
+                Query = "",
+                Fragment = "",
+            };
+            builder.Path = string.IsNullOrWhiteSpace(path.Trim('/'))
+                ? "/chat/completions"
+                : $"{path}/chat/completions";
+            return builder.Uri;
+        }
+        catch (UriFormatException)
+        {
+            throw new InvalidOperationException(
+                "智能助手服务地址格式无效，请填写完整的 HTTP 或 HTTPS 地址。");
+        }
     }
 
     private static string BuildChatCompletionsPayload(string model, string prompt, int maxTokens) =>
         JsonSerializer.Serialize(new
         {
-            model = model.Trim(),
+            model = LlmPresetCatalog.NormalizeModel(model),
             messages = new[]
             {
                 new

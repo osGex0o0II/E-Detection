@@ -319,7 +319,7 @@ try {
 
     $closeSavedInput = $saved.InputDirectory
 
-    # 2. Hiding to the tray must persist a focused LLM field.
+    # 2. Hiding to the tray must persist a focused assistant field.
     $llmModel = "pending-edits-model"
     Write-TestSettings @{
         InputDirectory = $inputDirectory
@@ -331,7 +331,7 @@ try {
     Open-Settings $app2.Window.Handle
     Select-SettingsCategory $app2.Window.Handle "SettingsNav_Integrations"
     Expand-Element $app2.Window.Handle "连接设置（启用后生效）"
-    $modelBox = Get-EditByName $app2.Window.Handle "LLM 模型" $WaitSeconds
+    $modelBox = Get-EditByName $app2.Window.Handle "智能助手模型" $WaitSeconds
     Set-ElementText $modelBox $llmModel
     Close-AppWindow $app2.Window.Handle
     Wait-ForWindowHidden $app2.Process.Id $WaitSeconds

@@ -277,13 +277,33 @@ public partial class MainViewModel
     [RelayCommand]
     private void SaveLlmApiKey()
     {
-        SaveSecureSecret(PendingLlmApiKey, _credentials.SaveLlmApiKey, () => PendingLlmApiKey = "");
+        if (string.IsNullOrWhiteSpace(LlmEndpoint))
+        {
+            ShowSettingsFeedback("请先填写智能助手服务地址。", InfoBarSeverity.Warning);
+            return;
+        }
+
+        if (IsCurrentLlmPresetKeyless)
+        {
+            ShowSettingsFeedback("此服务不需要密钥。", InfoBarSeverity.Warning);
+            return;
+        }
+
+        var slot = CurrentLlmCredentialSlot;
+        SaveSecureSecret(
+            PendingLlmApiKey,
+            secret => _credentials.SaveLlmApiKey(slot, secret),
+            () => PendingLlmApiKey = "");
     }
 
     [RelayCommand(CanExecute = nameof(HasLlmApiKey))]
     private void ClearLlmApiKey()
     {
-        ClearSecureSecret(_credentials.ClearLlmApiKey, () => _credentials.HasLlmApiKey, "访问密钥已清除。");
+        var slot = CurrentLlmCredentialSlot;
+        ClearSecureSecret(
+            () => _credentials.ClearLlmApiKey(slot),
+            () => _credentials.HasLlmApiKey(slot),
+            "访问密钥已清除。");
     }
 
     private bool CanTestLlmConnection() => !IsTestingLlmConnection;
@@ -292,15 +312,18 @@ public partial class MainViewModel
     private async Task TestLlmConnectionAsync()
     {
         IsTestingLlmConnection = true;
-        LlmConnectionStatus.Run("正在测试 LLM 连接…");
+        LlmConnectionStatus.Run("正在测试智能助手连接…");
         try
         {
             var response = await _llmAssistant.TestConnectionAsync(this);
-            var detail = string.IsNullOrWhiteSpace(response)
-                ? "服务已响应。"
-                : $"服务已响应: {response}";
-            LlmConnectionStatus.Succeed($"LLM 连接测试成功 · {detail}");
-            AddLog("智能助手", "LLM 连接测试成功。");
+            // The status row stays a stable, readable result; response bodies
+            // and provider diagnostics go only to the runtime log.
+            LlmConnectionStatus.Succeed("智能助手连接成功");
+            AddLog(
+                "智能助手",
+                string.IsNullOrWhiteSpace(response)
+                    ? "连接测试成功，服务已响应。"
+                    : $"连接测试成功，服务响应: {response}");
         }
         catch (Exception ex) when (ex is HttpRequestException
                                    or InvalidOperationException
@@ -308,8 +331,8 @@ public partial class MainViewModel
                                    or UriFormatException
                                    or JsonException)
         {
-            LlmConnectionStatus.Fail($"LLM 连接测试失败: {ex.Message}");
-            AddLog("智能助手提醒", $"LLM 连接测试失败: {ex.Message}");
+            LlmConnectionStatus.Fail("智能助手连接失败");
+            AddLog("智能助手提醒", $"连接测试失败: {ex.Message}");
         }
         finally
         {
@@ -322,7 +345,7 @@ public partial class MainViewModel
     {
         try
         {
-            _credentials.ClearLlmApiKey();
+            _credentials.ClearAllSavedSecrets();
             _credentials.ClearNtfyToken();
             _credentials.ClearBarkDeviceKey();
             ClearAllPushChannelSecrets();
@@ -335,7 +358,7 @@ public partial class MainViewModel
 
             PendingLlmApiKey = "";
             ShowSettingsFeedback("已清除保存的密钥。", InfoBarSeverity.Success);
-            AddLog("安全", "已清除保存的 LLM 与推送渠道密钥。");
+            AddLog("安全", "已清除保存的智能助手与推送渠道密钥。");
         }
         catch (Exception ex)
         {
@@ -412,7 +435,7 @@ public partial class MainViewModel
             save(value);
             clearInput();
             RefreshSecureCredentialStatus();
-            ShowSettingsFeedback("密钥已保存到本机安全存储。", InfoBarSeverity.Success);
+            ShowSettingsFeedback("访问密钥已保存到 Windows 凭据管理器。", InfoBarSeverity.Success);
         }
         catch (Exception ex)
         {
@@ -444,8 +467,12 @@ public partial class MainViewModel
 
     private void RefreshSecureCredentialStatus()
     {
-        LlmApiKeyStatusText = _credentials.LlmApiKeyStatusText;
-        HasLlmApiKey = _credentials.HasLlmApiKey;
+        var slot = CurrentLlmCredentialSlot;
+        HasLlmApiKey = _credentials.HasLlmApiKey(slot);
+        LlmApiKeyStatusText = HasLlmApiKey
+            ? "已保存到 Windows 凭据管理器"
+            : "尚未保存";
+        HasAnySavedLlmApiKey = _credentials.HasAnySavedSecret();
         RefreshPushChannelSecretStatuses();
         OnPropertyChanged(nameof(HasAnySavedSecret));
         ClearAllSavedSecretsCommand.NotifyCanExecuteChanged();

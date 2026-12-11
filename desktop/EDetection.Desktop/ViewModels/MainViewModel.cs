@@ -120,6 +120,8 @@ public partial class MainViewModel
         EnableLlmAssistant = saved.EnableLlmAssistant;
         LlmEndpoint = saved.LlmEndpoint;
         LlmModel = saved.LlmModel;
+        SyncLlmPresetSelectionFromSettings();
+        MigrateLegacyLlmApiKeyForCurrentEndpoint();
         InitializePushChannels(saved);
         RefreshSecureCredentialStatus();
         RuntimeLogs.SelectedRetentionIndex = Math.Clamp(saved.SelectedLogRetentionIndex, 0, 3);

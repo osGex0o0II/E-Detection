@@ -364,7 +364,7 @@ public sealed partial class AppShellView : UserControl
 
     /// <summary>
     /// Commits plain TextBox/PasswordBox text on both page surfaces.  The
-    /// workbench path fields and the settings LLM/push-channel fields use
+    /// workbench path fields and the settings assistant/push-channel fields use
     /// LostFocus updates, so a close or hide that does not move focus must
     /// flush them explicitly.
     /// </summary>

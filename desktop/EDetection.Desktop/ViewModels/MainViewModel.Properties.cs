@@ -136,7 +136,7 @@ public partial class MainViewModel
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(ClearLlmApiKeyCommand))]
-    public partial string LlmApiKeyStatusText { get; set; } = "";
+    public partial string LlmApiKeyStatusText { get; set; } = "尚未保存";
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(ClearLlmApiKeyCommand))]
@@ -144,13 +144,19 @@ public partial class MainViewModel
     public partial bool HasLlmApiKey { get; set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasAnySavedSecret))]
+    [NotifyCanExecuteChangedFor(nameof(ClearAllSavedSecretsCommand))]
+    public partial bool HasAnySavedLlmApiKey { get; set; }
+
+    [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(TestLlmConnectionCommand))]
     public partial bool IsTestingLlmConnection { get; set; }
 
     /// <summary>
     /// Drives the single cleanup entry for secrets kept outside settings.json.
+    /// The assistant flag enumerates every service slot plus the legacy entry.
     /// </summary>
-    public bool HasAnySavedSecret => HasLlmApiKey || HasPushChannelSecrets;
+    public bool HasAnySavedSecret => HasAnySavedLlmApiKey || HasPushChannelSecrets;
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(CheckForUpdatesCommand))]
@@ -560,10 +566,6 @@ public partial class MainViewModel
     }
 
     partial void OnEnableLlmAssistantChanged(bool value) => SavePreferenceSettings();
-
-    partial void OnLlmEndpointChanged(string value) => SavePreferenceSettings();
-
-    partial void OnLlmModelChanged(string value) => SavePreferenceSettings();
 
     partial void OnWriteReportChanged(bool value)
     {

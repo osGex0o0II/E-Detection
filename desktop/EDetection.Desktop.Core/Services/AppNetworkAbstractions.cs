@@ -42,14 +42,35 @@ public interface ILlmAssistantSettings
 //
 // Push channel secrets use one vault resource per channel id.  The legacy
 // ntfy/Bark resources stay readable so migrated channels keep working without
-// copying a secret during the settings migration.
+// copying a secret during the settings migration.  Assistant secrets use one
+// resource per service slot so an endpoint switch cannot read the old key.
 public interface IAppCredentialStore
 {
     string GetNtfyToken();
 
     string GetBarkDeviceKey();
 
-    string GetLlmApiKey();
+    string GetLlmApiKey(string slot) => "";
+
+    void SaveLlmApiKey(string slot, string secret)
+    {
+    }
+
+    void ClearLlmApiKey(string slot)
+    {
+    }
+
+    bool HasLlmApiKey(string slot) => false;
+
+    void MigrateLegacyLlmApiKey(string slot)
+    {
+    }
+
+    bool HasAnySavedSecret() => false;
+
+    void ClearAllSavedSecrets()
+    {
+    }
 
     string GetPushChannelSecret(string channelId, PushCredentialSlot slot) =>
         channelId switch
