@@ -84,6 +84,53 @@ public sealed class DetectionConfigServiceTests
     }
 
     [Fact]
+    public void Load_RecoversCorruptMainFileFromValidBackupAndRestoresIt()
+    {
+        var directory = CreateDirectory();
+        try
+        {
+            var path = Path.Combine(directory, "detection-config.json");
+            var service = new DetectionConfigService();
+            service.Save(path, new DetectionConfigSettings { VoltageMinThreshold = 361 });
+            File.Copy(path, path + ".bak", overwrite: true);
+            File.WriteAllText(path, "{\"V_MIN_THRESHOLD\": 353,");
+
+            var loaded = service.Load(path);
+
+            Assert.Equal(361, loaded.VoltageMinThreshold);
+            using var restored = JsonDocument.Parse(File.ReadAllText(path));
+            Assert.Equal(361, restored.RootElement.GetProperty("V_MIN_THRESHOLD").GetDouble());
+            Assert.True(File.Exists(path + ".bak"));
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void TryLoadValidated_RecoversCorruptMainFileFromValidBackup()
+    {
+        var directory = CreateDirectory();
+        try
+        {
+            var path = Path.Combine(directory, "detection-config.json");
+            var service = new DetectionConfigService();
+            service.Save(path, new DetectionConfigSettings { VoltageMinThreshold = 362 });
+            File.Copy(path, path + ".bak", overwrite: true);
+            File.WriteAllText(path, "{not json");
+
+            Assert.True(service.TryLoadValidated(path, out var loaded, out var error), error);
+            Assert.Equal(362, loaded.VoltageMinThreshold);
+            Assert.True(DetectionConfigService.ValidateConfigFile(path) is null);
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Fact]
     public void Save_InvalidValueDoesNotReplaceExistingFile()
     {
         var directory = CreateDirectory();

@@ -118,10 +118,31 @@ public sealed class DetectionConfigService
                 return CreateDefault();
             }
 
-            using var document = JsonDocument.Parse(File.ReadAllText(resolvedPath));
-            return document.RootElement.ValueKind == JsonValueKind.Object
-                ? Normalize(ParseSettings(document.RootElement))
-                : CreateDefault();
+            try
+            {
+                return LoadFile(resolvedPath);
+            }
+            catch (Exception ex) when (ex is IOException
+                                       or UnauthorizedAccessException
+                                       or JsonException
+                                       or ArgumentException
+                                       or NotSupportedException
+                                       or PathTooLongException)
+            {
+                // Save keeps the previous valid file as .bak.  A truncated or
+                // hand-edited main file must not silently reset every
+                // threshold; recover the last good file and write it back so
+                // the next Save starts from a usable base again.
+                var backupPath = resolvedPath + ".bak";
+                if (!File.Exists(backupPath))
+                {
+                    return CreateDefault();
+                }
+
+                var recovered = LoadFile(backupPath);
+                TryRestoreBackup(resolvedPath, backupPath);
+                return recovered;
+            }
         }
         catch (Exception ex) when (ex is IOException
                                    or UnauthorizedAccessException
@@ -132,6 +153,14 @@ public sealed class DetectionConfigService
         {
             return CreateDefault();
         }
+    }
+
+    private static DetectionConfigSettings LoadFile(string path)
+    {
+        using var document = JsonDocument.Parse(File.ReadAllText(path));
+        return document.RootElement.ValueKind == JsonValueKind.Object
+            ? Normalize(ParseSettings(document.RootElement))
+            : new DetectionConfigSettings();
     }
 
     public bool TryLoadValidated(string path, out DetectionConfigSettings settings, out string? error)
@@ -145,16 +174,57 @@ public sealed class DetectionConfigService
     private static string? ReadValidatedFile(string path, out DetectionConfigSettings settings)
     {
         settings = new DetectionConfigSettings();
+        string resolvedPath;
         try
         {
-            var resolvedPath = ResolveConfigPath(path);
-            if (!File.Exists(resolvedPath))
-            {
-                // Import feedback is shown on the regular settings surface,
-                // so it never reveals a path or a file name.
-                return "检测设置文件不存在。";
-            }
+            resolvedPath = ResolveConfigPath(path);
+        }
+        catch (Exception ex) when (ex is ArgumentException
+                                   or NotSupportedException
+                                   or PathTooLongException)
+        {
+            return "检测设置文件无法读取。";
+        }
 
+        if (!File.Exists(resolvedPath))
+        {
+            // Import feedback is shown on the regular settings surface,
+            // so it never reveals a path or a file name.
+            return "检测设置文件不存在。";
+        }
+
+        var error = ReadValidatedFileCore(resolvedPath, out settings);
+        if (error is null)
+        {
+            return null;
+        }
+
+        // Same recovery as Load: a corrupt active file falls back to the last
+        // atomically-saved .bak without exposing its path in the feedback.
+        var backupPath = resolvedPath + ".bak";
+        if (!File.Exists(backupPath))
+        {
+            return error;
+        }
+
+        var backupError = ReadValidatedFileCore(backupPath, out var recovered);
+        if (backupError is not null)
+        {
+            return error;
+        }
+
+        settings = recovered;
+        TryRestoreBackup(resolvedPath, backupPath);
+        return null;
+    }
+
+    private static string? ReadValidatedFileCore(
+        string resolvedPath,
+        out DetectionConfigSettings settings)
+    {
+        settings = new DetectionConfigSettings();
+        try
+        {
             using var document = JsonDocument.Parse(File.ReadAllText(resolvedPath));
             if (document.RootElement.ValueKind != JsonValueKind.Object)
             {
@@ -220,6 +290,39 @@ public sealed class DetectionConfigService
                                    or PathTooLongException)
         {
             return "检测设置文件无法读取。";
+        }
+    }
+
+    private static void TryRestoreBackup(string resolvedPath, string backupPath)
+    {
+        var temporaryPath = $"{resolvedPath}.{Guid.NewGuid():N}.restore";
+        try
+        {
+            File.Copy(backupPath, temporaryPath, overwrite: true);
+            File.Move(temporaryPath, resolvedPath, overwrite: true);
+        }
+        catch (Exception ex) when (ex is IOException
+                                   or UnauthorizedAccessException
+                                   or ArgumentException
+                                   or NotSupportedException
+                                   or PathTooLongException)
+        {
+            // The recovered settings are still returned; a read-only folder
+            // must not turn a successful fallback into a failed load.
+        }
+        finally
+        {
+            try
+            {
+                if (File.Exists(temporaryPath))
+                {
+                    File.Delete(temporaryPath);
+                }
+            }
+            catch (Exception ex) when (ex is IOException
+                                       or UnauthorizedAccessException)
+            {
+            }
         }
     }
 
