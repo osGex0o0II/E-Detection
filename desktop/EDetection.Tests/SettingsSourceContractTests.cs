@@ -389,9 +389,12 @@ public sealed class SettingsSourceContractTests
             @"<controls:SettingsCard x:Name=""BackdropCard""[\s\S]*?</controls:SettingsCard>").Value;
 
         Assert.NotEmpty(backdrop);
+        Assert.Contains("<ComboBox x:Name=\"BackdropComboBox\"", backdrop);
+        Assert.DoesNotContain("<RadioButton", backdrop);
         Assert.Contains("Content=\"Mica\"", backdrop);
         Assert.Contains("Content=\"Mica Alt\"", backdrop);
         Assert.Contains("Content=\"Acrylic\"", backdrop);
+        Assert.Contains("SelectedIndex=\"{Binding SelectedBackdropMaterialIndex, Mode=TwoWay}\"", backdrop);
         Assert.DoesNotContain("推荐", backdrop);
         Assert.Contains("IsEnabled=\"{Binding IsMicaBackdropSupported}\"", backdrop);
         Assert.Contains("IsEnabled=\"{Binding IsAcrylicBackdropSupported}\"", backdrop);
@@ -402,9 +405,11 @@ public sealed class SettingsSourceContractTests
         Assert.Contains("AdvancedEffectsEnabled", ReadSource("desktop/EDetection.Desktop/MainWindow.xaml.cs"));
         Assert.Contains("EnergySaverStatus.On", ReadSource("desktop/EDetection.Desktop/MainWindow.xaml.cs"));
         Assert.Contains("SelectedBackdropMaterial", backdropProperties);
+        Assert.Contains("SelectedBackdropMaterialIndex", backdropProperties);
+        Assert.Contains("BackdropSupportPolicy.TryFromSelectionIndex", backdropProperties);
         Assert.Contains("SelectedBackdropIndex = BackdropSupportPolicy.ToLegacyIndex(SelectedBackdropMaterial)", persistence);
         Assert.Contains("SelectedBackdropMaterial = SelectedBackdropMaterial", persistence);
-        Assert.DoesNotContain("BackdropComboBox", settings);
+        Assert.DoesNotContain("IsMicaBackdropSelected", settings + backdropProperties);
     }
 
     [Fact]
@@ -537,6 +542,10 @@ public sealed class SettingsSourceContractTests
         Assert.Contains("x:Name=\"SettingsPageTitle\"", header);
         Assert.Contains("TextTrimming=\"CharacterEllipsis\"", header);
         Assert.Contains("TextWrapping=\"NoWrap\"", header);
+        Assert.Contains("<localControls:PoetryStatusView x:Name=\"SettingsHeaderPoetryPanel\"", header);
+        Assert.Contains("AutomationProperties.AutomationId=\"SettingsHeaderPoetry\"", header);
+        Assert.DoesNotContain("SettingsHeaderPoetryText", header);
+        Assert.DoesNotContain("SettingsHeaderPoetrySourceText", header);
         Assert.DoesNotContain("SettingsBackButton", header);
         Assert.DoesNotContain("ApplyDetectionSettingsButton", header);
 
@@ -550,7 +559,43 @@ public sealed class SettingsSourceContractTests
         Assert.Contains("AutomationProperties.Name=\"返回工作台\"", rightHeader);
         Assert.Contains("Visibility=\"Collapsed\"", rightHeader);
         Assert.Contains("Glyph=\"&#xE72B;\"", rightHeader);
+        var backButton = Regex.Match(
+            rightHeader,
+            @"<Button x:Name=""SettingsBackButton""[\s\S]*?</Button>").Value;
+        Assert.NotEmpty(backButton);
+        // The AnimatedSettingsVisualSource draws its glyph inside a 16 DIP
+        // box with optical padding.  A matching 14 DIP FontIcon keeps the back
+        // arrow visually equal to the gear while the 46x32 hit target stays.
+        Assert.Contains("FontSize=\"14\"", backButton);
+        Assert.DoesNotContain("FontSize=\"16\"", backButton);
+        Assert.Contains("<AnimatedIcon x:Name=\"SettingsAnimatedIcon\"", rightHeader);
+        Assert.Contains("Width=\"16\"", rightHeader);
         Assert.DoesNotContain("AnimatedBackVisualSource", settings + shell);
+    }
+
+    [Fact]
+    public void WorkbenchAndSettingsHeaderShareOnePoetryControl()
+    {
+        var shell = ReadSource("desktop/EDetection.Desktop/Views/AppShellView.xaml");
+        var settings = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.xaml");
+        var control = ReadSource("desktop/EDetection.Desktop/Controls/PoetryStatusView.xaml");
+        var controlCode = ReadSource("desktop/EDetection.Desktop/Controls/PoetryStatusView.xaml.cs");
+
+        // Both surfaces host the same control; neither keeps its own copy of
+        // the poem/source text blocks.
+        Assert.Contains("<controls:PoetryStatusView x:Name=\"PoetryPanel\"", shell);
+        Assert.Contains("<localControls:PoetryStatusView x:Name=\"SettingsHeaderPoetryPanel\"", settings);
+        Assert.DoesNotContain("PoetryStatusText", shell + settings);
+        Assert.DoesNotContain("PoetryStatusSourceText", shell + settings);
+
+        Assert.Contains("Text=\"{Binding PoetryStatusText}\"", control);
+        Assert.Contains("Text=\"{Binding PoetryStatusSourceText}\"", control);
+        Assert.Contains("FontWeight=\"SemiBold\"", control);
+        Assert.Contains("FontSize=\"12\"", control);
+        Assert.Contains("Foreground=\"{ThemeResource TextFillColorSecondaryBrush}\"", control);
+        Assert.Contains("FadeOutDuration = TimeSpan.FromMilliseconds(90)", controlCode);
+        Assert.Contains("FadeInDuration = TimeSpan.FromMilliseconds(110)", controlCode);
+        Assert.Contains("AutomationProperties.LiveSetting=\"Off\"", control);
     }
 
     [Fact]

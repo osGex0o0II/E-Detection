@@ -29,10 +29,9 @@ public sealed partial class SettingsView
             ? new Thickness(16, 10, 16, 10)
             : new Thickness(24, 16, 24, 16);
         SettingsPageTitle.FontSize = compact ? CompactSettingsTitleFontSize : 28;
-        // At 520 DIP the source line folds away, but the poem itself stays.
-        SettingsHeaderPoetrySourceText.Visibility = compact
-            ? Visibility.Collapsed
-            : Visibility.Visible;
+        // At 520 DIP the shared poem control folds the source line exactly like
+        // the workbench status band; the poem itself stays visible.
+        SettingsHeaderPoetryPanel.ShowSource = !compact;
         SettingsNavigation.Margin = compact
             ? new Thickness(12, 8, 12, 0)
             : new Thickness(24, 16, 24, 0);

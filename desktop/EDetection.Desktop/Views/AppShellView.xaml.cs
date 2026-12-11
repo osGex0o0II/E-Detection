@@ -14,14 +14,11 @@ public sealed partial class AppShellView : UserControl
 {
     private static readonly TimeSpan PageEnterDuration = TimeSpan.FromMilliseconds(250);
     private static readonly TimeSpan PageExitDuration = TimeSpan.FromMilliseconds(167);
-    private static readonly TimeSpan PoetryFadeOutDuration = TimeSpan.FromMilliseconds(90);
-    private static readonly TimeSpan PoetryFadeInDuration = TimeSpan.FromMilliseconds(110);
 
     private readonly MotionSettings _motionSettings = new();
     private readonly UISettings _uiSettings = new();
     private readonly DispatcherQueueTimer _settingsExitTimer;
     private readonly DispatcherQueueTimer _workbenchExitTimer;
-    private DispatcherQueueTimer? _poetryFadeTimer;
     private DispatcherQueueTimer? _compactScrollResetTimer;
     private MainViewModel? _observedViewModel;
     private bool? _lastCompactLayout;
@@ -91,7 +88,9 @@ public sealed partial class AppShellView : UserControl
     {
         var animationsEnabled = _motionSettings.AnimationsEnabled;
         SetEntranceTransition(ProgressPanel, animationsEnabled, StatusPanelEntranceOffset);
-        SetEntranceTransition(PoetryPanel, animationsEnabled, StatusPanelEntranceOffset);
+        // The shared poem control owns the same entrance and cross-fade used
+        // by the Settings header, keeping both surfaces in sync.
+        PoetryPanel.ApplyEntranceTransition(animationsEnabled, StatusPanelEntranceOffset);
     }
 
     private static void SetEntranceTransition(UIElement element, bool enabled, double verticalOffset)
@@ -131,7 +130,7 @@ public sealed partial class AppShellView : UserControl
         _workbenchExitTimer.Stop();
         _compactScrollResetTimer?.Stop();
         _compactScrollResetTimer = null;
-        CancelPoetryFade(restoreOpacity: true);
+        CancelPoetryFade();
         if (_observedViewModel is not null)
         {
             _observedViewModel.PoetryCrossFadeRequested -= ViewModel_PoetryCrossFadeRequested;
@@ -314,7 +313,7 @@ public sealed partial class AppShellView : UserControl
         _isSettingsPageVisible = true;
         _workbenchExitTimer.Stop();
         _settingsExitTimer.Stop();
-        CancelPoetryFade(restoreOpacity: true);
+        CancelPoetryFade();
         SettingsTitleBarButton.Visibility = Visibility.Collapsed;
         SettingsBackButton.Visibility = Visibility.Visible;
 
@@ -365,7 +364,7 @@ public sealed partial class AppShellView : UserControl
         _isSettingsPageVisible = false;
         _workbenchExitTimer.Stop();
         _settingsExitTimer.Stop();
-        CancelPoetryFade(restoreOpacity: true);
+        CancelPoetryFade();
         // Leaving Settings is a save boundary: debounced detector edits and
         // text still sitting in a NumberBox editor are flushed before the
         // workbench becomes interactive again.
@@ -449,7 +448,7 @@ public sealed partial class AppShellView : UserControl
 
         _settingsExitTimer.Stop();
         _workbenchExitTimer.Stop();
-        CancelPoetryFade(restoreOpacity: true);
+        CancelPoetryFade();
         ShellSettings.ResetVisualState();
 
         if (_isSettingsPageVisible)
@@ -485,41 +484,13 @@ public sealed partial class AppShellView : UserControl
             return;
         }
 
-        CancelPoetryFade(restoreOpacity: true);
-        PoetryPanel.OpacityTransition = new ScalarTransition { Duration = PoetryFadeOutDuration };
-        PoetryPanel.Opacity = 0;
-
-        var timer = DispatcherQueue.CreateTimer();
-        timer.Interval = PoetryFadeOutDuration;
-        timer.IsRepeating = false;
-        timer.Tick += (_, _) =>
-        {
-            _poetryFadeTimer = null;
-            if (ViewModel is not { } currentViewModel)
-            {
-                return;
-            }
-
-            currentViewModel.ApplyPendingPoetryStatusForCrossFade();
-            PoetryPanel.OpacityTransition = new ScalarTransition { Duration = PoetryFadeInDuration };
-            PoetryPanel.Opacity = 1;
-        };
-        _poetryFadeTimer = timer;
-        timer.Start();
+        CancelPoetryFade();
+        PoetryPanel.CrossFade(
+            () => viewModel.ApplyPendingPoetryStatusForCrossFade(),
+            animationsEnabled: true);
     }
 
-    private void CancelPoetryFade(bool restoreOpacity)
-    {
-        _poetryFadeTimer?.Stop();
-        _poetryFadeTimer = null;
-        if (!restoreOpacity)
-        {
-            return;
-        }
-
-        PoetryPanel.OpacityTransition = null;
-        PoetryPanel.Opacity = 1;
-    }
+    private void CancelPoetryFade() => PoetryPanel.CancelCrossFade();
 
     private void AppShellView_Loaded(object sender, RoutedEventArgs e)
     {
@@ -623,15 +594,10 @@ public sealed partial class AppShellView : UserControl
         WorkbenchLayout.ColumnSpacing = compactHeight ? 12 : reduced ? 16 : 20;
         WorkbenchLayout.RowSpacing = compact ? (compactHeight ? 8 : 16) : 0;
 
-        // The source label is a second line at normal heights; at 520 DIP it
-        // moves beside the poem so the band stays one text row tall.
-        PoetryTextLayout.ColumnSpacing = compactHeight ? 8 : 0;
-        PoetrySourceRow.Height = compactHeight ? new GridLength(0) : GridLength.Auto;
-        PoetrySourceColumn.Width = compactHeight
-            ? GridLength.Auto
-            : new GridLength(0);
-        Grid.SetRow(PoetrySourceText, compactHeight ? 0 : 1);
-        Grid.SetColumn(PoetrySourceText, compactHeight ? 1 : 0);
+        // The source label is a second line at normal heights.  At 520 DIP the
+        // shared poem control folds it the same way the Settings header does,
+        // keeping the status band one text row tall without inline layout.
+        PoetryPanel.ShowSource = !compactHeight;
 
         if (compact)
         {

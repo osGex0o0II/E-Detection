@@ -21,6 +21,24 @@ public sealed class BackdropSupportPolicyTests
     }
 
     [Fact]
+    public void ComboBoxRowsMapToOfficialMaterialsInOrder()
+    {
+        Assert.Equal(0, BackdropSupportPolicy.ToSelectionIndex(BackdropSupportPolicy.Mica));
+        Assert.Equal(1, BackdropSupportPolicy.ToSelectionIndex(BackdropSupportPolicy.MicaAlt));
+        Assert.Equal(2, BackdropSupportPolicy.ToSelectionIndex(BackdropSupportPolicy.Acrylic));
+
+        Assert.True(BackdropSupportPolicy.TryFromSelectionIndex(0, out var mica));
+        Assert.Equal(BackdropSupportPolicy.Mica, mica);
+        Assert.True(BackdropSupportPolicy.TryFromSelectionIndex(1, out var micaAlt));
+        Assert.Equal(BackdropSupportPolicy.MicaAlt, micaAlt);
+        Assert.True(BackdropSupportPolicy.TryFromSelectionIndex(2, out var acrylic));
+        Assert.Equal(BackdropSupportPolicy.Acrylic, acrylic);
+
+        Assert.False(BackdropSupportPolicy.TryFromSelectionIndex(3, out _));
+        Assert.False(BackdropSupportPolicy.TryFromSelectionIndex(-1, out _));
+    }
+
+    [Fact]
     public void UnsupportedMaterialsFallBackToSolid()
     {
         Assert.Equal(

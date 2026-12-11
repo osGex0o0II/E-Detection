@@ -12,44 +12,29 @@ public sealed partial class MainViewModel
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(BackdropMode))]
-    [NotifyPropertyChangedFor(nameof(IsMicaBackdropSelected))]
-    [NotifyPropertyChangedFor(nameof(IsMicaAltBackdropSelected))]
-    [NotifyPropertyChangedFor(nameof(IsAcrylicBackdropSelected))]
+    [NotifyPropertyChangedFor(nameof(SelectedBackdropMaterialIndex))]
     public partial string SelectedBackdropMaterial { get; set; } = BackdropSupportPolicy.Mica;
 
-    public bool IsMicaBackdropSelected
+    /// <summary>
+    /// ComboBox row for the material.  <see cref="SelectedBackdropMaterial"/>
+    /// remains the persisted value and the legacy index is still dual-written;
+    /// this property only translates between the three fixed rows and the
+    /// official English material names.
+    /// </summary>
+    public int SelectedBackdropMaterialIndex
     {
-        get => SelectedBackdropMaterial == BackdropSupportPolicy.Mica;
+        get => BackdropSupportPolicy.ToSelectionIndex(SelectedBackdropMaterial);
         set
         {
-            if (value)
+            if (BackdropSupportPolicy.TryFromSelectionIndex(value, out var material))
             {
-                SelectedBackdropMaterial = BackdropSupportPolicy.Mica;
+                SelectedBackdropMaterial = material;
+                return;
             }
-        }
-    }
 
-    public bool IsMicaAltBackdropSelected
-    {
-        get => SelectedBackdropMaterial == BackdropSupportPolicy.MicaAlt;
-        set
-        {
-            if (value)
-            {
-                SelectedBackdropMaterial = BackdropSupportPolicy.MicaAlt;
-            }
-        }
-    }
-
-    public bool IsAcrylicBackdropSelected
-    {
-        get => SelectedBackdropMaterial == BackdropSupportPolicy.Acrylic;
-        set
-        {
-            if (value)
-            {
-                SelectedBackdropMaterial = BackdropSupportPolicy.Acrylic;
-            }
+            // Ignore an out-of-range transient row instead of persisting an
+            // undefined material, but resync the selector to the current value.
+            OnPropertyChanged();
         }
     }
 

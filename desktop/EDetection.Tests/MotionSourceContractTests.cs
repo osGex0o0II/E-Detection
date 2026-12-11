@@ -119,9 +119,11 @@ public sealed class MotionSourceContractTests
         Assert.DoesNotContain("已刷新", shell + settings);
 
         var poetryStart = shell.IndexOf("x:Name=\"PoetryPanel\"", StringComparison.Ordinal);
-        var poetryEnd = shell.IndexOf("</Grid>", poetryStart, StringComparison.Ordinal);
+        var poetryEnd = shell.IndexOf("/>", poetryStart, StringComparison.Ordinal);
         Assert.True(poetryStart >= 0 && poetryEnd > poetryStart);
         Assert.DoesNotContain("LiveSetting", shell[poetryStart..poetryEnd]);
+        var poetryControl = ReadSource("desktop/EDetection.Desktop/Controls/PoetryStatusView.xaml");
+        Assert.Contains("AutomationProperties.LiveSetting=\"Off\"", poetryControl);
 
         // Keep the capability, but make it explicit that it lives off-screen.
         Assert.Contains("PrefetchPoetryStatusAsync", silentRefresh);
@@ -215,7 +217,7 @@ public sealed class MotionSourceContractTests
         Assert.Contains("OpacityTransition = new ScalarTransition", workbenchView);
 
         Assert.Contains("SetEntranceTransition(ProgressPanel", shell);
-        Assert.Contains("SetEntranceTransition(PoetryPanel", shell);
+        Assert.Contains("PoetryPanel.ApplyEntranceTransition", shell);
 
         var combined = settingsView + settingsNavigation + workbenchView + workbenchXaml + shell;
         foreach (var forbidden in new[]
@@ -376,8 +378,8 @@ public sealed class MotionSourceContractTests
         // otherwise it would be arranged underneath the poem.
         Assert.DoesNotContain("StatusLayout.RowDefinitions[2]", shell);
         Assert.Contains("var stackProgress = showProgress && stackedStatus && !compactHeight;", shell);
-        Assert.Contains("PoetrySourceRow.Height = compactHeight", shell);
-        Assert.Contains("PoetrySourceColumn.Width = compactHeight", shell);
+        Assert.Contains("PoetryPanel.ShowSource = !compactHeight", shell);
+        Assert.Contains("SettingsHeaderPoetryPanel.ShowSource = !compact", settingsResponsive);
 
         // Page actions live in the shell title bar, not a page footer: the
         // Settings page keeps its title/poem header and no Apply action.
@@ -390,7 +392,7 @@ public sealed class MotionSourceContractTests
         Assert.DoesNotContain("FooterStackedBreakpoint", settingsResponsive);
         Assert.DoesNotContain("FooterHintMinimumWidth", settingsResponsive);
         Assert.Contains("ApplyHeaderPoetryLayout", settingsResponsive);
-        Assert.Contains("SettingsHeaderPoetrySourceText.Visibility", settingsResponsive);
+        Assert.Contains("SettingsHeaderPoetryPanel.ShowSource", settingsResponsive);
 
         // Fixed content widths cannot squeeze the primary controls.
         foreach (var fixedWidth in new[] { " Width=\"520\"", " Width=\"420\"", " Width=\"320\"" })

@@ -36,32 +36,13 @@
                            TextTrimming="CharacterEllipsis"
                            AutomationProperties.AutomationId="SettingsPageTitle"
                            AutomationProperties.HeadingLevel="Level1" />
-                <StackPanel x:Name="SettingsHeaderPoetryPanel"
-                            Grid.Column="1"
-                            MaxWidth="360"
-                            Spacing="1"
-                            VerticalAlignment="Center"
-                            HorizontalAlignment="Right"
-                            Visibility="{Binding SettingsPoetryVisibility}"
-                            AutomationProperties.AutomationId="SettingsHeaderPoetry"
-                            AutomationProperties.LiveSetting="Off">
-                    <TextBlock x:Name="SettingsHeaderPoetryText"
-                               Text="{Binding PoetryStatusText}"
-                               FontSize="14"
-                               FontWeight="SemiBold"
-                               TextWrapping="WrapWholeWords"
-                               TextTrimming="CharacterEllipsis"
-                               ToolTipService.ToolTip="{Binding PoetryStatusText}"
-                               AutomationProperties.LiveSetting="Off" />
-                    <TextBlock x:Name="SettingsHeaderPoetrySourceText"
-                               Text="{Binding PoetryStatusSourceText}"
-                               FontSize="12"
-                               Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                               TextWrapping="WrapWholeWords"
-                               TextTrimming="CharacterEllipsis"
-                               ToolTipService.ToolTip="{Binding PoetryStatusSourceText}"
-                               AutomationProperties.LiveSetting="Off" />
-                </StackPanel>
+                <localControls:PoetryStatusView x:Name="SettingsHeaderPoetryPanel"
+                                                Grid.Column="1"
+                                                MaxWidth="360"
+                                                VerticalAlignment="Center"
+                                                HorizontalAlignment="Right"
+                                                Visibility="{Binding SettingsPoetryVisibility}"
+                                                AutomationProperties.AutomationId="SettingsHeaderPoetry" />
             </Grid>
         </Border>
         <!--
@@ -449,28 +430,37 @@
                                             <ComboBoxItem Content="深色" />
                                         </ComboBox>
                                     </controls:SettingsCard>
-                                    <controls:SettingsCard x:Name="BackdropCard" Header="窗口背景" HorizontalContentAlignment="Left">
+                                    <controls:SettingsCard x:Name="BackdropCard" Header="窗口背景"
+                                                           HorizontalContentAlignment="Stretch">
                                         <StackPanel Spacing="6"
-                                                    HorizontalAlignment="Left"
+                                                    HorizontalAlignment="Stretch"
                                                     MaxWidth="560">
-                                            <RadioButton GroupName="BackdropMaterial"
-                                                         Content="Mica"
-                                                         IsChecked="{Binding IsMicaBackdropSelected, Mode=TwoWay}"
-                                                         IsEnabled="{Binding IsMicaBackdropSupported}"
-                                                         AutomationProperties.AutomationId="BackdropMica"
-                                                         AutomationProperties.Name="Mica" />
-                                            <RadioButton GroupName="BackdropMaterial"
-                                                         Content="Mica Alt"
-                                                         IsChecked="{Binding IsMicaAltBackdropSelected, Mode=TwoWay}"
-                                                         IsEnabled="{Binding IsMicaBackdropSupported}"
-                                                         AutomationProperties.AutomationId="BackdropMicaAlt"
-                                                         AutomationProperties.Name="Mica Alt" />
-                                            <RadioButton GroupName="BackdropMaterial"
-                                                         Content="Acrylic"
-                                                         IsChecked="{Binding IsAcrylicBackdropSelected, Mode=TwoWay}"
-                                                         IsEnabled="{Binding IsAcrylicBackdropSupported}"
-                                                         AutomationProperties.AutomationId="BackdropAcrylic"
-                                                         AutomationProperties.Name="Acrylic" />
+                                            <!--
+                                                The three official English names
+                                                stay in one drop-down.  Unsupported
+                                                rows remain visible but disabled;
+                                                the support line below explains the
+                                                system fallback to a solid surface.
+                                            -->
+                                            <ComboBox x:Name="BackdropComboBox"
+                                                      SelectedIndex="{Binding SelectedBackdropMaterialIndex, Mode=TwoWay}"
+                                                      HorizontalAlignment="Stretch"
+                                                      AutomationProperties.Name="窗口背景"
+                                                      AutomationProperties.HelpText="{Binding BackdropSupportText}"
+                                                      ToolTipService.ToolTip="{Binding BackdropSupportText}">
+                                                <ComboBoxItem Content="Mica"
+                                                              IsEnabled="{Binding IsMicaBackdropSupported}"
+                                                              AutomationProperties.AutomationId="BackdropMica"
+                                                              AutomationProperties.Name="Mica" />
+                                                <ComboBoxItem Content="Mica Alt"
+                                                              IsEnabled="{Binding IsMicaBackdropSupported}"
+                                                              AutomationProperties.AutomationId="BackdropMicaAlt"
+                                                              AutomationProperties.Name="Mica Alt" />
+                                                <ComboBoxItem Content="Acrylic"
+                                                              IsEnabled="{Binding IsAcrylicBackdropSupported}"
+                                                              AutomationProperties.AutomationId="BackdropAcrylic"
+                                                              AutomationProperties.Name="Acrylic" />
+                                            </ComboBox>
                                             <TextBlock Text="{Binding BackdropSupportText}"
                                                        Visibility="{Binding BackdropSupportVisibility}"
                                                        FontSize="12"

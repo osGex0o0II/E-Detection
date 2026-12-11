@@ -43,6 +43,8 @@ $shellCodePath = Join-Path $repoRoot "desktop\EDetection.Desktop\Views\AppShellV
 $settingsNavigationPath = Join-Path $repoRoot "desktop\EDetection.Desktop\Views\SettingsView.Navigation.cs"
 $settingsResponsivePath = Join-Path $repoRoot "desktop\EDetection.Desktop\Views\SettingsView.Responsive.cs"
 $settingsSearchPath = Join-Path $repoRoot "desktop\EDetection.Desktop\Views\SettingsView.Search.cs"
+$poetryControlPath = Join-Path $repoRoot "desktop\EDetection.Desktop\Controls\PoetryStatusView.xaml"
+$poetryControlCodePath = Join-Path $repoRoot "desktop\EDetection.Desktop\Controls\PoetryStatusView.xaml.cs"
 $aboutXamlPath = Join-Path $repoRoot "desktop\EDetection.Desktop\Views\Settings\AboutSettingsSection.xaml"
 $ruleXamlPath = Join-Path $repoRoot "desktop\EDetection.Desktop\Views\Settings\DetectionRulesSettingsSection.xaml"
 $pushChannelsXamlPath = Join-Path $repoRoot "desktop\EDetection.Desktop\Views\Settings\PushChannelsSettingsSection.xaml"
@@ -56,6 +58,8 @@ $settingsCode = Get-Content -LiteralPath $settingsCodePath -Raw
 $settingsNavigation = Get-Content -LiteralPath $settingsNavigationPath -Raw
 $settingsResponsive = Get-Content -LiteralPath $settingsResponsivePath -Raw
 $settingsSearch = Get-Content -LiteralPath $settingsSearchPath -Raw
+$poetryControl = Get-Content -LiteralPath $poetryControlPath -Raw
+$poetryControlCode = Get-Content -LiteralPath $poetryControlCodePath -Raw
 $shellXaml = Get-Content -LiteralPath $shellXamlPath -Raw
 $shellCode = Get-Content -LiteralPath $shellCodePath -Raw
 $aboutXaml = Get-Content -LiteralPath $aboutXamlPath -Raw
@@ -203,13 +207,22 @@ if ([string]::IsNullOrWhiteSpace($settingsHeader)) {
 foreach ($required in @(
     'x:Name="SettingsPageTitle"',
     'x:Name="SettingsHeaderPoetryPanel"',
+    '<localControls:PoetryStatusView',
     'Visibility="{Binding SettingsPoetryVisibility}"',
-    'AutomationProperties.LiveSetting="Off"',
     'TextTrimming="CharacterEllipsis"'
 )) {
     if ($settingsHeader -notmatch [regex]::Escape($required)) {
         throw "Settings smoke: the settings header is missing '$required'."
     }
+}
+if ($poetryControl -notmatch 'Text="{Binding PoetryStatusText}"' -or
+    $poetryControl -notmatch 'Text="{Binding PoetryStatusSourceText}"' -or
+    $poetryControl -notmatch 'FontWeight="SemiBold"' -or
+    $poetryControl -notmatch 'FontSize="12"' -or
+    $poetryControl -notmatch 'AutomationProperties\.LiveSetting="Off"' -or
+    $poetryControlCode -notmatch 'FromMilliseconds\(90\)' -or
+    $poetryControlCode -notmatch 'FromMilliseconds\(110\)') {
+    throw "Settings smoke: the shared poetry control must keep the workbench typography, source line, live setting and 90/110 ms fade."
 }
 foreach ($forbidden in @(
     'SettingsBackButton',
@@ -232,8 +245,9 @@ if ($shellRightHeader -notmatch 'x:Name="SettingsTitleBarButton"' -or
     $shellRightHeader -notmatch 'Height="32"') {
     throw "Settings smoke: the shell title bar must own the 46x32 back slot."
 }
-if ($shellXaml -notmatch 'Glyph="&#xE72B;"') {
-    throw "Settings smoke: the shell back glyph is missing."
+if ($shellXaml -notmatch 'Glyph="&#xE72B;"' -or
+    $shellXaml -notmatch 'Glyph="&#xE72B;"[\s\S]{0,160}FontSize="14"') {
+    throw "Settings smoke: the shell back glyph must stay 14 DIP so it matches the settings gear."
 }
 if ($settingsCode -match 'SettingsBackAnimatedIcon' -or $settingsXaml -match 'AnimatedBackVisualSource') {
     throw "Settings smoke: the settings page back AnimatedIcon must stay removed."
@@ -319,17 +333,26 @@ if ($settingsSearch -match 'Windows 启动应用设置|OpenSystemStartupSettings
     throw "Settings smoke: the system-startup entry must stay out of settings search."
 }
 
-# Backdrop materials use the official English names; support explains fallback.
+# Backdrop materials use one drop-down with the official English names; the
+# support line explains fallback.
 $backdropCard = [regex]::Match(
     $settingsXaml,
     '<controls:SettingsCard x:Name="BackdropCard"[\s\S]*?</controls:SettingsCard>').Value
-foreach ($required in @('Content="Mica"', 'Content="Mica Alt"', 'Content="Acrylic"', 'Binding IsMicaBackdropSupported', 'Binding IsAcrylicBackdropSupported')) {
+foreach ($required in @(
+    '<ComboBox x:Name="BackdropComboBox"',
+    'SelectedIndex="{Binding SelectedBackdropMaterialIndex, Mode=TwoWay}"',
+    'Content="Mica"',
+    'Content="Mica Alt"',
+    'Content="Acrylic"',
+    'Binding IsMicaBackdropSupported',
+    'Binding IsAcrylicBackdropSupported'
+)) {
     if ($backdropCard -notmatch [regex]::Escape($required)) {
         throw "Settings smoke: the backdrop material contract is missing '$required'."
     }
 }
-if ($backdropCard -match '推荐' -or $backdropCard -match 'BackdropComboBox') {
-    throw "Settings smoke: backdrops must not use a recommendation label or combo box."
+if ($backdropCard -match '推荐' -or $backdropCard -match '<RadioButton') {
+    throw "Settings smoke: backdrops must use one drop-down without a recommendation label or radio buttons."
 }
 
 # Search must index the new About actions and drop the removed update page.
@@ -379,7 +402,7 @@ if ($settingsResponsive -match 'StartupActionGrid|UpdateActionGrid') {
     throw "Settings smoke: responsive grids must not reference removed action grids."
 }
 if ($settingsResponsive -notmatch 'ApplyHeaderPoetryLayout' -or
-    $settingsResponsive -notmatch 'SettingsHeaderPoetrySourceText.Visibility' -or
+    $settingsResponsive -notmatch 'SettingsHeaderPoetryPanel.ShowSource' -or
     $settingsResponsive -notmatch 'AboutSection.SetSingleColumn' -or
     $settingsResponsive -notmatch 'PushChannelsSection.SetCompactHeight') {
     throw "Settings smoke: responsive header/About/push-channel rules are missing."
@@ -2512,6 +2535,19 @@ try {
     Select-SettingsCategory $mainWindow.Handle "常规"
     $themeControl = Wait-ForAutomationName $mainWindow.Handle "应用主题" $WaitSeconds
     $backdropControl = Wait-ForAutomationName $mainWindow.Handle "窗口背景" $WaitSeconds
+    $backdropCombo = Get-AutomationElementByNameAndControlType $mainWindow.Handle "窗口背景" "ControlType.ComboBox" $WaitSeconds
+    $backdropSelection = [System.Windows.Automation.SelectionPattern]$backdropCombo.GetCurrentPattern(
+        [System.Windows.Automation.SelectionPattern]::Pattern)
+    $backdropSelectionItems = $backdropSelection.Current.GetSelection()
+    $backdropSelectedName = if ($backdropSelectionItems.Count -gt 0) {
+        $backdropSelectionItems[0].Current.Name
+    }
+    else {
+        ""
+    }
+    if ($backdropSelectedName -ne "Mica") {
+        throw "Settings smoke: the backdrop drop-down selected '$backdropSelectedName', expected Mica."
+    }
     $poetryToggle = Wait-ForAutomationName $mainWindow.Handle "顶部诗词" $WaitSeconds
     Bring-AutomationElementIntoView $mainWindow.Handle "诗词显示选项（可选）" $WaitSeconds | Out-Null
     Start-Sleep -Milliseconds 200
@@ -3106,6 +3142,8 @@ try {
         SettingsSearchBox = $settingsSearchBox
         ThemeControl = $themeControl
         BackdropControl = $backdropControl
+        BackdropControlType = $backdropCombo.Current.ControlType.ProgrammaticName
+        BackdropSelectedMaterial = $backdropSelectedName
         PoetryToggle = $poetryToggle
         PoetryOptionsExpander = $poetryOptionsExpander
         PoetryServiceControl = $poetryServiceControl

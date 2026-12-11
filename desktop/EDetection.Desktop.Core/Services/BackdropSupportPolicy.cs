@@ -17,6 +17,12 @@ public static class BackdropSupportPolicy
 
     public const string None = "None";
 
+    public const int MicaSelectionIndex = 0;
+
+    public const int MicaAltSelectionIndex = 1;
+
+    public const int AcrylicSelectionIndex = 2;
+
     /// <summary>
     /// Reads the legacy three-value setting.  Index 2 used to mean solid; the
     /// decision for this release is to treat it as Mica and let the support
@@ -33,6 +39,41 @@ public static class BackdropSupportPolicy
     /// </summary>
     public static int ToLegacyIndex(string? material) =>
         NormalizeMaterial(material) == Acrylic ? 1 : 0;
+
+    /// <summary>
+    /// Maps the material to the ComboBox row.  The order is fixed so the
+    /// official labels keep Mica, Mica Alt and Acrylic in that order.
+    /// </summary>
+    public static int ToSelectionIndex(string? material) =>
+        NormalizeMaterial(material) switch
+        {
+            Acrylic => AcrylicSelectionIndex,
+            MicaAlt => MicaAltSelectionIndex,
+            _ => MicaSelectionIndex,
+        };
+
+    /// <summary>
+    /// Reads a ComboBox row.  Out-of-range values keep the current material
+    /// instead of silently selecting a neighbouring option.
+    /// </summary>
+    public static bool TryFromSelectionIndex(int index, out string material)
+    {
+        switch (index)
+        {
+            case MicaSelectionIndex:
+                material = Mica;
+                return true;
+            case MicaAltSelectionIndex:
+                material = MicaAlt;
+                return true;
+            case AcrylicSelectionIndex:
+                material = Acrylic;
+                return true;
+            default:
+                material = Mica;
+                return false;
+        }
+    }
 
     public static string NormalizeMaterial(string? material)
     {
