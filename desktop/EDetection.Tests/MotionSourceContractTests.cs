@@ -393,6 +393,8 @@ public sealed class MotionSourceContractTests
         Assert.DoesNotContain("FooterHintMinimumWidth", settingsResponsive);
         Assert.Contains("ApplyHeaderPoetryLayout", settingsResponsive);
         Assert.Contains("SettingsHeaderPoetryPanel.ShowSource", settingsResponsive);
+        Assert.Contains("GetHeaderEffectiveWidth(contentWidth)", settingsResponsive);
+        Assert.Contains("CompactHorizontalChromeDelta", settingsResponsive);
 
         // Fixed content widths cannot squeeze the primary controls.
         foreach (var fixedWidth in new[] { " Width=\"520\"", " Width=\"420\"", " Width=\"320\"" })

@@ -204,7 +204,8 @@ public sealed class TextScalingContractTests
         Assert.Contains("var effectiveWidth = contentWidth / textScaleFactor;", responsive);
         Assert.Contains("var stackActions = effectiveWidth < StackedActionBreakpoint;", responsive);
         Assert.Contains("var stackThresholds = effectiveWidth < StackedThresholdBreakpoint;", responsive);
-        Assert.Contains("ApplyHeaderPoetryLayout(effectiveWidth < CompactContentBreakpoint)", responsive);
+        Assert.Contains("ApplyHeaderPoetryLayout(GetHeaderEffectiveWidth(contentWidth) < CompactContentBreakpoint)", responsive);
+        Assert.Contains("contentWidth - CompactHorizontalChromeDelta", responsive);
         Assert.Contains("AboutSection.SetSingleColumn(effectiveWidth < CompactContentBreakpoint)", responsive);
         Assert.Contains("TextWrapping=\"Wrap\"", xaml);
         Assert.DoesNotContain("MaxLines=\"2\"", ReadSource("desktop/EDetection.Desktop/Views/RunSetupView.xaml"));

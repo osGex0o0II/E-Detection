@@ -402,6 +402,7 @@ if ($settingsResponsive -match 'StartupActionGrid|UpdateActionGrid') {
     throw "Settings smoke: responsive grids must not reference removed action grids."
 }
 if ($settingsResponsive -notmatch 'ApplyHeaderPoetryLayout' -or
+    $settingsResponsive -notmatch 'GetHeaderEffectiveWidth\(contentWidth\)' -or
     $settingsResponsive -notmatch 'SettingsHeaderPoetryPanel.ShowSource' -or
     $settingsResponsive -notmatch 'AboutSection.SetSingleColumn' -or
     $settingsResponsive -notmatch 'PushChannelsSection.SetCompactHeight') {

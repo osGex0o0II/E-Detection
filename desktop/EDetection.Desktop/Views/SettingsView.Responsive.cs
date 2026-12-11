@@ -8,6 +8,7 @@ public sealed partial class SettingsView
 {
     private const double CompactSettingsTitleFontSize = 24;
     private const double CompactSectionTitleFontSize = 14;
+    private const double CompactHorizontalChromeDelta = 24;
     private readonly Windows.UI.ViewManagement.UISettings _uiSettings = new();
     private bool? _compactHeight;
 
@@ -94,7 +95,7 @@ public sealed partial class SettingsView
             ApplyActionGridLayout(grid, stackActions);
         }
 
-        ApplyHeaderPoetryLayout(effectiveWidth < CompactContentBreakpoint);
+        ApplyHeaderPoetryLayout(GetHeaderEffectiveWidth(contentWidth) < CompactContentBreakpoint);
         if (ReferenceEquals(SettingsCategoryHost.Content, AboutCategoryPanel))
         {
             AboutSection.SetSingleColumn(effectiveWidth < CompactContentBreakpoint);
@@ -116,6 +117,20 @@ public sealed partial class SettingsView
 
     private double GetTextScaleFactor() =>
         Math.Max(1, _uiSettings.TextScaleFactor);
+
+    /// <summary>
+    /// The compact height state only tightens page margins; it must not move
+    /// the header poem between the inline and stacked rows.  Normalize the
+    /// compact viewport back to the normal-height margins so 960x520 and
+    /// 960x700 make the same decision, while 200% text still stacks at both.
+    /// </summary>
+    private double GetHeaderEffectiveWidth(double contentWidth)
+    {
+        var stableWidth = _compactHeight == true
+            ? contentWidth - CompactHorizontalChromeDelta
+            : contentWidth;
+        return stableWidth / GetTextScaleFactor();
+    }
 
     private void ApplySectionTitleFontSize(bool compact)
     {
