@@ -26,6 +26,7 @@ public partial class MainViewModel
         _isShellShutdownRequested = true;
         _cancelPromptCts?.Cancel();
         _runCts?.Cancel();
+        StopDetectionAutoSaveForShutdown();
         CancelPoetryRefresh();
 
         if (_runStopwatch.IsRunning)

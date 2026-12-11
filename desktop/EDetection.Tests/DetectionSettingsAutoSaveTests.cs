@@ -49,8 +49,25 @@ public sealed class DetectionSettingsAutoSaveTests
 
         Assert.True(policy.CompleteSave(generation));
         Assert.False(policy.IsDirty);
-        Assert.Equal(1, policy.Generation);
+        Assert.Equal(2, policy.Generation);
         Assert.Equal(450, policy.MarkDirty(5_000));
+        Assert.Equal(3, policy.Generation);
+    }
+
+    [Fact]
+    public void CancelWhileSavingInvalidatesTheInFlightGeneration()
+    {
+        var policy = new DetectionSettingsAutoSavePolicy();
+        policy.MarkDirty(0);
+        var generation = policy.BeginSave();
+
+        // The user reverted, imported, started a run or closed the page while
+        // the write was in flight.  The completed write must not be accepted as
+        // the latest value.
+        policy.Reset();
+
+        Assert.False(policy.CompleteSave(generation));
+        Assert.False(policy.IsDirty);
     }
 
     [Fact]
@@ -75,6 +92,12 @@ public sealed class DetectionSettingsAutoSaveTests
         Assert.Contains("ViewModel.FlushDetectionConfig();", window);
         Assert.Contains("DetectionNumberBox_LostFocus", settingsCode);
         Assert.Contains("VirtualKey.Enter", settingsCode);
+        Assert.Contains("CommitPendingDetectionEdits", settingsCode);
+        Assert.Contains("CommitPendingDetectionEdits();", navigation);
+        Assert.Contains("ShellSettings.CommitPendingDetectionEdits();", shell);
+        Assert.Contains("Shell.CommitPendingDetectionEdits();", window);
+        Assert.Contains("StopDetectionAutoSaveForShutdown", autoSave);
+        Assert.Contains("StopDetectionAutoSaveForShutdown();", ReadSource("desktop/EDetection.Desktop/ViewModels/MainViewModel.ShellLifecycle.cs"));
         Assert.Contains("CancelDetectionAutoSave();", commands);
         Assert.Contains("OnIsRunningChanged", autoSave);
         Assert.Contains("CancelDetectionAutoSave();", autoSave);

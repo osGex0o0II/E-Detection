@@ -407,13 +407,26 @@ public sealed class SettingsSourceContractTests
     }
 
     [Fact]
-    public void UpdateOperationsUseInlineStatusWithoutDuplicateStatusTextAndInfoBar()
+    public void ResetOnlyReportsSuccessWhenBothDetectionAndPreferenceWritesSucceed()
+    {
+        var commands = ReadSource("desktop/EDetection.Desktop/ViewModels/MainViewModel.SettingsCommands.cs");
+
+        Assert.Contains("var preferencesSaved = SaveSettings();", commands);
+        Assert.Contains("if (thresholdsSaved && preferencesSaved)", commands);
+    }
+
+    [Fact]
+    public void AboutUpdateCheckUsesTheOfficialFeedAndHasNoDownloadPath()
     {
         var commands = ReadSource("desktop/EDetection.Desktop/ViewModels/MainViewModel.DetailCommands.cs");
+        var service = ReadSource("desktop/EDetection.Desktop.Core/Services/UpdateCheckService.cs");
 
-        Assert.DoesNotContain("UpdateStatusText =", commands);
-        Assert.DoesNotContain("ShowSettingsFeedback(\"更新已下载", commands);
-        Assert.Contains("UpdateDownloadStatus.Succeed(\"更新程序已下载，请核对后运行\")", commands);
+        Assert.Contains("UpdateCheckService.OfficialLatestReleaseUrl", commands);
+        Assert.DoesNotContain("UpdateFeedUrl, currentVersion", commands);
+        Assert.DoesNotContain("OpenUpdateFeedCommand", commands);
+        Assert.DoesNotContain("DownloadUpdateInstallerAsync", commands);
+        Assert.DoesNotContain("UpdateDownloadStatus", commands);
+        Assert.Contains("https://github.com/osGex0o0II/E-Detection/releases/latest", service);
     }
 
     [Fact]
@@ -450,6 +463,43 @@ public sealed class SettingsSourceContractTests
         Assert.Contains("SettingsNavigation.FooterMenuItems.OfType<NavigationViewItem>()", navigation);
         Assert.Contains("\"AboutSection\" => AboutCategoryPanel", navigation);
         Assert.DoesNotContain("SettingsNav_Maintenance", xaml);
+    }
+
+    [Fact]
+    public void EverySearchTargetExistsAndNestedAboutTargetsUseTheVisualTreeFallback()
+    {
+        var search = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.Search.cs");
+        var navigation = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.Navigation.cs");
+        var xaml = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.xaml")
+            + ReadSource("desktop/EDetection.Desktop/Views/Settings/AboutSettingsSection.xaml")
+            + ReadSource("desktop/EDetection.Desktop/Views/Settings/DetectionRulesSettingsSection.xaml");
+
+        var targets = Regex.Matches(search, "TargetName:\\s*\"([^\"]+)\"")
+            .Select(match => match.Groups[1].Value)
+            .Distinct(StringComparer.Ordinal)
+            .ToArray();
+        Assert.NotEmpty(targets);
+
+        var names = Regex.Matches(xaml, "x:Name=\"([^\"]+)\"")
+            .Select(match => match.Groups[1].Value)
+            .ToHashSet(StringComparer.Ordinal);
+        foreach (Match automationId in Regex.Matches(
+                     xaml,
+                     "AutomationProperties\\.AutomationId=\"([^\"]+)\""))
+        {
+            names.Add(automationId.Groups[1].Value);
+        }
+
+        foreach (var target in targets)
+        {
+            Assert.True(names.Contains(target), $"Search target '{target}' is not declared in settings XAML.");
+        }
+
+        // About is a nested UserControl, so FindName cannot see its children.
+        // The fallback by automation id is what keeps those search targets live.
+        Assert.Contains("FindSearchTarget", navigation);
+        Assert.Contains("AutomationProperties.GetAutomationId(element)", navigation);
+        Assert.Contains("FindDescendants<FrameworkElement>(SettingsContentStack)", navigation);
     }
 
     [Fact]
@@ -522,6 +572,8 @@ public sealed class SettingsSourceContractTests
         Assert.Contains("CompleteSave(generation)", autoSave);
         Assert.Contains("_detectionSaveInFlight", autoSave);
         Assert.Contains("ShowSettingsFeedback($\"检测设置保存失败：{detail}\"", autoSave);
+        Assert.Contains("ClearDetectionSaveFailureFeedback", autoSave);
+        Assert.Contains("检测设置保存失败", autoSave);
         Assert.DoesNotContain("HasPendingDetectionEdit", commands + persistence);
         Assert.DoesNotContain("ApplyDetectionSettingsCommand", commands + persistence);
     }

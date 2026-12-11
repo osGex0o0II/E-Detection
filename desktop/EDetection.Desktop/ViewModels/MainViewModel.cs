@@ -27,7 +27,6 @@ public partial class MainViewModel
     public const int DefaultWindowWidthDip = 1240;
     public const int DefaultWindowHeightDip = 760;
     private const string WindowsNotificationSettingsUri = "ms-settings:notifications";
-    private const string OfficialReleaseBaseUrl = "https://github.com/osGex0o0II/E-Detection/releases/";
 
     private readonly SettingsService _settings;
     private readonly DetectionConfigService _detectionConfig;

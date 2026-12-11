@@ -1,4 +1,5 @@
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 
@@ -27,6 +28,7 @@ public sealed partial class SettingsView
 
         // Switching categories is a save boundary.  A failed validation keeps
         // the dirty state and must keep its feedback visible after the swap.
+        CommitPendingDetectionEdits();
         var flushed = ViewModel?.FlushDetectionConfig() ?? true;
         ShowCategory(sectionName);
         if (!flushed)
@@ -39,6 +41,7 @@ public sealed partial class SettingsView
     {
         // Search navigation and restored-category selection bypass
         // SelectionChanged, so they are save boundaries too.
+        CommitPendingDetectionEdits();
         var flushed = ViewModel?.FlushDetectionConfig() ?? true;
         var categorySectionName = GetCategorySectionName(sectionName);
         foreach (var item in EnumerateNavigationItems())
@@ -102,7 +105,7 @@ public sealed partial class SettingsView
 
     private void FocusSearchTarget(string elementName)
     {
-        if (FindName(elementName) is not DependencyObject root)
+        if (FindSearchTarget(elementName) is not DependencyObject root)
         {
             return;
         }
@@ -144,7 +147,7 @@ public sealed partial class SettingsView
 
     private void NavigateToElementByName(string elementName)
     {
-        if (FindName(elementName) is not FrameworkElement element)
+        if (FindSearchTarget(elementName) is not FrameworkElement element)
         {
             return;
         }
@@ -154,6 +157,34 @@ public sealed partial class SettingsView
             AnimationDesired = new Windows.UI.ViewManagement.UISettings().AnimationsEnabled,
             VerticalAlignmentRatio = 0,
         });
+    }
+
+    /// <summary>
+    /// Search targets can live in a nested UserControl (the About section), so
+    /// <see cref="FrameworkElement.FindName"/> only sees the SettingsView
+    /// namescope.  Fall back to the visual tree and match either x:Name or the
+    /// automation id used by the nested control.
+    /// </summary>
+    private DependencyObject? FindSearchTarget(string elementName)
+    {
+        if (FindName(elementName) is DependencyObject named)
+        {
+            return named;
+        }
+
+        foreach (var element in FindDescendants<FrameworkElement>(SettingsContentStack))
+        {
+            if (string.Equals(element.Name, elementName, StringComparison.Ordinal)
+                || string.Equals(
+                    AutomationProperties.GetAutomationId(element),
+                    elementName,
+                    StringComparison.Ordinal))
+            {
+                return element;
+            }
+        }
+
+        return null;
     }
 
     private void ExpandSearchEntryContainers(SettingsSearchEntry entry)

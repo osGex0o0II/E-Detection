@@ -1,4 +1,5 @@
 using EDetection.Desktop.Infrastructure;
+using EDetection.Desktop.Services;
 using EDetection.Desktop.ViewModels;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -217,6 +218,7 @@ public sealed partial class SettingsView : UserControl
         // next dispatcher turn so the two-way binding has received the value.
         if (e.Key == Windows.System.VirtualKey.Enter)
         {
+            CommitPendingDetectionEdits();
             DispatcherQueue.TryEnqueue(() => ViewModel?.FlushDetectionConfig());
         }
     }
@@ -224,10 +226,74 @@ public sealed partial class SettingsView : UserControl
     private void DetectionNumberBox_ValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args) =>
         ViewModel?.NotifyDetectionSettingEdited();
 
-    private void DetectionNumberBox_LostFocus(object sender, RoutedEventArgs e) =>
-        // LostFocus can precede the binding update, so flush after the current
-        // input turn instead of reading the old value.
+    private void DetectionNumberBox_LostFocus(object sender, RoutedEventArgs e)
+    {
+        // NumberBox only updates Value after the inner TextBox loses focus.
+        // Commit the visible text ourselves first so the flush below cannot
+        // observe the previous value, then flush after the binding update.
+        CommitPendingDetectionEdits();
         DispatcherQueue.TryEnqueue(() => ViewModel?.FlushDetectionConfig());
+    }
+
+    /// <summary>
+    /// Commits the visible text of every detector NumberBox, including text the
+    /// user typed but did not submit with Enter or focus loss.  This is called
+    /// at page/category/window/tray boundaries before the auto-save flush; a
+    /// value that NumberBox itself would reject is left to the platform's
+    /// normal invalid-input handling.
+    /// </summary>
+    public bool CommitPendingDetectionEdits()
+    {
+        var committed = false;
+        foreach (var numberBox in FindDescendants<NumberBox>(SettingsContentStack))
+        {
+            var editor = FindDescendants<TextBox>(numberBox).FirstOrDefault();
+            var text = editor?.Text;
+            if (string.IsNullOrWhiteSpace(text)
+                || !TryParseDetectionNumberBoxText(numberBox, text, out var value))
+            {
+                continue;
+            }
+
+            if (!double.IsNaN(numberBox.Value)
+                && Math.Abs(numberBox.Value - value) < 0.0000001)
+            {
+                continue;
+            }
+
+            numberBox.Value = value;
+            committed = true;
+        }
+
+        return committed;
+    }
+
+    /// <summary>
+    /// Uses the NumberBox formatter's own parser when available so localized
+    /// digits, grouping and decimal separators match the control exactly; the
+    /// shared policy remains the tested fallback for hosts without one.
+    /// </summary>
+    private static bool TryParseDetectionNumberBoxText(
+        NumberBox numberBox,
+        string text,
+        out double value)
+    {
+        if (numberBox.NumberFormatter is Windows.Globalization.NumberFormatting.INumberParser parser
+            && parser.ParseDouble(text) is double parsed
+            && double.IsFinite(parsed)
+            && parsed >= numberBox.Minimum
+            && parsed <= numberBox.Maximum)
+        {
+            value = parsed;
+            return true;
+        }
+
+        return DetectionNumberBoxTextPolicy.TryParse(
+            text,
+            numberBox.Minimum,
+            numberBox.Maximum,
+            out value);
+    }
 
     private void SettingsRoot_PreviewKeyDown(object sender, KeyRoutedEventArgs e)
     {

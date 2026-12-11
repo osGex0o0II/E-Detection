@@ -134,6 +134,7 @@ public sealed partial class MainViewModel
             }
 
             AcceptDetectionConfigAsSaved(snapshot);
+            ClearDetectionSaveFailureFeedback();
             var representsLatestEdit = _detectionAutoSavePolicy.CompleteSave(generation);
             NotifyDetectionConfigSessionChanged();
             if (!representsLatestEdit)
@@ -176,6 +177,23 @@ public sealed partial class MainViewModel
         _detectionAutoSavePolicy.Reset();
     }
 
+    /// <summary>
+    /// Stops and detaches the debounce timer at shell shutdown.  A pending
+    /// flush still runs explicitly; without this the timer remains rooted by
+    /// the dispatcher after the window has gone.
+    /// </summary>
+    public void StopDetectionAutoSaveForShutdown()
+    {
+        if (_detectionAutoSaveTimer is { } timer)
+        {
+            timer.Stop();
+            timer.Tick -= DetectionAutoSaveTimer_Tick;
+            _detectionAutoSaveTimer = null;
+        }
+
+        _detectionAutoSavePolicy.Reset();
+    }
+
     private void DetectionAutoSaveTimer_Tick(DispatcherQueueTimer sender, object args)
     {
         sender.Stop();
@@ -187,6 +205,20 @@ public sealed partial class MainViewModel
         if (value)
         {
             CancelDetectionAutoSave();
+        }
+    }
+
+    /// <summary>
+    /// Dismisses a stale detector-save error after a later save succeeds.
+    /// Other page feedback (for example a secret-vault or startup warning) is
+    /// left alone so this path never hides an unrelated action result.
+    /// </summary>
+    private void ClearDetectionSaveFailureFeedback()
+    {
+        if (IsSettingsFeedbackOpen
+            && SettingsFeedbackText.StartsWith("检测设置保存失败", StringComparison.Ordinal))
+        {
+            IsSettingsFeedbackOpen = false;
         }
     }
 

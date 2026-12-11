@@ -58,5 +58,9 @@ public sealed class DetectionSettingsAutoSavePolicy
     public void Reset()
     {
         _firstDirtyAt = null;
+        // A reset is also a cancellation boundary (revert, import, run start or
+        // shutdown).  Bumping the generation invalidates a save that started
+        // before the reset so it cannot be mistaken for the latest edit.
+        _generation++;
     }
 }

@@ -5,6 +5,14 @@ namespace EDetection.Desktop.Services;
 
 public sealed class UpdateCheckService
 {
+    /// <summary>
+    /// The About page always checks the official repository.  Older settings
+    /// files may still contain a custom feed URL, but the reduced settings
+    /// surface no longer exposes one, so the check must not depend on it.
+    /// </summary>
+    public const string OfficialLatestReleaseUrl =
+        "https://github.com/osGex0o0II/E-Detection/releases/latest";
+
     private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(10);
 
     public async Task<UpdateCheckResult> CheckLatestAsync(

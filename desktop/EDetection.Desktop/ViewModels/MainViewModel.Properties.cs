@@ -206,8 +206,9 @@ public partial class MainViewModel
     [NotifyCanExecuteChangedFor(nameof(SendTestBarkNotificationCommand))]
     public partial bool IsSendingTestBarkNotification { get; set; }
 
-    // Reserved for the update-delivery phase; the current About page performs
-    // only an explicit check and never starts a background check at launch.
+    // Legacy update fields are still migrated for compatibility, but the
+    // reduced About page always checks the official repository and never
+    // starts a background check or downloads an installer.
     [ObservableProperty]
     public partial int SelectedUpdateChannelIndex { get; set; }
 
@@ -215,23 +216,8 @@ public partial class MainViewModel
     public partial string UpdateFeedUrl { get; set; } = "https://github.com/osGex0o0II/E-Detection/releases/latest";
 
     [ObservableProperty]
-    public partial string LatestReleaseUrl { get; set; } = "";
-
-    [ObservableProperty]
-    public partial string LatestInstallerName { get; set; } = "";
-
-    [ObservableProperty]
-    public partial string LatestInstallerDownloadUrl { get; set; } = "";
-
-    [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(CheckForUpdatesCommand))]
-    [NotifyCanExecuteChangedFor(nameof(OpenUpdateFeedCommand))]
     public partial bool IsCheckingForUpdates { get; set; }
-
-    [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(CheckForUpdatesCommand))]
-    [NotifyCanExecuteChangedFor(nameof(OpenUpdateFeedCommand))]
-    public partial bool IsDownloadingUpdateInstaller { get; set; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShellStatus))]

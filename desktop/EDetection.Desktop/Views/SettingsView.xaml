@@ -714,7 +714,7 @@
                                         <StackPanel Spacing="4">
                                             <controls:SettingsCard x:Name="ResetSettingsCard"
                                                                    Header="重置设置"
-                                                                   Description="恢复检测阈值、目录、窗口、主题、诗词、通知与更新等默认值；不会删除密钥、报告历史或运行记录。">
+                                                                   Description="恢复检测阈值、目录、窗口、主题、诗词与通知等默认值；不会删除密钥、报告历史或运行记录。">
                                                 <Button Click="ResetSettings_Click"
                                                         IsEnabled="{Binding CanEditRunConfiguration}"
                                                         HorizontalAlignment="Stretch"

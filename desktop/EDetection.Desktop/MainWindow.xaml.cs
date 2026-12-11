@@ -69,7 +69,13 @@ public sealed partial class MainWindow : Window
         _windowMessageMonitor.WindowMessageReceived += OnWindowMessageReceived;
         _trayIcon.ShowRequested += (_, _) => ShowFromTray();
         _trayIcon.ExitRequested += (_, _) => ExitFromTray();
-        _trayIcon.StartRequested += (_, _) => ExecuteTrayCommand(ViewModel.StartCommand);
+        _trayIcon.StartRequested += (_, _) =>
+        {
+            // The tray can start a run while Settings is open.  Commit visible
+            // NumberBox text before the start command flushes the view model.
+            Shell.CommitPendingDetectionEdits();
+            ExecuteTrayCommand(ViewModel.StartCommand);
+        };
         _trayIcon.CancelRequested += (_, _) => ExecuteTrayCommand(ViewModel.CancelCommand);
         _trayIcon.OpenReportRequested += (_, _) => ExecuteTrayCommand(ViewModel.OpenCurrentReportCommand);
         _trayIcon.OpenReportFolderRequested += (_, _) => ExecuteTrayCommand(ViewModel.OpenCurrentReportFolderCommand);
@@ -185,6 +191,7 @@ public sealed partial class MainWindow : Window
         // destroyed by a stray window close or a tray Exit click.  Pending
         // auto-save edits are flushed first; a validation failure keeps the
         // dirty state and still asks before discarding anything.
+        Shell.CommitPendingDetectionEdits();
         if (!ViewModel.IsRunning)
         {
             ViewModel.FlushDetectionConfig();
@@ -330,6 +337,7 @@ public sealed partial class MainWindow : Window
     private void BeginShellShutdown()
     {
         MarkSessionEnding();
+        Shell.CommitPendingDetectionEdits();
         ViewModel.PrepareForShellShutdown();
     }
 
@@ -521,6 +529,7 @@ public sealed partial class MainWindow : Window
             SaveWindowPlacement();
         }
 
+        Shell.CommitPendingDetectionEdits();
         if (!ViewModel.IsRunning)
         {
             ViewModel.FlushDetectionConfig();

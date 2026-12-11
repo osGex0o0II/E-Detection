@@ -14,7 +14,5 @@ public sealed partial class MainViewModel
 
     public InlineOperationStatus UpdateCheckStatus { get; } = new();
 
-    public InlineOperationStatus UpdateDownloadStatus { get; } = new();
-
     public InlineOperationStatus DetailExplanationStatus { get; } = new();
 }

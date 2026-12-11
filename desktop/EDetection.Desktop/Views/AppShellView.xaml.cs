@@ -348,6 +348,13 @@ public sealed partial class AppShellView : UserControl
     public void OpenSettingsSection(string sectionName) =>
         ShowSettingsPage(sectionName);
 
+    /// <summary>
+    /// Commits detector NumberBox text that has not reached the view model yet.
+    /// Callers use this before flushing at window, tray, session and page
+    /// boundaries so the last visible input is never discarded.
+    /// </summary>
+    public bool CommitPendingDetectionEdits() => ShellSettings.CommitPendingDetectionEdits();
+
     public void ShowWorkbench()
     {
         if (!_isSettingsPageVisible)
@@ -359,8 +366,10 @@ public sealed partial class AppShellView : UserControl
         _workbenchExitTimer.Stop();
         _settingsExitTimer.Stop();
         CancelPoetryFade(restoreOpacity: true);
-        // Leaving Settings is a save boundary: debounced detector edits are
-        // flushed before the workbench becomes interactive again.
+        // Leaving Settings is a save boundary: debounced detector edits and
+        // text still sitting in a NumberBox editor are flushed before the
+        // workbench becomes interactive again.
+        ShellSettings.CommitPendingDetectionEdits();
         ViewModel?.FlushDetectionConfig();
         // The status band is still hidden here; move any prefetched poem in
         // before it becomes visible so the workbench never snaps to new text.

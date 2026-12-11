@@ -327,12 +327,12 @@ $env:EDETECTION_NATIVE_PARITY_TRACE = "<本地随机密钥>"
 | LLM | `EnableLlmAssistant`、`LlmEndpoint`、`LlmModel` |
 | ntfy | `EnableNtfyNotifications`、`NtfyServerUrl`、`NtfyTopic`、`SelectedNtfyPriorityIndex`（0–4） |
 | Bark | `EnableBarkNotifications`、`BarkServerUrl`、`BarkGroup` |
-| 更新 | `SelectedUpdateChannelIndex`（0–1）、`UpdateFeedUrl`；旧 `EnableUpdateChecks` 只在迁移时读取 |
+| 更新（旧字段） | `SelectedUpdateChannelIndex`（0–1）、`UpdateFeedUrl`；旧 `EnableUpdateChecks` 只在迁移时读取。三者均为兼容保留，不触发启动检查，`UpdateFeedUrl` 也不再影响“检查更新”（固定官方仓库） |
 | 日志/历史 | `SelectedLogRetentionIndex`（0–3）、`SelectedRecentReportLimitIndex`、`RecentReports` |
 | 外观 | `SelectedThemeIndex`（0–2）、`SelectedBackdropIndex`（0–2） |
 | 诗词状态 | `EnablePoetryStatus`、`PoetryServiceUrl`、`SelectedPoetryLanguageIndex`（0–1）、`SelectedPoetryGenre`（空=随机，非空为内置体裁名，见下） |
 
-设置 JSON 仅保存非敏感值与 UI 选项索引；LLM API Key、ntfy Token 与 Bark 设备 Key 不在其中。`WriteReport` 只有一个用户入口（主页运行准备区），仍保存在本文件中并随 `DetectionRequest` 传给检测核心；设置页不再重复该开关。加载时若 `UpdateFeedUrl` 恰为旧 `https://github.com/osGex0o0II/E-Detection-OSS/releases/latest`，会一次性改写为官方 `https://github.com/osGex0o0II/E-Detection/releases/latest`，用户自定义地址不迁移。
+设置 JSON 仅保存非敏感值与 UI 选项索引；LLM API Key、ntfy Token 与 Bark 设备 Key 不在其中。`WriteReport` 只有一个用户入口（主页运行准备区），仍保存在本文件中并随 `DetectionRequest` 传给检测核心；设置页不再重复该开关。加载时若 `UpdateFeedUrl` 恰为旧 `https://github.com/osGex0o0II/E-Detection-OSS/releases/latest`，会一次性改写为官方 `https://github.com/osGex0o0II/E-Detection/releases/latest`，用户自定义地址保留但不再参与检查；后续更新阶段会重新设计这些字段。
 
 ```json
 {
@@ -378,7 +378,7 @@ $env:EDETECTION_NATIVE_PARITY_TRACE = "<本地随机密钥>"
 
 ### 检测阈值：`DetectionConfigSettings`
 
-默认路径 `%LOCALAPPDATA%\E-Detection\Desktop\detection-config.json`。首次启动且用户配置不存在时，从发布目录的 `config.json` 复制；`ConfigPath` 指向捆绑的 `config.json` 时重定向到用户配置路径。导入/导出的 `.json` 使用同一检测设置格式：导入只替换当前编辑值，不改变 `ConfigPath`（空路径回退默认用户配置），需点击“应用”才写入；导出读取当前编辑值写副本，不改变活动路径。旧文件中的 `current` 布尔键仍会展开为电流过载/不平衡开关。检测设置文件本身不带 `SettingsVersion`；应用偏好的 `SettingsVersion` 保持 10。
+默认路径 `%LOCALAPPDATA%\E-Detection\Desktop\detection-config.json`。首次启动且用户配置不存在时，从发布目录的 `config.json` 复制；`ConfigPath` 指向捆绑的 `config.json` 时重定向到用户配置路径。导入/导出的 `.json` 使用同一检测设置格式：导入只替换当前编辑值，不改变 `ConfigPath`（空路径回退默认用户配置），校验后立即写入活动检测设置；导出先 flush 自动保存，再读取已保存值写副本，不改变活动路径。旧文件中的 `current` 布尔键仍会展开为电流过载/不平衡开关。检测设置文件本身不带 `SettingsVersion`；应用偏好的 `SettingsVersion` 保持 10。
 
 | 属性 | 配置键 | 默认值 | 归一化范围/说明 |
 | --- | --- | --- | --- |

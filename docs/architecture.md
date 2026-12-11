@@ -142,18 +142,18 @@ WinUI 3 壳只负责界面与系统集成：
 ### 窗口与响应式布局
 
 - 默认窗口 1240×760 DIP，最小 960×520 DIP（`MainViewModel.DefaultWindow*` / `MinWindow*`，即 `MinWindowHeightDip=520`）。旧 700 DIP 最小高度在 1920×1080 @200% 下高于工作区，只能依赖钳制才能创建；现在 `MainWindow` 在创建和拖动时同时下发 `WM_GETMINMAXINFO` 与 `OverlappedPresenter.PreferredMinimum*`，并按当前显示器 DPI 换算为物理像素，且最小高度不会大于实际工作区（此时约 960×516 DIP）。
-- `AppShellView.IsCompactHeight` 在高度低于 620 DIP，或扣除标题栏后内容高度低于 560 DIP 时进入紧凑高度：状态带收为单行、诗词来源移到诗句右侧；宽度同时低于 1080 DIP 时，工作台上下两行按 0.45/0.55 分配且各自滚动。`SettingsView.SetCompactHeight` 同步收紧页头、导航与卡片；检测提示仍在内容顶部换行，检测动作始终在固定页头。
+- `AppShellView.IsCompactHeight` 在高度低于 620 DIP，或扣除标题栏后内容高度低于 560 DIP 时进入紧凑高度：状态带收为单行、诗词来源移到诗句右侧；宽度同时低于 1080 DIP 时，工作台上下两行按 0.45/0.55 分配且各自滚动。`SettingsView.SetCompactHeight` 同步收紧页头、导航与卡片；页头保留标题与诗词，检测动作不再占用固定页头。
 - 设置内容栈的宽度取 `Math.Min(SettingsScroll.ViewportWidth, 900)` 并保持 `MinWidth=0`、`HorizontalAlignment=Stretch`，内部表单使用 `MaxWidth=520/420`；窄窗口只换行或收缩，不裁切页头动作，也不产生横向滚动。紧凑布局的滚动复位在首次布局后排队一次，并在 250 ms 后再校正一次，避免二次测量把内容滚出视口。
 - 200% 文本缩放按未缩放 DIP 判断换行：`InlineStatusRow` 使用 `MinHeight` 和 `WrapWholeWords`，长按钮内容改为带 `*` 文本列的 `Grid` 并换行；工作台明细操作行在有效宽度低于 520 DIP 时纵向堆叠，等级、设备、异常与建议列使用 `Auto` + `MinWidth`，异常值列在 `detail_output=false` 时整列折叠并切换为无值模板。纯图标按钮保留 32 DIP 点击区。关于页与设置页在 960×520 下只纵向滚动。
 - 检测运行中，阈值编辑器、检测规则开关与导入/导出按钮绑定 `CanEditRunConfiguration` 禁用，自动保存计时器停止；页面顶部运行横幅说明“检测阈值与检测规则暂时锁定，运行结束后可编辑”。
 - “导入检测设置”用 `FileOpenPicker` 选择 `.json`，校验后一次性替换当前编辑值并立即写入活动检测设置，不改 `ConfigPath`；活动路径为空时回退默认用户配置。当前有未保存修改时先确认“导入并替换/取消”，取消静默。错误只说明文件或字段问题，不显示路径/文件名。“导出检测设置”先 flush 当前自动保存，再用 `FileSavePicker` 把已保存值写成副本，不改活动路径，运行中禁用。普通界面不再显示“已载入/导入尚未应用/有未保存修改”或手动应用提示。
-- 检测设置保存使用 `DetectionSettingsAutoSavePolicy`：首次编辑等待 450 ms，连续输入最多等待 2 s；失焦、Enter、开始检测、关闭窗口、隐藏到托盘、导出与切换设置分类前都会 flush。文件写入沿用 `DetectionConfigService.Save` 的原子替换；校验或跨字段错误不会写文件，页面反馈显示具体字段错误并保留 dirty 状态。保存成功只更新“检测设置已自动保存”状态行，不写运行日志噪音。
+- 检测设置保存使用 `DetectionSettingsAutoSavePolicy`：首次编辑等待 450 ms，连续输入最多等待 2 s；失焦、Enter、开始检测、关闭窗口、隐藏到托盘、退出、会话结束、返回工作台、导出与切换设置分类前都会 flush。窗口/托盘/会话/页面边界先由 `SettingsView.CommitPendingDetectionEdits` 读取 NumberBox 内部编辑框的可见文本并写回 `Value`，因此未按 Enter 或未失焦的最后输入也不会丢失；`DetectionNumberBoxTextPolicy` 负责安全解析并拒绝空值、非有限值与越界值。策略在取消/重置时递增代际，使飞行中的旧保存不能清除更新的编辑；退出时停止并解绑防抖计时器。文件写入沿用 `DetectionConfigService.Save` 的原子替换；校验或跨字段错误不会写文件，页面反馈显示具体字段错误并保留 dirty 状态。保存成功只更新“检测设置已自动保存”状态行，不写运行日志噪音。
 
 ### 设置分类与动效
 
 - 设置 section 保持单一持久实例，分属 6 个缓存面板：检测（阈值/规则）、报告（报告/记录/数据与清理）、通用（窗口/外观）、通知、智能助手、关于。维护诊断不占独立设置 section，集中在“关于”的“诊断”展开区；“重置设置”与“清除已保存的密钥”位于“关于 > 维护与安全”，报告历史清空只保留工作台“报告历史”标签入口。
 - “关于”数据懒加载：`SystemInfoService` 只在首次显示该分类时读取 Windows 版本/UBR、CPU 名称、`GlobalMemoryStatusEx` 内存与 `RuntimeInformation` 架构；构建信息优先来自发布包的 `release-info.txt`（提交、配置、日期），开发构建回退到程序集元数据与本地 `.git`。任一项失败显示“未知”；首次加载显示占位骨架，避免文字从“读取中…”跳到实际值。`复制诊断信息` 合并桌面健康、系统/构建快照与运行诊断并统一脱敏；工作台失败面板的 `复制状态详情` 只复制运行/报告诊断，避免粘贴整页硬件信息。页面不读取或显示用户名、设备名、IP、MAC 或序列号；安装路径与完整提交只放在“技术信息”折叠区。
-- “数据与清理”只保留清空运行记录；重置设置与清除已保存密钥位于“关于 > 维护与安全”，报告历史清空只在工作台“报告历史”标签，每项保留独立确认。独立“应用更新”页已删除：关于页提供单个“检查更新”按钮、`UpdateCheckStatus` inline 状态与发布页面链接；自动启动检查、检查方式、自定义 feed、获取更新与下载/打开安装器控件不在 A 链路中暴露，后续更新阶段再接入加速源与下载校验。
+- “数据与清理”只保留清空运行记录；重置设置与清除已保存密钥位于“关于 > 维护与安全”，报告历史清空只在工作台“报告历史”标签，每项保留独立确认。独立“应用更新”页已删除：关于页提供单个“检查更新”按钮、`UpdateCheckStatus` inline 状态与发布页面链接。检查固定使用 `UpdateCheckService.OfficialLatestReleaseUrl`，旧自定义 feed 不影响结果；自动启动检查、检查方式、获取更新、下载/打开安装器命令与下载链路均不在 A 链路中，后续更新阶段再接入加速源与下载校验。
 - 窗口背景使用三个 `RadioButton` 官方英文名 `Mica` / `Mica Alt` / `Acrylic`，不标注推荐；`BackdropSupportPolicy` 根据 `MicaController.IsSupported()` / `DesktopAcrylicController.IsSupported()` 禁用不可用项并说明回退。`SelectedBackdropMaterial` 是主设置，`SelectedBackdropIndex` 只做旧版兼容读取（0→Mica、1→Acrylic、2→Mica）并双写（Mica/Mica Alt→0、Acrylic→1）；高对比度、关闭透明效果或节电模式时 MainWindow 回退纯色背景。
 - 登录自启动在“常规”中只保留一个 ToggleSwitch；失败写入页面 FeedbackBar 与运行日志，不再显示系统设置按钮、状态文字或搜索项。`AutoStartOnSignIn` 仍持久化到 `settings.json` 并注册当前用户启动项。
 - 图标资产为透明背景的多帧 ICO（16/20/24/30/32/36/40/48/60/64/72/80/96/128/256），只保留 `#242427` 波形与 `#D13438` 检测点；16/20/24 做光学校正，并用细浅色 keyline 保证深色任务栏可辨认。`eng/Generate-DesktopIcons.py` 负责从同源几何重新生成 app.ico/running.ico，关于页使用内联 Path+Ellipse，不依赖白色底板。

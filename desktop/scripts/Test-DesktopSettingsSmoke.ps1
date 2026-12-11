@@ -1928,7 +1928,7 @@ try {
         -and $reportHistoryInitialItems[0].Current.IsKeyboardFocusable `
         -and ($reportHistoryFocused.Current.AutomationId -eq "ReportHistorySearchBox" `
             -or $reportHistoryFocused.Current.Name -eq "搜索报告历史")
-    if (!$reportHistoryKeyboardReachable) {
+    if (!$interactiveDesktopUnavailable -and !$reportHistoryKeyboardReachable) {
         throw "Settings smoke: report history controls are not keyboard reachable."
     }
 

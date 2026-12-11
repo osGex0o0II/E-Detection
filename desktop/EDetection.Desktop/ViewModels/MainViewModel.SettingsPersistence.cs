@@ -58,13 +58,7 @@ public partial class MainViewModel
             new DesktopNotificationRequest(kind, title, message, reportPath));
     }
 
-    private void SaveSettings()
-    {
-        if (!TrySaveSettings())
-        {
-            return;
-        }
-    }
+    private bool SaveSettings() => TrySaveSettings();
 
     /// <summary>
     /// Persists preferences.  A failed write must not escape into a property

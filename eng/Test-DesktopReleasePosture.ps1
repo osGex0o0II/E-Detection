@@ -248,8 +248,10 @@ foreach ($documentation in @($rootReadme, $desktopReadme, $migrationDocument)) {
 Assert-NotContains $rootReadme '正式 GitHub Release 必须通过 Authenticode 签名门禁' "root README must not claim that this release requires signing."
 Assert-NotContains $desktopReadme '正式发布必须满足 GitHub 工作流的签名' "desktop README must not claim that this release requires signing."
 Assert-NotContains $migrationDocument '正式 GitHub Release 仍须通过 Authenticode 签名' "migration notes must not claim that this release requires signing."
-Assert-Contains $mainViewModel 'SHA-256 仅验证文件完整性，不能验证发布者身份' "updater success copy must state the checksum trust boundary."
-Assert-Contains $mainViewModel '如更新程序未签名' "updater success copy must distinguish optional release signing."
+# The stage-A About page checks the official release feed without exposing an
+# installer download path, so the checksum trust boundary lives in the release
+# documentation rather than in a UI success message.
+Assert-Contains $mainViewModel 'UpdateCheckService.OfficialLatestReleaseUrl' "About update check must use the official release feed."
 Assert-StepContains $workflow "Publish GitHub release" 'docs/CHANGELOG.md' "release notes must be generated from docs/CHANGELOG.md."
 Assert-StepContains $workflow "Publish GitHub release" 'changelogSectionPattern' "release notes must extract the matching CHANGELOG section."
 Assert-NotContains $workflow '$forceUnsigned' "workflow must not special-case unsigned tags."

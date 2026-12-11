@@ -156,66 +156,15 @@ public partial class MainViewModel
         => DetectionConfigService.ValidateConfigFile(
             DetectionConfigService.ResolveEffectiveConfigPath(ConfigPath)) is null;
 
-    private bool CanOpenUpdateFeed() => !IsCheckingForUpdates && !IsDownloadingUpdateInstaller;
-
-    [RelayCommand(CanExecute = nameof(CanOpenUpdateFeed))]
-    private async Task OpenUpdateFeedAsync()
-    {
-        if (string.IsNullOrWhiteSpace(UpdateFeedUrl))
-        {
-            ShowSettingsFeedback("请先填写更新通道地址。", InfoBarSeverity.Warning);
-            return;
-        }
-
-        var result = await CheckForUpdatesCoreAsync(showProgress: true);
-        if (result is { IsUpdateAvailable: false })
-        {
-            return;
-        }
-
-        if (result is { IsUpdateAvailable: true, HasInstallerDownload: true }
-            && IsOfficialReleaseUrl(result.ReleaseUrl))
-        {
-            await DownloadAndRevealUpdateInstallerAsync(result);
-            return;
-        }
-
-        if (result is { IsUpdateAvailable: true } && !IsOfficialReleaseUrl(result.ReleaseUrl))
-        {
-            ShowSettingsFeedback("检测到非官方更新通道返回新版本。为安全起见，请手动确认下载页面。", InfoBarSeverity.Warning);
-        }
-
-        var targetUrl = result?.PreferredActionUrl;
-        if (string.IsNullOrWhiteSpace(targetUrl))
-        {
-            targetUrl = GetPreferredUpdateActionUrl();
-        }
-
-        if (string.IsNullOrWhiteSpace(targetUrl))
-        {
-            ShowSettingsFeedback("未找到可用的更新地址。", InfoBarSeverity.Warning);
-            return;
-        }
-
-        if (!IsOfficialReleaseUrl(targetUrl))
-        {
-            ShowSettingsFeedback("非官方更新地址不会自动打开，请确认更新通道地址后手动访问。", InfoBarSeverity.Warning);
-            AddLog("更新提醒", $"已阻止自动打开非官方更新地址: {targetUrl}");
-            return;
-        }
-
-        OpenUri(targetUrl);
-    }
-
-    private bool CanCheckForUpdates() => !IsCheckingForUpdates && !IsDownloadingUpdateInstaller;
+    private bool CanCheckForUpdates() => !IsCheckingForUpdates;
 
     [RelayCommand(CanExecute = nameof(CanCheckForUpdates))]
     private async Task CheckForUpdatesAsync()
     {
-        await CheckForUpdatesCoreAsync(showProgress: true);
+        await CheckForUpdatesCoreAsync();
     }
 
-    private async Task<UpdateCheckResult?> CheckForUpdatesCoreAsync(bool showProgress)
+    private async Task<UpdateCheckResult?> CheckForUpdatesCoreAsync()
     {
         IsCheckingForUpdates = true;
         UpdateCheckStatus.Run("正在检查更新…");
@@ -223,10 +172,9 @@ public partial class MainViewModel
         try
         {
             var currentVersion = new AppInfoService().GetInfo(typeof(MainViewModel).Assembly).Version;
-            var result = await _updateCheck.CheckLatestAsync(UpdateFeedUrl, currentVersion);
-            LatestReleaseUrl = result.ReleaseUrl;
-            LatestInstallerName = result.InstallerName;
-            LatestInstallerDownloadUrl = result.InstallerDownloadUrl;
+            var result = await _updateCheck.CheckLatestAsync(
+                UpdateCheckService.OfficialLatestReleaseUrl,
+                currentVersion);
             UpdateCheckStatus.Succeed(result.IsUpdateAvailable
                 ? $"发现新版本 {result.LatestVersion}"
                 : "已是最新版本");
@@ -243,10 +191,7 @@ public partial class MainViewModel
                                    or UriFormatException)
         {
             UpdateCheckStatus.Fail("检查更新失败");
-            var failureText = showProgress
-                ? $"检查更新失败: {ex.Message}"
-                : "自动检查更新失败";
-            AddLog("更新提醒", showProgress ? failureText : $"自动检查更新失败: {ex.Message}");
+            AddLog("更新提醒", $"检查更新失败: {ex.Message}");
             return null;
         }
         finally
@@ -255,259 +200,8 @@ public partial class MainViewModel
         }
     }
 
-    private string GetPreferredUpdateActionUrl()
-    {
-        if (!string.IsNullOrWhiteSpace(LatestInstallerDownloadUrl))
-        {
-            return LatestInstallerDownloadUrl;
-        }
-
-        if (!string.IsNullOrWhiteSpace(LatestReleaseUrl))
-        {
-            return LatestReleaseUrl;
-        }
-
-        return UpdateFeedUrl;
-    }
-
-    private async Task DownloadAndRevealUpdateInstallerAsync(UpdateCheckResult result)
-    {
-        IsDownloadingUpdateInstaller = true;
-        UpdateDownloadStatus.Run("正在下载更新程序…");
-        try
-        {
-            var installerPath = await DownloadUpdateInstallerAsync(result);
-            UpdateDownloadStatus.Succeed("更新程序已下载，请核对后运行");
-            AddLog("更新", $"已下载更新程序: {installerPath}");
-            AddLog(
-                "更新安全",
-                "完整性校验通过。SHA-256 仅验证文件完整性，不能验证发布者身份；如更新程序未签名，Windows 可能显示“未知发布者”。请从官方下载页面核对后再运行。");
-            OpenContainingFolder(installerPath);
-        }
-        catch (Exception ex) when (ex is HttpRequestException
-                                   or IOException
-                                   or UnauthorizedAccessException
-                                   or ArgumentException
-                                   or InvalidOperationException
-                                   or NotSupportedException
-                                   or TaskCanceledException
-                                   or Win32Exception)
-        {
-            UpdateDownloadStatus.Fail("下载更新程序失败");
-            AddLog("更新提醒", $"下载更新程序失败: {ex.Message}");
-            var fallbackUrl = string.IsNullOrWhiteSpace(result.ReleaseUrl)
-                ? UpdateFeedUrl
-                : result.ReleaseUrl;
-            if (!string.IsNullOrWhiteSpace(fallbackUrl))
-            {
-                OpenUri(fallbackUrl);
-            }
-        }
-        finally
-        {
-            IsDownloadingUpdateInstaller = false;
-        }
-    }
-
-    private async Task<string> DownloadUpdateInstallerAsync(UpdateCheckResult result)
-    {
-        if (string.IsNullOrWhiteSpace(result.InstallerDownloadUrl))
-        {
-            throw new InvalidOperationException("更新通道未提供更新程序下载地址。");
-        }
-
-        EnsureTrustedUpdateInstallerSource(result);
-
-        var fileName = BuildUpdateInstallerFileName(result.InstallerName, result.LatestVersion);
-        var updatesDirectory = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "E-Detection",
-            "Desktop",
-            "Updates",
-            result.LatestVersion);
-        Directory.CreateDirectory(updatesDirectory);
-        var installerPath = Path.Combine(updatesDirectory, fileName);
-        var partialPath = installerPath + ".download";
-
-        if (File.Exists(partialPath))
-        {
-            File.Delete(partialPath);
-        }
-
-        using var client = new HttpClient
-        {
-            Timeout = TimeSpan.FromMinutes(10),
-        };
-        client.DefaultRequestHeaders.UserAgent.ParseAdd("E-Detection-Desktop");
-
-        using var response = await client.GetAsync(
-            result.InstallerDownloadUrl,
-            HttpCompletionOption.ResponseHeadersRead);
-        response.EnsureSuccessStatusCode();
-
-        await using (var source = await response.Content.ReadAsStreamAsync())
-        await using (var target = File.Create(partialPath))
-        {
-            await source.CopyToAsync(target);
-        }
-
-        var downloadedFile = new FileInfo(partialPath);
-        if (!downloadedFile.Exists || downloadedFile.Length == 0)
-        {
-            throw new InvalidOperationException("更新程序下载为空。");
-        }
-
-        await VerifyUpdateInstallerDigestAsync(partialPath, result, client);
-
-        if (File.Exists(installerPath))
-        {
-            File.Delete(installerPath);
-        }
-
-        File.Move(partialPath, installerPath);
-        return installerPath;
-    }
-
-    private static void EnsureTrustedUpdateInstallerSource(UpdateCheckResult result)
-    {
-        if (!Uri.TryCreate(result.ReleaseUrl, UriKind.Absolute, out var releaseUri)
-            || !Uri.TryCreate(result.InstallerDownloadUrl, UriKind.Absolute, out var installerUri)
-            || releaseUri.Scheme != Uri.UriSchemeHttps
-            || installerUri.Scheme != Uri.UriSchemeHttps)
-        {
-            throw new InvalidOperationException("更新程序必须来自 HTTPS 官方下载页面。");
-        }
-
-        var releaseUrl = releaseUri.ToString();
-        var installerUrl = installerUri.ToString();
-        if (!releaseUrl.StartsWith(OfficialReleaseBaseUrl, StringComparison.OrdinalIgnoreCase)
-            || !installerUrl.StartsWith(OfficialReleaseBaseUrl, StringComparison.OrdinalIgnoreCase)
-            || !installerUri.AbsolutePath.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
-        {
-            throw new InvalidOperationException("为安全起见，只会下载官方下载页面中的更新程序。");
-        }
-
-        if (!string.IsNullOrWhiteSpace(result.ChecksumDownloadUrl))
-        {
-            if (!Uri.TryCreate(result.ChecksumDownloadUrl, UriKind.Absolute, out var checksumUri)
-                || checksumUri.Scheme != Uri.UriSchemeHttps
-                || !checksumUri.ToString().StartsWith(OfficialReleaseBaseUrl, StringComparison.OrdinalIgnoreCase)
-                || !checksumUri.AbsolutePath.EndsWith(".sha256.txt", StringComparison.OrdinalIgnoreCase))
-            {
-                throw new InvalidOperationException("更新校验文件必须来自官方下载页面。");
-            }
-        }
-    }
-
-    private static bool IsOfficialReleaseUrl(string url) =>
-        Uri.TryCreate(url, UriKind.Absolute, out var uri)
-        && uri.Scheme == Uri.UriSchemeHttps
-        && uri.ToString().StartsWith(OfficialReleaseBaseUrl, StringComparison.OrdinalIgnoreCase);
-
-    private static async Task VerifyUpdateInstallerDigestAsync(
-        string installerPath,
-        UpdateCheckResult result,
-        HttpClient client)
-    {
-        var expected = TryGetSha256FromDigest(result.InstallerDigest);
-        if (string.IsNullOrWhiteSpace(expected)
-            && !string.IsNullOrWhiteSpace(result.ChecksumDownloadUrl))
-        {
-            expected = await DownloadExpectedSha256FromChecksumAsync(result, client);
-        }
-
-        if (string.IsNullOrWhiteSpace(expected))
-        {
-            throw new InvalidOperationException("更新通道未提供更新程序的完整性信息，已改为打开下载页面。");
-        }
-
-        using var stream = File.OpenRead(installerPath);
-        var actual = Convert.ToHexString(SHA256.HashData(stream)).ToLowerInvariant();
-        if (!string.Equals(actual, expected.ToLowerInvariant(), StringComparison.Ordinal))
-        {
-            throw new InvalidOperationException("更新程序完整性校验失败，已阻止启动该更新。");
-        }
-    }
-
-    private static string TryGetSha256FromDigest(string digest)
-    {
-        if (string.IsNullOrWhiteSpace(digest))
-        {
-            return "";
-        }
-
-        const string prefix = "sha256:";
-        if (!digest.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
-        {
-            return "";
-        }
-
-        var expected = digest[prefix.Length..].Trim();
-        return IsSha256Hex(expected) ? expected : "";
-    }
-
-    private static async Task<string> DownloadExpectedSha256FromChecksumAsync(
-        UpdateCheckResult result,
-        HttpClient client)
-    {
-        using var response = await client.GetAsync(result.ChecksumDownloadUrl);
-        response.EnsureSuccessStatusCode();
-        var checksumText = await response.Content.ReadAsStringAsync();
-        foreach (var rawLine in checksumText.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries))
-        {
-            var line = rawLine.Trim();
-            if (line.Length < 66)
-            {
-                continue;
-            }
-
-            var parts = line.Split([' ', '\t'], StringSplitOptions.RemoveEmptyEntries);
-            if (parts.Length < 2)
-            {
-                continue;
-            }
-
-            var hash = parts[0].Trim();
-            var fileName = Path.GetFileName(parts[^1].TrimStart('*'));
-            if (IsSha256Hex(hash)
-                && string.Equals(fileName, result.InstallerName, StringComparison.OrdinalIgnoreCase))
-            {
-                return hash;
-            }
-        }
-
-        throw new InvalidOperationException("更新校验文件中未找到更新程序的完整性信息。");
-    }
-
-    private static bool IsSha256Hex(string value) =>
-        value.Length == 64 && value.All(Uri.IsHexDigit);
-
-    private static string BuildUpdateInstallerFileName(string assetName, string latestVersion)
-    {
-        var fallback = $"EDetection-Setup-win-x64-{latestVersion}.exe";
-        var fileName = Path.GetFileName(string.IsNullOrWhiteSpace(assetName) ? fallback : assetName);
-        if (string.IsNullOrWhiteSpace(fileName))
-        {
-            fileName = fallback;
-        }
-
-        foreach (var invalid in Path.GetInvalidFileNameChars())
-        {
-            fileName = fileName.Replace(invalid, '_');
-        }
-
-        return fileName.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)
-            ? fileName
-            : $"{fileName}.exe";
-    }
-
-    private static string BuildUpdateAvailableLogText(UpdateCheckResult result)
-    {
-        var installerText = result.HasInstallerDownload
-            ? $"，更新程序: {result.InstallerName}"
-            : "，未在发布产物中找到更新程序";
-        return $"发现新版本 {result.LatestVersion}: {result.ReleaseName}{installerText}";
-    }
+    private static string BuildUpdateAvailableLogText(UpdateCheckResult result) =>
+        $"发现新版本 {result.LatestVersion}: {result.ReleaseName}";
 
     private bool CanCopySelectedDetail() => SelectedDetail is not null;
 

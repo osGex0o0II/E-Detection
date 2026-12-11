@@ -262,11 +262,11 @@ public partial class MainViewModel
         }
 
         NotifyDetectionConfigSessionChanged();
-        SaveSettings();
+        var preferencesSaved = SaveSettings();
         RefreshDesktopHealth();
         RefreshLocalDiagnostics();
         AppearanceChanged?.Invoke(this, EventArgs.Empty);
-        if (thresholdsSaved)
+        if (thresholdsSaved && preferencesSaved)
         {
             ShowSettingsFeedback("设置已恢复默认值。", InfoBarSeverity.Success);
             AddLog("设置", "设置已恢复默认值。");
