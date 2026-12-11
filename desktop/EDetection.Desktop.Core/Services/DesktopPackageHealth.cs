@@ -30,6 +30,9 @@ public static class DesktopPackageHealth
         "Views\\SettingsView.xbf",
         "Views\\Settings\\AboutSettingsSection.xbf",
         "Views\\Settings\\DetectionRulesSettingsSection.xbf",
+        "Views\\Settings\\PushChannelsSettingsSection.xbf",
+        "Controls\\PoetryStatusView.xbf",
+        "Controls\\InlineStatusRow.xbf",
     ];
 
     private static readonly string[] ReleasePackageFiles =

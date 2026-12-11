@@ -325,13 +325,13 @@ $env:EDETECTION_NATIVE_PARITY_TRACE = "<本地随机密钥>"
 | 窗口/托盘 | `CloseToTrayOnClose`、`StartMinimizedToTray`、`AutoStartOnSignIn`、`WindowLeft`、`WindowTop`、`WindowWidth`、`WindowHeight`、`IsWindowMaximized` |
 | 通知 | `EnableDesktopNotifications` |
 | LLM | `EnableLlmAssistant`、`LlmEndpoint`、`LlmModel` |
-| ntfy | `EnableNtfyNotifications`、`NtfyServerUrl`、`NtfyTopic`、`SelectedNtfyPriorityIndex`（0–4） |
-| Bark | `EnableBarkNotifications`、`BarkServerUrl`、`BarkGroup` |
+| 外部推送 | `PushChannels`（最多 12 个渠道：Id、Provider、Name、Enabled、ServerUrl、Topic、PriorityIndex、Group、CredentialSlot）、`PushPolicy`（`all` / `stopOnSuccess` / `stopOnFailure`） |
+| 旧版推送兼容 | `EnableNtfyNotifications`、`NtfyServerUrl`、`NtfyTopic`、`SelectedNtfyPriorityIndex`（0–4）、`EnableBarkNotifications`、`BarkServerUrl`、`BarkGroup`；仅在 `PushChannels` 缺失时迁移为 `legacy-ntfy` / `legacy-bark` |
 | 日志/历史 | `SelectedLogRetentionIndex`（0–3）、`SelectedRecentReportLimitIndex`、`RecentReports` |
-| 外观 | `SelectedThemeIndex`（0–2）、`SelectedBackdropIndex`（0–2） |
+| 外观 | `SelectedThemeIndex`（0–2）、`SelectedBackdropMaterial`（`Mica` / `Mica Alt` / `Acrylic`）、`SelectedBackdropIndex`（0–2，旧版兼容并双写） |
 | 诗词状态 | `EnablePoetryStatus`、`PoetryServiceUrl`、`SelectedPoetryLanguageIndex`（0–1）、`SelectedPoetryGenre`（空=随机，非空为内置体裁名，见下） |
 
-设置 JSON 仅保存非敏感值与 UI 选项索引；LLM API Key、ntfy Token 与 Bark 设备 Key 不在其中。`WriteReport` 只有一个用户入口（主页运行准备区），仍保存在本文件中并随 `DetectionRequest` 传给检测核心；设置页不再重复该开关。旧文件中的 `SelectedUpdateChannelIndex`、`UpdateFeedUrl` 与 `EnableUpdateChecks` 不再声明为设置属性，也不会影响检查或下载；加载时检测到任一旧成员会请求一次重写，下一次保存即删除它们，`SettingsVersion` 仍为 10。更新缓存位于同目录的 `update-cache.json`，只保存官方 API 元数据和 ETag，最多 24 小时；镜像 URL、凭据和密钥不会写入该文件。
+设置 JSON 仅保存非敏感值与 UI 选项索引；LLM API Key、ntfy Token、Bark 设备 Key 与推送渠道密钥不在其中。`PushChannels` 缺失时由旧 ntfy/Bark 字段生成 `legacy-ntfy` / `legacy-bark`，显式空数组表示用户已删除全部渠道；未知 provider 保留但禁用，非法条目跳过。`PushPolicy` 控制渠道之间的并发/顺序停止语义。`WriteReport` 只有一个用户入口（主页运行准备区），仍保存在本文件中并随 `DetectionRequest` 传给检测核心；设置页不再重复该开关。旧文件中的 `SelectedUpdateChannelIndex`、`UpdateFeedUrl` 与 `EnableUpdateChecks` 不再声明为设置属性，也不会影响检查或下载；加载时检测到任一旧成员会请求一次重写，下一次保存即删除它们，`SettingsVersion` 仍为 10。更新缓存位于同目录的 `update-cache.json`，只保存官方 API 元数据和 ETag，最多 24 小时；镜像 URL、凭据和密钥不会写入该文件。
 
 ```json
 {
@@ -340,8 +340,22 @@ $env:EDETECTION_NATIVE_PARITY_TRACE = "<本地随机密钥>"
   "OutputDirectory": "D:\\reports",
   "WriteReport": true,
   "EnableDesktopNotifications": true,
-  "NtfyServerUrl": "https://ntfy.sh",
+  "PushPolicy": "all",
+  "PushChannels": [
+    {
+      "Id": "legacy-ntfy",
+      "Provider": "ntfy",
+      "Name": "ntfy",
+      "Enabled": true,
+      "ServerUrl": "https://ntfy.sh",
+      "Topic": "edetection",
+      "PriorityIndex": 2,
+      "Group": "",
+      "CredentialSlot": 0
+    }
+  ],
   "SelectedThemeIndex": 0,
+  "SelectedBackdropMaterial": "Mica",
   "EnablePoetryStatus": false
 }
 ```
@@ -369,14 +383,15 @@ $env:EDETECTION_NATIVE_PARITY_TRACE = "<本地随机密钥>"
 | 敏感项 | 资源名 | 读取/保存 |
 | --- | --- | --- |
 | LLM API Key | `E-Detection.Desktop.LLM.ApiKey` | `GetLlmApiKey` / `SaveLlmApiKey` / `ClearLlmApiKey` |
-| ntfy Token | `E-Detection.Desktop.Ntfy.Token` | `GetNtfyToken` / `SaveNtfyToken` / `ClearNtfyToken` |
-| Bark 设备 Key | `E-Detection.Desktop.Bark.DeviceKey` | `GetBarkDeviceKey` / `SaveBarkDeviceKey` / `ClearBarkDeviceKey` |
+| ntfy Token（旧版兼容） | `E-Detection.Desktop.Ntfy.Token` | `GetNtfyToken` / `SaveNtfyToken` / `ClearNtfyToken` |
+| Bark 设备 Key（旧版兼容） | `E-Detection.Desktop.Bark.DeviceKey` | `GetBarkDeviceKey` / `SaveBarkDeviceKey` / `ClearBarkDeviceKey` |
+| 推送渠道密钥 | `E-Detection.Desktop.PushChannel.<channelId>` | `GetPushChannelSecret` / `SavePushChannelSecret` / `ClearPushChannelSecret` |
 
-空字符串不保存；读取失败返回空字符串；UI 仅显示“已保存到 Windows 凭据”或“未保存”。密钥不写入 `settings.json`、日志或诊断快照。
+`legacy-ntfy` / `legacy-bark` 渠道直接读写原 ntfy/Bark 资源，升级后无需复制密钥。删除渠道时凭据维护会清除并复查 `HasPushChannelSecret`；Credential Locker 失败会重试 3 次，仍失败则写入启动诊断并在设置页提示，不静默留下孤儿条目。空字符串不保存；读取失败返回空字符串；UI 仅显示“已保存到 Windows 凭据”或“未保存”。密钥不写入 `settings.json`、日志或诊断快照。
 
 ### 检测阈值：`DetectionConfigSettings`
 
-默认路径 `%LOCALAPPDATA%\E-Detection\Desktop\detection-config.json`。首次启动且用户配置不存在时，从发布目录的 `config.json` 复制；`ConfigPath` 指向捆绑的 `config.json` 时重定向到用户配置路径。导入/导出的 `.json` 使用同一检测设置格式：导入只替换当前编辑值，不改变 `ConfigPath`（空路径回退默认用户配置），校验后立即写入活动检测设置；导出先 flush 自动保存，再读取已保存值写副本，不改变活动路径。旧文件中的 `current` 布尔键仍会展开为电流过载/不平衡开关。检测设置文件本身不带 `SettingsVersion`；应用偏好的 `SettingsVersion` 保持 10。
+默认路径 `%LOCALAPPDATA%\E-Detection\Desktop\detection-config.json`。首次启动且用户配置不存在时，从发布目录的 `config.json` 复制；`ConfigPath` 指向捆绑的 `config.json` 时重定向到用户配置路径。保存使用原子替换并保留上一份有效文件为 `.bak`；主文件损坏或无法解析时，加载与导入校验会回退 `.bak`，成功读取后把备份原子恢复为主文件，避免阈值静默重置。导入/导出的 `.json` 使用同一检测设置格式：导入只替换当前编辑值，不改变 `ConfigPath`（空路径回退默认用户配置），校验后立即写入活动检测设置；导出先 flush 自动保存，再读取已保存值写副本，不改变活动路径。旧文件中的 `current` 布尔键仍会展开为电流过载/不平衡开关。检测设置文件本身不带 `SettingsVersion`；应用偏好的 `SettingsVersion` 保持 10。
 
 | 属性 | 配置键 | 默认值 | 归一化范围/说明 |
 | --- | --- | --- | --- |

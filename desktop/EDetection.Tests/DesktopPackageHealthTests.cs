@@ -63,7 +63,57 @@ public sealed class DesktopPackageHealthTests
         IOPath.Combine("Views", "SettingsView.xbf"),
         IOPath.Combine("Views", "Settings", "AboutSettingsSection.xbf"),
         IOPath.Combine("Views", "Settings", "DetectionRulesSettingsSection.xbf"),
+        IOPath.Combine("Views", "Settings", "PushChannelsSettingsSection.xbf"),
+        IOPath.Combine("Controls", "PoetryStatusView.xbf"),
+        IOPath.Combine("Controls", "InlineStatusRow.xbf"),
     ];
+
+    [Fact]
+    public void RequiredXbfListsCoverEveryXamlSource()
+    {
+        var desktopRoot = IOPath.Combine(RepoRoot(), "desktop", "EDetection.Desktop");
+        var xamlFiles = Directory
+            .EnumerateFiles(desktopRoot, "*.xaml", SearchOption.AllDirectories)
+            .Where(path => !path.Contains($"{IOPath.DirectorySeparatorChar}bin{IOPath.DirectorySeparatorChar}", StringComparison.Ordinal)
+                           && !path.Contains($"{IOPath.DirectorySeparatorChar}obj{IOPath.DirectorySeparatorChar}", StringComparison.Ordinal))
+            .ToArray();
+        var healthSource = ReadSource("desktop/EDetection.Desktop.Core/Services/DesktopPackageHealth.cs");
+        var publishSource = ReadSource("eng/Publish-Desktop.ps1");
+        var packageHealthSource = ReadSource("desktop/scripts/Test-DesktopPackageHealth.ps1");
+
+        Assert.NotEmpty(xamlFiles);
+        Assert.Contains("Filter *.xaml", publishSource, StringComparison.Ordinal);
+        Assert.Contains("ChangeExtension($_, \".xbf\")", publishSource, StringComparison.Ordinal);
+        foreach (var xaml in xamlFiles)
+        {
+            var relativeXbf = IOPath.GetRelativePath(desktopRoot, xaml);
+            relativeXbf = IOPath.ChangeExtension(relativeXbf, ".xbf");
+            Assert.Contains(
+                relativeXbf.Replace("\\", "\\\\"),
+                healthSource,
+                StringComparison.Ordinal);
+            Assert.Contains(relativeXbf, packageHealthSource, StringComparison.OrdinalIgnoreCase);
+        }
+    }
+
+    private static string RepoRoot()
+    {
+        for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
+        {
+            if (File.Exists(IOPath.Combine(directory.FullName, "desktop", "EDetection.Desktop.slnx")))
+            {
+                return directory.FullName;
+            }
+        }
+
+        throw new DirectoryNotFoundException(
+            $"Could not locate the repository root from '{AppContext.BaseDirectory}'.");
+    }
+
+    private static string ReadSource(string relativePath) =>
+        File.ReadAllText(IOPath.Combine(
+            RepoRoot(),
+            relativePath.Replace('/', IOPath.DirectorySeparatorChar)));
 
     private sealed class TemporaryPackage : IDisposable
     {

@@ -118,7 +118,7 @@ WinUI-free 应用服务，供 WinUI 壳与无界面测试引用：
 - `RuntimeLogService`、`RunTelemetryService`、`RunEventService`、`RunStateService`：运行日志、遥测、事件映射与状态快照。
 - `ReportDetailPreviewService`：异常明细的搜索、等级/类型筛选、排序。
 - `ReportSummaryComposer`：生成可复制的检测汇报文本。
-- `BarkNotificationService`、`NtfyNotificationService`、`RemoteNotificationDispatcher`、`LlmAssistantService`、`PoetryStatusService`、`PoetryRefreshPolicy`、`PoetryGenreCatalog`、`PoetryPanelRestorePolicy`、`PoetryVisibleUpdateTracker`：可选网络能力与诗词状态策略。
+- `BarkNotificationService`、`NtfyNotificationService`、`PushChannelDispatcher`、`PushChannelCredentialMaintenance`、`LlmAssistantService`、`PoetryStatusService`、`PoetryRefreshPolicy`、`PoetryGenreCatalog`、`PoetryPanelRestorePolicy`、`PoetryVisibleUpdateTracker`：可选网络能力与诗词状态策略。
 - `UpdateCheckService`、`UpdateCacheStore`、`UpdateSourceCatalog`、`UpdateSourceSelector`、`UpdateDownloadService`、`UpdateTrustPolicy`：官方 Release 元数据、24 小时 ETag 缓存、镜像健康排序、SHA-256 下载校验与发布者信任边界；镜像只做下载加速。
 - `StartupService`、`StartupDiagnostics`：登录启动与启动诊断。
 
@@ -143,7 +143,7 @@ WinUI 3 壳只负责界面与系统集成：
 ### 窗口与响应式布局
 
 - 默认窗口 1240×760 DIP，最小 960×520 DIP（`MainViewModel.DefaultWindow*` / `MinWindow*`，即 `MinWindowHeightDip=520`）。旧 700 DIP 最小高度在 1920×1080 @200% 下高于工作区，只能依赖钳制才能创建；现在 `MainWindow` 在创建和拖动时同时下发 `WM_GETMINMAXINFO` 与 `OverlappedPresenter.PreferredMinimum*`，并按当前显示器 DPI 换算为物理像素，且最小高度不会大于实际工作区（此时约 960×516 DIP）。
-- `AppShellView.IsCompactHeight` 在高度低于 620 DIP，或扣除标题栏后内容高度低于 560 DIP 时进入紧凑高度：状态带收为单行、诗词来源折叠；宽度同时低于 1080 DIP 时，工作台上下两行按 0.45/0.55 分配且各自滚动。`SettingsView.SetCompactHeight` 同步收紧页头、导航与卡片；两页页头使用同一最小高度、内边距和右对齐 420 DIP 诗词块，检测动作不再占用固定页头。
+- `AppShellView.IsCompactHeight` 在高度低于 620 DIP，或扣除标题栏后内容高度低于 560 DIP 时进入紧凑高度：状态带收为单行、诗词来源折叠；宽度同时低于 900 DIP 时，工作台上下两行按 0.45/0.55 分配且各自滚动。`SettingsView.SetCompactHeight` 同步收紧页头、导航与卡片；两页页头使用同一最小高度、内边距和右对齐 420 DIP 诗词块，检测动作不再占用固定页头。
 - 设置内容栈的宽度取 `Math.Min(SettingsScroll.ViewportWidth, 900)` 并保持 `MinWidth=0`、`HorizontalAlignment=Stretch`，内部表单使用 `MaxWidth=520/420`；窄窗口只换行或收缩，不裁切页头动作，也不产生横向滚动。紧凑布局的滚动复位在首次布局后排队一次，并在 250 ms 后再校正一次，避免二次测量把内容滚出视口。
 - 200% 文本缩放按未缩放 DIP 判断换行：`InlineStatusRow` 使用 `MinHeight` 和 `WrapWholeWords`，长按钮内容改为带 `*` 文本列的 `Grid` 并换行；工作台明细操作行在有效宽度低于 520 DIP 时纵向堆叠，等级、设备、异常与建议列使用 `Auto` + `MinWidth`，异常值列在 `detail_output=false` 时整列折叠并切换为无值模板。纯图标按钮保留 32 DIP 点击区。关于页与设置页在 960×520 下只纵向滚动。
 - 检测运行中，阈值编辑器、检测规则开关与导入/导出按钮绑定 `CanEditRunConfiguration` 禁用，自动保存计时器停止；页面顶部运行横幅说明“检测阈值与检测规则暂时锁定，运行结束后可编辑”。
@@ -212,7 +212,7 @@ App.OnLaunched
 
 `App.xaml.cs` 捕获 WinUI 与 AppDomain 未处理异常并写入启动诊断。`MainWindow` 关闭时可取消并隐藏到托盘；`ShellClosePolicy` 统一决定提示、退出或隐藏：运行中/阈值未保存在未确认时先提示，确认后的第二次 Closing 由 `_isExitRequested` 直接退出，不会回落到托盘；取消、隐藏与 `ShowFromTray` 清除确认/退出标记，隐藏继续运行时恢复 `_isShellShutdownRequested`。托盘退出在窗口隐藏时先 `ShowFromTray()` 再 `Close()`，确保确认框可见。退出托盘或系统会话结束时才释放 Host。登录自启动注册仍传 `--background-startup`，该参数只让重复启动保持安静；首次窗口是否隐藏由“启动时隐藏到托盘”设置决定，不再被该参数强制覆盖。
 
-桌面通知开关只控制本机 toast；ntfy 与 Bark 由各自开关独立控制，关闭桌面通知不会阻断远程转发。ntfy 的非 ASCII 标题按它的文档编码为 RFC 2047 头，避免 `HttpClient` 在发送前拒绝中文标题。
+桌面通知开关只控制本机 toast；远程消息由 `PushChannels` 中的每个渠道独立启用，并由 `PushPolicy` 决定全部并发、首个成功后停止或首个失败后停止，关闭桌面通知不会阻断远程转发。ntfy 的非 ASCII 标题按它的文档编码为 RFC 2047 头，避免 `HttpClient` 在发送前拒绝中文标题。
 
 ## 运行生命周期
 

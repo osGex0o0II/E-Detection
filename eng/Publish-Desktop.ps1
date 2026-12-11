@@ -144,17 +144,20 @@ foreach ($noticeName in $noticeSources.Keys) {
     Copy-Item -LiteralPath $noticeSourcePath -Destination (Join-Path $publishDir $noticeName) -Force
 }
 
+$winUiSourceRoot = Join-Path $repoRoot "desktop\EDetection.Desktop"
 $requiredWinUIResources = @(
-    "App.xbf",
-    "MainWindow.xbf",
-    "EDetection.pri",
-    "Styles\Common.xbf",
-    "Views\AppShellView.xbf",
-    "Views\DetectionWorkbenchView.xbf",
-    "Views\RunSetupView.xbf",
-    "Views\SettingsView.xbf",
-    "Views\Settings\AboutSettingsSection.xbf",
-    "Views\Settings\DetectionRulesSettingsSection.xbf"
+    "EDetection.pri"
+)
+# Derive every XBF from the XAML sources instead of maintaining a hand-written
+# list: adding a new view or control must fail the publish gate when its XBF was
+# not copied.  The package-health script and DesktopPackageHealth keep an
+# explicit list for the published package, cross-checked by an xUnit contract.
+$requiredWinUIResources += @(
+    Get-ChildItem -LiteralPath $winUiSourceRoot -Filter *.xaml -File -Recurse |
+        Where-Object { $_.FullName -notmatch '\\(bin|obj)\\' } |
+        ForEach-Object { Get-RelativePathCompat $winUiSourceRoot $_.FullName } |
+        ForEach-Object { [System.IO.Path]::ChangeExtension($_, ".xbf") } |
+        Sort-Object
 )
 
 foreach ($resource in $requiredWinUIResources) {
