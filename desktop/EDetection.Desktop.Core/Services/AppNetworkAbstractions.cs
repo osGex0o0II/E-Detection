@@ -1,3 +1,5 @@
+using EDetection.Desktop.Models;
+
 namespace EDetection.Desktop.Services;
 
 // The network services used to take MainViewModel directly, which inverted the
@@ -37,6 +39,10 @@ public interface ILlmAssistantSettings
 
 // Secrets live in the Windows credential locker, which is a WinRT API and stays
 // in the shell project.  Consumers only ever read.
+//
+// Push channel secrets use one vault resource per channel id.  The legacy
+// ntfy/Bark resources stay readable so migrated channels keep working without
+// copying a secret during the settings migration.
 public interface IAppCredentialStore
 {
     string GetNtfyToken();
@@ -44,4 +50,27 @@ public interface IAppCredentialStore
     string GetBarkDeviceKey();
 
     string GetLlmApiKey();
+
+    string GetPushChannelSecret(string channelId, PushCredentialSlot slot) =>
+        channelId switch
+        {
+            "legacy-ntfy" => GetNtfyToken(),
+            "legacy-bark" => GetBarkDeviceKey(),
+            _ => "",
+        };
+
+    void SavePushChannelSecret(string channelId, PushCredentialSlot slot, string secret)
+    {
+    }
+
+    void ClearPushChannelSecret(string channelId, PushCredentialSlot slot)
+    {
+    }
+
+    bool HasPushChannelSecret(string channelId, PushCredentialSlot slot) =>
+        !string.IsNullOrEmpty(GetPushChannelSecret(channelId, slot));
+
+    void ClearAllPushChannelSecrets()
+    {
+    }
 }

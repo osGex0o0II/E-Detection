@@ -71,6 +71,7 @@ public sealed class MotionSourceContractTests
     public void InlineNetworkStatuses_HaveStableAutomationIds()
     {
         var settings = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.xaml");
+        var pushChannels = ReadSource("desktop/EDetection.Desktop/Views/Settings/PushChannelsSettingsSection.xaml");
         var about = ReadSource("desktop/EDetection.Desktop/Views/Settings/AboutSettingsSection.xaml");
         var workbench = ReadSource("desktop/EDetection.Desktop/Views/DetectionWorkbenchView.xaml");
         var row = ReadSource("desktop/EDetection.Desktop/Controls/InlineStatusRow.xaml");
@@ -78,12 +79,13 @@ public sealed class MotionSourceContractTests
         foreach (var id in new[]
         {
             "LlmConnectionStatus",
-            "NtfyTestStatus",
-            "BarkTestStatus",
         })
         {
             Assert.Contains($"AutomationProperties.AutomationId=\"{id}\"", settings);
         }
+
+        Assert.Contains("AutomationProperties.AutomationId=\"{Binding TestStatusAutomationId}\"", pushChannels);
+        Assert.Contains("x:Name=\"PushChannelList\"", pushChannels);
 
         Assert.Contains("AutomationProperties.AutomationId=\"UpdateCheckStatus\"", about);
         Assert.DoesNotContain("AutomationProperties.AutomationId=\"UpdateDownloadStatus\"", settings + about);

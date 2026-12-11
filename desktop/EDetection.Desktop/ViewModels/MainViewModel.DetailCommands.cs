@@ -17,7 +17,6 @@ namespace EDetection.Desktop.ViewModels;
 
 public partial class MainViewModel
     : ObservableObject,
-        INtfyNotificationSettings,
         ILlmAssistantSettings
 {
     private bool CanOpenFirstAnomalySource()

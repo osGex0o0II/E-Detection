@@ -45,6 +45,7 @@ $settingsResponsivePath = Join-Path $repoRoot "desktop\EDetection.Desktop\Views\
 $settingsSearchPath = Join-Path $repoRoot "desktop\EDetection.Desktop\Views\SettingsView.Search.cs"
 $aboutXamlPath = Join-Path $repoRoot "desktop\EDetection.Desktop\Views\Settings\AboutSettingsSection.xaml"
 $ruleXamlPath = Join-Path $repoRoot "desktop\EDetection.Desktop\Views\Settings\DetectionRulesSettingsSection.xaml"
+$pushChannelsXamlPath = Join-Path $repoRoot "desktop\EDetection.Desktop\Views\Settings\PushChannelsSettingsSection.xaml"
 $autoSavePath = Join-Path $repoRoot "desktop\EDetection.Desktop\ViewModels\MainViewModel.DetectionAutoSave.cs"
 $autoSavePolicyPath = Join-Path $repoRoot "desktop\EDetection.Desktop.Core\Services\DetectionSettingsAutoSavePolicy.cs"
 $mainWindowPath = Join-Path $repoRoot "desktop\EDetection.Desktop\MainWindow.xaml.cs"
@@ -59,6 +60,7 @@ $shellXaml = Get-Content -LiteralPath $shellXamlPath -Raw
 $shellCode = Get-Content -LiteralPath $shellCodePath -Raw
 $aboutXaml = Get-Content -LiteralPath $aboutXamlPath -Raw
 $ruleXaml = Get-Content -LiteralPath $ruleXamlPath -Raw
+$pushChannelsXaml = Get-Content -LiteralPath $pushChannelsXamlPath -Raw
 $autoSaveCode = Get-Content -LiteralPath $autoSavePath -Raw
 $autoSavePolicyCode = Get-Content -LiteralPath $autoSavePolicyPath -Raw
 $mainWindowCode = Get-Content -LiteralPath $mainWindowPath -Raw
@@ -339,8 +341,11 @@ foreach ($required in @(
     'new("登录后自动启动"',
     'new("桌面通知"',
     'new("启用智能助手"',
-    'new("启用 ntfy 推送"',
-    'new("启用 Bark 推送"',
+    'new("消息推送"',
+    'new("添加推送渠道"',
+    'new("推送策略"',
+    'new("ntfy 推送"',
+    'new("Bark 推送"',
     'new("检查更新"',
     'new("发布版本"',
     'new("生成 Excel 报告"',
@@ -349,9 +354,6 @@ foreach ($required in @(
     'new("诗词来源"',
     'new("诗词语言"',
     'new("LLM 模型"',
-    'new("ntfy 主题（Topic）"',
-    'new("ntfy 优先级"',
-    'new("Bark 分组"',
     'new("关于"',
     'new("电脑配置"',
     'new("构建信息"',
@@ -378,8 +380,33 @@ if ($settingsResponsive -match 'StartupActionGrid|UpdateActionGrid') {
 }
 if ($settingsResponsive -notmatch 'ApplyHeaderPoetryLayout' -or
     $settingsResponsive -notmatch 'SettingsHeaderPoetrySourceText.Visibility' -or
-    $settingsResponsive -notmatch 'AboutSection.SetSingleColumn') {
-    throw "Settings smoke: responsive header/About rules are missing."
+    $settingsResponsive -notmatch 'AboutSection.SetSingleColumn' -or
+    $settingsResponsive -notmatch 'PushChannelsSection.SetCompactHeight') {
+    throw "Settings smoke: responsive header/About/push-channel rules are missing."
+}
+foreach ($required in @(
+    'MenuFlyoutItem Text="添加 ntfy 渠道"',
+    'MenuFlyoutItem Text="添加 Bark 渠道"',
+    'AutomationProperties.AutomationId="PushChannelList"',
+    'AutomationProperties.AutomationId="AddPushChannelButton"',
+    'AutomationProperties.AutomationId="AddPushChannelToolbarButton"',
+    'x:Name="PushPolicyRow"',
+    'Content="全部发送"',
+    'Content="首个成功后停止"',
+    'Content="首个失败后停止"',
+    'PasswordBox Password="{Binding PendingSecret, Mode=TwoWay}"',
+    'Click="DeleteChannel_Click"',
+    'Click="MoveUp_Click"',
+    'Click="MoveDown_Click"',
+    'Click="SendTest_Click"'
+)) {
+    if ($pushChannelsXaml -notmatch [regex]::Escape($required)) {
+        throw "Settings smoke: the multi-channel UI is missing '$required'."
+    }
+}
+if ($pushChannelsXaml -match 'EnableNtfyNotifications|EnableBarkNotifications|NtfyServerUrl|BarkServerUrl' -or
+    $settingsXaml -match 'x:Name="NtfyEnableCard"|x:Name="BarkEnableCard"|x:Name="NtfySettingsExpander"|x:Name="BarkSettingsExpander"') {
+    throw "Settings smoke: the fixed ntfy/Bark cards must stay removed."
 }
 
 if (![string]::IsNullOrWhiteSpace($PackagePath) -and [string]::IsNullOrWhiteSpace($AppPath)) {
@@ -1760,13 +1787,53 @@ try {
         EnableLlmAssistant = $true
         LlmEndpoint = "https://api.example.test/v1/chat/completions"
         LlmModel = "example-model"
-        EnableNtfyNotifications = $true
-        NtfyServerUrl = "https://ntfy.sh"
-        NtfyTopic = "edetection-smoke"
-        SelectedNtfyPriorityIndex = 2
-        EnableBarkNotifications = $true
-        BarkServerUrl = "https://api.day.app"
-        BarkGroup = "E-Detection"
+        PushPolicy = "all"
+        PushChannels = @(
+            [ordered]@{
+                Id = "smoke-ntfy-1"
+                Provider = "ntfy"
+                Name = "ntfy 主渠道"
+                Enabled = $true
+                ServerUrl = "https://ntfy.sh"
+                Topic = "edetection-smoke"
+                PriorityIndex = 2
+                Group = ""
+                CredentialSlot = 0
+            },
+            [ordered]@{
+                Id = "smoke-ntfy-2"
+                Provider = "ntfy"
+                Name = "ntfy 备用渠道"
+                Enabled = $false
+                ServerUrl = "https://ntfy.sh"
+                Topic = "edetection-backup"
+                PriorityIndex = 1
+                Group = ""
+                CredentialSlot = 0
+            },
+            [ordered]@{
+                Id = "smoke-bark-1"
+                Provider = "bark"
+                Name = "Bark 主渠道"
+                Enabled = $true
+                ServerUrl = "https://api.day.app"
+                Topic = ""
+                PriorityIndex = 2
+                Group = "E-Detection"
+                CredentialSlot = 0
+            },
+            [ordered]@{
+                Id = "smoke-bark-2"
+                Provider = "bark"
+                Name = "Bark 备用渠道"
+                Enabled = $false
+                ServerUrl = "https://api.day.app"
+                Topic = ""
+                PriorityIndex = 2
+                Group = "E-Detection Backup"
+                CredentialSlot = 0
+            }
+        )
         EnableUpdateChecks = $true
         SelectedUpdateChannelIndex = 1
         UpdateFeedUrl = "https://github.com/osGex0o0II/E-Detection/releases/latest"
@@ -2485,30 +2552,76 @@ try {
     $desktopNotificationTestButton = Wait-ForAutomationName $mainWindow.Handle "测试桌面通知" $WaitSeconds
     $desktopNotificationTestElement = Get-AutomationElementByName $mainWindow.Handle "测试桌面通知" $WaitSeconds
     $openWindowsNotificationSettingsButton = Wait-ForAutomationName $mainWindow.Handle "打开 Windows 通知设置" $WaitSeconds
-    $ntfySection = Wait-ForAutomationName $mainWindow.Handle "外部消息推送" $WaitSeconds
-    Bring-AutomationElementIntoView $mainWindow.Handle "推送服务设置（启用后生效）" $WaitSeconds | Out-Null
+    $pushChannelsSection = Wait-ForAutomationName $mainWindow.Handle "外部消息推送" $WaitSeconds
+    $pushPolicyRow = Wait-ForAutomationName $mainWindow.Handle "推送策略" $WaitSeconds
+    $addPushChannelButton = Get-AutomationElementById $mainWindow.Handle "AddPushChannelToolbarButton" $WaitSeconds
+    $pushChannelList = Get-AutomationElementById $mainWindow.Handle "PushChannelList" $WaitSeconds
+    $firstNtfyToggle = Wait-ForAutomationName $mainWindow.Handle "启用 ntfy 主渠道" $WaitSeconds
+    $firstBarkToggle = Wait-ForAutomationName $mainWindow.Handle "启用 Bark 主渠道" $WaitSeconds
+    Bring-AutomationElementIntoView $mainWindow.Handle "启用 ntfy 主渠道" $WaitSeconds | Out-Null
     Start-Sleep -Milliseconds 200
-    $ntfySettingsExpander = Expand-AutomationElement $mainWindow.Handle "推送服务设置（启用后生效）" $WaitSeconds
-    Start-Sleep -Milliseconds 300
-    $ntfyServerControl = Wait-ForAutomationName $mainWindow.Handle "ntfy 服务地址" $WaitSeconds
-    $ntfyTestButton = Wait-ForAutomationName $mainWindow.Handle "发送 ntfy 测试推送" $WaitSeconds
-    $ntfyStatusElement = Get-AutomationElementById $mainWindow.Handle "NtfyTestStatus" $WaitSeconds
-    if ($ntfyStatusElement.Current.Name -ne "ntfy 测试推送状态") {
-        throw "Settings smoke: ntfy status row is named '$($ntfyStatusElement.Current.Name)'."
+    $expandButton = Get-AutomationElementByNameAndControlType $mainWindow.Handle "展开编辑" "ControlType.Button" $WaitSeconds
+    $expandButton.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    Start-Sleep -Milliseconds 400
+    $channelNameControl = Get-AutomationElementByNameAndControlType $mainWindow.Handle "渠道名称" "ControlType.Edit" $WaitSeconds
+    $channelServerControl = Get-AutomationElementByNameAndControlType $mainWindow.Handle "服务地址" "ControlType.Edit" $WaitSeconds
+    $ntfyTopicControl = Get-AutomationElementByNameAndControlType $mainWindow.Handle "ntfy 主题（Topic）" "ControlType.Edit" $WaitSeconds
+    $ntfyTestButton = Get-AutomationElementByNameAndControlType $mainWindow.Handle "发送 ntfy 主渠道 测试推送" "ControlType.Button" $WaitSeconds
+    $pushStatusElement = Get-AutomationElementById $mainWindow.Handle "PushChannelTestStatus_smoke-ntfy-1" $WaitSeconds
+    if ($pushStatusElement.Current.Name -ne "推送渠道测试状态") {
+        throw "Settings smoke: push-channel status row is named '$($pushStatusElement.Current.Name)'."
     }
-    $ntfyStatusName = $ntfyStatusElement.Current.Name
-    Bring-AutomationElementIntoView $mainWindow.Handle "Bark 推送设置（启用后生效）" $WaitSeconds | Out-Null
-    Start-Sleep -Milliseconds 200
-    $barkSettingsExpander = Expand-AutomationElement $mainWindow.Handle "Bark 推送设置（启用后生效）" $WaitSeconds
-    Start-Sleep -Milliseconds 300
-    $barkServerControl = Wait-ForAutomationName $mainWindow.Handle "Bark 服务地址" $WaitSeconds
-    $barkDeviceKeyControl = Wait-ForAutomationName $mainWindow.Handle "Bark 设备密钥" $WaitSeconds
-    $barkTestButton = Wait-ForAutomationName $mainWindow.Handle "发送 Bark 测试推送" $WaitSeconds
-    $barkStatusElement = Get-AutomationElementById $mainWindow.Handle "BarkTestStatus" $WaitSeconds
-    if ($barkStatusElement.Current.Name -ne "Bark 测试推送状态") {
-        throw "Settings smoke: Bark status row is named '$($barkStatusElement.Current.Name)'."
+    $pushStatusName = $pushStatusElement.Current.Name
+
+    # Exercise the row actions: test a disabled channel (inline failure without
+    # network), enable it, move it above the first channel, and delete the
+    # unused Bark backup while confirming the row disappears.
+    $secondExpandButton = Get-AutomationElementById $mainWindow.Handle "PushChannelExpand_smoke-ntfy-2" $WaitSeconds
+    $secondExpandButton.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    Start-Sleep -Milliseconds 400
+    $backupTestButton = Get-AutomationElementById $mainWindow.Handle "PushChannelTest_smoke-ntfy-2" $WaitSeconds
+    $backupTestButton.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    Start-Sleep -Milliseconds 500
+    $backupStatusText = Get-AutomationElementByName $mainWindow.Handle "ntfy 推送渠道未启用" $WaitSeconds
+    $backupStatus = $backupStatusText.Current.Name
+
+    $secondNtfyToggle = Get-AutomationElementById $mainWindow.Handle "PushChannelToggle_smoke-ntfy-2" $WaitSeconds
+    $secondTogglePattern = [System.Windows.Automation.TogglePattern]$secondNtfyToggle.GetCurrentPattern(
+        [System.Windows.Automation.TogglePattern]::Pattern)
+    if ($secondTogglePattern.Current.ToggleState -ne [System.Windows.Automation.ToggleState]::On) {
+        $secondTogglePattern.Toggle()
+        Start-Sleep -Milliseconds 300
     }
-    $barkStatusName = $barkStatusElement.Current.Name
+    $secondNtfyEnabled = $secondTogglePattern.Current.ToggleState -eq [System.Windows.Automation.ToggleState]::On
+    if (!$secondNtfyEnabled) {
+        throw "Settings smoke: the second ntfy channel did not enable."
+    }
+
+    $moveUpButton = Get-AutomationElementById $mainWindow.Handle "PushChannelMoveUp_smoke-ntfy-2" $WaitSeconds
+    $moveUpButton.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    Start-Sleep -Milliseconds 500
+    $persistedAfterMove = Get-Content -LiteralPath $settingsPath -Raw | ConvertFrom-Json
+    $pushChannelOrderChanged = $persistedAfterMove.PushChannels[0].Id -eq "smoke-ntfy-2"
+    if (!$pushChannelOrderChanged) {
+        throw "Settings smoke: moving the second push channel up did not persist the new order."
+    }
+
+    $deleteBackupButton = Get-AutomationElementById $mainWindow.Handle "PushChannelDelete_smoke-bark-2" $WaitSeconds
+    $deleteBackupButton.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    Start-Sleep -Milliseconds 600
+    $confirmDeleteButton = Get-AutomationElementByNameAndControlType $mainWindow.Handle "删除渠道" "ControlType.Button" $WaitSeconds
+    $confirmDeleteButton.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    Start-Sleep -Milliseconds 700
+    $deletedBarkStillPresent = $null -ne (Get-SettingsSurfaceElementByName $mainWindow.Handle "启用 Bark 备用渠道")
+    if ($deletedBarkStillPresent) {
+        throw "Settings smoke: deleting a push channel did not remove its row."
+    }
+    $persistedAfterDelete = Get-Content -LiteralPath $settingsPath -Raw | ConvertFrom-Json
+    $deletedBarkStillPersisted = @($persistedAfterDelete.PushChannels | Where-Object { $_.Id -eq "smoke-bark-2" }).Count -gt 0
+    if ($deletedBarkStillPersisted) {
+        throw "Settings smoke: deleting a push channel did not persist the removal."
+    }
+    $pushChannelActionsVerified = $true
     $settingsScreenshots["Notifications"] = (Save-WindowScreenshot $mainWindow.Handle $outputFull "settings-notifications" $screenshotTimestamp).Path
 
     # Test feedback stays inline; the page-level InfoBar belongs to page-level
@@ -3063,16 +3176,21 @@ try {
         LlmEndpointControl = $llmEndpointControl
         LlmTestButton = $llmTestButton
         LlmStatusName = $llmStatusName
-        NtfySection = $ntfySection
-        NtfySettingsExpander = $ntfySettingsExpander
-        NtfyServerControl = $ntfyServerControl
+        NtfySection = $pushChannelsSection
+        PushPolicyRow = $pushPolicyRow
+        AddPushChannelButton = $addPushChannelButton
+        PushChannelList = $pushChannelList
+        FirstNtfyToggle = $firstNtfyToggle
+        FirstBarkToggle = $firstBarkToggle
+        ChannelNameControl = $channelNameControl
+        ChannelServerControl = $channelServerControl
+        NtfyTopicControl = $ntfyTopicControl
         NtfyTestButton = $ntfyTestButton
-        NtfyStatusName = $ntfyStatusName
-        BarkSettingsExpander = $barkSettingsExpander
-        BarkServerControl = $barkServerControl
-        BarkDeviceKeyControl = $barkDeviceKeyControl
-        BarkTestButton = $barkTestButton
-        BarkStatusName = $barkStatusName
+        NtfyStatusName = $pushStatusName
+        PushChannelActionsVerified = $pushChannelActionsVerified
+        PushChannelOrderChanged = $pushChannelOrderChanged
+        PushChannelEnabled = $secondNtfyEnabled
+        PushChannelDisabledTestStatus = $backupStatus
         CheckUpdatesButton = $checkUpdatesButtonName
         UpdateCheckStatusName = $updateCheckStatusName
         AboutReleasesLink = $aboutReleasesLinkName

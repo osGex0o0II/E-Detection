@@ -307,8 +307,31 @@ try {
         WriteReport = $false
         EnablePoetryStatus = $true
         EnableDesktopNotifications = $false
-        EnableNtfyNotifications = $false
-        EnableBarkNotifications = $false
+        PushPolicy = "all"
+        PushChannels = @(
+            [ordered]@{
+                Id = "textscale-ntfy-1"
+                Provider = "ntfy"
+                Name = "ntfy 主渠道"
+                Enabled = $true
+                ServerUrl = "https://ntfy.sh"
+                Topic = "edetection-textscale"
+                PriorityIndex = 2
+                Group = ""
+                CredentialSlot = 0
+            },
+            [ordered]@{
+                Id = "textscale-bark-1"
+                Provider = "bark"
+                Name = "Bark 主渠道"
+                Enabled = $true
+                ServerUrl = "https://api.day.app"
+                Topic = ""
+                PriorityIndex = 2
+                Group = "E-Detection"
+                CredentialSlot = 0
+            }
+        )
         AutoStartOnSignIn = $false
         CloseToTrayOnClose = $true
     } | ConvertTo-Json | Set-Content -Path $settingsPath -Encoding UTF8
@@ -475,6 +498,64 @@ try {
         throw "Text-scale smoke: the About page is not readable at ${TextScalePercent}% text."
     }
 
+    # Push-channel rows must stack the action group below the summary at 200%
+    # text, and the expanded editor must stay inside the no-horizontal-scroll
+    # settings viewport.
+    Select-SettingsCategory $mainWindow.Handle "SettingsNav_Notifications"
+    Start-Sleep -Milliseconds 500
+    $pushSection = Get-AutomationElementByName $mainWindow.Handle "外部消息推送" $WaitSeconds
+    $pushPolicy = Get-AutomationElementByName $mainWindow.Handle "推送策略" $WaitSeconds
+    $addPushChannel = Get-AutomationElementById $mainWindow.Handle "AddPushChannelToolbarButton" $WaitSeconds
+    $pushChannelList = Get-AutomationElementById $mainWindow.Handle "PushChannelList" $WaitSeconds
+    $pushChannelTitle = Get-AutomationElementByName $mainWindow.Handle "ntfy 主渠道" $WaitSeconds
+    $pushChannelToggle = Get-AutomationElementByName $mainWindow.Handle "启用 ntfy 主渠道" $WaitSeconds
+    try {
+        $pushChannelToggle.GetCurrentPattern([System.Windows.Automation.ScrollItemPattern]::Pattern).ScrollIntoView()
+    }
+    catch {
+    }
+    Start-Sleep -Milliseconds 500
+    $pushChannelTitleBounds = $pushChannelTitle.Current.BoundingRectangle
+    $pushChannelToggleBounds = $pushChannelToggle.Current.BoundingRectangle
+    $pushRowsStacked = $pushChannelToggleBounds.Top -gt ($pushChannelTitleBounds.Top + ($pushChannelTitleBounds.Height * 0.5))
+    if (!$pushRowsStacked) {
+        throw "Text-scale smoke: push-channel actions did not stack below the summary at ${TextScalePercent}% text (title top=$([Math]::Round($pushChannelTitleBounds.Top, 1)), actions top=$([Math]::Round($pushChannelToggleBounds.Top, 1)))."
+    }
+    try {
+        $pushChannelList.GetCurrentPattern([System.Windows.Automation.ScrollItemPattern]::Pattern).ScrollIntoView()
+    }
+    catch {
+    }
+    Start-Sleep -Milliseconds 300
+    $expandButton = Get-AutomationElementByName $mainWindow.Handle "展开编辑" $WaitSeconds
+    $expandButton.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    Start-Sleep -Milliseconds 500
+    $channelName = Get-AutomationElementByName $mainWindow.Handle "渠道名称" $WaitSeconds
+    $channelTopic = Get-AutomationElementByName $mainWindow.Handle "ntfy 主题（Topic）" $WaitSeconds
+    $pushTestStatus = Get-AutomationElementById $mainWindow.Handle "PushChannelTestStatus_textscale-ntfy-1" $WaitSeconds
+    $pushSummaryVisible = (Test-ElementOnScreen $pushChannelTitle $clientScreenRect) -and
+        (Test-ElementOnScreen $pushChannelToggle $clientScreenRect)
+    try {
+        $channelName.GetCurrentPattern([System.Windows.Automation.ScrollItemPattern]::Pattern).ScrollIntoView()
+    }
+    catch {
+    }
+    Start-Sleep -Milliseconds 300
+    $pushEditorVisible = Test-ElementOnScreen $channelName $clientScreenRect
+    try {
+        $pushTestStatus.GetCurrentPattern([System.Windows.Automation.ScrollItemPattern]::Pattern).ScrollIntoView()
+    }
+    catch {
+    }
+    Start-Sleep -Milliseconds 300
+    $pushTestStatusVisible = Test-ElementOnScreen $pushTestStatus $clientScreenRect
+    $pushChannelControlsVisible = $pushSummaryVisible -and $pushEditorVisible -and $pushTestStatusVisible
+    if (!$pushChannelControlsVisible) {
+        throw "Text-scale smoke: push-channel summary/editor controls are clipped at ${TextScalePercent}% text (summary=$pushSummaryVisible, editor=$pushEditorVisible, status=$pushTestStatusVisible)."
+    }
+    $pushChannelsScreenshotPath = Join-Path $outputFull "settings-text${TextScalePercent}-push-channels-$timestamp.png"
+    Save-WindowScreenshot $mainWindow.Handle $pushChannelsScreenshotPath
+
     $screenshotPath = Join-Path $outputFull "settings-text${TextScalePercent}-$timestamp.png"
     Save-WindowScreenshot $mainWindow.Handle $screenshotPath
     $resultPath = Join-Path $outputFull "settings-textscale-smoke-$timestamp.json"
@@ -504,6 +585,9 @@ try {
         ImportVisible = $importVisible
         ExportVisible = $exportVisible
         AboutVisible = $aboutVisible
+        PushChannelsStacked = $pushRowsStacked
+        PushChannelsVisible = $pushChannelControlsVisible
+        PushChannelsScreenshot = $pushChannelsScreenshotPath
         Screenshot = $screenshotPath
         Passed = $true
         CapturedAt = (Get-Date).ToString("o")

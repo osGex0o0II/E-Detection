@@ -25,6 +25,101 @@ public sealed class NtfyNotificationService : IDisposable
         _client.Timeout = SendTimeout;
     }
 
+    public async Task<PushChannelSendResult> TrySendChannelAsync(
+        DesktopNotificationRequest request,
+        PushChannelSettings channel,
+        CancellationToken cancellationToken = default)
+    {
+        if (!channel.Enabled)
+        {
+            return PushChannelSendResult.Failure("渠道未启用。");
+        }
+
+        if (!string.Equals(
+                channel.Provider,
+                PushChannelProviders.Ntfy,
+                StringComparison.OrdinalIgnoreCase))
+        {
+            return PushChannelSendResult.Failure("渠道类型不是 ntfy。");
+        }
+
+        if (string.IsNullOrWhiteSpace(channel.ServerUrl)
+            || string.IsNullOrWhiteSpace(channel.Topic))
+        {
+            return PushChannelSendResult.Failure(
+                "ntfy 配置不完整：请填写服务地址和主题。");
+        }
+
+        if (!PushChannelPolicy.IsValidNtfyTopic(channel.Topic))
+        {
+            return PushChannelSendResult.Failure(
+                "ntfy 主题格式无效：只能使用字母、数字、下划线和短横线。");
+        }
+
+        Uri endpoint;
+        try
+        {
+            endpoint = BuildTopicEndpoint(channel.ServerUrl, channel.Topic);
+        }
+        catch (UriFormatException)
+        {
+            return PushChannelSendResult.Failure("ntfy 服务地址无效。");
+        }
+
+        EndpointSecurity.RequireHttpsOrLocal(endpoint, "ntfy 服务地址");
+        var token = _credentials.GetPushChannelSecret(
+            channel.Id,
+            PushCredentialSlot.Primary);
+
+        for (var attempt = 0; attempt < PushChannelHttpRetry.MaxAttempts; attempt++)
+        {
+            using var message = BuildChannelMessage(
+                request,
+                endpoint,
+                channel.PriorityIndex,
+                token);
+
+            HttpResponseMessage response;
+            try
+            {
+                response = await _client.SendAsync(message, cancellationToken)
+                    .ConfigureAwait(false);
+            }
+            catch (HttpRequestException ex) when (
+                attempt == 0 && PushChannelHttpRetry.IsTransientRequestFailure(ex))
+            {
+                continue;
+            }
+            catch (HttpRequestException ex)
+            {
+                return PushChannelSendResult.Failure(
+                    DiagnosticsRedactor.Redact(ex.Message));
+            }
+
+            using (response)
+            {
+                var statusCode = (int)response.StatusCode;
+                if (response.IsSuccessStatusCode)
+                {
+                    return PushChannelSendResult.Success(statusCode);
+                }
+
+                if (attempt == 0
+                    && PushChannelHttpRetry.TryGetRetryDelay(response, out var retryDelay))
+                {
+                    await Task.Delay(retryDelay, cancellationToken).ConfigureAwait(false);
+                    continue;
+                }
+
+                return PushChannelSendResult.Failure(
+                    $"ntfy 服务返回 HTTP {statusCode}。",
+                    statusCode);
+            }
+        }
+
+        return PushChannelSendResult.Failure("ntfy 推送在重试后仍然失败。");
+    }
+
     public async Task<bool> TrySendAsync(
         DesktopNotificationRequest request,
         INtfyNotificationSettings settings,
@@ -65,6 +160,37 @@ public sealed class NtfyNotificationService : IDisposable
     }
 
     public void Dispose() => _client.Dispose();
+
+    private static HttpRequestMessage BuildChannelMessage(
+        DesktopNotificationRequest request,
+        Uri endpoint,
+        int priorityIndex,
+        string token)
+    {
+        var body = BuildRemoteNotificationBody(request.Kind, request.ActionUrl);
+        var message = new HttpRequestMessage(HttpMethod.Post, endpoint)
+        {
+            Content = new StringContent(body, Encoding.UTF8, "text/plain"),
+        };
+
+        message.Headers.TryAddWithoutValidation("Title", BuildTitleHeader(request.Title));
+        message.Headers.TryAddWithoutValidation("Priority", BuildPriority(priorityIndex));
+        message.Headers.TryAddWithoutValidation("Tags", BuildTags(request.Kind));
+        if (request.Kind is DesktopNotificationKind.Update
+            && !string.IsNullOrWhiteSpace(request.ActionUrl))
+        {
+            message.Headers.TryAddWithoutValidation("Click", request.ActionUrl);
+        }
+
+        if (!string.IsNullOrWhiteSpace(token))
+        {
+            message.Headers.Authorization = new AuthenticationHeaderValue(
+                "Bearer",
+                token.Trim());
+        }
+
+        return message;
+    }
 
     // HTTP header values are ASCII on the wire.  ntfy documents RFC 2047
     // encoded words for non-ASCII titles; without this the server is never

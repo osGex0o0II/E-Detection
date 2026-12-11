@@ -1,0 +1,281 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="EDetection.Desktop.Views.Settings.PushChannelsSettingsSection"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:CommunityToolkit.WinUI.Controls"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:localControls="using:EDetection.Desktop.Controls"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    mc:Ignorable="d">
+
+    <UserControl.Resources>
+        <Style x:Key="PushChannelFieldLabelStyle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+            <Setter Property="TextWrapping" Value="WrapWholeWords" />
+        </Style>
+    </UserControl.Resources>
+
+    <StackPanel x:Name="PushChannelsSectionRoot" Spacing="8">
+        <TextBlock Text="外部消息推送" Style="{StaticResource SectionTitleTextStyle}" />
+        <TextBlock Text="可添加多个 ntfy 或 Bark 渠道；每个渠道独立保存地址、主题/分组和密钥。"
+                   Style="{StaticResource PushChannelMetaTextStyle}" />
+
+        <controls:SettingsCard x:Name="PushPolicyRow"
+                               Header="推送策略"
+                               Description="决定多个渠道之间的发送顺序和停止条件。">
+            <ComboBox MaxWidth="280"
+                      HorizontalAlignment="Stretch"
+                      SelectedIndex="{Binding PushPolicyIndex, Mode=TwoWay}"
+                      AutomationProperties.Name="推送策略">
+                <ComboBoxItem Content="全部发送" />
+                <ComboBoxItem Content="首个成功后停止" />
+                <ComboBoxItem Content="首个失败后停止" />
+            </ComboBox>
+        </controls:SettingsCard>
+        <TextBlock Text="{Binding PushPolicyDescription}"
+                   Style="{StaticResource PushChannelMetaTextStyle}"
+                   AutomationProperties.AutomationId="PushPolicyDescription" />
+
+        <Border x:Name="PushChannelsEmptyState"
+                Style="{StaticResource PushChannelCardStyle}"
+                Visibility="{Binding PushChannelsEmptyVisibility}">
+            <StackPanel Spacing="8">
+                <TextBlock Text="尚未添加推送渠道"
+                           Style="{StaticResource SettingsRowTitleTextStyle}" />
+                <TextBlock Text="添加 ntfy 或 Bark 渠道后，检测完成或失败时可按上面的策略发送外部消息。"
+                           Style="{StaticResource PushChannelMetaTextStyle}" />
+                <Button x:Name="AddPushChannelButton"
+                        HorizontalAlignment="Left"
+                        IsEnabled="{Binding CanAddPushChannel}"
+                        AutomationProperties.Name="添加推送渠道"
+                        AutomationProperties.AutomationId="AddPushChannelButton">
+                    <Button.Flyout>
+                        <MenuFlyout>
+                            <MenuFlyoutItem Text="添加 ntfy 渠道"
+                                            Click="AddNtfyChannel_Click"
+                                            AutomationProperties.Name="添加 ntfy 渠道" />
+                            <MenuFlyoutItem Text="添加 Bark 渠道"
+                                            Click="AddBarkChannel_Click"
+                                            AutomationProperties.Name="添加 Bark 渠道" />
+                        </MenuFlyout>
+                    </Button.Flyout>
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <FontIcon Glyph="&#xE710;" FontSize="14" IsTextScaleFactorEnabled="False" />
+                        <TextBlock Text="添加推送渠道" TextWrapping="WrapWholeWords" />
+                    </StackPanel>
+                </Button>
+            </StackPanel>
+        </Border>
+
+        <StackPanel x:Name="PushChannelsListSection"
+                    Spacing="6"
+                    Visibility="{Binding PushChannelsListVisibility}">
+            <TextBlock Text="推送渠道"
+                       Style="{StaticResource SettingsRowTitleTextStyle}" />
+            <Button x:Name="AddPushChannelToolbarButton"
+                    HorizontalAlignment="Left"
+                    IsEnabled="{Binding CanAddPushChannel}"
+                    AutomationProperties.Name="添加推送渠道"
+                    AutomationProperties.AutomationId="AddPushChannelToolbarButton">
+                <Button.Flyout>
+                    <MenuFlyout>
+                        <MenuFlyoutItem Text="添加 ntfy 渠道"
+                                        Click="AddNtfyChannel_Click"
+                                        AutomationProperties.Name="添加 ntfy 渠道" />
+                        <MenuFlyoutItem Text="添加 Bark 渠道"
+                                        Click="AddBarkChannel_Click"
+                                        AutomationProperties.Name="添加 Bark 渠道" />
+                    </MenuFlyout>
+                </Button.Flyout>
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <FontIcon Glyph="&#xE710;" FontSize="14" IsTextScaleFactorEnabled="False" />
+                    <TextBlock Text="添加推送渠道" TextWrapping="WrapWholeWords" />
+                </StackPanel>
+            </Button>
+
+            <ItemsControl x:Name="PushChannelList"
+                          ItemsSource="{Binding PushChannels}"
+                          HorizontalContentAlignment="Stretch"
+                          AutomationProperties.AutomationId="PushChannelList"
+                          AutomationProperties.Name="推送渠道列表">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <StackPanel Spacing="8" />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Border Style="{StaticResource PushChannelCardStyle}"
+                                AutomationProperties.AutomationId="{Binding RowAutomationId}"
+                                AutomationProperties.Name="{Binding RowAutomationName}">
+                            <StackPanel Spacing="8">
+                                <Grid x:Name="PushChannelSummaryGrid"
+                                      ColumnSpacing="8"
+                                      RowSpacing="6"
+                                      Loaded="PushChannelSummaryGrid_Loaded">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition x:Name="PushChannelActionsRow" Height="0" />
+                                    </Grid.RowDefinitions>
+
+                                    <StackPanel MinWidth="0" Spacing="3">
+                                        <TextBlock Text="{Binding DisplayName}"
+                                                   Style="{StaticResource SettingsRowTitleTextStyle}"
+                                                   TextWrapping="WrapWholeWords"
+                                                   AutomationProperties.Name="{Binding DisplayName}" />
+                                        <TextBlock Text="{Binding SummaryText}"
+                                                   Style="{StaticResource PushChannelMetaTextStyle}" />
+                                        <TextBlock Text="{Binding DuplicateHintText}"
+                                                   Visibility="{Binding DuplicateHintVisibility}"
+                                                   Style="{StaticResource PushChannelMetaTextStyle}"
+                                                   Foreground="{ThemeResource SystemFillColorCautionBrush}" />
+                                    </StackPanel>
+
+                                    <StackPanel x:Name="PushChannelActionsPanel"
+                                                Grid.Column="1"
+                                                Orientation="Horizontal"
+                                                Spacing="2"
+                                                VerticalAlignment="Top">
+                                        <ToggleSwitch IsOn="{Binding Enabled, Mode=TwoWay}"
+                                                      MinWidth="0"
+                                                      AutomationProperties.AutomationId="{Binding ToggleAutomationId}"
+                                                      AutomationProperties.Name="{Binding EnableAutomationName}"
+                                                      ToolTipService.ToolTip="启用或停用这个渠道" />
+                                        <Button Style="{StaticResource UtilityIconButtonStyle}"
+                                                Click="MoveUp_Click"
+                                                AutomationProperties.AutomationId="{Binding MoveUpAutomationId}"
+                                                AutomationProperties.Name="{Binding MoveUpAutomationName}"
+                                                ToolTipService.ToolTip="上移">
+                                            <FontIcon Glyph="&#xE74A;" FontSize="14" IsTextScaleFactorEnabled="False" />
+                                        </Button>
+                                        <Button Style="{StaticResource UtilityIconButtonStyle}"
+                                                Click="MoveDown_Click"
+                                                AutomationProperties.AutomationId="{Binding MoveDownAutomationId}"
+                                                AutomationProperties.Name="{Binding MoveDownAutomationName}"
+                                                ToolTipService.ToolTip="下移">
+                                            <FontIcon Glyph="&#xE74B;" FontSize="14" IsTextScaleFactorEnabled="False" />
+                                        </Button>
+                                        <Button Style="{StaticResource UtilityIconButtonStyle}"
+                                                Click="ToggleEditor_Click"
+                                                AutomationProperties.AutomationId="{Binding ExpandAutomationId}"
+                                                AutomationProperties.Name="{Binding ExpandAutomationName}"
+                                                ToolTipService.ToolTip="{Binding ExpandAutomationName}">
+                                            <FontIcon Glyph="&#xE70F;" FontSize="14" IsTextScaleFactorEnabled="False" />
+                                        </Button>
+                                        <Button Style="{StaticResource UtilityIconButtonStyle}"
+                                                Click="DeleteChannel_Click"
+                                                AutomationProperties.AutomationId="{Binding DeleteAutomationId}"
+                                                AutomationProperties.Name="{Binding DeleteAutomationName}"
+                                                ToolTipService.ToolTip="删除渠道">
+                                            <FontIcon Glyph="&#xE74D;" FontSize="14" IsTextScaleFactorEnabled="False" />
+                                        </Button>
+                                    </StackPanel>
+                                </Grid>
+
+                                <StackPanel x:Name="PushChannelEditorPanel"
+                                            Visibility="{Binding ExpandedVisibility}"
+                                            Spacing="10">
+                                    <StackPanel Spacing="3">
+                                        <TextBlock Text="名称" Style="{StaticResource PushChannelFieldLabelStyle}" />
+                                        <TextBox Text="{Binding Name, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                                                 MaxLength="80"
+                                                 HorizontalAlignment="Stretch"
+                                                 AutomationProperties.Name="渠道名称"
+                                                 PlaceholderText="给这个渠道起一个名称" />
+                                    </StackPanel>
+                                    <StackPanel Spacing="3">
+                                        <TextBlock Text="服务地址" Style="{StaticResource PushChannelFieldLabelStyle}" />
+                                        <TextBox Text="{Binding ServerUrl, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                                                 MaxLength="2048"
+                                                 HorizontalAlignment="Stretch"
+                                                 AutomationProperties.Name="服务地址"
+                                                 PlaceholderText="{Binding ServerUrlPlaceholder}" />
+                                    </StackPanel>
+
+                                    <StackPanel Visibility="{Binding NtfyVisibility}" Spacing="3">
+                                        <TextBlock Text="主题（Topic）" Style="{StaticResource PushChannelFieldLabelStyle}" />
+                                        <TextBox Text="{Binding Topic, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                                                 MaxLength="64"
+                                                 HorizontalAlignment="Stretch"
+                                                 AutomationProperties.Name="ntfy 主题（Topic）"
+                                                 PlaceholderText="只允许字母、数字、下划线和短横线" />
+                                    </StackPanel>
+                                    <StackPanel Visibility="{Binding NtfyVisibility}" Spacing="3">
+                                        <TextBlock Text="优先级" Style="{StaticResource PushChannelFieldLabelStyle}" />
+                                        <ComboBox SelectedIndex="{Binding PriorityIndex, Mode=TwoWay}"
+                                                  HorizontalAlignment="Stretch"
+                                                  AutomationProperties.Name="ntfy 优先级">
+                                            <ComboBoxItem Content="最低" />
+                                            <ComboBoxItem Content="低" />
+                                            <ComboBoxItem Content="默认" />
+                                            <ComboBoxItem Content="高" />
+                                            <ComboBoxItem Content="紧急" />
+                                        </ComboBox>
+                                    </StackPanel>
+
+                                    <StackPanel Visibility="{Binding BarkVisibility}" Spacing="3">
+                                        <TextBlock Text="Bark 分组" Style="{StaticResource PushChannelFieldLabelStyle}" />
+                                        <TextBox Text="{Binding Group, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                                                 MaxLength="128"
+                                                 HorizontalAlignment="Stretch"
+                                                 AutomationProperties.Name="Bark 分组"
+                                                 PlaceholderText="E-Detection" />
+                                    </StackPanel>
+
+                                    <StackPanel Spacing="3">
+                                        <TextBlock Text="{Binding SecretLabel}" Style="{StaticResource PushChannelFieldLabelStyle}" />
+                                        <PasswordBox Password="{Binding PendingSecret, Mode=TwoWay}"
+                                                     HorizontalAlignment="Stretch"
+                                                     AutomationProperties.Name="推送渠道密钥"
+                                                     PlaceholderText="{Binding SecretStatusText}" />
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <Button Click="SaveSecret_Click"
+                                                    AutomationProperties.AutomationId="{Binding SaveSecretAutomationId}"
+                                                    AutomationProperties.Name="{Binding SaveSecretAutomationName}">
+                                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                                    <FontIcon Glyph="&#xE74E;" FontSize="14" IsTextScaleFactorEnabled="False" />
+                                                    <TextBlock Text="保存密钥" TextWrapping="WrapWholeWords" />
+                                                </StackPanel>
+                                            </Button>
+                                            <Button Click="ClearSecret_Click"
+                                                    AutomationProperties.AutomationId="{Binding ClearSecretAutomationId}"
+                                                    AutomationProperties.Name="{Binding ClearSecretAutomationName}">
+                                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                                    <FontIcon Glyph="&#xE894;" FontSize="14" IsTextScaleFactorEnabled="False" />
+                                                    <TextBlock Text="清除密钥" TextWrapping="WrapWholeWords" />
+                                                </StackPanel>
+                                            </Button>
+                                        </StackPanel>
+                                    </StackPanel>
+
+                                    <StackPanel Spacing="4">
+                                        <Button Click="SendTest_Click"
+                                                HorizontalAlignment="Stretch"
+                                                AutomationProperties.AutomationId="{Binding TestButtonAutomationId}"
+                                                AutomationProperties.Name="{Binding TestButtonAutomationName}">
+                                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                                <FontIcon Glyph="&#xE724;" FontSize="14" IsTextScaleFactorEnabled="False" />
+                                                <TextBlock Text="发送测试推送" TextWrapping="WrapWholeWords" />
+                                            </StackPanel>
+                                        </Button>
+                                        <localControls:InlineStatusRow IsBusy="{Binding TestStatus.IsBusy}"
+                                                                       Text="{Binding TestStatus.Text}"
+                                                                       Status="{Binding TestStatus.State}"
+                                                                       AutomationProperties.AutomationId="{Binding TestStatusAutomationId}"
+                                                                       AutomationProperties.Name="推送渠道测试状态" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </StackPanel>
+    </StackPanel>
+</UserControl>

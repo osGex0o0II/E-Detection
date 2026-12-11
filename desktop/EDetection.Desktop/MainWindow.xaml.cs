@@ -24,7 +24,7 @@ public sealed partial class MainWindow : Window
 {
     private readonly TaskbarProgressService _taskbarProgress = new();
     private readonly DesktopNotificationService _desktopNotifications = new();
-    private readonly RemoteNotificationDispatcher _remoteNotifications;
+    private readonly PushChannelDispatcher _remoteNotifications;
     private readonly ShellResourceService _shellResources = new();
     private readonly TrayIconService _trayIcon;
     private readonly WindowMessageMonitor _windowMessageMonitor;
@@ -52,10 +52,10 @@ public sealed partial class MainWindow : Window
 
     public MainWindow(
         MainViewModel viewModel,
-        RemoteNotificationDispatcher remoteNotifications)
+        PushChannelDispatcher pushChannelDispatcher)
     {
         ViewModel = viewModel;
-        _remoteNotifications = remoteNotifications;
+        _remoteNotifications = pushChannelDispatcher;
         InitializeComponent();
         Shell.DataContext = ViewModel;
         _windowHandle = WindowNative.GetWindowHandle(this);
@@ -398,8 +398,7 @@ public sealed partial class MainWindow : Window
         var plan = NotificationDeliveryPolicy.Resolve(
             e,
             ViewModel.EnableDesktopNotifications,
-            ViewModel.EnableNtfyNotifications,
-            ViewModel.EnableBarkNotifications);
+            ViewModel.HasEnabledPushChannel);
         if (plan.ShowDesktop)
         {
             var shown = _desktopNotifications.Show(e);
@@ -413,37 +412,65 @@ public sealed partial class MainWindow : Window
 
         try
         {
-            var result = await _remoteNotifications.SendAsync(e, ViewModel, ViewModel);
+            var result = await _remoteNotifications.SendAsync(
+                e,
+                ViewModel.GetPushChannelSettingsSnapshot(),
+                ViewModel.PushPolicy);
             if (_isClosed)
             {
                 return;
             }
 
-            LogRemoteNotification("ntfy", result.Ntfy);
-            LogRemoteNotification("Bark", result.Bark);
+            foreach (var channelResult in result.Channels)
+            {
+                LogPushChannel(channelResult);
+            }
         }
         catch (Exception ex)
         {
             if (!_isClosed)
             {
-                ViewModel.AddRuntimeLog("推送提醒", $"推送失败: {ex.Message}");
+                ViewModel.AddRuntimeLog(
+                    "推送提醒",
+                    $"推送失败: {DiagnosticsRedactor.Redact(ex.Message)}");
             }
         }
     }
 
-    private void LogRemoteNotification(
-        string channel,
-        RemoteNotificationChannelResult result)
+    private void LogPushChannel(PushChannelResult result)
     {
-        if (result.Sent)
+        if (result.Outcome == PushChannelOutcome.Sent)
         {
-            ViewModel.AddRuntimeLog("消息推送", $"已发送 {channel} 推送。");
+            ViewModel.AddRuntimeLog(
+                "消息推送",
+                $"已发送 {result.Name}（{result.Provider}）推送。");
             return;
         }
 
-        if (!string.IsNullOrWhiteSpace(result.ErrorMessage))
+        if (result.Outcome == PushChannelOutcome.Failed)
         {
-            ViewModel.AddRuntimeLog("推送提醒", $"{channel} 推送失败: {result.ErrorMessage}");
+            var detail = string.IsNullOrWhiteSpace(result.Error)
+                ? "推送失败"
+                : result.Error;
+            ViewModel.AddRuntimeLog(
+                "推送提醒",
+                $"{result.Name}（{result.Provider}）推送失败: {detail}");
+            return;
+        }
+
+        if (result.Outcome == PushChannelOutcome.NotAttempted)
+        {
+            ViewModel.AddRuntimeLog(
+                "消息推送",
+                $"{result.Name}（{result.Provider}）因推送策略停止而未尝试。");
+            return;
+        }
+
+        if (result.Outcome == PushChannelOutcome.Skipped)
+        {
+            ViewModel.AddRuntimeLog(
+                "消息推送",
+                $"{result.Name}（{result.Provider}）未启用，已跳过。");
         }
     }
 

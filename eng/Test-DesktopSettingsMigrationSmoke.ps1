@@ -29,11 +29,13 @@ $nativeProject = ConvertTo-XmlAttribute (Join-Path $repoRoot 'desktop\EDetection
 $linkedSources = @(
     'desktop\EDetection.Desktop.Core\GlobalUsings.cs',
     'desktop\EDetection.Desktop.Core\Models\AppSettings.cs',
+    'desktop\EDetection.Desktop.Core\Models\PushChannelSettings.cs',
     'desktop\EDetection.Desktop.Core\Models\RecentReport.cs',
     'desktop\EDetection.Desktop.Core\Models\PoetryStatusSnapshot.cs',
     'desktop\EDetection.Desktop.Core\Models\SettingsServiceVersion.cs',
     'desktop\EDetection.Desktop.Core\Services\SettingsService.cs',
     'desktop\EDetection.Desktop.Core\Services\SettingsLegacyMigration.cs',
+    'desktop\EDetection.Desktop.Core\Services\PushChannelSettingsMigration.cs',
     'desktop\EDetection.Desktop.Core\Services\BackdropSupportPolicy.cs',
     'desktop\EDetection.Desktop.Core\Services\PoetryGenreCatalog.cs',
     'desktop\EDetection.Desktop.Core\Services\PoetryStatusService.cs',
@@ -135,6 +137,150 @@ static void RunMigration(string settingsRoot)
             !persisted.RootElement.TryGetProperty(removed, out _),
             $"The migrated settings file must drop the removed setting '{removed}'.");
     }
+
+    RunPushChannelMigration(settingsPath);
+    Console.WriteLine("PASS push-channels-migration");
+}
+
+static void RunPushChannelMigration(string settingsPath)
+{
+    // Legacy ntfy/Bark channels migrate once and keep the original ids so the
+    // old vault resources remain reachable.
+    File.WriteAllText(
+        settingsPath,
+        """
+        {
+          "SettingsVersion": 10,
+          "EnableNtfyNotifications": true,
+          "NtfyServerUrl": "https://ntfy.example.test",
+          "NtfyTopic": "legacy-topic",
+          "SelectedNtfyPriorityIndex": 4,
+          "EnableBarkNotifications": false,
+          "BarkServerUrl": "https://bark.example.test",
+          "BarkGroup": "Legacy Ops"
+        }
+        """);
+    var legacy = new SettingsService().Load();
+    Assert(
+        legacy.PushChannels is { Count: 2 },
+        "Legacy ntfy/Bark settings must migrate into two channels.");
+    Assert(
+        legacy.PushChannels!.Any(channel => channel.Id == "legacy-ntfy" && channel.Topic == "legacy-topic"),
+        "The legacy ntfy channel must keep its topic.");
+    Assert(
+        legacy.PushChannels!.Any(channel => channel.Id == "legacy-bark" && channel.Group == "Legacy Ops"),
+        "The legacy Bark channel must keep its group.");
+    Assert(legacy.PushPolicy == PushChannelPolicy.All, "Missing PushPolicy must migrate to all.");
+    Assert(legacy.SettingsVersion == SettingsService.CurrentSettingsVersion, "Migration must keep SettingsVersion at 10.");
+
+    using (var persisted = JsonDocument.Parse(File.ReadAllText(settingsPath)))
+    {
+        Assert(
+            persisted.RootElement.GetProperty("PushChannels").GetArrayLength() == 2,
+            "The migrated channels must be persisted.");
+        Assert(
+            persisted.RootElement.GetProperty("PushPolicy").GetString() == "all",
+            "The migrated policy must be persisted.");
+    }
+
+    // An explicit empty list is respected even when legacy fields are enabled.
+    File.WriteAllText(
+        settingsPath,
+        """
+        {
+          "SettingsVersion": 10,
+          "EnableNtfyNotifications": true,
+          "NtfyTopic": "must-not-return",
+          "PushPolicy": "stopOnSuccess",
+          "PushChannels": []
+        }
+        """);
+    var explicitEmpty = new SettingsService().Load();
+    Assert(
+        explicitEmpty.PushChannels is { Count: 0 },
+        "An explicit empty PushChannels list must not be re-migrated.");
+    Assert(
+        explicitEmpty.PushPolicy == PushChannelPolicy.StopOnSuccess,
+        "A valid PushPolicy must be preserved.");
+
+    // Unknown providers are preserved and disabled; invalid entries and bad
+    // policies do not reset the whole settings file.
+    File.WriteAllText(
+        settingsPath,
+        """
+        {
+          "SettingsVersion": 10,
+          "PushPolicy": "not-a-policy",
+          "PushChannels": [
+            {
+              "Id": "webhook-1",
+              "Provider": "webhook",
+              "Name": "Webhook",
+              "Enabled": true,
+              "ServerUrl": "https://example.test",
+              "Topic": "",
+              "PriorityIndex": 2,
+              "Group": "",
+              "CredentialSlot": 0
+            },
+            {
+              "Id": "",
+              "Provider": "ntfy",
+              "Name": "Bad",
+              "Enabled": true,
+              "ServerUrl": "https://ntfy.sh",
+              "Topic": "bad",
+              "PriorityIndex": 2,
+              "Group": "",
+              "CredentialSlot": 0
+            }
+          ]
+        }
+        """);
+    var tolerant = new SettingsService().Load();
+    Assert(
+        tolerant.PushChannels is { Count: 1 },
+        "Empty/invalid channel entries must be skipped without resetting the list.");
+    Assert(
+        tolerant.PushChannels![0].Provider == "webhook" && !tolerant.PushChannels[0].Enabled,
+        "Unknown providers must be preserved but disabled.");
+    Assert(
+        tolerant.PushPolicy == PushChannelPolicy.All,
+        "An invalid PushPolicy must fall back to all.");
+    Assert(
+        tolerant.SettingsVersion == SettingsService.CurrentSettingsVersion,
+        "Tolerant migration must keep SettingsVersion at 10.");
+
+    // A wrong-shaped new member must not reset old settings that are still
+    // valid in the same file.
+    File.WriteAllText(
+        settingsPath,
+        """
+        {
+          "SettingsVersion": 10,
+          "InputDirectory": "keep-this-directory",
+          "PushPolicy": 42,
+          "PushChannels": "not-an-array"
+        }
+        """);
+    var badShape = new SettingsService().Load();
+    Assert(
+        badShape.InputDirectory == "keep-this-directory",
+        "A malformed PushChannels/PushPolicy shape must not reset unrelated settings.");
+    Assert(
+        badShape.PushChannels is { Count: 0 },
+        "A wrong-shaped PushChannels member must load as an empty list.");
+    Assert(
+        badShape.PushPolicy == PushChannelPolicy.All,
+        "A wrong-shaped PushPolicy member must fall back to all.");
+
+    // Malformed JSON must not crash the loader or rewrite a user's file.
+    const string malformed = """{"SettingsVersion":10,"PushChannels":[""";
+    File.WriteAllText(settingsPath, malformed);
+    var fallback = new SettingsService().Load();
+    Assert(fallback.SettingsVersion == SettingsService.CurrentSettingsVersion, "Malformed JSON must fall back to defaults.");
+    Assert(fallback.PushChannels is null or { Count: 0 }, "Malformed JSON must not invent channels.");
+    Assert(File.ReadAllText(settingsPath) == malformed, "Malformed JSON must be left untouched for recovery.");
 }
 
 static async Task RunPoetryAsync()

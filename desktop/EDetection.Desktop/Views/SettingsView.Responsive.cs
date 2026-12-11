@@ -45,6 +45,7 @@ public sealed partial class SettingsView
             : new Thickness(24, 8, 24, 0);
         ApplySectionTitleFontSize(compact);
         ApplySettingsCardPadding(compact);
+        PushChannelsSection.SetCompactHeight(compact);
         UpdateResponsiveLayout();
     }
 

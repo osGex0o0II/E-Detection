@@ -605,106 +605,7 @@
                                         </Grid>
                                     </controls:SettingsCard>
                                 </StackPanel>
-                                <TextBlock Text="外部消息推送" Style="{StaticResource SectionTitleTextStyle}" />
-                                <StackPanel Spacing="4">
-                                    <controls:SettingsCard x:Name="NtfyEnableCard" Header="启用 ntfy 推送">
-                                        <ToggleSwitch IsOn="{Binding EnableNtfyNotifications, Mode=TwoWay}" AutomationProperties.Name="启用 ntfy 推送" />
-                                    </controls:SettingsCard>
-                                    <controls:SettingsExpander x:Name="NtfySettingsExpander" Header="推送服务设置（启用后生效）">
-                                        <controls:SettingsExpander.Items>
-                                            <controls:SettingsCard x:Name="NtfyServerRow" Header="ntfy 服务地址">
-                                                <TextBox MaxWidth="420" HorizontalAlignment="Stretch" Text="{Binding NtfyServerUrl, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" PlaceholderText="https://ntfy.sh" AutomationProperties.Name="ntfy 服务地址" AutomationProperties.HelpText="{Binding NtfyServerUrl}" ToolTipService.ToolTip="{Binding NtfyServerUrl}" />
-                                            </controls:SettingsCard>
-                                            <controls:SettingsCard x:Name="NtfyTopicRow" Header="ntfy 主题（Topic）">
-                                                <TextBox MaxWidth="320" HorizontalAlignment="Stretch" Text="{Binding NtfyTopic, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" PlaceholderText="topic" AutomationProperties.Name="ntfy 主题（Topic）" AutomationProperties.HelpText="{Binding NtfyTopic}" ToolTipService.ToolTip="{Binding NtfyTopic}" />
-                                            </controls:SettingsCard>
-                                            <controls:SettingsCard x:Name="NtfyPriorityRow" Header="优先级">
-                                                <ComboBox MaxWidth="320" HorizontalAlignment="Stretch" SelectedIndex="{Binding SelectedNtfyPriorityIndex, Mode=TwoWay}" AutomationProperties.Name="ntfy 优先级">
-                                                    <ComboBoxItem Content="最低" />
-                                                    <ComboBoxItem Content="低" />
-                                                    <ComboBoxItem Content="默认" />
-                                                    <ComboBoxItem Content="高" />
-                                                    <ComboBoxItem Content="紧急" />
-                                                </ComboBox>
-                                            </controls:SettingsCard>
-                                            <controls:SettingsCard x:Name="NtfyTokenRow" Header="访问密钥">
-                                                <Grid MaxWidth="420" HorizontalAlignment="Stretch" ColumnSpacing="8">
-                                                    <Grid.ColumnDefinitions>
-                                                        <ColumnDefinition Width="*" />
-                                                        <ColumnDefinition Width="Auto" />
-                                                        <ColumnDefinition Width="Auto" />
-                                                    </Grid.ColumnDefinitions>
-                                                    <PasswordBox Password="{Binding PendingNtfyToken, Mode=TwoWay}" PlaceholderText="{Binding NtfyTokenStatusText}" AutomationProperties.Name="ntfy 访问密钥" />
-                                                    <Button Grid.Column="1" Command="{Binding SaveNtfyTokenCommand}" Style="{StaticResource UtilityIconButtonStyle}" AutomationProperties.Name="保存 ntfy 访问密钥" ToolTipService.ToolTip="保存到本机安全存储">
-                                                        <FontIcon Glyph="&#xE74E;" FontSize="14" />
-                                                    </Button>
-                                                    <Button Grid.Column="2" Command="{Binding ClearNtfyTokenCommand}" Style="{StaticResource UtilityIconButtonStyle}" AutomationProperties.Name="清除 ntfy 访问密钥" ToolTipService.ToolTip="清除已保存的密钥">
-                                                        <FontIcon Glyph="&#xE894;" FontSize="14" />
-                                                    </Button>
-                                                </Grid>
-                                            </controls:SettingsCard>
-                                            <controls:SettingsCard Header="连接测试">
-                                                <StackPanel MaxWidth="320" HorizontalAlignment="Stretch" Spacing="4">
-                                                    <Button Command="{Binding SendTestNtfyNotificationCommand}" HorizontalAlignment="Stretch" AutomationProperties.Name="发送 ntfy 测试推送">
-                                                        <StackPanel Orientation="Horizontal" Spacing="8">
-                                                            <FontIcon Glyph="&#xE724;" FontSize="14" />
-                                                            <TextBlock Text="发送测试推送" />
-                                                        </StackPanel>
-                                                    </Button>
-                                                    <localControls:InlineStatusRow IsBusy="{Binding NtfyTestStatus.IsBusy}"
-                                                                                   Text="{Binding NtfyTestStatus.Text}"
-                                                                                   Status="{Binding NtfyTestStatus.State}"
-                                                                                   AutomationProperties.AutomationId="NtfyTestStatus"
-                                                                                   AutomationProperties.Name="ntfy 测试推送状态" />
-                                                </StackPanel>
-                                            </controls:SettingsCard>
-                                        </controls:SettingsExpander.Items>
-                                    </controls:SettingsExpander>
-                                    <controls:SettingsCard x:Name="BarkEnableCard" Header="启用 Bark 推送">
-                                        <ToggleSwitch IsOn="{Binding EnableBarkNotifications, Mode=TwoWay}" AutomationProperties.Name="启用 Bark 推送" />
-                                    </controls:SettingsCard>
-                                    <controls:SettingsExpander x:Name="BarkSettingsExpander" Header="Bark 推送设置（启用后生效）">
-                                        <controls:SettingsExpander.Items>
-                                            <controls:SettingsCard x:Name="BarkServerRow" Header="Bark 服务地址">
-                                                <TextBox MaxWidth="420" HorizontalAlignment="Stretch" Text="{Binding BarkServerUrl, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" PlaceholderText="https://api.day.app" AutomationProperties.Name="Bark 服务地址" AutomationProperties.HelpText="{Binding BarkServerUrl}" ToolTipService.ToolTip="{Binding BarkServerUrl}" />
-                                            </controls:SettingsCard>
-                                            <controls:SettingsCard x:Name="BarkDeviceKeyRow" Header="设备密钥">
-                                                <Grid MaxWidth="420" HorizontalAlignment="Stretch" ColumnSpacing="8">
-                                                    <Grid.ColumnDefinitions>
-                                                        <ColumnDefinition Width="*" />
-                                                        <ColumnDefinition Width="Auto" />
-                                                        <ColumnDefinition Width="Auto" />
-                                                    </Grid.ColumnDefinitions>
-                                                    <PasswordBox Password="{Binding PendingBarkDeviceKey, Mode=TwoWay}" PlaceholderText="{Binding BarkDeviceKeyStatusText}" AutomationProperties.Name="Bark 设备密钥" />
-                                                    <Button Grid.Column="1" Command="{Binding SaveBarkDeviceKeyCommand}" Style="{StaticResource UtilityIconButtonStyle}" AutomationProperties.Name="保存 Bark 设备密钥" ToolTipService.ToolTip="保存到本机安全存储">
-                                                        <FontIcon Glyph="&#xE74E;" FontSize="14" />
-                                                    </Button>
-                                                    <Button Grid.Column="2" Command="{Binding ClearBarkDeviceKeyCommand}" Style="{StaticResource UtilityIconButtonStyle}" AutomationProperties.Name="清除 Bark 设备密钥" ToolTipService.ToolTip="清除已保存的密钥">
-                                                        <FontIcon Glyph="&#xE894;" FontSize="14" />
-                                                    </Button>
-                                                </Grid>
-                                            </controls:SettingsCard>
-                                            <controls:SettingsCard x:Name="BarkGroupRow" Header="Bark 分组">
-                                                <TextBox MaxWidth="320" HorizontalAlignment="Stretch" Text="{Binding BarkGroup, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" PlaceholderText="E-Detection" AutomationProperties.Name="Bark 分组" AutomationProperties.HelpText="{Binding BarkGroup}" ToolTipService.ToolTip="{Binding BarkGroup}" />
-                                            </controls:SettingsCard>
-                                            <controls:SettingsCard Header="连接测试">
-                                                <StackPanel MaxWidth="320" HorizontalAlignment="Stretch" Spacing="4">
-                                                    <Button Command="{Binding SendTestBarkNotificationCommand}" HorizontalAlignment="Stretch" AutomationProperties.Name="发送 Bark 测试推送">
-                                                        <StackPanel Orientation="Horizontal" Spacing="8">
-                                                            <FontIcon Glyph="&#xE724;" FontSize="14" />
-                                                            <TextBlock Text="发送测试推送" />
-                                                        </StackPanel>
-                                                    </Button>
-                                                    <localControls:InlineStatusRow IsBusy="{Binding BarkTestStatus.IsBusy}"
-                                                                                   Text="{Binding BarkTestStatus.Text}"
-                                                                                   Status="{Binding BarkTestStatus.State}"
-                                                                                   AutomationProperties.AutomationId="BarkTestStatus"
-                                                                                   AutomationProperties.Name="Bark 测试推送状态" />
-                                                </StackPanel>
-                                            </controls:SettingsCard>
-                                        </controls:SettingsExpander.Items>
-                                    </controls:SettingsExpander>
-                                </StackPanel>
+                                <settings:PushChannelsSettingsSection x:Name="PushChannelsSection" />
                             </StackPanel>
                                 </StackPanel>
                                 <StackPanel x:Name="AboutCategoryPanel" Spacing="16">
@@ -714,12 +615,12 @@
                                         <StackPanel Spacing="4">
                                             <controls:SettingsCard x:Name="ResetSettingsCard"
                                                                    Header="重置设置"
-                                                                   Description="恢复检测阈值、目录、窗口、主题、诗词与通知等默认值；不会删除密钥、报告历史或运行记录。">
+                                                                   Description="恢复检测阈值、目录、窗口、主题、诗词、推送渠道与策略等默认值；不会删除 LLM 密钥、报告历史或运行记录。推送渠道密钥会被清除。">
                                                 <Button Click="ResetSettings_Click"
                                                         IsEnabled="{Binding CanEditRunConfiguration}"
                                                         HorizontalAlignment="Stretch"
                                                         AutomationProperties.Name="重置设置"
-                                                        ToolTipService.ToolTip="恢复默认值，不会删除已保存的密钥、报告历史或运行记录">
+                                                        ToolTipService.ToolTip="恢复默认值，保留 LLM 密钥；推送渠道密钥会被清除，报告历史与运行记录不受影响">
                                                     <StackPanel Orientation="Horizontal" Spacing="8">
                                                         <FontIcon Glyph="&#xE777;" FontSize="14" IsTextScaleFactorEnabled="False" />
                                                         <TextBlock Text="重置设置" TextWrapping="WrapWholeWords" />
@@ -728,7 +629,7 @@
                                             </controls:SettingsCard>
                                             <controls:SettingsCard x:Name="ClearSavedSecretsCard"
                                                                    Header="清除已保存的密钥"
-                                                                   Description="从 Windows 凭据管理器删除 LLM、ntfy 与 Bark 密钥；不会修改 settings.json 中的其他设置。">
+                                                                   Description="从 Windows 凭据管理器删除 LLM 与全部推送渠道密钥；不会修改 settings.json 中的其他设置。">
                                                 <Button Click="ClearSavedSecrets_Click"
                                                         IsEnabled="{Binding HasAnySavedSecret}"
                                                         HorizontalAlignment="Stretch"

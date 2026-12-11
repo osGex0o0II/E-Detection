@@ -17,7 +17,6 @@ namespace EDetection.Desktop.ViewModels;
 
 public partial class MainViewModel
     : ObservableObject,
-        INtfyNotificationSettings,
         ILlmAssistantSettings
 {
     [ObservableProperty]
@@ -148,63 +147,10 @@ public partial class MainViewModel
     [NotifyCanExecuteChangedFor(nameof(TestLlmConnectionCommand))]
     public partial bool IsTestingLlmConnection { get; set; }
 
-    [ObservableProperty]
-    public partial bool EnableNtfyNotifications { get; set; }
-
-    [ObservableProperty]
-    public partial string NtfyServerUrl { get; set; } = "https://ntfy.sh";
-
-    [ObservableProperty]
-    public partial string NtfyTopic { get; set; } = "";
-
-    [ObservableProperty]
-    public partial int SelectedNtfyPriorityIndex { get; set; } = 2;
-
-    [ObservableProperty]
-    public partial string PendingNtfyToken { get; set; } = "";
-
-    [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(ClearNtfyTokenCommand))]
-    public partial string NtfyTokenStatusText { get; set; } = "";
-
-    [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(ClearNtfyTokenCommand))]
-    [NotifyCanExecuteChangedFor(nameof(ClearAllSavedSecretsCommand))]
-    public partial bool HasNtfyToken { get; set; }
-
-    [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(SendTestNtfyNotificationCommand))]
-    public partial bool IsSendingTestNtfyNotification { get; set; }
-
-    [ObservableProperty]
-    public partial bool EnableBarkNotifications { get; set; }
-
-    [ObservableProperty]
-    public partial string BarkServerUrl { get; set; } = "https://api.day.app";
-
-    [ObservableProperty]
-    public partial string BarkGroup { get; set; } = "E-Detection";
-
-    [ObservableProperty]
-    public partial string PendingBarkDeviceKey { get; set; } = "";
-
-    [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(ClearBarkDeviceKeyCommand))]
-    public partial string BarkDeviceKeyStatusText { get; set; } = "";
-
-    [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(ClearBarkDeviceKeyCommand))]
-    [NotifyCanExecuteChangedFor(nameof(ClearAllSavedSecretsCommand))]
-    public partial bool HasBarkDeviceKey { get; set; }
-
     /// <summary>
     /// Drives the single cleanup entry for secrets kept outside settings.json.
     /// </summary>
-    public bool HasAnySavedSecret => HasLlmApiKey || HasNtfyToken || HasBarkDeviceKey;
-
-    [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(SendTestBarkNotificationCommand))]
-    public partial bool IsSendingTestBarkNotification { get; set; }
+    public bool HasAnySavedSecret => HasLlmApiKey || HasPushChannelSecrets;
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(CheckForUpdatesCommand))]
@@ -618,30 +564,6 @@ public partial class MainViewModel
     partial void OnLlmEndpointChanged(string value) => SavePreferenceSettings();
 
     partial void OnLlmModelChanged(string value) => SavePreferenceSettings();
-
-    partial void OnEnableNtfyNotificationsChanged(bool value) => SavePreferenceSettings();
-
-    partial void OnNtfyServerUrlChanged(string value) => SavePreferenceSettings();
-
-    partial void OnNtfyTopicChanged(string value) => SavePreferenceSettings();
-
-    partial void OnEnableBarkNotificationsChanged(bool value) => SavePreferenceSettings();
-
-    partial void OnBarkServerUrlChanged(string value) => SavePreferenceSettings();
-
-    partial void OnBarkGroupChanged(string value) => SavePreferenceSettings();
-
-    partial void OnSelectedNtfyPriorityIndexChanged(int value)
-    {
-        var normalized = Math.Clamp(value, 0, 4);
-        if (normalized != value)
-        {
-            SelectedNtfyPriorityIndex = normalized;
-            return;
-        }
-
-        SavePreferenceSettings();
-    }
 
     partial void OnWriteReportChanged(bool value)
     {

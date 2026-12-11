@@ -24,6 +24,91 @@ public sealed class BarkNotificationService : IDisposable
         _client.Timeout = SendTimeout;
     }
 
+    public async Task<PushChannelSendResult> TrySendChannelAsync(
+        DesktopNotificationRequest request,
+        PushChannelSettings channel,
+        CancellationToken cancellationToken = default)
+    {
+        if (!channel.Enabled)
+        {
+            return PushChannelSendResult.Failure("渠道未启用。");
+        }
+
+        if (!string.Equals(
+                channel.Provider,
+                PushChannelProviders.Bark,
+                StringComparison.OrdinalIgnoreCase))
+        {
+            return PushChannelSendResult.Failure("渠道类型不是 Bark。");
+        }
+
+        if (string.IsNullOrWhiteSpace(channel.ServerUrl))
+        {
+            return PushChannelSendResult.Failure(
+                "Bark 配置不完整：请填写服务地址。");
+        }
+
+        var deviceKey = _credentials.GetPushChannelSecret(
+            channel.Id,
+            PushCredentialSlot.Primary);
+        if (string.IsNullOrWhiteSpace(deviceKey))
+        {
+            return PushChannelSendResult.Failure(
+                "Bark 配置不完整：请保存设备密钥。");
+        }
+
+        var endpoint = BuildPushEndpoint(channel.ServerUrl);
+        EndpointSecurity.RequireHttpsOrLocal(endpoint, "Bark 服务地址");
+
+        for (var attempt = 0; attempt < PushChannelHttpRetry.MaxAttempts; attempt++)
+        {
+            using var message = BuildChannelMessage(
+                request,
+                endpoint,
+                channel.Group,
+                deviceKey.Trim());
+
+            HttpResponseMessage response;
+            try
+            {
+                response = await _client.SendAsync(message, cancellationToken)
+                    .ConfigureAwait(false);
+            }
+            catch (HttpRequestException ex) when (
+                attempt == 0 && PushChannelHttpRetry.IsTransientRequestFailure(ex))
+            {
+                continue;
+            }
+            catch (HttpRequestException ex)
+            {
+                return PushChannelSendResult.Failure(
+                    DiagnosticsRedactor.Redact(ex.Message));
+            }
+
+            using (response)
+            {
+                var statusCode = (int)response.StatusCode;
+                if (response.IsSuccessStatusCode)
+                {
+                    return PushChannelSendResult.Success(statusCode);
+                }
+
+                if (attempt == 0
+                    && PushChannelHttpRetry.TryGetRetryDelay(response, out var retryDelay))
+                {
+                    await Task.Delay(retryDelay, cancellationToken).ConfigureAwait(false);
+                    continue;
+                }
+
+                return PushChannelSendResult.Failure(
+                    $"Bark 服务返回 HTTP {statusCode}。",
+                    statusCode);
+            }
+        }
+
+        return PushChannelSendResult.Failure("Bark 推送在重试后仍然失败。");
+    }
+
     public async Task<bool> TrySendAsync(
         DesktopNotificationRequest request,
         IBarkNotificationSettings settings,
@@ -77,6 +162,40 @@ public sealed class BarkNotificationService : IDisposable
     }
 
     public void Dispose() => _client.Dispose();
+
+    private static HttpRequestMessage BuildChannelMessage(
+        DesktopNotificationRequest request,
+        Uri endpoint,
+        string group,
+        string deviceKey)
+    {
+        var payload = new Dictionary<string, object?>
+        {
+            ["device_key"] = deviceKey,
+            ["title"] = DiagnosticsRedactor.Redact(request.Title),
+            ["body"] = BuildRemoteNotificationBody(request),
+        };
+        if (!string.IsNullOrWhiteSpace(group))
+        {
+            payload["group"] = group.Trim();
+        }
+
+        if (!string.IsNullOrWhiteSpace(request.ActionUrl))
+        {
+            payload["url"] = request.ActionUrl;
+        }
+
+        var content = new ByteArrayContent(JsonSerializer.SerializeToUtf8Bytes(payload));
+        content.Headers.ContentType = new MediaTypeHeaderValue("application/json")
+        {
+            CharSet = "utf-8",
+        };
+
+        return new HttpRequestMessage(HttpMethod.Post, endpoint)
+        {
+            Content = content,
+        };
+    }
 
     private static string BuildRemoteNotificationBody(DesktopNotificationRequest request)
     {

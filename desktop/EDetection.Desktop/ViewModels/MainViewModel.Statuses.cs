@@ -8,10 +8,6 @@ public sealed partial class MainViewModel
 
     public InlineOperationStatus DesktopNotificationTestStatus { get; } = new();
 
-    public InlineOperationStatus NtfyTestStatus { get; } = new();
-
-    public InlineOperationStatus BarkTestStatus { get; } = new();
-
     public InlineOperationStatus UpdateCheckStatus { get; } = new();
 
     public InlineOperationStatus DetailExplanationStatus { get; } = new();

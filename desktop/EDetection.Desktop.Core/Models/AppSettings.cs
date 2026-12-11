@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace EDetection.Desktop.Models;
 
 public sealed class AppSettings
@@ -39,6 +41,15 @@ public sealed class AppSettings
     public string BarkServerUrl { get; set; } = "https://api.day.app";
 
     public string BarkGroup { get; set; } = "E-Detection";
+
+    // Multi-channel push.  SettingsVersion stays at 10; when PushChannels is
+    // absent the loader migrates the legacy ntfy/Bark members above, and an
+    // explicit empty list means the user removed every channel.
+    [JsonConverter(typeof(TolerantPushPolicyConverter))]
+    public string PushPolicy { get; set; } = PushChannelPolicy.All;
+
+    [JsonConverter(typeof(TolerantPushChannelListConverter))]
+    public List<PushChannelSettings>? PushChannels { get; set; }
 
     public int SelectedLogRetentionIndex { get; set; } = 1;
 

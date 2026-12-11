@@ -143,7 +143,8 @@ public sealed class SettingsSourceContractTests
             "主题与背景",
             "诗词",
             "日志与报告历史上限",
-            "已保存的 LLM、ntfy 与 Bark 密钥",
+            "已保存的 LLM 密钥不会被删除",
+            "推送渠道及其密钥会被清除",
         })
         {
             Assert.Contains(scope, actions);
@@ -488,7 +489,8 @@ public sealed class SettingsSourceContractTests
         var navigation = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.Navigation.cs");
         var xaml = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.xaml")
             + ReadSource("desktop/EDetection.Desktop/Views/Settings/AboutSettingsSection.xaml")
-            + ReadSource("desktop/EDetection.Desktop/Views/Settings/DetectionRulesSettingsSection.xaml");
+            + ReadSource("desktop/EDetection.Desktop/Views/Settings/DetectionRulesSettingsSection.xaml")
+            + ReadSource("desktop/EDetection.Desktop/Views/Settings/PushChannelsSettingsSection.xaml");
 
         var targets = Regex.Matches(search, "TargetName:\\s*\"([^\"]+)\"")
             .Select(match => match.Groups[1].Value)
@@ -785,6 +787,7 @@ public sealed class SettingsSourceContractTests
     {
         var search = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.Search.cs");
         var xaml = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.xaml");
+        var pushChannels = ReadSource("desktop/EDetection.Desktop/Views/Settings/PushChannelsSettingsSection.xaml");
         var runSetup = ReadSource("desktop/EDetection.Desktop/Views/RunSetupView.xaml");
 
         foreach (var title in new[]
@@ -794,8 +797,9 @@ public sealed class SettingsSourceContractTests
                      "登录后自动启动",
                      "桌面通知",
                      "启用智能助手",
-                     "启用 ntfy 推送",
-                     "启用 Bark 推送",
+                     "消息推送",
+                     "添加推送渠道",
+                     "推送策略",
                      "检查更新",
                      "生成 Excel 报告",
                      "重置设置",
@@ -803,9 +807,8 @@ public sealed class SettingsSourceContractTests
                      "诗词来源",
                      "诗词语言",
                      "LLM 模型",
-                     "ntfy 主题（Topic）",
-                     "ntfy 优先级",
-                     "Bark 分组",
+                     "ntfy 推送",
+                     "Bark 推送",
                  })
         {
             Assert.Contains($"new(\"{title}\"", search);
@@ -817,15 +820,12 @@ public sealed class SettingsSourceContractTests
                      "启动时隐藏到托盘",
                      "桌面通知",
                      "启用智能助手",
-                     "启用 ntfy 推送",
-                     "启用 Bark 推送",
-                     "ntfy 主题（Topic）",
-                     "Bark 分组",
                  })
         {
             Assert.Contains($"Header=\"{header}\"", xaml);
         }
 
+        Assert.Contains("Header=\"推送策略\"", pushChannels);
         Assert.Contains("Header=\"生成 Excel 报告\"", runSetup);
         Assert.Contains("Header=\"生成 Excel 报告\"", xaml);
         Assert.DoesNotContain("IsOn=\"{Binding WriteReport", xaml);

@@ -17,7 +17,6 @@ namespace EDetection.Desktop.ViewModels;
 
 public partial class MainViewModel
     : ObservableObject,
-        INtfyNotificationSettings,
         ILlmAssistantSettings
 {
     /// <summary>
@@ -316,30 +315,6 @@ public partial class MainViewModel
         }
     }
 
-    [RelayCommand]
-    private void SaveNtfyToken()
-    {
-        SaveSecureSecret(PendingNtfyToken, _credentials.SaveNtfyToken, () => PendingNtfyToken = "");
-    }
-
-    [RelayCommand(CanExecute = nameof(HasNtfyToken))]
-    private void ClearNtfyToken()
-    {
-        ClearSecureSecret(_credentials.ClearNtfyToken, () => _credentials.HasNtfyToken, "ntfy 访问密钥已清除。");
-    }
-
-    [RelayCommand]
-    private void SaveBarkDeviceKey()
-    {
-        SaveSecureSecret(PendingBarkDeviceKey, _credentials.SaveBarkDeviceKey, () => PendingBarkDeviceKey = "");
-    }
-
-    [RelayCommand(CanExecute = nameof(HasBarkDeviceKey))]
-    private void ClearBarkDeviceKey()
-    {
-        ClearSecureSecret(_credentials.ClearBarkDeviceKey, () => _credentials.HasBarkDeviceKey, "Bark 设备密钥已清除。");
-    }
-
     [RelayCommand(CanExecute = nameof(HasAnySavedSecret))]
     private void ClearAllSavedSecrets()
     {
@@ -348,6 +323,7 @@ public partial class MainViewModel
             _credentials.ClearLlmApiKey();
             _credentials.ClearNtfyToken();
             _credentials.ClearBarkDeviceKey();
+            ClearAllPushChannelSecrets();
             RefreshSecureCredentialStatus();
             if (HasAnySavedSecret)
             {
@@ -356,10 +332,8 @@ public partial class MainViewModel
             }
 
             PendingLlmApiKey = "";
-            PendingNtfyToken = "";
-            PendingBarkDeviceKey = "";
             ShowSettingsFeedback("已清除保存的密钥。", InfoBarSeverity.Success);
-            AddLog("安全", "已清除保存的 LLM、ntfy 与 Bark 密钥。");
+            AddLog("安全", "已清除保存的 LLM 与推送渠道密钥。");
         }
         catch (Exception ex)
         {
@@ -420,104 +394,6 @@ public partial class MainViewModel
         AddLog("桌面通知", "已打开 Windows 通知设置。");
     }
 
-    private bool CanSendTestNtfyNotification() => !IsSendingTestNtfyNotification;
-
-    [RelayCommand(CanExecute = nameof(CanSendTestNtfyNotification))]
-    private async Task SendTestNtfyNotificationAsync()
-    {
-        if (!EnableNtfyNotifications)
-        {
-            NtfyTestStatus.Fail("ntfy 推送未启用");
-            return;
-        }
-
-        if (string.IsNullOrWhiteSpace(NtfyServerUrl) || string.IsNullOrWhiteSpace(NtfyTopic))
-        {
-            NtfyTestStatus.Fail("ntfy 设置不完整，请填写服务地址和主题");
-            return;
-        }
-
-        IsSendingTestNtfyNotification = true;
-        NtfyTestStatus.Run("正在发送 ntfy 测试推送…");
-        try
-        {
-            var request = new DesktopNotificationRequest(
-                DesktopNotificationKind.Success,
-                "E-Detection 测试推送",
-                $"这是一条测试消息 · {DateTimeOffset.Now:yyyy-MM-dd HH:mm}");
-
-            if (await _ntfyNotifications.TrySendAsync(request, this))
-            {
-                NtfyTestStatus.Succeed("ntfy 测试推送已发送");
-                AddLog("消息推送", "已发送 ntfy 测试推送。");
-                return;
-            }
-
-            NtfyTestStatus.Fail("ntfy 推送未启用或设置不完整");
-        }
-        catch (Exception ex) when (ex is HttpRequestException
-                                   or InvalidOperationException
-                                   or TaskCanceledException
-                                   or UriFormatException)
-        {
-            NtfyTestStatus.Fail($"ntfy 测试推送失败: {ex.Message}");
-            AddLog("推送提醒", $"ntfy 测试推送失败: {ex.Message}");
-        }
-        finally
-        {
-            IsSendingTestNtfyNotification = false;
-        }
-    }
-
-    private bool CanSendTestBarkNotification() => !IsSendingTestBarkNotification;
-
-    [RelayCommand(CanExecute = nameof(CanSendTestBarkNotification))]
-    private async Task SendTestBarkNotificationAsync()
-    {
-        if (!EnableBarkNotifications)
-        {
-            BarkTestStatus.Fail("Bark 推送未启用");
-            return;
-        }
-
-        if (string.IsNullOrWhiteSpace(BarkServerUrl) || !HasBarkDeviceKey)
-        {
-            BarkTestStatus.Fail("Bark 设置不完整，请填写服务地址并保存设备密钥");
-            return;
-        }
-
-        IsSendingTestBarkNotification = true;
-        BarkTestStatus.Run("正在发送 Bark 测试推送…");
-        try
-        {
-            var request = new DesktopNotificationRequest(
-                DesktopNotificationKind.Success,
-                "E-Detection 测试推送",
-                $"这是一条测试消息 · {DateTimeOffset.Now:yyyy-MM-dd HH:mm}");
-
-            if (await _barkNotifications.TrySendAsync(request, this))
-            {
-                BarkTestStatus.Succeed("Bark 测试推送已发送");
-                AddLog("消息推送", "已发送 Bark 测试推送。");
-                return;
-            }
-
-            BarkTestStatus.Fail("Bark 推送未启用或设置不完整");
-        }
-        catch (Exception ex) when (ex is HttpRequestException
-                                   or InvalidOperationException
-                                   or TaskCanceledException
-                                   or UriFormatException)
-        {
-            BarkTestStatus.Fail($"Bark 测试推送失败: {ex.Message}");
-            AddLog("推送提醒", $"Bark 测试推送失败: {ex.Message}");
-        }
-        finally
-        {
-            IsSendingTestBarkNotification = false;
-        }
-    }
-
     private void SaveSecureSecret(
         string value,
         Action<string> save,
@@ -567,11 +443,8 @@ public partial class MainViewModel
     private void RefreshSecureCredentialStatus()
     {
         LlmApiKeyStatusText = _credentials.LlmApiKeyStatusText;
-        NtfyTokenStatusText = _credentials.NtfyTokenStatusText;
-        BarkDeviceKeyStatusText = _credentials.BarkDeviceKeyStatusText;
         HasLlmApiKey = _credentials.HasLlmApiKey;
-        HasNtfyToken = _credentials.HasNtfyToken;
-        HasBarkDeviceKey = _credentials.HasBarkDeviceKey;
+        RefreshPushChannelSecretStatuses();
         OnPropertyChanged(nameof(HasAnySavedSecret));
         ClearAllSavedSecretsCommand.NotifyCanExecuteChanged();
     }

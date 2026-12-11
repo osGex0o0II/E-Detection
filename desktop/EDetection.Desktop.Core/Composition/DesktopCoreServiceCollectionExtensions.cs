@@ -24,7 +24,7 @@ public static class DesktopCoreServiceCollectionExtensions
         services.AddSingleton<RunStateService>();
         services.AddSingleton<NtfyNotificationService>();
         services.AddSingleton<BarkNotificationService>();
-        services.AddSingleton<RemoteNotificationDispatcher>();
+        services.AddSingleton<PushChannelDispatcher>();
         services.AddSingleton<LlmAssistantService>();
         services.AddSingleton<UpdateCacheStore>();
         services.AddSingleton<UpdateCheckService>();

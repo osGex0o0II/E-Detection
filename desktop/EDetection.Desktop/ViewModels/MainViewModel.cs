@@ -18,8 +18,6 @@ namespace EDetection.Desktop.ViewModels;
 
 public partial class MainViewModel
     : ObservableObject,
-        INtfyNotificationSettings,
-        IBarkNotificationSettings,
         ILlmAssistantSettings
 {
     public const int MinWindowWidthDip = 960;
@@ -38,6 +36,7 @@ public partial class MainViewModel
     private readonly SecureCredentialService _credentials;
     private readonly NtfyNotificationService _ntfyNotifications;
     private readonly BarkNotificationService _barkNotifications;
+    private readonly PushChannelDispatcher _pushDispatcher;
     private readonly LlmAssistantService _llmAssistant;
     private readonly UpdateCheckService _updateCheck;
     private readonly UpdateSourceSelector _updateSources;
@@ -69,6 +68,7 @@ public partial class MainViewModel
         SecureCredentialService? credentials = null,
         NtfyNotificationService? ntfyNotifications = null,
         BarkNotificationService? barkNotifications = null,
+        PushChannelDispatcher? pushDispatcher = null,
         LlmAssistantService? llmAssistant = null,
         UpdateCheckService? updateCheck = null,
         UpdateSourceSelector? updateSources = null,
@@ -87,6 +87,9 @@ public partial class MainViewModel
         _credentials = credentials ?? new SecureCredentialService();
         _ntfyNotifications = ntfyNotifications ?? new NtfyNotificationService(_credentials);
         _barkNotifications = barkNotifications ?? new BarkNotificationService(_credentials);
+        _pushDispatcher = pushDispatcher ?? new PushChannelDispatcher(
+            _ntfyNotifications,
+            _barkNotifications);
         _llmAssistant = llmAssistant ?? new LlmAssistantService(_credentials);
         _updateCheck = updateCheck ?? new UpdateCheckService();
         _updateSources = updateSources ?? new UpdateSourceSelector();
@@ -117,15 +120,7 @@ public partial class MainViewModel
         EnableLlmAssistant = saved.EnableLlmAssistant;
         LlmEndpoint = saved.LlmEndpoint;
         LlmModel = saved.LlmModel;
-        EnableNtfyNotifications = saved.EnableNtfyNotifications;
-        NtfyServerUrl = saved.NtfyServerUrl;
-        NtfyTopic = saved.NtfyTopic;
-        SelectedNtfyPriorityIndex = Math.Clamp(saved.SelectedNtfyPriorityIndex, 0, 4);
-        EnableBarkNotifications = saved.EnableBarkNotifications;
-        BarkServerUrl = string.IsNullOrWhiteSpace(saved.BarkServerUrl)
-            ? "https://api.day.app"
-            : saved.BarkServerUrl.Trim();
-        BarkGroup = saved.BarkGroup ?? "E-Detection";
+        InitializePushChannels(saved);
         RefreshSecureCredentialStatus();
         RuntimeLogs.SelectedRetentionIndex = Math.Clamp(saved.SelectedLogRetentionIndex, 0, 3);
         SelectedThemeIndex = Math.Clamp(saved.SelectedThemeIndex, 0, 2);

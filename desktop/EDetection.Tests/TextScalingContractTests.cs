@@ -270,6 +270,37 @@ public sealed class TextScalingContractTests
             < xaml.IndexOf("x:Name=\"SettingsFeedbackBar\"", StringComparison.Ordinal));
     }
 
+    [Fact]
+    public void PushChannelRowsStackAtTwoHundredPercentTextWithoutHorizontalScrolling()
+    {
+        var xaml = ReadSource("desktop/EDetection.Desktop/Views/Settings/PushChannelsSettingsSection.xaml");
+        var behind = ReadSource("desktop/EDetection.Desktop/Views/Settings/PushChannelsSettingsSection.xaml.cs");
+
+        Assert.Contains("x:Name=\"PushChannelSummaryGrid\"", xaml);
+        Assert.Contains("x:Name=\"PushChannelActionsPanel\"", xaml);
+        Assert.Contains("Visibility=\"{Binding ExpandedVisibility}\"", xaml);
+        Assert.Contains("Style=\"{StaticResource PushChannelCardStyle}\"", xaml);
+        Assert.Contains("TextWrapping=\"WrapWholeWords\"", xaml);
+        Assert.Contains("PasswordBox Password=\"{Binding PendingSecret, Mode=TwoWay}\"", xaml);
+        Assert.Contains("AddPushChannelButton", xaml);
+        Assert.Contains("AddPushChannelToolbarButton", xaml);
+        Assert.Contains("PushPolicyRow", xaml);
+        Assert.Contains("AutomationProperties.AutomationId=\"PushChannelList\"", xaml);
+        Assert.DoesNotContain("HorizontalScrollBarVisibility=\"Auto\"", xaml);
+        Assert.DoesNotContain("Width=\"960\"", xaml);
+        Assert.DoesNotContain("Width=\"420\"", xaml);
+
+        Assert.Contains("StackedSummaryWidth = 460", behind);
+        Assert.Contains("width / GetTextScaleFactor() < StackedSummaryWidth", behind);
+        Assert.Contains("ApplySummaryGridLayout", behind);
+        Assert.Contains("grid.RowDefinitions[1].Height = stacked", behind);
+        Assert.Contains("Grid.SetRow(actions, stacked ? 1 : 0)", behind);
+        Assert.Contains("TextScaleFactorChanged", behind);
+        Assert.Contains("ApiInformation.IsEventPresent", behind);
+        Assert.Contains("DispatcherQueue.TryEnqueue", behind);
+        Assert.Contains("Unloaded +=", behind);
+    }
+
     private static string ReadSource(string relativePath)
     {
         for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)

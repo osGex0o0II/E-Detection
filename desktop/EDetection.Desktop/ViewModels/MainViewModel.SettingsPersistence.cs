@@ -17,7 +17,6 @@ namespace EDetection.Desktop.ViewModels;
 
 public partial class MainViewModel
     : ObservableObject,
-        INtfyNotificationSettings,
         ILlmAssistantSettings
 {
     private static void CopyTextToClipboard(string text)
@@ -50,7 +49,7 @@ public partial class MainViewModel
         }
 
         // The desktop switch gates only the local toast.  MainWindow applies
-        // that gate together with the independent ntfy/Bark switches, so
+        // that gate together with the independent push-channel switches, so
         // turning the toast off must not suppress remote forwarding.
         _desktopNotificationSent = true;
         DesktopNotificationRequested?.Invoke(
@@ -83,13 +82,8 @@ public partial class MainViewModel
                 EnableLlmAssistant = EnableLlmAssistant,
                 LlmEndpoint = LlmEndpoint,
                 LlmModel = LlmModel,
-                EnableNtfyNotifications = EnableNtfyNotifications,
-                NtfyServerUrl = NtfyServerUrl,
-                NtfyTopic = NtfyTopic,
-                SelectedNtfyPriorityIndex = SelectedNtfyPriorityIndex,
-                EnableBarkNotifications = EnableBarkNotifications,
-                BarkServerUrl = BarkServerUrl,
-                BarkGroup = BarkGroup,
+                PushPolicy = PushPolicy,
+                PushChannels = GetPushChannelSettingsSnapshot(),
                 SelectedLogRetentionIndex = SelectedLogRetentionIndex,
                 SelectedRecentReportLimitIndex = ReportHistory.SelectedRecentReportLimitIndex,
                 RecentReports = RecentReports.ToList(),
@@ -135,13 +129,7 @@ public partial class MainViewModel
         EnableLlmAssistant = defaults.EnableLlmAssistant;
         LlmEndpoint = defaults.LlmEndpoint;
         LlmModel = defaults.LlmModel;
-        EnableNtfyNotifications = defaults.EnableNtfyNotifications;
-        NtfyServerUrl = defaults.NtfyServerUrl;
-        NtfyTopic = defaults.NtfyTopic;
-        SelectedNtfyPriorityIndex = defaults.SelectedNtfyPriorityIndex;
-        EnableBarkNotifications = defaults.EnableBarkNotifications;
-        BarkServerUrl = defaults.BarkServerUrl;
-        BarkGroup = defaults.BarkGroup;
+        ResetPushChannelsForDefaults();
         RuntimeLogs.SelectedRetentionIndex = defaults.SelectedLogRetentionIndex;
         ReportHistory.SelectedRecentReportLimitIndex = defaults.SelectedRecentReportLimitIndex;
         SelectedThemeIndex = defaults.SelectedThemeIndex;

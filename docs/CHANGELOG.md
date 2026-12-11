@@ -32,6 +32,7 @@
 - 收紧主界面设置栏：宽度改为客户区的 31%，限制在 300–340 DIP；960 DIP 时 300 DIP，1080 DIP 时约 335 DIP，1100 DIP 及以上 340 DIP。输入/报告路径改为单行 `[TextBox][32 DIP 浏览按钮]`，按钮与文本框同高、无第二行，200% 文本时随文本框增高，完整路径保留在 ToolTip/HelpText；保留原有自动化名称、文件夹选择器与输入目录联动。视觉烟测新增设置栏 300/335/340 DIP、右栏 595–630 DIP、路径行同带/32 DIP、200% 文本和 200% DPI 最小窗口外框 960×520/700（客户区约 947×513.5/693.5）断言。
 - Windows 安装器改为简体中文单语言（`ShowLanguageDialog=no`），使用 `WizardStyle=modern dynamic windows11`、120% 向导尺寸与统一纵横比；新增中文软件特色页 `feature-highlights.zh-CN.txt`，补齐安装器 VersionInfo、`UninstallDisplayName=E-Detection` 与卸载注册信息。检测到已安装版本且非静默安装时显示 `CreateInputOptionPage` 维护页，可修复/重新安装或卸载；卸载默认保留 `%LOCALAPPDATA%\E-Detection\Desktop`，`Uninstall-Desktop.ps1 -RemoveSettings` 会真正删除。
 - 设置烟测更新为 6 个导航项（关于固定在页脚）与“关于”页契约，移除旧“另存为检测设置/文件行”和手动应用检查；新增 960×520、960×700 页头自适应、检测设置防抖保存/跨字段错误/恢复、导入/导出选择器（有效/非法/取消/脏状态确认）、普通界面无路径/文件名、搜索新条目、非空报告历史 E2E 与 200% 文本缩放检查。安装器烟测扩展为中文语言、注册信息、修复、默认卸载保留设置、重装与 `-RemoveSettings` 清理。
+- 外部消息推送改为多通道：新增 `PushChannels`（ntfy/Bark、独立名称/启用/地址/主题/优先级/分组/凭据槽，上限 12）与 `PushPolicy`（全部并发 / 首个成功后停止 / 首个失败后停止）。旧 ntfy/Bark 配置一次性迁移为 `legacy-ntfy`/`legacy-bark` 并继续使用原凭据资源，显式空列表不会回填；未知 provider 保留但禁用，非法条目跳过。`PushChannelDispatcher` 单渠道 8 秒、总预算 20 秒，支持并发隔离与顺序停止，仅在 DNS/连接失败或短 `Retry-After` 429 时重试一次；设置页新增空状态、添加菜单、展开编辑器、上移/下移、删除确认、渠道测试 inline 状态与 200% 文本纵向堆叠。`SettingsVersion` 保持 10。
 
 ## [v2.0.4] - 2026-12-05
 
