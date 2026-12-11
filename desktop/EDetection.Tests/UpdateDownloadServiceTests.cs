@@ -101,6 +101,50 @@ public sealed class UpdateDownloadServiceTests
     }
 
     [Fact]
+    public async Task Download_FallsBackToTheOfficialUrlAfterMalformedRedirect()
+    {
+        using var directory = new TemporaryDirectory();
+        var payload = Payload();
+        var service = new UpdateDownloadService();
+        var handler = new StubHttpMessageHandler(request =>
+            request.RequestUri!.Host == "gh-proxy.com"
+                ? TestResponses.MalformedRedirect("https://[invalid")
+                : TestResponses.Binary(payload));
+
+        var result = await service.DownloadAsync(
+            UpdateTestData.Metadata(payload.Length, UpdateTestData.Sha256(payload)),
+            [UpdateTestData.Mirror(), UpdateTestData.Official()],
+            directory.Path,
+            handler,
+            cancellationToken: TestContext.Current.CancellationToken);
+
+        Assert.True(result.Success, result.Message);
+        Assert.Equal("github", result.SourceId);
+    }
+
+    [Fact]
+    public async Task Download_RejectsMissingContentLengthAndUsesTheNextSource()
+    {
+        using var directory = new TemporaryDirectory();
+        var payload = Payload();
+        var service = new UpdateDownloadService();
+        var handler = new StubHttpMessageHandler(request =>
+            request.RequestUri!.Host == "gh-proxy.com"
+                ? TestResponses.BinaryWithoutContentLength(payload)
+                : TestResponses.Binary(payload));
+
+        var result = await service.DownloadAsync(
+            UpdateTestData.Metadata(payload.Length, UpdateTestData.Sha256(payload)),
+            [UpdateTestData.Mirror(), UpdateTestData.Official()],
+            directory.Path,
+            handler,
+            cancellationToken: TestContext.Current.CancellationToken);
+
+        Assert.True(result.Success, result.Message);
+        Assert.Equal("github", result.SourceId);
+    }
+
+    [Fact]
     public async Task Download_WithoutDigestOrOfficialChecksumStopsBeforeAnyRequest()
     {
         using var directory = new TemporaryDirectory();

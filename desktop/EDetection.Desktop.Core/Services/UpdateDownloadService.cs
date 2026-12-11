@@ -190,7 +190,9 @@ public sealed class UpdateDownloadService
                                               or UpdateTransportException
                                               or IOException
                                               or UnauthorizedAccessException
-                                              or InvalidOperationException)
+                                              or InvalidOperationException
+                                              or FormatException
+                                              or UriFormatException)
             {
                 DeleteTemporaryFile(tempPath);
                 return UpdateDownloadResult.Failed(
@@ -451,7 +453,9 @@ public sealed class UpdateDownloadService
         catch (Exception exception) when (exception is HttpRequestException
                                           or UpdateTransportException
                                           or OperationCanceledException
-                                          or InvalidOperationException)
+                                          or InvalidOperationException
+                                          or FormatException
+                                          or UriFormatException)
         {
             return null;
         }

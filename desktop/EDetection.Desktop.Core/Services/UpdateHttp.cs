@@ -68,16 +68,35 @@ internal static class UpdateHttp
                 throw new UpdateTransportException($"更新地址重定向超过 {maxRedirects} 次。");
             }
 
-            var location = response.Headers.Location;
+            Uri? location;
+            try
+            {
+                // A proxy can return an unparsable Location header; reading the
+                // typed property itself throws, not only the subsequent new Uri.
+                location = response.Headers.Location;
+            }
+            catch (Exception exception) when (exception is FormatException or UriFormatException)
+            {
+                response.Dispose();
+                throw new UpdateTransportException("更新地址返回了无效的重定向目标。", exception);
+            }
+
             response.Dispose();
             if (location is null)
             {
                 throw new UpdateTransportException("更新地址返回重定向，但没有提供目标地址。");
             }
 
-            current = location.IsAbsoluteUri
-                ? location
-                : new Uri(current, location);
+            try
+            {
+                current = location.IsAbsoluteUri
+                    ? location
+                    : new Uri(current, location);
+            }
+            catch (Exception exception) when (exception is FormatException or UriFormatException)
+            {
+                throw new UpdateTransportException("更新地址返回了无效的重定向目标。", exception);
+            }
         }
     }
 

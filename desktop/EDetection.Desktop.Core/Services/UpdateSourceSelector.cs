@@ -55,10 +55,22 @@ public sealed class UpdateSourceSelector
             }
 
             var mirror = UpdateSourceCatalog.DownloadMirrors[index];
+            Uri mirrorUri;
+            try
+            {
+                mirrorUri = UpdateSourceCatalog.BuildDownloadUri(mirror, canonical);
+            }
+            catch (Exception exception) when (exception is FormatException or UriFormatException)
+            {
+                // A mirror base that cannot be combined with the canonical URL
+                // is unusable; the remaining mirrors and official still run.
+                continue;
+            }
+
             sources.Add(new UpdateDownloadSource(
                 mirror.Id,
                 mirror.DisplayName,
-                UpdateSourceCatalog.BuildDownloadUri(mirror, canonical),
+                mirrorUri,
                 IsOfficial: false));
         }
 
@@ -122,7 +134,9 @@ public sealed class UpdateSourceSelector
         catch (Exception exception) when (exception is HttpRequestException
                                           or UpdateTransportException
                                           or OperationCanceledException
-                                          or InvalidOperationException)
+                                          or InvalidOperationException
+                                          or FormatException
+                                          or UriFormatException)
         {
             healthy = false;
         }

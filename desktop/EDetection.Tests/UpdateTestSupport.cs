@@ -92,6 +92,24 @@ internal static class TestResponses
         return new HttpResponseMessage(statusCode) { Content = content };
     }
 
+    public static HttpResponseMessage BinaryWithoutContentLength(
+        byte[] bytes,
+        string mediaType = "application/octet-stream",
+        HttpStatusCode statusCode = HttpStatusCode.OK)
+    {
+        var content = new ByteArrayContent(bytes);
+        content.Headers.ContentType = new MediaTypeHeaderValue(mediaType);
+        content.Headers.ContentLength = null;
+        return new HttpResponseMessage(statusCode) { Content = content };
+    }
+
+    public static HttpResponseMessage MalformedRedirect(string rawLocation)
+    {
+        var response = new HttpResponseMessage(HttpStatusCode.Redirect);
+        response.Headers.TryAddWithoutValidation("Location", rawLocation);
+        return response;
+    }
+
     public static HttpResponseMessage Html(string html, HttpStatusCode statusCode = HttpStatusCode.OK) =>
         Text(html, "text/html", statusCode);
 

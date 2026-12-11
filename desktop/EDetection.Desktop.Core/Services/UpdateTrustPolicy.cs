@@ -178,4 +178,5 @@ public static class UpdateTrustPolicy
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
 }
 
-public sealed class UpdateTransportException(string message) : Exception(message);
+public sealed class UpdateTransportException(string message, Exception? innerException = null)
+    : Exception(message, innerException);

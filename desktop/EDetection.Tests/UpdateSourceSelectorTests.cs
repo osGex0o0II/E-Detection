@@ -94,6 +94,45 @@ public sealed class UpdateSourceSelectorTests
     }
 
     [Fact]
+    public async Task SelectDownloadSources_SkipsMirrorsWithMalformedRedirects()
+    {
+        var selector = new UpdateSourceSelector(new ManualTimeProvider(Now));
+        var handler = new StubHttpMessageHandler(request =>
+            request.RequestUri!.Host == "gh-proxy.com"
+                ? TestResponses.MalformedRedirect("https://[invalid")
+                : HealthyHead());
+
+        var sources = await selector.SelectDownloadSourcesAsync(
+            UpdateTestData.Metadata(size: 16),
+            handler,
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(
+            ["gh-proxy-org", "ghfast-top", "ghproxy-net", "github"],
+            sources.Select(source => source.Id));
+    }
+
+    [Fact]
+    public async Task SelectDownloadSources_RejectsMissingOrOversizedContentLength()
+    {
+        var selector = new UpdateSourceSelector(new ManualTimeProvider(Now));
+        var handler = new StubHttpMessageHandler(request =>
+            request.RequestUri!.Host switch
+            {
+                "gh-proxy.com" => TestResponses.BinaryWithoutContentLength([]),
+                "gh-proxy.org" => TestResponses.Binary([], contentLength: 1_000_000_000),
+                _ => TestResponses.Status(HttpStatusCode.NotFound),
+            });
+
+        var sources = await selector.SelectDownloadSourcesAsync(
+            UpdateTestData.Metadata(size: 16),
+            handler,
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(["github"], sources.Select(source => source.Id));
+    }
+
+    [Fact]
     public async Task SelectDownloadSources_CachesHealthyMirrorsForTenMinutes()
     {
         var time = new ManualTimeProvider(Now);
