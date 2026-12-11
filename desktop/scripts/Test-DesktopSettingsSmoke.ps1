@@ -315,6 +315,24 @@ if ($mainWindowCode -notmatch 'ViewModel\.FlushDetectionConfig\(\)' -or
     $shellCode -notmatch 'ViewModel\?\.FlushDetectionConfig\(\)') {
     throw "Settings smoke: close/tray/settings exit must flush detector edits."
 }
+if ($settingsCode -notmatch 'CommitPendingTextEdits' -or
+    $settingsNavigation -notmatch 'CommitPendingTextEdits' -or
+    $shellCode -notmatch 'RunSetup\.CommitPendingTextEdits' -or
+    $mainWindowCode -notmatch 'CommitPendingTextEdits') {
+    throw "Settings smoke: close/tray/page boundaries must commit pending TextBox/PasswordBox text."
+}
+if ($settingsXaml -notmatch 'LlmEndpoint, Mode=TwoWay, UpdateSourceTrigger=LostFocus' -or
+    $settingsXaml -notmatch 'LlmModel, Mode=TwoWay, UpdateSourceTrigger=LostFocus' -or
+    $runSetupXaml -notmatch 'InputDirectory, Mode=TwoWay, UpdateSourceTrigger=LostFocus' -or
+    $runSetupXaml -notmatch 'OutputDirectory, Mode=TwoWay, UpdateSourceTrigger=LostFocus' -or
+    ([regex]::Matches($pushChannelsXaml, 'UpdateSourceTrigger=LostFocus')).Count -ne 4) {
+    throw "Settings smoke: the LostFocus text editors must stay covered by the boundary commit."
+}
+if ($mainWindowCode -notmatch '_isExitRequested = true;' -or
+    $mainWindowCode -notmatch 'if \(_isHiddenToTray\)' -or
+    $mainWindowCode -notmatch 'ShowFromTray\(\);') {
+    throw "Settings smoke: a confirmed/tray close must arm exit and show a hidden window before prompting."
+}
 if ($ruleXaml -match '随“应用”保存') {
     throw "Settings smoke: rule descriptions must describe auto-save, not Apply."
 }

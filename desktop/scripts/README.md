@@ -36,8 +36,8 @@ shared path-safety checks.
 
 ## Repository-only
 
-These 10 scripts were moved to [`eng/`](../../eng/) because they build, release,
-or audit the repository and are not part of the installed application:
+These 12 repository-only scripts live in [`eng/`](../../eng/) because they build,
+release, or audit the repository and are not part of the installed application:
 
 | Script | Purpose |
 | --- | --- |
@@ -47,8 +47,10 @@ or audit the repository and are not part of the installed application:
 | `Test-DesktopArchitecture.ps1` | Architecture, dependency, and source-size gate. |
 | `Test-DesktopInstallerSmoke.ps1` | Installer install/upgrade/uninstall smoke. |
 | `Test-DesktopInstallerStatic.ps1` | Inno Setup script static checks. |
+| `Test-DesktopCloseStateSmoke.ps1` | Close/tray confirmation, cancel and hide/show state probe. |
 | `Test-DesktopNativeBackendSmoke.ps1` | Console smoke for `EDetection.SmokeTests`. |
 | `Test-DesktopPackageHealthFixture.ps1` | Negative fixtures for package-health checks. |
+| `Test-DesktopPendingEditsSmoke.ps1` | Close/tray persistence probe for TextBox/PasswordBox edits. |
 | `Test-DesktopReleasePosture.ps1` | Release workflow and documentation posture gate. |
 | `Test-DesktopSettingsMigrationSmoke.ps1` | Settings migration and optional-network regressions. |
 

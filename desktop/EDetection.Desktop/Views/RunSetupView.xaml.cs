@@ -1,3 +1,4 @@
+using EDetection.Desktop.Infrastructure;
 using EDetection.Desktop.ViewModels;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -106,6 +107,14 @@ public sealed partial class RunSetupView : UserControl
 
     public void ResetScroll() =>
         SetupScroll.ChangeView(null, 0, null, disableAnimation: true);
+
+    /// <summary>
+    /// Commits the input/output directory text while the workbench is visible.
+    /// The path boxes deliberately update on focus loss, so opening Settings,
+    /// starting a run or closing/hiding the window must flush them explicitly.
+    /// </summary>
+    public bool CommitPendingTextEdits() =>
+        TextEditCommitter.CommitPendingEdits(RunSetupRoot);
 
     public async Task BrowseInputDirectoryAsync()
     {

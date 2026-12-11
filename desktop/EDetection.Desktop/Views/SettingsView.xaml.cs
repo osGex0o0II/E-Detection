@@ -221,6 +221,14 @@ public sealed partial class SettingsView : UserControl
     }
 
     /// <summary>
+    /// Commits TextBox/PasswordBox text that is still waiting for focus loss
+    /// (input/output paths, LLM endpoint/model/key and push-channel fields).
+    /// Called at page switches, import/export, close and tray boundaries.
+    /// </summary>
+    public bool CommitPendingTextEdits() =>
+        TextEditCommitter.CommitPendingEdits(SettingsRoot);
+
+    /// <summary>
     /// Commits the visible text of every detector NumberBox, including text the
     /// user typed but did not submit with Enter or focus loss.  This is called
     /// at page/category/window/tray boundaries before the auto-save flush; a

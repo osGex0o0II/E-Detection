@@ -148,7 +148,7 @@ WinUI 3 壳只负责界面与系统集成：
 - 200% 文本缩放按未缩放 DIP 判断换行：`InlineStatusRow` 使用 `MinHeight` 和 `WrapWholeWords`，长按钮内容改为带 `*` 文本列的 `Grid` 并换行；工作台明细操作行在有效宽度低于 520 DIP 时纵向堆叠，等级、设备、异常与建议列使用 `Auto` + `MinWidth`，异常值列在 `detail_output=false` 时整列折叠并切换为无值模板。纯图标按钮保留 32 DIP 点击区。关于页与设置页在 960×520 下只纵向滚动。
 - 检测运行中，阈值编辑器、检测规则开关与导入/导出按钮绑定 `CanEditRunConfiguration` 禁用，自动保存计时器停止；页面顶部运行横幅说明“检测阈值与检测规则暂时锁定，运行结束后可编辑”。
 - “导入检测设置”用 `FileOpenPicker` 选择 `.json`，校验后一次性替换当前编辑值并立即写入活动检测设置，不改 `ConfigPath`；活动路径为空时回退默认用户配置。当前有未保存修改时先确认“导入并替换/取消”，取消静默。错误只说明文件或字段问题，不显示路径/文件名。“导出检测设置”先 flush 当前自动保存，再用 `FileSavePicker` 把已保存值写成副本，不改活动路径，运行中禁用。普通界面不再显示“已载入/导入尚未应用/有未保存修改”或手动应用提示。
-- 检测设置保存使用 `DetectionSettingsAutoSavePolicy`：首次编辑等待 450 ms，连续输入最多等待 2 s；失焦、Enter、开始检测、关闭窗口、隐藏到托盘、退出、会话结束、返回工作台、导出与切换设置分类前都会 flush。窗口/托盘/会话/页面边界先由 `SettingsView.CommitPendingDetectionEdits` 读取 NumberBox 内部编辑框的可见文本并写回 `Value`，因此未按 Enter 或未失焦的最后输入也不会丢失；`DetectionNumberBoxTextPolicy` 负责安全解析并拒绝空值、非有限值与越界值。策略在取消/重置时递增代际，使飞行中的旧保存不能清除更新的编辑；退出时停止并解绑防抖计时器。文件写入沿用 `DetectionConfigService.Save` 的原子替换；校验或跨字段错误不会写文件，页面反馈显示具体字段错误并保留 dirty 状态。保存成功只更新“检测设置已自动保存”状态行，不写运行日志噪音。
+- 检测设置保存使用 `DetectionSettingsAutoSavePolicy`：首次编辑等待 450 ms，连续输入最多等待 2 s；失焦、Enter、开始检测、关闭窗口、隐藏到托盘、退出、会话结束、返回工作台、导出与切换设置分类前都会 flush。窗口/托盘/会话/页面边界先由 `SettingsView.CommitPendingDetectionEdits` 读取 NumberBox 内部编辑框的可见文本并写回 `Value`，因此未按 Enter 或未失焦的最后输入也不会丢失；`DetectionNumberBoxTextPolicy` 负责安全解析并拒绝空值、非有限值与越界值。普通 TextBox/PasswordBox（输入/报告目录、诗词来源、LLM 地址/模型/密钥、推送渠道）由 `TextEditCommitter` 在同一批边界遍历可见且已加载的绑定编辑器并调用 `UpdateSource()`；跳过 NumberBox 内部编辑器与折叠缓存面板，初始空值/占位符不会被写成默认路径。策略在取消/重置时递增代际，使飞行中的旧保存不能清除更新的编辑；退出时停止并解绑防抖计时器。文件写入沿用 `DetectionConfigService.Save` 的原子替换；校验或跨字段错误不会写文件，页面反馈显示具体字段错误并保留 dirty 状态。保存成功只更新“检测设置已自动保存”状态行，不写运行日志噪音。
 
 ### 设置分类与动效
 
@@ -210,7 +210,7 @@ App.OnLaunched
   └─ MainWindow.Activate()
 ```
 
-`App.xaml.cs` 捕获 WinUI 与 AppDomain 未处理异常并写入启动诊断。`MainWindow` 关闭时可取消并隐藏到托盘，退出托盘或系统会话结束时才释放 Host。登录自启动注册仍传 `--background-startup`，该参数只让重复启动保持安静；首次窗口是否隐藏由“启动时隐藏到托盘”设置决定，不再被该参数强制覆盖。
+`App.xaml.cs` 捕获 WinUI 与 AppDomain 未处理异常并写入启动诊断。`MainWindow` 关闭时可取消并隐藏到托盘；`ShellClosePolicy` 统一决定提示、退出或隐藏：运行中/阈值未保存在未确认时先提示，确认后的第二次 Closing 由 `_isExitRequested` 直接退出，不会回落到托盘；取消、隐藏与 `ShowFromTray` 清除确认/退出标记，隐藏继续运行时恢复 `_isShellShutdownRequested`。托盘退出在窗口隐藏时先 `ShowFromTray()` 再 `Close()`，确保确认框可见。退出托盘或系统会话结束时才释放 Host。登录自启动注册仍传 `--background-startup`，该参数只让重复启动保持安静；首次窗口是否隐藏由“启动时隐藏到托盘”设置决定，不再被该参数强制覆盖。
 
 桌面通知开关只控制本机 toast；ntfy 与 Bark 由各自开关独立控制，关闭桌面通知不会阻断远程转发。ntfy 的非 ASCII 标题按它的文档编码为 RFC 2047 头，避免 `HttpClient` 在发送前拒绝中文标题。
 

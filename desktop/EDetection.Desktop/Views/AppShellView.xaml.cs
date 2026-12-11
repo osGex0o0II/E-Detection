@@ -133,6 +133,7 @@ public sealed partial class AppShellView : UserControl
         if (_observedViewModel is not null)
         {
             _observedViewModel.PoetryCrossFadeRequested -= ViewModel_PoetryCrossFadeRequested;
+            _observedViewModel.CommitPendingEditsRequested -= ViewModel_CommitPendingEditsRequested;
         }
 
         _motionSettings.AnimationsEnabledChanged -= MotionSettings_AnimationsEnabledChanged;
@@ -272,6 +273,7 @@ public sealed partial class AppShellView : UserControl
         {
             _observedViewModel.PropertyChanged -= ViewModel_PropertyChanged;
             _observedViewModel.PoetryCrossFadeRequested -= ViewModel_PoetryCrossFadeRequested;
+            _observedViewModel.CommitPendingEditsRequested -= ViewModel_CommitPendingEditsRequested;
             _observedViewModel = null;
         }
 
@@ -279,11 +281,15 @@ public sealed partial class AppShellView : UserControl
         {
             newViewModel.PropertyChanged += ViewModel_PropertyChanged;
             newViewModel.PoetryCrossFadeRequested += ViewModel_PoetryCrossFadeRequested;
+            newViewModel.CommitPendingEditsRequested += ViewModel_CommitPendingEditsRequested;
             _observedViewModel = newViewModel;
         }
 
         ApplyResponsiveLayout(Root.ActualWidth, Root.ActualHeight);
     }
+
+    private void ViewModel_CommitPendingEditsRequested(object? sender, EventArgs e) =>
+        CommitPendingEdits();
 
     private void ViewModel_PropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
@@ -306,6 +312,9 @@ public sealed partial class AppShellView : UserControl
             return;
         }
 
+        // Entering Settings is a save boundary for the workbench path fields:
+        // the page transition collapses the workbench without moving focus.
+        RunSetup.CommitPendingTextEdits();
         _isSettingsPageVisible = true;
         _workbenchExitTimer.Stop();
         _settingsExitTimer.Stop();
@@ -353,6 +362,24 @@ public sealed partial class AppShellView : UserControl
     /// </summary>
     public bool CommitPendingDetectionEdits() => ShellSettings.CommitPendingDetectionEdits();
 
+    /// <summary>
+    /// Commits plain TextBox/PasswordBox text on both page surfaces.  The
+    /// workbench path fields and the settings LLM/push-channel fields use
+    /// LostFocus updates, so a close or hide that does not move focus must
+    /// flush them explicitly.
+    /// </summary>
+    public bool CommitPendingTextEdits() =>
+        RunSetup.CommitPendingTextEdits() | ShellSettings.CommitPendingTextEdits();
+
+    /// <summary>
+    /// Combined boundary commit used before start/import/export/close/hide.
+    /// </summary>
+    public void CommitPendingEdits()
+    {
+        CommitPendingTextEdits();
+        CommitPendingDetectionEdits();
+    }
+
     public void ShowWorkbench()
     {
         if (!_isSettingsPageVisible)
@@ -364,10 +391,10 @@ public sealed partial class AppShellView : UserControl
         _workbenchExitTimer.Stop();
         _settingsExitTimer.Stop();
         CancelPoetryFade();
-        // Leaving Settings is a save boundary: debounced detector edits and
-        // text still sitting in a NumberBox editor are flushed before the
-        // workbench becomes interactive again.
-        ShellSettings.CommitPendingDetectionEdits();
+        // Leaving Settings is a save boundary: debounced detector edits, text
+        // still sitting in a NumberBox editor and plain text fields are flushed
+        // before the workbench becomes interactive again.
+        CommitPendingEdits();
         ViewModel?.FlushDetectionConfig();
 
         var animationsEnabled = _motionSettings.AnimationsEnabled;

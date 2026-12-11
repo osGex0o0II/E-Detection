@@ -72,8 +72,9 @@ public sealed partial class MainWindow : Window
         _trayIcon.StartRequested += (_, _) =>
         {
             // The tray can start a run while Settings is open.  Commit visible
-            // NumberBox text before the start command flushes the view model.
-            Shell.CommitPendingDetectionEdits();
+            // text and NumberBox text before the start command flushes the
+            // view model.
+            CommitPendingEdits();
             ExecuteTrayCommand(ViewModel.StartCommand);
         };
         _trayIcon.CancelRequested += (_, _) => ExecuteTrayCommand(ViewModel.CancelCommand);
@@ -192,22 +193,29 @@ public sealed partial class MainWindow : Window
 
         // Neither a running detection nor unsaved threshold edits may be
         // destroyed by a stray window close or a tray Exit click.  Pending
-        // auto-save edits are flushed first; a validation failure keeps the
-        // dirty state and still asks before discarding anything.
-        Shell.CommitPendingDetectionEdits();
+        // auto-save edits and plain text fields are flushed first; a validation
+        // failure keeps the dirty state and still asks before discarding
+        // anything.
+        CommitPendingEdits();
         if (!ViewModel.IsRunning)
         {
             ViewModel.FlushDetectionConfig();
         }
 
-        if (!_closeConfirmed && (ViewModel.IsRunning || ViewModel.IsDetectionConfigDirty))
+        var action = ShellClosePolicy.Resolve(
+            closeConfirmed: _closeConfirmed,
+            exitRequested: _isExitRequested,
+            isRunning: ViewModel.IsRunning,
+            isDetectionConfigDirty: ViewModel.IsDetectionConfigDirty,
+            closeToTrayOnClose: ViewModel.CloseToTrayOnClose);
+        if (action == ShellCloseAction.PromptForUnsavedWork)
         {
             args.Cancel = true;
             _ = PromptCloseWithUnsavedWorkAsync();
             return;
         }
 
-        if (_isExitRequested || !ViewModel.CloseToTrayOnClose)
+        if (action == ShellCloseAction.Exit)
         {
             return;
         }
@@ -217,8 +225,17 @@ public sealed partial class MainWindow : Window
 
     private async Task PromptCloseWithUnsavedWorkAsync()
     {
-        if (_closePromptOpen || Shell.XamlRoot is null)
+        if (_closePromptOpen)
         {
+            return;
+        }
+
+        if (Shell.XamlRoot is null)
+        {
+            // The close was already cancelled.  Keeping an armed exit here
+            // would let the next close skip the prompt and discard the run.
+            _isExitRequested = false;
+            _closeConfirmed = false;
             return;
         }
 
@@ -252,10 +269,16 @@ public sealed partial class MainWindow : Window
                 // A cancelled close must leave the app in its previous state,
                 // including close-to-tray behaviour on the next close.
                 _isExitRequested = false;
+                _closeConfirmed = false;
+                ViewModel.ResumeAfterCancelledShellShutdown();
                 return;
             }
 
+            // A confirmed termination is an exit, not a hide.  Both flags are
+            // armed before the second Closing runs, so it cannot fall back to
+            // HideToTray when the close-to-tray preference is on.
             _closeConfirmed = true;
+            _isExitRequested = true;
             // Only a confirmed close may tear down the run and save settings.
             ViewModel.PrepareForShellShutdown();
             Close();
@@ -263,6 +286,10 @@ public sealed partial class MainWindow : Window
         catch (Exception ex) when (ex is InvalidOperationException or COMException)
         {
             // A second dialog (or a closing XamlRoot) must not crash the app.
+            // The close was cancelled, so restore the prompt/exit state.
+            _isExitRequested = false;
+            _closeConfirmed = false;
+            ViewModel.ResumeAfterCancelledShellShutdown();
             StartupDiagnostics.WriteException("Close confirmation failed", ex);
         }
         finally
@@ -340,7 +367,7 @@ public sealed partial class MainWindow : Window
     private void BeginShellShutdown()
     {
         MarkSessionEnding();
-        Shell.CommitPendingDetectionEdits();
+        CommitPendingEdits();
         ViewModel.PrepareForShellShutdown();
     }
 
@@ -535,6 +562,17 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    /// <summary>
+    /// Commits both editor families at a window/tray boundary: plain
+    /// TextBox/PasswordBox text that only reaches its binding on focus loss,
+    /// and NumberBox editor text that only reaches <c>Value</c> on commit.
+    /// </summary>
+    private void CommitPendingEdits()
+    {
+        Shell.CommitPendingTextEdits();
+        Shell.CommitPendingDetectionEdits();
+    }
+
     private bool HideToTray(bool savePlacement = true)
     {
         if (_isHiddenToTray)
@@ -545,6 +583,7 @@ public sealed partial class MainWindow : Window
         if (!_trayIcon.IsAvailable)
         {
             _isHiddenToTray = false;
+            _closeConfirmed = false;
             AppWindow.IsShownInSwitchers = true;
             RestoreWindowPlacement();
             AppWindow.Show();
@@ -559,13 +598,19 @@ public sealed partial class MainWindow : Window
             SaveWindowPlacement();
         }
 
-        Shell.CommitPendingDetectionEdits();
+        CommitPendingEdits();
         if (!ViewModel.IsRunning)
         {
             ViewModel.FlushDetectionConfig();
         }
 
         _isHiddenToTray = true;
+        // Hiding is a continuation of the session, never a pending exit.  A
+        // stale confirmation flag here used to make the next close skip its
+        // prompt and keep the process in a half-shut-down state.
+        _isExitRequested = false;
+        _closeConfirmed = false;
+        ViewModel.ResumeAfterCancelledShellShutdown();
         AppWindow.IsShownInSwitchers = false;
         AppWindow.Hide();
         ShowWindow(_windowHandle, ShowWindowCommand.Hide);
@@ -586,6 +631,9 @@ public sealed partial class MainWindow : Window
             AppWindow.IsVisible,
             IsWindowMinimized());
         _isHiddenToTray = false;
+        // Showing the window invalidates any earlier confirmed-close state;
+        // the next close must ask again if the session is still busy.
+        _closeConfirmed = false;
         AppWindow.IsShownInSwitchers = true;
         RestoreWindowPlacement();
 
@@ -603,9 +651,18 @@ public sealed partial class MainWindow : Window
 
     private void ExitFromTray()
     {
+        // A hidden window cannot lay out the confirmation ContentDialog, and
+        // the dialog must be visible and interactive before it can block the
+        // exit.  Show the workbench first, then arm the exit.
+        if (_isHiddenToTray)
+        {
+            ShowFromTray();
+        }
+
         // Closing prompts when a run is active or thresholds are unsaved, so
         // those states must not be torn down here before the user confirms.
         // The shutdown path that follows a confirmed close prepares the shell.
+        CommitPendingEdits();
         _isExitRequested = true;
         if (_closeConfirmed)
         {

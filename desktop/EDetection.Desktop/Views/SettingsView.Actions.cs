@@ -96,6 +96,11 @@ public sealed partial class SettingsView
             return;
         }
 
+        // The picker is opened from the Detection category; flush text and
+        // NumberBox editors before replacing the current settings.
+        CommitPendingTextEdits();
+        CommitPendingDetectionEdits();
+
         StorageFile? file;
         try
         {
@@ -135,6 +140,11 @@ public sealed partial class SettingsView
         {
             return;
         }
+
+        // Export writes a copy of the persisted values; commit visible editor
+        // text before the view model flushes and snapshots them.
+        CommitPendingTextEdits();
+        CommitPendingDetectionEdits();
 
         StorageFile? file;
         try

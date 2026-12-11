@@ -46,6 +46,7 @@ public partial class MainViewModel
             return;
         }
 
+        CommitPendingEditsRequested?.Invoke(this, EventArgs.Empty);
         ImportDetectionConfigRequested?.Invoke(this, EventArgs.Empty);
     }
 
@@ -57,6 +58,7 @@ public partial class MainViewModel
             return;
         }
 
+        CommitPendingEditsRequested?.Invoke(this, EventArgs.Empty);
         ExportDetectionConfigRequested?.Invoke(this, EventArgs.Empty);
     }
 

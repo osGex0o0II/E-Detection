@@ -28,6 +28,7 @@ public sealed partial class SettingsView
 
         // Switching categories is a save boundary.  A failed validation keeps
         // the dirty state and must keep its feedback visible after the swap.
+        CommitPendingTextEdits();
         CommitPendingDetectionEdits();
         var flushed = ViewModel?.FlushDetectionConfig() ?? true;
         ShowCategory(sectionName);
@@ -41,6 +42,7 @@ public sealed partial class SettingsView
     {
         // Search navigation and restored-category selection bypass
         // SelectionChanged, so they are save boundaries too.
+        CommitPendingTextEdits();
         CommitPendingDetectionEdits();
         var flushed = ViewModel?.FlushDetectionConfig() ?? true;
         var categorySectionName = GetCategorySectionName(sectionName);

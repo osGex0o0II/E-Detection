@@ -26,6 +26,10 @@ public partial class MainViewModel
     [RelayCommand(CanExecute = nameof(CanStart))]
     private async Task StartAsync()
     {
+        // The Start button can be clicked (or the tray command invoked) while
+        // the input-directory field still has keyboard focus, so LostFocus has
+        // not pushed the typed path into the view model yet.
+        CommitPendingEditsRequested?.Invoke(this, EventArgs.Empty);
         if (!FlushDetectionConfig())
         {
             LastFailureText = "检测设置尚未保存，请修正设置后重试。";
