@@ -66,6 +66,7 @@ public sealed class DesktopPackageHealthTests
         IOPath.Combine("Views", "Settings", "PushChannelsSettingsSection.xbf"),
         IOPath.Combine("Controls", "PoetryStatusView.xbf"),
         IOPath.Combine("Controls", "InlineStatusRow.xbf"),
+        IOPath.Combine("Controls", "BrandMark.xbf"),
     ];
 
     [Fact]

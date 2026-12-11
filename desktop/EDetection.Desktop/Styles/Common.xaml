@@ -7,6 +7,8 @@
         <ResourceDictionary x:Key="Light">
             <SolidColorBrush x:Key="SettingsRowDividerBrush" Color="#0F000000" />
             <SolidColorBrush x:Key="AppPageBackgroundBrush" Color="#F3F3F3" />
+            <SolidColorBrush x:Key="BrandMarkStrokeBrush" Color="#242427" />
+            <SolidColorBrush x:Key="BrandMarkDotBrush" Color="#D13438" />
             <!--
                 Mica is the single foundation layer.  Every surface that should
                 show it must stay transparent; a near-opaque page tint hid the
@@ -18,11 +20,15 @@
         <ResourceDictionary x:Key="Dark">
             <SolidColorBrush x:Key="SettingsRowDividerBrush" Color="#14FFFFFF" />
             <SolidColorBrush x:Key="AppPageBackgroundBrush" Color="#202020" />
+            <SolidColorBrush x:Key="BrandMarkStrokeBrush" Color="#F3F3F3" />
+            <SolidColorBrush x:Key="BrandMarkDotBrush" Color="#D13438" />
             <SolidColorBrush x:Key="AppPageBackdropTintBrush" Color="Transparent" />
         </ResourceDictionary>
         <ResourceDictionary x:Key="HighContrast">
             <SolidColorBrush x:Key="SettingsRowDividerBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
             <SolidColorBrush x:Key="AppPageBackgroundBrush" Color="{ThemeResource SystemColorWindowColor}" />
+            <SolidColorBrush x:Key="BrandMarkStrokeBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+            <SolidColorBrush x:Key="BrandMarkDotBrush" Color="{ThemeResource SystemColorHighlightColor}" />
             <SolidColorBrush x:Key="AppPageBackdropTintBrush" Color="{ThemeResource SystemColorWindowColor}" />
         </ResourceDictionary>
     </ResourceDictionary.ThemeDictionaries>

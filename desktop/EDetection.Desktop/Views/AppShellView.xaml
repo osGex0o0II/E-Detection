@@ -60,21 +60,8 @@
                             Spacing="8"
                             Margin="16,0,0,0"
                             VerticalAlignment="Center">
-                    <Viewbox Width="28"
-                             Height="28"
-                             VerticalAlignment="Center"
-                             AutomationProperties.AccessibilityView="Raw">
-                        <Canvas Width="160" Height="160">
-                            <Path Data="M30,90 L54,90 L73,48 L91,110 L106,74 L116,90 L132,90"
-                                  Fill="Transparent"
-                                  Stroke="{ThemeResource TextFillColorPrimaryBrush}"
-                                  StrokeThickness="11"
-                                  StrokeStartLineCap="Round"
-                                  StrokeEndLineCap="Round"
-                                  StrokeLineJoin="Round" />
-                            <Ellipse Canvas.Left="123" Canvas.Top="53" Width="16" Height="16" Fill="#D13438" />
-                        </Canvas>
-                    </Viewbox>
+                    <controls:BrandMark Size="28"
+                                        VerticalAlignment="Center" />
                     <TextBlock x:Name="AppTitleBarBrandText"
                                Text="E-Detection"
                                FontSize="14"

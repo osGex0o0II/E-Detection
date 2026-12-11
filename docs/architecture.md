@@ -159,7 +159,7 @@ WinUI 3 壳只负责界面与系统集成：
 - 下载只接受精确的 `EDetection-Setup-win-x64.exe`，`Content-Length` 必须等于官方 size，必须有官方 `digest` 或官方 `.sha256.txt`；手动 HTTPS 重定向最多 5 跳且禁止 userinfo，先写 `.download` 临时文件，SHA-256 通过后再原子移动。资产未标记 `immutable` 时提示可能被替换。当前安装包未签名，界面只显示“完整性通过，发布者未验证”；`UpdateTrustPolicy.DescribePublisher` 预留 Authenticode 固定证书校验。
 - 窗口背景使用单个下拉框选择官方英文名 `Mica` / `Mica Alt` / `Acrylic`，不标注推荐；`BackdropSupportPolicy` 根据 `MicaController.IsSupported()` / `DesktopAcrylicController.IsSupported()` 禁用不可用项并说明回退。`SelectedBackdropMaterial` 是主设置，`SelectedBackdropIndex` 只做旧版兼容读取（0→Mica、1→Acrylic、2→Mica）并双写（Mica/Mica Alt→0、Acrylic→1）；高对比度、关闭透明效果或节电模式时 MainWindow 回退纯色背景。
 - 登录自启动在“常规”中只保留一个 ToggleSwitch；失败写入页面 FeedbackBar 与运行日志，不再显示系统设置按钮、状态文字或搜索项。`AutoStartOnSignIn` 仍持久化到 `settings.json` 并注册当前用户启动项。
-- 图标资产为透明背景的多帧 ICO（16/20/24/30/32/36/40/48/60/64/72/80/96/128/256），只保留 `#242427` 波形与 `#D13438` 检测点；16/20/24 做光学校正，并用细浅色 keyline 保证深色任务栏可辨认。`eng/Generate-DesktopIcons.py` 负责从同源几何重新生成 app.ico/running.ico，关于页使用内联 Path+Ellipse，不依赖白色底板。
+- 图标资产为透明背景的多帧 ICO（16/20/24/30/32/36/40/48/60/64/72/80/96/128/256），只保留 `#242427` 波形与 `#D13438` 检测点；16/20/24 做光学校正并保留 1–2 px 内边距，并用细浅色 keyline 保证深色任务栏可辨认。`eng/Generate-DesktopIcons.py` 负责从同源几何重新生成 app.ico/running.ico；标题栏与关于页共用 `Controls/BrandMark` 的 256 几何，主题画刷负责深浅色与高对比度，不依赖白色底板。
 - `SettingsView.xaml` 用 `ContentControl`（`SettingsCategoryHost`）承载当前面板，其余面板留在 `SettingsCategoryPanelCache`。切换只把面板移入宿主，不重建 section，因此设置搜索、滚动位置、展开器状态和 UI Automation peer 均保留。
 - 分类切换使用平台 `ContentThemeTransition`（约 400–500 ms，时长不可配置）。系统启用“减少动画”时清除 `ContentTransitions` 并立即切换；页面进出与诗词面板只使用 90–250 ms 的透明度动画，避免位移动画改变两页共用的诗词位置。
 - `SettingsView` 的宽/高响应式更新只调整间距、字号、页头、内容宽度、阈值网格与页面级反馈的覆盖位置，不改变 section 实例或数据绑定。

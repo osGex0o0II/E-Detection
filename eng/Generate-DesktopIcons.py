@@ -9,6 +9,10 @@ frames.  Run it from the repository root:
 A 1 px light keyline around the dark waveform keeps the transparent icon
 readable on a dark Windows taskbar.  The waveform core stays #242427 and the
 dot #D13438; there is no white plate.
+
+The 16/20/24 px frames keep an extra 1-2 px transparent margin.  Without it
+the round line caps reach the pixel edge on the geometry's widest points,
+which makes taskbar and tray renditions look cropped or oversized.
 """
 
 from __future__ import annotations
@@ -26,10 +30,26 @@ DOT = (218, 88)
 WAVE_COLOR = (36, 36, 39, 255)  # #242427
 DOT_COLOR = (209, 52, 56, 255)  # #D13438
 OUTLINE_COLOR = (243, 243, 243, 255)  # #F3F3F3, blends into light surfaces
+# Lanczos downsampling leaves a few nearly invisible alpha pixels around the
+# mark.  They are below 4% opacity but still count as content in a bounding
+# box, so small frames would look edge-to-edge again.  Clearing them keeps
+# the real 1-2 px transparent margin without changing visible pixels.
+ALPHA_FLOOR = 8
 
 
 def _scale(value: float, size: int) -> float:
     return value * size / 256.0
+
+
+def _frame_padding(size: int) -> int:
+    # Small frames need transparent breathing room: their round caps and the
+    # dot otherwise sit on the bitmap boundary.  Larger frames already have
+    # enough normalized margin and keep the exact 256 mapping.
+    return {
+        16: 2,
+        20: 2,
+        24: 2,
+    }.get(size, 0)
 
 
 def _stroke_width(size: int) -> float:
@@ -55,7 +75,13 @@ def _render(size: int, wave_color: tuple[int, int, int, int], dot_color: tuple[i
     canvas = size * scale
     image = Image.new("RGBA", (canvas, canvas), (0, 0, 0, 0))
     draw = ImageDraw.Draw(image)
-    points = [(round(_scale(x, canvas)), round(_scale(y, canvas))) for x, y in WAVE]
+    padding = _frame_padding(size)
+    content = size - (2 * padding)
+
+    def map_point(value: float) -> float:
+        return (padding + (value * content / 256.0)) * scale
+
+    points = [(round(map_point(x)), round(map_point(y))) for x, y in WAVE]
     width = max(1, round(_stroke_width(size) * scale))
     outline_width = width + max(4, scale)
 
@@ -68,14 +94,17 @@ def _render(size: int, wave_color: tuple[int, int, int, int], dot_color: tuple[i
     draw_wave(points, OUTLINE_COLOR, outline_width)
     draw_wave(points, wave_color, width)
 
-    center_x = _scale(DOT[0], canvas)
-    center_y = _scale(DOT[1], canvas)
+    center_x = map_point(DOT[0])
+    center_y = map_point(DOT[1])
     dot_radius = max(1.0, _dot_radius(size) * scale)
     draw.ellipse(
         (center_x - dot_radius, center_y - dot_radius, center_x + dot_radius, center_y + dot_radius),
         fill=dot_color,
     )
-    return image.resize((size, size), Image.Resampling.LANCZOS)
+    image = image.resize((size, size), Image.Resampling.LANCZOS)
+    alpha = image.getchannel("A").point(lambda value: value if value >= ALPHA_FLOOR else 0)
+    image.putalpha(alpha)
+    return image
 
 
 def _write_ico(path: Path, frames: list[Image.Image]) -> None:

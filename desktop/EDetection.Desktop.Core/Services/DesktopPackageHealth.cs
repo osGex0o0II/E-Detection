@@ -33,6 +33,7 @@ public static class DesktopPackageHealth
         "Views\\Settings\\PushChannelsSettingsSection.xbf",
         "Controls\\PoetryStatusView.xbf",
         "Controls\\InlineStatusRow.xbf",
+        "Controls\\BrandMark.xbf",
     ];
 
     private static readonly string[] ReleasePackageFiles =

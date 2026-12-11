@@ -1,9 +1,18 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" width="160" height="160" role="img" aria-labelledby="title desc">
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" role="img" aria-labelledby="title desc">
   <title id="title">E-Detection</title>
-  <desc id="desc">深灰色数据波形，右上方一个红色检测点。</desc>
-  <rect x="5" y="5" width="150" height="150" rx="34" fill="#F8F8F8" stroke="#E4E4E7" stroke-width="1"/>
-  <path d="M30 90H54L73 48L91 110L106 74L116 90H132"
-        fill="none" stroke="#242427" stroke-width="11"
-        stroke-linecap="round" stroke-linejoin="round"/>
-  <circle cx="131" cy="61" r="8" fill="#D13438"/>
+  <desc id="desc">透明背景上的深灰色数据波形，右上方一个红色检测点；细浅色 keyline 让深色背景上仍然清晰。</desc>
+  <path d="M28 150 L70 150 L98 74 L132 198 L160 106 L176 150 L228 150"
+        fill="none"
+        stroke="#F3F3F3"
+        stroke-width="20"
+        stroke-linecap="round"
+        stroke-linejoin="round" />
+  <path d="M28 150 L70 150 L98 74 L132 198 L160 106 L176 150 L228 150"
+        fill="none"
+        stroke="#242427"
+        stroke-width="18"
+        stroke-linecap="round"
+        stroke-linejoin="round" />
+  <circle cx="218" cy="88" r="13" fill="#D13438" />
 </svg>

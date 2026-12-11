@@ -55,6 +55,7 @@ $requiredFiles = @(
     "Views\Settings\PushChannelsSettingsSection.xbf",
     "Controls\PoetryStatusView.xbf",
     "Controls\InlineStatusRow.xbf",
+    "Controls\BrandMark.xbf",
     "config.json",
     "DesktopPathSafety.ps1",
     "Install-Desktop.ps1",

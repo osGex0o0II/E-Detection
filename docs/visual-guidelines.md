@@ -6,14 +6,14 @@
 
 Logo 使用深灰色数据波形和红色检测点，透明背景，不采用白色底板、渐变与装饰性图形。README 中以 104 × 104 px 居中显示。
 
-- [SVG 标志](images/e-detection-logo.svg)
+- [SVG 标志](images/e-detection-logo.svg)：`viewBox` 为 256 × 256，路径和检测点坐标与 `app-icon.svg` 完全一致。
 - Windows 图标：[app.ico](../desktop/EDetection.Desktop/Assets/Icons/app.ico) 和 [running.ico](../desktop/EDetection.Desktop/Assets/Icons/running.ico)
-- 图标源文件：`desktop/EDetection.Desktop/Assets/Icons/app-icon.svg`；多帧 ICO 由 `eng/Generate-DesktopIcons.py` 生成，包含 16/20/24/30/32/36/40/48/60/64/72/80/96/128/256 帧，16/20/24 做光学校正，并带一圈细浅色 keyline 以便在深色任务栏上仍可辨认（仍无白色底板）。
-- 标题栏使用同一波形，线条颜色随系统深浅色主题调整；exe、任务栏、托盘、安装器与通知共用同一透明图标。
+- 图标源文件：`desktop/EDetection.Desktop/Assets/Icons/app-icon.svg`；多帧 ICO 由 `eng/Generate-DesktopIcons.py` 生成，包含 16/20/24/30/32/36/40/48/60/64/72/80/96/128/256 帧。16/20/24 做光学校正并保留 1–2 px 内边距，避免任务栏和托盘裁切；所有帧带一圈细浅色 keyline 以便在深色任务栏上仍可辨认（仍无白色底板）。
+- 标题栏与“关于”共用 `Controls/BrandMark` 的 256 几何（标题栏 28 DIP，关于 48 DIP），线条和检测点颜色由主题画刷提供：浅色 `#242427` / 深色 `#F3F3F3`，高对比度使用系统文字色；检测点在浅色/深色为 `#D13438`，高对比度使用系统高亮色。exe、任务栏、托盘、安装器与通知共用同一透明图标。
 
 ### 标题栏品牌
 
-- 标题栏高度 48 DIP，Logo 28 × 28 DIP，距窗口左缘 16 DIP。
+- 标题栏高度 48 DIP，`BrandMark` Logo 28 × 28 DIP，距窗口左缘 16 DIP；关于页使用同一控件，尺寸 48 × 48 DIP。
 - 品牌文字「E-Detection」为 14 DIP SemiBold，与 Logo 间距 8 DIP，垂直居中，单行省略。
 - `TitleBar.Title` 保持为空，避免系统标题与品牌文字重复；窗口标题仍为 `E-Detection`，供任务栏、Alt+Tab 与讲述人使用。
 - Logo 对 UI Automation 暴露为 Raw，品牌容器不设置 AutomationName，避免重复的 Group 名称。
@@ -36,12 +36,13 @@ Logo 使用深灰色数据波形和红色检测点，透明背景，不采用白
 
 | 元素 | 色值 |
 | --- | --- |
-| 波形 | `#242427` |
+| 波形（浅色） | `#242427` |
+| 波形（深色） | `#F3F3F3` |
 | 背景 | 透明（Alpha 0） |
-| 边框 | `#E4E4E7` |
-| 检测点 | `#D13438` |
+| Keyline | `#F3F3F3` |
+| 检测点（浅色/深色） | `#D13438` |
 
-交互与告警使用 WinUI 对应的系统语义色。
+高对比度下波形使用系统窗口文字色，检测点使用系统高亮色；画刷定义在 `Styles/Common.xaml` 的 `BrandMarkStrokeBrush` 与 `BrandMarkDotBrush`。交互与告警使用 WinUI 对应的系统语义色。
 
 ## 截图
 
