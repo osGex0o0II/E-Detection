@@ -17,6 +17,7 @@ internal static partial class RegressionSuite
             ["chronological-device-times"] = ChronologicalDeviceTimesAsync,
             ["control-characters-produce-readable-workbook"] = ControlCharactersProduceReadableWorkbookAsync,
             ["daily-device-report"] = DailyDeviceReportAsync,
+            ["daily-device-report-device-identity"] = DailyDeviceReportDeviceIdentityAsync,
             ["daily-device-report-unknown-date"] = DailyDeviceReportUnknownDateAsync,
             ["diagnostics-redaction-removes-secrets"] = DiagnosticsRedactionRemovesSecretsAsync,
             ["harness"] = HarnessAsync,

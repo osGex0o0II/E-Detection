@@ -50,10 +50,16 @@ public static partial class DailyReportComposer
 
             var device = BuildDeviceDisplayName(file.Building, file.Transformer);
             var date = ParseReportDate(file.Date);
-            var key = BuildDayKey(device, date);
+            // The display name is intentionally user friendly and can collapse
+            // 1TM1/1TM2 into "1号变压器" or every unrecognised file into
+            // "未命名设备".  The aggregation key therefore uses the stable
+            // source identity instead of the display name.
+            var key = BuildDayKey(
+                BuildDeviceIdentity(file.Building, file.Transformer, file.RelativePath),
+                date);
             if (!days.TryGetValue(key, out var day))
             {
-                day = new DayAccumulator(device, date);
+                day = new DayAccumulator(key, device, date);
                 days.Add(key, day);
             }
 
@@ -167,10 +173,22 @@ public static partial class DailyReportComposer
         }
 
         var device = BuildDeviceDisplayName(detail.Building, detail.Transformer);
-        var fallbackKey = BuildDayKey(device, ParseReportDate(detail.Date));
-        if (days.ContainsKey(fallbackKey))
+        var date = ParseReportDate(detail.Date);
+        DayAccumulator? uniqueCandidate = null;
+        var candidateCount = 0;
+        foreach (var candidate in days.Values)
         {
-            key = fallbackKey;
+            if (candidate.Date == date
+                && string.Equals(candidate.Device, device, StringComparison.Ordinal))
+            {
+                candidateCount++;
+                uniqueCandidate = candidate;
+            }
+        }
+
+        if (candidateCount == 1 && uniqueCandidate is not null)
+        {
+            key = uniqueCandidate.Key;
             return true;
         }
 
@@ -178,8 +196,81 @@ public static partial class DailyReportComposer
         return false;
     }
 
-    private static string BuildDayKey(string device, DateTime? date) =>
-        $"{device}\u001f{date?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? UnknownDate}";
+    private static string BuildDayKey(string deviceIdentity, DateTime? date) =>
+        $"{deviceIdentity}\u001f{date?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? UnknownDate}";
+
+    /// <summary>
+    /// Stable aggregation identity for one device.  Numbered transformers keep
+    /// their raw token (1TM1 and 1TM2 are different devices even though both
+    /// display as 1号变压器); every other input falls back to the date-free
+    /// file stem, which separates two charging piles or two unknown files
+    /// sharing a day.  Files that represent the same device keep the same
+    /// token, so multiple CSVs still merge into one device-day.
+    /// </summary>
+    private static string BuildDeviceIdentity(
+        string? building,
+        string? transformer,
+        string? relativePath)
+    {
+        var normalizedBuilding = NormalizeIdentityToken(building, RootBuilding);
+        var rawTransformer = (transformer ?? "").Trim();
+        string deviceIdentity;
+        if (TransformerPattern().IsMatch(rawTransformer))
+        {
+            deviceIdentity = NormalizeIdentityToken(rawTransformer);
+        }
+        else
+        {
+            var directory = GetRelativeDirectory(relativePath);
+            var stem = GetFileStem(relativePath);
+            var withoutDates = DateFragmentPattern().Replace(stem, "");
+            var sourceIdentity = NormalizeIdentityToken(withoutDates);
+            if (sourceIdentity.Length == 0)
+            {
+                sourceIdentity = NormalizeIdentityToken(rawTransformer);
+            }
+
+            // Non-numbered devices (charging piles, unrecognised files) have
+            // no unique token in Transformer.  The date-free stem separates
+            // 充电桩A/B and the directory separates two same-named piles that
+            // live in different subfolders of one building.
+            deviceIdentity =
+                $"{NormalizeIdentityToken(directory)}\u001e{sourceIdentity}";
+        }
+
+        return $"{normalizedBuilding}\u001e{deviceIdentity}";
+    }
+
+    private static string NormalizeIdentityToken(string? value, string? rootValue = null)
+    {
+        var text = (value ?? "").Trim();
+        if (rootValue is not null
+            && string.Equals(text, rootValue, StringComparison.Ordinal))
+        {
+            text = "";
+        }
+
+        // Separators and casing are presentation details of a file name, not
+        // device identity; fold them so "A_1TM" and "a-1tm" merge.
+        var token = Regex.Replace(text, @"[\s_\-]+", "");
+        return token.ToUpperInvariant();
+    }
+
+    private static string GetFileStem(string? relativePath)
+    {
+        var path = NormalizePath(relativePath);
+        var slash = path.LastIndexOf('/');
+        var fileName = slash >= 0 ? path[(slash + 1)..] : path;
+        var dot = fileName.LastIndexOf('.');
+        return dot > 0 ? fileName[..dot] : fileName;
+    }
+
+    private static string GetRelativeDirectory(string? relativePath)
+    {
+        var path = NormalizePath(relativePath);
+        var slash = path.LastIndexOf('/');
+        return slash > 0 ? path[..slash] : "";
+    }
 
     private static string NormalizePath(string? relativePath) =>
         (relativePath ?? "").Trim().Replace('\\', '/');
@@ -329,6 +420,14 @@ public static partial class DailyReportComposer
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex TransformerPattern();
 
+    // Mirrors the backend's report-date parser.  Source stems are the stable
+    // fallback identity for unnamed devices and charging piles; the date is
+    // already part of the day key, so it must not leak into the device token.
+    [GeneratedRegex(
+        @"(?<!\d)(\d{4}[_\-]?\d{2}[_\-]?\d{2}|\d{8})(?!\d)",
+        RegexOptions.CultureInvariant)]
+    private static partial Regex DateFragmentPattern();
+
     [GeneratedRegex(@"(?<phases>[ABC](?:/[ABC])*)相", RegexOptions.CultureInvariant)]
     private static partial Regex PhasePattern();
 
@@ -338,10 +437,23 @@ public static partial class DailyReportComposer
         string Point,
         int SeverityRankValue = 0);
 
-    private sealed class DayAccumulator(string device, DateTime? date)
+    private sealed class DayAccumulator
     {
         private readonly List<ReportDetailPreview> _details = [];
         private bool _hasAnomalyFile;
+
+        public DayAccumulator(string key, string device, DateTime? date)
+        {
+            Key = key;
+            Device = device;
+            Date = date;
+        }
+
+        public string Key { get; }
+
+        public string Device { get; }
+
+        public DateTime? Date { get; }
 
         public void AddFileStatus(string? status)
         {
@@ -358,7 +470,7 @@ public static partial class DailyReportComposer
             var isFault = _hasAnomalyFile || _details.Count > 0;
             if (!isFault)
             {
-                return new DailyReportRow(device, date, NormalConclusion, NormalSummary, "");
+                return new DailyReportRow(Device, Date, NormalConclusion, NormalSummary, "");
             }
 
             var entries = MergeEntries();
@@ -371,7 +483,7 @@ public static partial class DailyReportComposer
                     "；",
                     entries.Select(static entry =>
                         $"{SeverityLabel(entry.SeverityRankValue)}｜{entry.Type}（{entry.Point}）"));
-            return new DailyReportRow(device, date, FaultConclusion, summary, SeverityLabel(severityRank));
+            return new DailyReportRow(Device, Date, FaultConclusion, summary, SeverityLabel(severityRank));
         }
 
         private List<SummaryEntry> MergeEntries()

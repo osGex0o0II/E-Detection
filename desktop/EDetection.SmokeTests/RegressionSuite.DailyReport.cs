@@ -190,6 +190,68 @@ internal static partial class RegressionSuite
         }
     }
 
+    private static async Task DailyDeviceReportDeviceIdentityAsync()
+    {
+        var root = TestSupport.CreateFixtureDirectory("DailyDeviceReportIdentity_20260712");
+        var output = Path.Combine(root, "reports");
+        try
+        {
+            // 1TM1 and 1TM2 share the display name "1号变压器"; the extra
+            // _b file proves duplicate files for the same token still merge.
+            WriteDailyFixtureCsv(root, "20260712_1TM1.csv", "time,Uab,Ubc,Uca\n0,320,320,320\n");
+            WriteDailyFixtureCsv(root, "20260712_1TM1_b.csv", "time,Uab,Ubc,Uca\n0,380,380,380\n");
+            WriteDailyFixtureCsv(root, "20260712_1TM2.csv", "time,Uab,Ubc,Uca\n0,450,450,450\n");
+            // Both files match the backend's "充电桩" token, so only the
+            // relative path distinguishes the two piles.
+            WriteDailyFixtureCsv(root, "20260712_充电桩A.csv", "time,Uab,Ubc,Uca\n0,380,380,380\n");
+            WriteDailyFixtureCsv(root, "20260712_充电桩B.csv", "time,Uab,Ubc,Uca\n0,NaN,NaN,NaN\n");
+            // Two unrecognised devices must not collapse into one "未命名设备".
+            WriteDailyFixtureCsv(root, "20260713_unknown-a.csv", "time,Uab,Ubc,Uca\n0,380,380,380\n");
+            WriteDailyFixtureCsv(root, "20260713_unknown-b.csv", "time,Uab,Ubc,Uca\n0,380,380,380\n");
+
+            var configPath = Path.Combine(root, "config.json");
+            File.WriteAllText(configPath, "{\"detail_output\":true}", Encoding.UTF8);
+
+            var (exitCode, events) = await RunBackendAsync(
+                root,
+                configPath: configPath,
+                outputDirectory: output,
+                writeReport: true);
+            TestSupport.Equal(0, exitCode, "The device-identity fixture must produce a report.");
+            var reportPath = events.Single(e => e.EventName == "report_written").ReportPath
+                ?? throw new InvalidOperationException("The report-written event must include a path.");
+
+            using var archive = ZipFile.OpenRead(reportPath);
+            var worksheet = LoadArchiveXml(archive, "xl/worksheets/sheet1.xml");
+            XNamespace spreadsheet = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+            TestSupport.Equal(
+                7,
+                worksheet.Descendants(spreadsheet + "row").Count(),
+                "Header plus six device-days are expected; no device may merge with another.");
+
+            TestSupport.Equal("充电桩", ReadWorksheetCell(worksheet, "A2"), "High-severity charging pile row.");
+            TestSupport.Equal("高｜设备离线（电压）", ReadWorksheetCell(worksheet, "D2"), "Charging pile fault summary.");
+            TestSupport.Equal("1号变压器", ReadWorksheetCell(worksheet, "A3"), "1TM1 keeps its friendly name.");
+            TestSupport.Equal("中｜电压过低（三相电压）", ReadWorksheetCell(worksheet, "D3"), "1TM1 detail.");
+            TestSupport.Equal("1号变压器", ReadWorksheetCell(worksheet, "A4"), "1TM2 keeps the same friendly name.");
+            TestSupport.Equal("中｜电压过高（三相电压）", ReadWorksheetCell(worksheet, "D4"), "1TM2 detail.");
+            TestSupport.Equal("充电桩", ReadWorksheetCell(worksheet, "A5"), "Normal charging pile row.");
+            TestSupport.Equal("正常", ReadWorksheetCell(worksheet, "C5"), "Charging piles split by source identity.");
+            TestSupport.Equal("未命名设备", ReadWorksheetCell(worksheet, "A6"), "First unknown device.");
+            TestSupport.Equal("未命名设备", ReadWorksheetCell(worksheet, "A7"), "Second unknown device.");
+            TestSupport.Equal("正常", ReadWorksheetCell(worksheet, "C6"), "First unknown device conclusion.");
+            TestSupport.Equal("正常", ReadWorksheetCell(worksheet, "C7"), "Second unknown device conclusion.");
+            TestSupport.Equal("A1:D7", (string?)worksheet
+                .Descendants(spreadsheet + "autoFilter")
+                .Single()
+                .Attribute("ref"), "The filter must cover every split row.");
+        }
+        finally
+        {
+            TestSupport.DeleteFixtureDirectory(root);
+        }
+    }
+
     private static string DateText(string serial) =>
         DateTime.FromOADate(double.Parse(serial, CultureInfo.InvariantCulture))
             .ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
