@@ -596,6 +596,47 @@ public sealed class SettingsSourceContractTests
         Assert.Contains("FadeOutDuration = TimeSpan.FromMilliseconds(90)", controlCode);
         Assert.Contains("FadeInDuration = TimeSpan.FromMilliseconds(110)", controlCode);
         Assert.Contains("AutomationProperties.LiveSetting=\"Off\"", control);
+        Assert.Contains("AutomationProperties.AutomationId=\"PoetryStatusText\"", control);
+        Assert.Contains("AutomationProperties.AutomationId=\"PoetryStatusSourceText\"", control);
+    }
+
+    [Fact]
+    public void WorkbenchAndSettingsHeadersUseTheSamePoetryGeometry()
+    {
+        var shell = ReadSource("desktop/EDetection.Desktop/Views/AppShellView.xaml");
+        var settings = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.xaml");
+        var responsive = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.Responsive.cs");
+
+        string[] statusBand =
+        [
+            "MinHeight=\"56\"",
+            "Padding=\"24,8\"",
+        ];
+        foreach (var expected in statusBand)
+        {
+            Assert.Contains(expected, shell);
+            Assert.Contains(expected, settings);
+        }
+
+        // Both surfaces right-align the same control at the same maximum
+        // width, so the poem starts at the same x after 24 DIP page padding.
+        foreach (var xaml in new[] { shell, settings })
+        {
+            Assert.Contains("MaxWidth=\"420\"", xaml);
+            Assert.Contains("HorizontalAlignment=\"Right\"", xaml);
+        }
+
+        Assert.Contains("AutomationProperties.AutomationId=\"StatusBandPoetry\"", shell);
+        Assert.Contains("AutomationProperties.AutomationId=\"SettingsHeaderPoetry\"", settings);
+        Assert.Contains("Visibility=\"Collapsed\"", settings);
+
+        // The Settings header no longer stacks the poem below the title at a
+        // 720-DIP viewport breakpoint; the shell owns one shared condition.
+        Assert.DoesNotContain("SettingsHeaderPoetryRow", settings);
+        Assert.DoesNotContain("SettingsHeaderPoetryColumn", settings);
+        Assert.DoesNotContain("ApplyHeaderPoetryLayout", responsive);
+        Assert.DoesNotContain("CompactHorizontalChromeDelta", responsive);
+        Assert.Contains("SetPoetryStatusVisibility(bool visible, bool showSource)", responsive);
     }
 
     [Fact]

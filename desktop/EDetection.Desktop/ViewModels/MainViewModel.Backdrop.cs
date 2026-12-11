@@ -1,6 +1,5 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using EDetection.Desktop.Services;
-using Microsoft.UI.Xaml;
 
 namespace EDetection.Desktop.ViewModels;
 
@@ -39,12 +38,7 @@ public sealed partial class MainViewModel
     }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(SettingsPoetryVisibility))]
     public partial bool EnablePoetryStatus { get; set; }
-
-    public Visibility SettingsPoetryVisibility => EnablePoetryStatus
-        ? Visibility.Visible
-        : Visibility.Collapsed;
 
     partial void OnSelectedThemeIndexChanged(int value) => SaveAppearanceSettings();
 

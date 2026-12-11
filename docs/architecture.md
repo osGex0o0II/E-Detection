@@ -133,7 +133,7 @@ WinUI 3 壳只负责界面与系统集成：
 - `Views/DetectionWorkbenchView.xaml`：指标卡、风险设备、异常类型、异常明细、运行记录与报告历史。
 - `Views/SettingsView.xaml` 及其 partial 文件：设置分区、搜索、导航与动作；分类导航使用原生 `NavigationView`（`PaneDisplayMode="Left"`、`OpenPaneLength=216`，始终展开），搜索框固定在 pane header；主菜单顺序为常规、检测、通知、报告与数据、智能助手，“关于”固定在 `FooterMenuItems` 左下角。返回按钮位于标题栏原设置齿轮槽位（46×32，与齿轮互斥），设置页头只有标题与右侧诗词块；检测设置采用 450 ms 防抖（最大 2 s）自动保存，页级反馈 InfoBar 覆盖在内容顶部，不占布局行；设置行统一使用 `SettingsCard`；分类内容由 `ContentControl` 在 6 个缓存面板之间切换。
 - `Views/Settings/DetectionRulesSettingsSection.xaml`：独立检测规则设置分区；可由设置页搜索与分类导航定位。
-- 设置卡片与展开区使用 `CommunityToolkit.WinUI.Controls.SettingsControls`（`SettingsCard` / `SettingsExpander`）；`UpdateResponsiveLayout` 负责页头诗词（未缩放有效宽度低于 720 DIP 时下移第二行，520 DIP 高度折叠来源行）、内容宽度、阈值网格换行（按 `contentWidth / TextScaleFactor` 的未缩放有效宽度判断 640 DIP），并在首次进入“关于”时触发懒加载、占位骨架与系统/硬件双列到单列切换。
+- 设置卡片与展开区使用 `CommunityToolkit.WinUI.Controls.SettingsControls`（`SettingsCard` / `SettingsExpander`）；`UpdateResponsiveLayout` 负责内容宽度、阈值网格换行（按 `contentWidth / TextScaleFactor` 的未缩放有效宽度判断 640 DIP），并在首次进入“关于”时触发懒加载、占位骨架与系统/硬件双列到单列切换。页头诗词不再按设置视口宽度重排，而由 shell 与工作台共用同一有效宽度、运行状态和高度折叠规则。
 - `Models/DetectionConfigSettingsComparer`：逐项比较 16 个检测参数（double 使用 `==`，NaN 与 NaN 视为相等，-0 与 0 视为相等），用于检测设置的脏状态判断，避免 JSON 序列化归一化造成误报。
 - `ViewModels/MainViewModel*.cs`：命令、属性、设置持久化、报告文本、运行事件编排。
 - `Composition/AppHost.cs`：WinUI 壳的 DI 组合根。
@@ -143,7 +143,7 @@ WinUI 3 壳只负责界面与系统集成：
 ### 窗口与响应式布局
 
 - 默认窗口 1240×760 DIP，最小 960×520 DIP（`MainViewModel.DefaultWindow*` / `MinWindow*`，即 `MinWindowHeightDip=520`）。旧 700 DIP 最小高度在 1920×1080 @200% 下高于工作区，只能依赖钳制才能创建；现在 `MainWindow` 在创建和拖动时同时下发 `WM_GETMINMAXINFO` 与 `OverlappedPresenter.PreferredMinimum*`，并按当前显示器 DPI 换算为物理像素，且最小高度不会大于实际工作区（此时约 960×516 DIP）。
-- `AppShellView.IsCompactHeight` 在高度低于 620 DIP，或扣除标题栏后内容高度低于 560 DIP 时进入紧凑高度：状态带收为单行、诗词来源移到诗句右侧；宽度同时低于 1080 DIP 时，工作台上下两行按 0.45/0.55 分配且各自滚动。`SettingsView.SetCompactHeight` 同步收紧页头、导航与卡片；页头保留标题与诗词，检测动作不再占用固定页头。
+- `AppShellView.IsCompactHeight` 在高度低于 620 DIP，或扣除标题栏后内容高度低于 560 DIP 时进入紧凑高度：状态带收为单行、诗词来源折叠；宽度同时低于 1080 DIP 时，工作台上下两行按 0.45/0.55 分配且各自滚动。`SettingsView.SetCompactHeight` 同步收紧页头、导航与卡片；两页页头使用同一最小高度、内边距和右对齐 420 DIP 诗词块，检测动作不再占用固定页头。
 - 设置内容栈的宽度取 `Math.Min(SettingsScroll.ViewportWidth, 900)` 并保持 `MinWidth=0`、`HorizontalAlignment=Stretch`，内部表单使用 `MaxWidth=520/420`；窄窗口只换行或收缩，不裁切页头动作，也不产生横向滚动。紧凑布局的滚动复位在首次布局后排队一次，并在 250 ms 后再校正一次，避免二次测量把内容滚出视口。
 - 200% 文本缩放按未缩放 DIP 判断换行：`InlineStatusRow` 使用 `MinHeight` 和 `WrapWholeWords`，长按钮内容改为带 `*` 文本列的 `Grid` 并换行；工作台明细操作行在有效宽度低于 520 DIP 时纵向堆叠，等级、设备、异常与建议列使用 `Auto` + `MinWidth`，异常值列在 `detail_output=false` 时整列折叠并切换为无值模板。纯图标按钮保留 32 DIP 点击区。关于页与设置页在 960×520 下只纵向滚动。
 - 检测运行中，阈值编辑器、检测规则开关与导入/导出按钮绑定 `CanEditRunConfiguration` 禁用，自动保存计时器停止；页面顶部运行横幅说明“检测阈值与检测规则暂时锁定，运行结束后可编辑”。
@@ -161,13 +161,13 @@ WinUI 3 壳只负责界面与系统集成：
 - 登录自启动在“常规”中只保留一个 ToggleSwitch；失败写入页面 FeedbackBar 与运行日志，不再显示系统设置按钮、状态文字或搜索项。`AutoStartOnSignIn` 仍持久化到 `settings.json` 并注册当前用户启动项。
 - 图标资产为透明背景的多帧 ICO（16/20/24/30/32/36/40/48/60/64/72/80/96/128/256），只保留 `#242427` 波形与 `#D13438` 检测点；16/20/24 做光学校正，并用细浅色 keyline 保证深色任务栏可辨认。`eng/Generate-DesktopIcons.py` 负责从同源几何重新生成 app.ico/running.ico，关于页使用内联 Path+Ellipse，不依赖白色底板。
 - `SettingsView.xaml` 用 `ContentControl`（`SettingsCategoryHost`）承载当前面板，其余面板留在 `SettingsCategoryPanelCache`。切换只把面板移入宿主，不重建 section，因此设置搜索、滚动位置、展开器状态和 UI Automation peer 均保留。
-- 分类切换使用平台 `ContentThemeTransition`（约 400–500 ms，时长不可配置）。系统启用“减少动画”时清除 `ContentTransitions` 并立即切换；页面进出与诗词面板使用 90–250 ms 的透明度或位移动画。
+- 分类切换使用平台 `ContentThemeTransition`（约 400–500 ms，时长不可配置）。系统启用“减少动画”时清除 `ContentTransitions` 并立即切换；页面进出与诗词面板只使用 90–250 ms 的透明度动画，避免位移动画改变两页共用的诗词位置。
 - `SettingsView` 的宽/高响应式更新只调整间距、字号、页头、内容宽度、阈值网格与页面级反馈的覆盖位置，不改变 section 实例或数据绑定。
 
 ### 诗词状态
 
 - 顶部诗词是可选的装饰功能。启动后延迟约 2 秒预取；首次激活不重复预取，此后每次窗口激活或停用都尝试一次。失败、成功或节流都不会显示错误、刷新按钮或“已刷新”提示。
-- `PoetryRefreshPolicy` 维护 `Applied` 与 `Pending`：面板可见时新诗句只进入 pending，工作台隐藏（最小化、托盘、设置页）或托盘恢复前才应用；设置页/服务地址/语言/体裁驱动的变更若在面板重新可见后完成，允许在一次 90/110 ms 交叉淡入淡出中替换（减少动画时立即替换）。
+- `PoetryRefreshPolicy` 维护 `Applied` 与 `Pending`：面板可见时新诗句只进入 pending，窗口真正隐藏（最小化、托盘）或托盘恢复前才应用；打开/关闭设置页不改变面板可见状态，也不推进队列。设置页/服务地址/语言/体裁驱动的变更在当前可见表面（工作台或设置页头）通过一次 90/110 ms 交叉淡入淡出替换（减少动画时立即替换）。
 - 成功请求后 15 分钟内不再请求。403、429 与 5xx 按 5/15/60 分钟退避，其他传输或配置失败统一退避 5 分钟，成功后退避与失败计数清零。失败不覆盖已有诗句，只有空面板才显示回退句。
 - `SelectedPoetryGenre` 为空表示随机；非空值必须匹配 `PoetryGenreCatalog` 的 13 个内置体裁，未知值在加载时清空。“唐诗”展开为 7 个具体唐诗类型，作为多个 `type` 查询参数发送；服务端新增但未收录的体裁仍回落到随机，扩展需更新目录。
 - 请求先访问 `/api/poems/random`，仅当响应为 404 时改用 `/api/v1/poems/random`；某个 base URL 的 v1 成功后，该 URL 后续直接使用 v1，403/429/5xx 不触发第二次请求。

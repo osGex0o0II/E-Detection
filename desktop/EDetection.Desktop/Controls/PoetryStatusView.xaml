@@ -37,6 +37,7 @@
                        FontWeight="SemiBold"
                        TextTrimming="CharacterEllipsis"
                        ToolTipService.ToolTip="{Binding PoetryStatusText}"
+                       AutomationProperties.AutomationId="PoetryStatusText"
                        AutomationProperties.LiveSetting="Off" />
             <TextBlock x:Name="PoetrySourceText"
                        Grid.Row="1"
@@ -45,6 +46,7 @@
                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                        TextTrimming="CharacterEllipsis"
                        ToolTipService.ToolTip="{Binding PoetryStatusSourceText}"
+                       AutomationProperties.AutomationId="PoetryStatusSourceText"
                        AutomationProperties.LiveSetting="Off" />
         </Grid>
     </Grid>

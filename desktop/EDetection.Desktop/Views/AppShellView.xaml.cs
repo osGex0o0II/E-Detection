@@ -59,7 +59,6 @@ public sealed partial class AppShellView : UserControl
                 {
                     StatusBand.Visibility = Visibility.Collapsed;
                     WorkbenchLayout.Visibility = Visibility.Collapsed;
-                    ViewModel?.SetPoetryPanelVisibility(false);
                 }
             });
         _motionSettings.AnimationsEnabledChanged += MotionSettings_AnimationsEnabledChanged;
@@ -178,8 +177,6 @@ public sealed partial class AppShellView : UserControl
 
     public FrameworkElement TitleBarElement => AppTitleBar;
 
-    public bool IsWorkbenchVisible => !_isSettingsPageVisible;
-
     /// <summary>
     /// Shows the solid theme-aware page surface when no system backdrop is
     /// active, and lets the tinted backdrop surface carry the page when Mica or
@@ -282,7 +279,6 @@ public sealed partial class AppShellView : UserControl
         {
             newViewModel.PropertyChanged += ViewModel_PropertyChanged;
             newViewModel.PoetryCrossFadeRequested += ViewModel_PoetryCrossFadeRequested;
-            newViewModel.SetPoetryPanelVisibility(!_isSettingsPageVisible);
             _observedViewModel = newViewModel;
         }
 
@@ -314,6 +310,10 @@ public sealed partial class AppShellView : UserControl
         _workbenchExitTimer.Stop();
         _settingsExitTimer.Stop();
         CancelPoetryFade();
+        // The Settings header hosts the same poem as the workbench.  Page
+        // switches only move which surface is visible; they must never count
+        // as a hidden period that advances the poetry queue.
+        ApplyPoetryStatusVisibility(Root.ActualWidth, Root.ActualHeight);
         SettingsTitleBarButton.Visibility = Visibility.Collapsed;
         SettingsBackButton.Visibility = Visibility.Visible;
 
@@ -335,11 +335,10 @@ public sealed partial class AppShellView : UserControl
         {
             StatusBand.Visibility = Visibility.Collapsed;
             WorkbenchLayout.Visibility = Visibility.Collapsed;
-            ViewModel?.SetPoetryPanelVisibility(false);
         }
 
-        // Let the initial opacity/translation commit before animating to the
-        // final state; setting both in one turn would skip the transition.
+        // Let the initial opacity commit before animating to the final state;
+        // setting both in one turn would skip the transition.
         DispatcherQueue.TryEnqueue(() => ShellSettings.PlayEntranceAnimation(animationsEnabled));
         ShellSettings.FocusSearchOrNavigation();
     }
@@ -370,9 +369,6 @@ public sealed partial class AppShellView : UserControl
         // workbench becomes interactive again.
         ShellSettings.CommitPendingDetectionEdits();
         ViewModel?.FlushDetectionConfig();
-        // The status band is still hidden here; move any prefetched poem in
-        // before it becomes visible so the workbench never snaps to new text.
-        ViewModel?.ApplyPendingPoetryStatusWhileHidden(isHidden: true);
 
         var animationsEnabled = _motionSettings.AnimationsEnabled;
         if (animationsEnabled)
@@ -394,7 +390,6 @@ public sealed partial class AppShellView : UserControl
 
         StatusBand.Visibility = Visibility.Visible;
         WorkbenchLayout.Visibility = Visibility.Visible;
-        ViewModel?.SetPoetryPanelVisibility(true);
         SettingsBackButton.Visibility = Visibility.Collapsed;
         SettingsTitleBarButton.Visibility = Visibility.Visible;
         ApplyResponsiveLayout(Root.ActualWidth, Root.ActualHeight);
@@ -456,14 +451,12 @@ public sealed partial class AppShellView : UserControl
             StatusBand.Visibility = Visibility.Collapsed;
             WorkbenchLayout.Visibility = Visibility.Collapsed;
             ShellSettings.Visibility = Visibility.Visible;
-            ViewModel?.SetPoetryPanelVisibility(false);
             return;
         }
 
         ShellSettings.Visibility = Visibility.Collapsed;
         StatusBand.Visibility = Visibility.Visible;
         WorkbenchLayout.Visibility = Visibility.Visible;
-        ViewModel?.SetPoetryPanelVisibility(true);
         StatusBand.OpacityTransition = null;
         WorkbenchLayout.OpacityTransition = null;
         StatusBand.Opacity = 1;
@@ -477,20 +470,40 @@ public sealed partial class AppShellView : UserControl
             return;
         }
 
-        if (!viewModel.IsPoetryPanelEffectivelyVisible
-            || !_motionSettings.AnimationsEnabled)
+        // The Settings page hosts the same poem but a second control instance.
+        // Fade the surface the user is actually looking at; when the poem is
+        // folded (running or narrow effective width) apply directly instead of
+        // animating an invisible element.
+        var animationsEnabled = _motionSettings.AnimationsEnabled
+            && (_isSettingsPageVisible
+                ? ShellSettings.IsPoetryStatusVisible
+                : PoetryPanel.Visibility == Visibility.Visible);
+        if (!viewModel.IsPoetryPanelEffectivelyVisible || !animationsEnabled)
         {
+            CancelPoetryFade();
             viewModel.ApplyPendingPoetryStatusForCrossFade();
             return;
         }
 
         CancelPoetryFade();
+        if (_isSettingsPageVisible)
+        {
+            ShellSettings.CrossFadePoetry(
+                () => viewModel.ApplyPendingPoetryStatusForCrossFade(),
+                animationsEnabled: true);
+            return;
+        }
+
         PoetryPanel.CrossFade(
             () => viewModel.ApplyPendingPoetryStatusForCrossFade(),
             animationsEnabled: true);
     }
 
-    private void CancelPoetryFade() => PoetryPanel.CancelCrossFade();
+    private void CancelPoetryFade()
+    {
+        PoetryPanel.CancelCrossFade();
+        ShellSettings.CancelPoetryCrossFade();
+    }
 
     private void AppShellView_Loaded(object sender, RoutedEventArgs e)
     {
@@ -538,12 +551,40 @@ public sealed partial class AppShellView : UserControl
 
     private double GetTextScaleFactor() => Math.Max(1, _uiSettings.TextScaleFactor);
 
+    /// <summary>
+    /// Both page headers share one poem decision: enabled, idle and enough
+    /// unscaled width for the status/progress content to keep its room.  The
+    /// Settings page must not derive a different threshold from its narrower
+    /// scroll viewport, or 960 DIP would show the poem on one page only.
+    /// </summary>
+    private bool ShouldShowPoetry(double width) =>
+        ViewModel?.EnablePoetryStatus == true
+        && ViewModel.IsRunning != true
+        && width / GetTextScaleFactor() >= CompactShellWidth;
+
+    private void ApplyPoetryStatusVisibility(double width, double height)
+    {
+        var showPoetry = ShouldShowPoetry(width);
+        var showSource = !IsCompactHeight(height);
+        // A zero-width column alone still leaves the poem's text in the
+        // automation tree.  Collapse the panel itself whenever the strip is
+        // folded so Narrator does not enumerate content the user cannot see.
+        PoetryPanel.Visibility = showPoetry
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+        PoetryPanel.ShowSource = showSource;
+        // The Settings header uses the same control and the same decision, so
+        // the two surfaces always show or hide together.
+        ShellSettings.SetPoetryStatusVisibility(showPoetry, showSource);
+    }
+
     private void ApplyResponsiveLayout(double width, double height)
     {
         var compactHeight = IsCompactHeight(height);
         ShellSettings.SetCompactHeight(compactHeight);
         RunSetup.SetCompactHeight(compactHeight);
         DetectionWorkbench.SetCompactHeight(compactHeight);
+        ApplyPoetryStatusVisibility(width, height);
 
         if (_isSettingsPageVisible)
         {
@@ -553,20 +594,9 @@ public sealed partial class AppShellView : UserControl
         QueueTitleBarInsetCorrection();
         var compact = width < CompactShellWidth;
         var reduced = width < ComfortableShellWidth;
-        var effectiveWidth = width / GetTextScaleFactor();
-        // At 200% text the band has half the room for the same labels.  The
-        // status text and progress own that room first; the poem is a
-        // decorative extra and folds away when it would squeeze them.
-        var statusCompact = effectiveWidth < CompactShellWidth;
         var showProgress = ViewModel?.IsRunning == true;
         var stackedStatus = compact && width < StackedStatusWidth;
-        var showPoetry = ViewModel?.EnablePoetryStatus == true && !showProgress && !statusCompact;
-        // A zero-width column alone still leaves the poem's text in the
-        // automation tree.  Collapse the panel itself whenever the strip is
-        // folded so Narrator does not enumerate content the user cannot see.
-        PoetryPanel.Visibility = showPoetry
-            ? Visibility.Visible
-            : Visibility.Collapsed;
+        var showPoetry = ShouldShowPoetry(width);
         // Keep the compact status band to one row.  At 520 DIP the extra
         // progress row pushed both workbench scroll viewers below the fold.
         // Only an actually visible progress panel may span all columns; when
@@ -576,11 +606,18 @@ public sealed partial class AppShellView : UserControl
         var layoutModeChanged = _lastCompactLayout != compact;
         _lastCompactLayout = compact;
 
+        StatusLayout.RowDefinitions[0].Height = stackProgress
+            ? GridLength.Auto
+            : new GridLength(1, GridUnitType.Star);
         StatusLayout.RowDefinitions[1].Height = stackProgress
             ? GridLength.Auto
             : new GridLength(0);
         StatusLayout.ColumnSpacing = compactHeight ? 8 : stackedStatus ? 0 : compact ? 12 : 18;
-        StatusLayout.RowSpacing = compactHeight ? 4 : stackedStatus ? 6 : 8;
+        // A collapsed second row must not reserve row spacing; the poem is
+        // centered in the full band height so it matches the Settings header.
+        StatusLayout.RowSpacing = stackProgress
+            ? compactHeight ? 4 : stackedStatus ? 6 : 8
+            : 0;
         StatusBand.Padding = compactHeight
             ? new Thickness(12, 4, 12, 4)
             : compact
@@ -593,11 +630,6 @@ public sealed partial class AppShellView : UserControl
                 : new Thickness(24);
         WorkbenchLayout.ColumnSpacing = compactHeight ? 12 : reduced ? 16 : 20;
         WorkbenchLayout.RowSpacing = compact ? (compactHeight ? 8 : 16) : 0;
-
-        // The source label is a second line at normal heights.  At 520 DIP the
-        // shared poem control folds it the same way the Settings header does,
-        // keeping the status band one text row tall without inline layout.
-        PoetryPanel.ShowSource = !compactHeight;
 
         if (compact)
         {

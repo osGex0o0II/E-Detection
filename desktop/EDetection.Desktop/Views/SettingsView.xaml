@@ -13,17 +13,17 @@
             replaces the Settings gear while this page is open.
         -->
         <Border x:Name="SettingsHeaderBand"
+                MinHeight="56"
                 BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
                 BorderThickness="0,1,0,1"
-                Padding="24,16">
-            <Grid x:Name="SettingsHeaderLayout" ColumnSpacing="16" RowSpacing="6">
+                Padding="24,8">
+            <Grid x:Name="SettingsHeaderLayout" ColumnSpacing="16">
                 <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition x:Name="SettingsHeaderPoetryRow" Height="0" />
+                    <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
-                    <ColumnDefinition x:Name="SettingsHeaderPoetryColumn" Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
                 <TextBlock x:Name="SettingsPageTitle"
                            Grid.Column="0"
@@ -38,10 +38,10 @@
                            AutomationProperties.HeadingLevel="Level1" />
                 <localControls:PoetryStatusView x:Name="SettingsHeaderPoetryPanel"
                                                 Grid.Column="1"
-                                                MaxWidth="360"
+                                                MaxWidth="420"
                                                 VerticalAlignment="Center"
                                                 HorizontalAlignment="Right"
-                                                Visibility="{Binding SettingsPoetryVisibility}"
+                                                Visibility="Collapsed"
                                                 AutomationProperties.AutomationId="SettingsHeaderPoetry" />
             </Grid>
         </Border>

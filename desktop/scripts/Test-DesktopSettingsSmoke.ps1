@@ -208,21 +208,61 @@ foreach ($required in @(
     'x:Name="SettingsPageTitle"',
     'x:Name="SettingsHeaderPoetryPanel"',
     '<localControls:PoetryStatusView',
-    'Visibility="{Binding SettingsPoetryVisibility}"',
+    'MaxWidth="420"',
+    'HorizontalAlignment="Right"',
+    'AutomationProperties.AutomationId="SettingsHeaderPoetry"',
     'TextTrimming="CharacterEllipsis"'
 )) {
     if ($settingsHeader -notmatch [regex]::Escape($required)) {
         throw "Settings smoke: the settings header is missing '$required'."
     }
 }
+if ($settingsHeader -match 'SettingsHeaderPoetryRow|SettingsHeaderPoetryColumn|Visibility="\{Binding SettingsPoetryVisibility\}"') {
+    throw "Settings smoke: the settings header must not stack the poem or bind a page-local visibility."
+}
+
+# Both page headers use the same band geometry; the poem control is identical.
+$statusBandOpening = [regex]::Match(
+    $shellXaml,
+    '<Border x:Name="StatusBand"[\s\S]*?>').Value
+$settingsHeaderBand = [regex]::Match(
+    $settingsXaml,
+    '<Border x:Name="SettingsHeaderBand"[\s\S]*?>').Value
+foreach ($band in @(
+    @{ Name = 'workbench status band'; Value = $statusBandOpening },
+    @{ Name = 'settings header band'; Value = $settingsHeaderBand }
+)) {
+    if ($band.Value -notmatch 'MinHeight="56"' -or $band.Value -notmatch 'Padding="24,8"') {
+        throw "Settings smoke: $($band.Name) must keep MinHeight=56 and Padding=24,8."
+    }
+}
 if ($poetryControl -notmatch 'Text="{Binding PoetryStatusText}"' -or
     $poetryControl -notmatch 'Text="{Binding PoetryStatusSourceText}"' -or
     $poetryControl -notmatch 'FontWeight="SemiBold"' -or
     $poetryControl -notmatch 'FontSize="12"' -or
+    $poetryControl -notmatch 'AutomationProperties\.AutomationId="PoetryStatusText"' -or
+    $poetryControl -notmatch 'AutomationProperties\.AutomationId="PoetryStatusSourceText"' -or
     $poetryControl -notmatch 'AutomationProperties\.LiveSetting="Off"' -or
     $poetryControlCode -notmatch 'FromMilliseconds\(90\)' -or
     $poetryControlCode -notmatch 'FromMilliseconds\(110\)') {
     throw "Settings smoke: the shared poetry control must keep the workbench typography, source line, live setting and 90/110 ms fade."
+}
+if ($shellCode -match 'SetPoetryPanelVisibility' -or
+    $shellCode -match 'ApplyPendingPoetryStatusWhileHidden') {
+    throw "Settings smoke: page switches must not report a hidden poetry period or advance the queue."
+}
+if ($shellCode -notmatch 'ShouldShowPoetry' -or
+    $shellCode -notmatch 'ShellSettings\.SetPoetryStatusVisibility\(showPoetry, showSource\);' -or
+    $shellCode -notmatch 'ShellSettings\.CrossFadePoetry' -or
+    $shellCode -notmatch 'ShellSettings\.IsPoetryStatusVisible') {
+    throw "Settings smoke: the shell must own the shared poem visibility and settings cross-fade."
+}
+if ($mainWindowCode -notmatch 'ViewModel\.SetPoetryPanelVisibility\(' -or
+    $mainWindowCode -match 'Shell\.IsWorkbenchVisible') {
+    throw "Settings smoke: only tray/minimize/restore window states may rotate the poetry queue."
+}
+if ($settingsCode -match 'TranslationTransition|PageTranslationDistance') {
+    throw "Settings smoke: the settings page transition must be opacity-only so the poem does not move."
 }
 foreach ($forbidden in @(
     'SettingsBackButton',
@@ -401,12 +441,14 @@ if ($settingsXaml -notmatch 'HorizontalScrollMode="Disabled"' -or
 if ($settingsResponsive -match 'StartupActionGrid|UpdateActionGrid') {
     throw "Settings smoke: responsive grids must not reference removed action grids."
 }
-if ($settingsResponsive -notmatch 'ApplyHeaderPoetryLayout' -or
-    $settingsResponsive -notmatch 'GetHeaderEffectiveWidth\(contentWidth\)' -or
-    $settingsResponsive -notmatch 'SettingsHeaderPoetryPanel.ShowSource' -or
+if ($settingsResponsive -notmatch 'SetPoetryStatusVisibility\(bool visible, bool showSource\)' -or
+    $settingsResponsive -notmatch 'SettingsHeaderPoetryPanel\.ShowSource = showSource' -or
     $settingsResponsive -notmatch 'AboutSection.SetSingleColumn' -or
     $settingsResponsive -notmatch 'PushChannelsSection.SetCompactHeight') {
     throw "Settings smoke: responsive header/About/push-channel rules are missing."
+}
+if ($settingsResponsive -match 'ApplyHeaderPoetryLayout|GetHeaderEffectiveWidth|CompactHorizontalChromeDelta') {
+    throw "Settings smoke: the obsolete 720-DIP header poem reflow must not return."
 }
 foreach ($required in @(
     'MenuFlyoutItem Text="添加 ntfy 渠道"',
@@ -964,6 +1006,88 @@ function Get-AutomationElementById([IntPtr]$RootHandle, [string]$AutomationId, [
 
     $stack = (Get-PSCallStack | Select-Object -Skip 1 -First 2 | ForEach-Object { "$($_.Command):$($_.ScriptLineNumber)" }) -join ' -> '
     throw "Timed out waiting for automation element with AutomationId '$AutomationId' (caller $stack)."
+}
+
+function Find-AutomationElementByIdOrNull([IntPtr]$RootHandle, [string]$AutomationId, [int]$TimeoutSeconds) {
+    $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
+    $root = [System.Windows.Automation.AutomationElement]::FromHandle($RootHandle)
+    $condition = New-Object System.Windows.Automation.PropertyCondition(
+        [System.Windows.Automation.AutomationElement]::AutomationIdProperty,
+        $AutomationId)
+
+    do {
+        $match = $root.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $condition)
+        if ($match -ne $null) {
+            return $match
+        }
+
+        Start-Sleep -Milliseconds 250
+    } while ((Get-Date) -lt $deadline)
+
+    return $null
+}
+
+function Get-PoetryHeaderSnapshot([IntPtr]$RootHandle, [string]$HeaderAutomationId, [switch]$RequireSource) {
+    # UserControl roots do not always expose an automation peer; the poem and
+    # source TextBlocks carry stable automation ids instead.  The optional
+    # container id is only kept for result evidence.
+    $header = Find-AutomationElementByIdOrNull $RootHandle $HeaderAutomationId 1
+    $line = Find-AutomationElementByIdOrNull $RootHandle "PoetryStatusText" 2
+    $source = Find-AutomationElementByIdOrNull $RootHandle "PoetryStatusSourceText" 2
+    $headerBounds = if ($null -ne $header) { $header.Current.BoundingRectangle } else { $null }
+    $lineBounds = if ($null -ne $line) { $line.Current.BoundingRectangle } else { $null }
+    $sourceBounds = if ($null -ne $source) { $source.Current.BoundingRectangle } else { $null }
+
+    [pscustomobject]@{
+        Header = $header
+        Line = $line
+        Source = $source
+        HeaderBounds = $headerBounds
+        LineBounds = $lineBounds
+        SourceBounds = $sourceBounds
+        Text = if ($null -ne $line) { $line.Current.Name } else { "" }
+        SourceText = if ($null -ne $source) { $source.Current.Name } else { "" }
+        SourceVisible = $null -ne $source -and !$source.Current.IsOffscreen
+        RequireSource = [bool]$RequireSource
+    }
+}
+
+function Test-PoetrySnapshotMatches(
+    $Left,
+    $Right,
+    [double]$Scale,
+    [switch]$ExpectSource) {
+    if ($null -eq $Left.Line -or $null -eq $Right.Line -or
+        $null -eq $Left.LineBounds -or $null -eq $Right.LineBounds) {
+        return $false
+    }
+
+    $boundsPairs = @(
+        @{ Name = 'line'; Left = $Left.LineBounds; Right = $Right.LineBounds }
+    )
+    if ($ExpectSource) {
+        if ($null -eq $Left.Source -or $null -eq $Right.Source -or
+            !$Left.SourceVisible -or !$Right.SourceVisible) {
+            return $false
+        }
+
+        $boundsPairs += @{ Name = 'source'; Left = $Left.SourceBounds; Right = $Right.SourceBounds }
+    }
+    elseif ($Left.SourceVisible -or $Right.SourceVisible) {
+        return $false
+    }
+
+    foreach ($pair in $boundsPairs) {
+        $tolerance = 1.0 * $Scale
+        if ([Math]::Abs($pair.Left.X - $pair.Right.X) -gt $tolerance -or
+            [Math]::Abs($pair.Left.Y - $pair.Right.Y) -gt $tolerance -or
+            [Math]::Abs($pair.Left.Width - $pair.Right.Width) -gt $tolerance) {
+            Write-Host "Poetry geometry mismatch ($($pair.Name)): left=$($pair.Left.X),$($pair.Left.Y),$($pair.Left.Width); right=$($pair.Right.X),$($pair.Right.Y),$($pair.Right.Width)"
+            return $false
+        }
+    }
+
+    return $true
 }
 
 function Select-WorkbenchTab([IntPtr]$RootHandle, [string]$Header, [int]$TimeoutSeconds) {
@@ -2114,6 +2238,21 @@ try {
         ClearedStatus = "暂无报告历史"
     }
 
+    # The workbench and Settings headers must place the poem at the same
+    # x/y/width.  Measure the workbench first, then the Settings instance.
+    $poetryCompactHeight = $actualClientHeightDip -lt 620
+    $homePoetrySnapshot = Get-PoetryHeaderSnapshot $mainWindow.Handle "StatusBandPoetry" -RequireSource:(-not $poetryCompactHeight)
+    if ($null -eq $homePoetrySnapshot.Line -or [string]::IsNullOrWhiteSpace($homePoetrySnapshot.Text)) {
+        throw "Settings smoke: the workbench poem is not visible before Settings opens."
+    }
+    if ($poetryCompactHeight -and $homePoetrySnapshot.SourceVisible) {
+        throw "Settings smoke: the workbench poem source must fold at $([Math]::Round($actualClientHeightDip, 1)) DIP height."
+    }
+    if (!$poetryCompactHeight -and !$homePoetrySnapshot.SourceVisible) {
+        throw "Settings smoke: the workbench poem source must be visible above the compact-height threshold."
+    }
+    $poetryTextBaseline = $homePoetrySnapshot.Text
+
     $settingsButtonElement.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
     $settingsTitle = Wait-ForAutomationName $mainWindow.Handle "设置" $WaitSeconds
     $settingsSearchBox = Wait-ForAutomationName $mainWindow.Handle "搜索设置" $WaitSeconds
@@ -2178,15 +2317,54 @@ try {
     if ($settingsTitleBounds.Y -lt ($backBounds.Y + $backBounds.Height - 2)) {
         throw "Settings smoke: the page title overlaps the title-bar back action."
     }
-    $settingsPoetryVisible = $false
-    try {
-        $settingsPoetryElement = Get-AutomationElementById $mainWindow.Handle "SettingsHeaderPoetry" 2
-        $settingsPoetryVisible = Test-ElementOnScreen $settingsPoetryElement $clientScreenRect
+    Start-Sleep -Milliseconds 500
+    $settingsPoetrySnapshot = Get-PoetryHeaderSnapshot $mainWindow.Handle "SettingsHeaderPoetry" -RequireSource:(-not $poetryCompactHeight)
+    $settingsPoetryVisible = $null -ne $settingsPoetrySnapshot.Line -and !$settingsPoetrySnapshot.Line.Current.IsOffscreen
+    if ($null -eq $settingsPoetrySnapshot.Line -or [string]::IsNullOrWhiteSpace($settingsPoetrySnapshot.Text)) {
+        throw "Settings smoke: the Settings poem is not visible at $([Math]::Round($actualClientWidthDip, 1))x$([Math]::Round($actualClientHeightDip, 1)) DIP."
     }
-    catch {
-        # The poem is decorative; its absence from the UIA tree is not fatal.
+    if ($settingsPoetrySnapshot.Text -ne $poetryTextBaseline) {
+        throw "Settings smoke: opening Settings changed the poem text ('$poetryTextBaseline' -> '$($settingsPoetrySnapshot.Text)')."
+    }
+    if (!(Test-PoetrySnapshotMatches $homePoetrySnapshot $settingsPoetrySnapshot $scale -ExpectSource:(-not $poetryCompactHeight))) {
+        throw "Settings smoke: the workbench and Settings poem headers do not share x/y/width within 1 DIP."
     }
 
+    # Five round trips must not rotate the queue and must not hard-cut the
+    # text: every visible reading stays on the same line.
+    $poetryTextObservations = [System.Collections.Generic.List[string]]::new()
+    $poetryTextObservations.Add($poetryTextBaseline)
+    $poetryTextObservations.Add($settingsPoetrySnapshot.Text)
+    for ($poetryCycle = 1; $poetryCycle -le 5; $poetryCycle++) {
+        $cycleBack = Get-AutomationElementById $mainWindow.Handle "SettingsBackButton" $WaitSeconds
+        $cycleBack.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+        Start-Sleep -Milliseconds 900
+        $cycleHomeSnapshot = Get-PoetryHeaderSnapshot $mainWindow.Handle "StatusBandPoetry" -RequireSource:(-not $poetryCompactHeight)
+        if ($null -eq $cycleHomeSnapshot.Line) {
+            throw "Settings smoke: the workbench poem disappeared on page-switch cycle $poetryCycle."
+        }
+        $poetryTextObservations.Add($cycleHomeSnapshot.Text)
+
+        $cycleGear = Get-AutomationElementById $mainWindow.Handle "SettingsTitleBarButton" $WaitSeconds
+        $cycleGear.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+        [void](Wait-ForAutomationName $mainWindow.Handle "搜索设置" $WaitSeconds)
+        Start-Sleep -Milliseconds 900
+        $cycleSettingsSnapshot = Get-PoetryHeaderSnapshot $mainWindow.Handle "SettingsHeaderPoetry" -RequireSource:(-not $poetryCompactHeight)
+        if ($null -eq $cycleSettingsSnapshot.Line) {
+            throw "Settings smoke: the Settings poem disappeared on page-switch cycle $poetryCycle."
+        }
+        $poetryTextObservations.Add($cycleSettingsSnapshot.Text)
+    }
+
+    $poetryTextStable = @($poetryTextObservations | Select-Object -Unique).Count -eq 1
+    if (!$poetryTextStable) {
+        throw "Settings smoke: page switches rotated the poem text ($($poetryTextObservations -join ' | '))."
+    }
+
+    # The loop ends with Settings open; refresh the automation handles used by
+    # the rest of the smoke because the page was re-created between visits.
+    $settingsTitle = Wait-ForAutomationName $mainWindow.Handle "设置" $WaitSeconds
+    $settingsSearchBox = Wait-ForAutomationName $mainWindow.Handle "搜索设置" $WaitSeconds
     $settingsSearchElement = Get-AutomationElementByName $mainWindow.Handle "搜索设置" $WaitSeconds
     $settingsSearchVisible = Test-ElementOnScreen $settingsSearchElement $clientScreenRect
     $settingsSearchBounds = Get-ElementBounds $settingsSearchElement
@@ -3259,6 +3437,18 @@ try {
         SettingsBackVisibleInTitleBar = $backVisibleInTitleBar
         GearHiddenWhileSettings = -not $gearVisibleWhileSettings
         SettingsPoetryVisible = $settingsPoetryVisible
+        PoetryCompactHeight = [bool]$poetryCompactHeight
+        PoetryText = $poetryTextBaseline
+        PoetryTextStableAcrossPageSwitches = $poetryTextStable
+        PoetryPageSwitchObservations = @($poetryTextObservations)
+        WorkbenchPoetryBounds = $homePoetrySnapshot.HeaderBounds
+        SettingsPoetryBounds = $settingsPoetrySnapshot.HeaderBounds
+        WorkbenchPoetryLineBounds = $homePoetrySnapshot.LineBounds
+        SettingsPoetryLineBounds = $settingsPoetrySnapshot.LineBounds
+        WorkbenchPoetrySourceBounds = $homePoetrySnapshot.SourceBounds
+        SettingsPoetrySourceBounds = $settingsPoetrySnapshot.SourceBounds
+        PoetrySourceFolded = [bool]$poetryCompactHeight
+        PoetryGeometryMatched = $true
         SettingsSearchBounds = $settingsSearchBounds
         SettingsSearchInPane = $settingsSearchInPane
         SettingsSearchVisible = $settingsSearchVisible

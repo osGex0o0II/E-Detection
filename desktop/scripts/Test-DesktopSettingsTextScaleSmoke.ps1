@@ -231,6 +231,23 @@ function Get-AutomationElementById([IntPtr]$RootHandle, [string]$AutomationId, [
     throw "Timed out waiting for automation element '$AutomationId'."
 }
 
+function Find-AutomationElementByIdOrNull([IntPtr]$RootHandle, [string]$AutomationId, [int]$TimeoutSeconds) {
+    $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
+    $root = [System.Windows.Automation.AutomationElement]::FromHandle($RootHandle)
+    $condition = New-Object System.Windows.Automation.PropertyCondition(
+        [System.Windows.Automation.AutomationElement]::AutomationIdProperty,
+        $AutomationId)
+    do {
+        $match = $root.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $condition)
+        if ($match -ne $null) {
+            return $match
+        }
+        Start-Sleep -Milliseconds 250
+    } while ((Get-Date) -lt $deadline)
+
+    return $null
+}
+
 function Get-AutomationElementByName([IntPtr]$RootHandle, [string]$Name, [int]$TimeoutSeconds) {
     $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
     $root = [System.Windows.Automation.AutomationElement]::FromHandle($RootHandle)
@@ -375,6 +392,14 @@ try {
     $clientScreenRect.Right = $clientOrigin.X + $clientRect.Right
     $clientScreenRect.Bottom = $clientOrigin.Y + $clientRect.Bottom
 
+    $effectiveWidthDip = (($clientRect.Right - $clientRect.Left) / $scale) / ($TextScalePercent / 100.0)
+    $expectedPoetryVisible = $effectiveWidthDip -ge 900
+    $homePoetryElement = Find-AutomationElementByIdOrNull $mainWindow.Handle "PoetryStatusText" 2
+    $homePoetryVisible = $null -ne $homePoetryElement -and !$homePoetryElement.Current.IsOffscreen
+    if ($homePoetryVisible -ne $expectedPoetryVisible) {
+        throw "Text-scale smoke: the workbench poem visible=$homePoetryVisible at $([Math]::Round($effectiveWidthDip, 1)) effective DIP (expected $expectedPoetryVisible)."
+    }
+
     $gear = Get-AutomationElementById $mainWindow.Handle "SettingsTitleBarButton" $WaitSeconds
     $gear.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
     $settingsTitle = Get-AutomationElementByName $mainWindow.Handle "设置" $WaitSeconds
@@ -416,14 +441,11 @@ try {
     if ($backWidthDip -lt 46 -or $backHeightDip -lt 32) {
         throw "Text-scale smoke: the title-bar back target shrinks at ${TextScalePercent}% text (back=$([Math]::Round($backWidthDip, 1))x$([Math]::Round($backHeightDip, 1)))."
     }
-    $settingsPoetryVisible = $false
-    try {
-        $settingsPoetry = Get-AutomationElementById $mainWindow.Handle "SettingsHeaderPoetry" 2
-        $settingsPoetryVisible = Test-ElementOnScreen $settingsPoetry $clientScreenRect
-    }
-    catch {
-        # The decorative poem panel may not expose a Group peer; screenshots
-        # and the settings smoke cover its visual presence.
+    Start-Sleep -Milliseconds 500
+    $settingsPoetry = Find-AutomationElementByIdOrNull $mainWindow.Handle "PoetryStatusText" 2
+    $settingsPoetryVisible = $null -ne $settingsPoetry -and !$settingsPoetry.Current.IsOffscreen
+    if ($settingsPoetryVisible -ne $expectedPoetryVisible) {
+        throw "Text-scale smoke: the Settings poem visible=$settingsPoetryVisible at $([Math]::Round($effectiveWidthDip, 1)) effective DIP (expected $expectedPoetryVisible)."
     }
     $scroll = $settingsScroll
     $scrollPattern = [System.Windows.Automation.ScrollPattern]$scroll.GetCurrentPattern(
@@ -576,6 +598,9 @@ try {
         SearchVisible = $settingsSearchVisible
         BackVisible = $backVisible
         SettingsPoetryVisible = $settingsPoetryVisible
+        HomePoetryVisible = $homePoetryVisible
+        ExpectedPoetryVisible = $expectedPoetryVisible
+        EffectiveWidthDip = [Math]::Round($effectiveWidthDip, 1)
         HeaderAboveContent = $headerAboveContent
         HeaderFullyVisible = $headerFullyVisible
         HeaderBackSizeDip = "$([Math]::Round($backWidthDip, 1))x$([Math]::Round($backHeightDip, 1))"

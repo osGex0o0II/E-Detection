@@ -931,8 +931,25 @@ try {
     $reportHistoryScreenshotPath = Join-Path $outputFull "layout-textscale-$($Width)x$($Height)-report-history-$timestamp.png"
     Save-WindowScreenshot $handle $reportHistoryScreenshotPath
 
+    # The Settings header must fold the same poem at the same effective width.
+    # Open/close it through the title-bar actions so the check uses the same
+    # shared visibility decision as the workbench.
+    $gear = Get-AutomationElementById $handle "SettingsTitleBarButton" $WaitSeconds
+    $gear.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    [void](Get-AutomationElementById $handle "SettingsPageTitle" $WaitSeconds)
+    Start-Sleep -Milliseconds 700
+    $settingsPoetryElement = Find-AutomationElementByIdOrNull $handle "PoetryStatusText" 2
+    $settingsPoetryFolded = $null -eq $settingsPoetryElement -or $settingsPoetryElement.Current.IsOffscreen
+    $settingsScreenshotPath = Join-Path $outputFull "layout-textscale-$($Width)x$($Height)-settings-$timestamp.png"
+    Save-WindowScreenshot $handle $settingsScreenshotPath
+    $settingsBack = Get-AutomationElementById $handle "SettingsBackButton" $WaitSeconds
+    $settingsBack.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    [void](Get-AutomationElementById $handle "StatusBandStatusText" $WaitSeconds)
+    Start-Sleep -Milliseconds 700
+
     $workbenchCompactOk = $statusTextPriorityOk `
         -and $poetryFolded `
+        -and $settingsPoetryFolded `
         -and $detailTabSelected `
         -and $detailHeaderReflowed `
         -and $detailHeaderFits `
@@ -1008,6 +1025,8 @@ try {
         StatusTextWidthDip = [Math]::Round($statusTextWidthDip, 1)
         StatusTextPriorityOk = $statusTextPriorityOk
         PoetryFolded = $poetryFolded
+        SettingsPoetryFolded = $settingsPoetryFolded
+        SettingsScreenshotPath = $settingsScreenshotPath
         DetailTabSelected = $detailTabSelected
         DetailHeaderReflowed = $detailHeaderReflowed
         DetailHeaderFits = $detailHeaderFits
@@ -1065,6 +1084,10 @@ try {
 
     if (!$poetryFolded) {
         throw "Layout text-scale smoke failed: the poetry panel still claims status-band width at $($TextScalePercent)% text."
+    }
+
+    if (!$settingsPoetryFolded) {
+        throw "Layout text-scale smoke failed: the Settings header still shows the poetry panel at $($TextScalePercent)% text."
     }
 
     if (!$detailTabSelected -or !$detailHeaderReflowed -or !$detailHeaderFits) {

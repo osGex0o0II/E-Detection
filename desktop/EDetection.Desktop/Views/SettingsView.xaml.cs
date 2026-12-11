@@ -5,7 +5,6 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media.Animation;
-using System.Numerics;
 using Windows.Foundation.Metadata;
 
 namespace EDetection.Desktop.Views;
@@ -18,7 +17,6 @@ public sealed partial class SettingsView : UserControl
     private const double StackedThresholdBreakpoint = 640;
     private static readonly TimeSpan PageEnterDuration = TimeSpan.FromMilliseconds(250);
     private static readonly TimeSpan PageExitDuration = TimeSpan.FromMilliseconds(167);
-    private const float PageTranslationDistance = 24;
 
     private bool _suppressCategoryScroll;
     private string _lastCategorySectionName = "WindowSection";
@@ -97,14 +95,11 @@ public sealed partial class SettingsView : UserControl
             return;
         }
 
+        // Opacity only: a horizontal slide moved the shared poem header by 24
+        // DIP while the page was entering, even though its final position
+        // matched the workbench.  The poem must stay put through the switch.
         SettingsRoot.OpacityTransition = new ScalarTransition { Duration = PageEnterDuration };
-        SettingsRoot.TranslationTransition = new Vector3Transition
-        {
-            Duration = PageEnterDuration,
-            Components = Vector3TransitionComponents.X,
-        };
         SettingsRoot.Opacity = 0;
-        SettingsRoot.Translation = new Vector3(PageTranslationDistance, 0, 0);
     }
 
     public void PlayEntranceAnimation(bool animationsEnabled)
@@ -116,7 +111,6 @@ public sealed partial class SettingsView : UserControl
         }
 
         SettingsRoot.Opacity = 1;
-        SettingsRoot.Translation = Vector3.Zero;
     }
 
     public void PlayExitAnimation(bool animationsEnabled)
@@ -127,24 +121,14 @@ public sealed partial class SettingsView : UserControl
             return;
         }
 
-        // Both directions use the same side so opening and closing read as one
-        // movement instead of a left/right ping-pong.
         SettingsRoot.OpacityTransition = new ScalarTransition { Duration = PageExitDuration };
-        SettingsRoot.TranslationTransition = new Vector3Transition
-        {
-            Duration = PageExitDuration,
-            Components = Vector3TransitionComponents.X,
-        };
         SettingsRoot.Opacity = 0;
-        SettingsRoot.Translation = new Vector3(PageTranslationDistance, 0, 0);
     }
 
     public void ResetVisualState()
     {
         SettingsRoot.OpacityTransition = null;
-        SettingsRoot.TranslationTransition = null;
         SettingsRoot.Opacity = 1;
-        SettingsRoot.Translation = Vector3.Zero;
     }
 
     /// <summary>
@@ -155,6 +139,7 @@ public sealed partial class SettingsView : UserControl
     {
         _settingsSearchTimer.Stop();
         _settingsSearchTimer.Tick -= SettingsSearchTimer_Tick;
+        SettingsHeaderPoetryPanel.CancelCrossFade();
         _motionSettings.AnimationsEnabledChanged -= MotionSettings_AnimationsEnabledChanged;
         UnsubscribeTextScaleChanges();
         _motionSettings.Dispose();

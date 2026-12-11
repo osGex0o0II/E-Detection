@@ -150,8 +150,11 @@ public sealed partial class MainWindow : Window
 
     private void UpdatePoetryPanelVisibility()
     {
+        // Both page surfaces host the poem now, so opening Settings or
+        // returning to the workbench is not a hidden period.  Only the real
+        // window states (tray, minimize, restore) may rotate the queue.
         ViewModel.SetPoetryPanelVisibility(
-            AppWindow.IsVisible && !IsWindowMinimized() && Shell.IsWorkbenchVisible);
+            AppWindow.IsVisible && !IsWindowMinimized());
     }
 
     private bool IsWindowMinimized() =>

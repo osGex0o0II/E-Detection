@@ -45,10 +45,15 @@ public sealed class MotionSourceContractTests
         var shell = ReadSource("desktop/EDetection.Desktop/Views/AppShellView.xaml.cs");
 
         Assert.Contains("OpacityTransition = new ScalarTransition", settings);
-        Assert.Contains("TranslationTransition = new Vector3Transition", settings);
         Assert.Contains("Duration = PageEnterDuration", settings);
         Assert.Contains("Duration = PageExitDuration", settings);
         Assert.Contains("OpacityTransition = new ScalarTransition", shell);
+        // The Settings page enters and exits with opacity only.  A horizontal
+        // slide shifted the shared poem header away from the workbench position
+        // for the duration of the transition.
+        Assert.DoesNotContain("TranslationTransition", settings);
+        Assert.DoesNotContain("PageTranslationDistance", settings);
+        Assert.DoesNotContain("Vector3Transition", settings);
         Assert.DoesNotContain("EnableDependentAnimation", settings);
         Assert.DoesNotContain("EnableDependentAnimation", shell);
         Assert.DoesNotContain("Storyboard", settings);
@@ -168,12 +173,45 @@ public sealed class MotionSourceContractTests
             ReadSource("desktop/EDetection.Desktop/ViewModels/MainViewModel.Poetry.cs"));
 
         Assert.Contains("AppWindow.Changed += AppWindow_Changed", mainWindow);
+
+        // Only real window states rotate the queue.  Opening/closing Settings
+        // is a page switch, so the shell must not report a hidden period.
+        Assert.Contains("ViewModel.SetPoetryPanelVisibility(false);", mainWindow);
+        Assert.DoesNotContain("SetPoetryPanelVisibility", shell);
+        Assert.DoesNotContain("ApplyPendingPoetryStatusWhileHidden", shell);
         Assert.Contains(
-            "ViewModel?.SetPoetryPanelVisibility(false);",
-            shell);
-        Assert.Contains(
-            "ViewModel?.ApplyPendingPoetryStatusWhileHidden(isHidden: true);",
-            shell);
+            "AppWindow.IsVisible && !IsWindowMinimized());",
+            mainWindow);
+        Assert.DoesNotContain("Shell.IsWorkbenchVisible", mainWindow);
+    }
+
+    [Fact]
+    public void PageSwitches_DoNotRotateThePoetryQueue()
+    {
+        var shell = ReadSource("desktop/EDetection.Desktop/Views/AppShellView.xaml.cs");
+        var mainWindow = ReadSource("desktop/EDetection.Desktop/MainWindow.xaml.cs");
+
+        var showSettingsStart = shell.IndexOf("public void ShowSettingsPage", StringComparison.Ordinal);
+        var openSectionStart = shell.IndexOf("public void OpenSettingsSection", showSettingsStart, StringComparison.Ordinal);
+        var showWorkbenchStart = shell.IndexOf("public void ShowWorkbench", openSectionStart, StringComparison.Ordinal);
+        var prepareExitStart = shell.IndexOf("private void PrepareWorkbenchExitAnimation", showWorkbenchStart, StringComparison.Ordinal);
+        Assert.True(showSettingsStart >= 0 && openSectionStart > showSettingsStart);
+        Assert.True(showWorkbenchStart > openSectionStart && prepareExitStart > showWorkbenchStart);
+
+        Assert.DoesNotContain("SetPoetryPanelVisibility", shell[showSettingsStart..openSectionStart]);
+        Assert.DoesNotContain("ApplyPendingPoetryStatusWhileHidden", shell[showSettingsStart..openSectionStart]);
+        Assert.DoesNotContain("SetPoetryPanelVisibility", shell[showWorkbenchStart..prepareExitStart]);
+        Assert.DoesNotContain("ApplyPendingPoetryStatusWhileHidden", shell[showWorkbenchStart..prepareExitStart]);
+
+        // Settings-driven changes fade the surface that is actually visible,
+        // including the Settings header's own control instance.
+        Assert.Contains("ShellSettings.IsPoetryStatusVisible", shell);
+        Assert.Contains("ShellSettings.CrossFadePoetry", shell);
+        Assert.Contains("ShellSettings.CancelPoetryCrossFade", shell);
+
+        // The tray/minimize path stays the only hidden-period rotation.
+        Assert.Contains("ViewModel.SetPoetryPanelVisibility(false);", mainWindow);
+        Assert.Contains("ViewModel.ApplyPendingPoetryStatusWhileHidden(isHidden: true);", mainWindow);
     }
 
     [Fact]
@@ -319,10 +357,12 @@ public sealed class MotionSourceContractTests
         var shellXaml = ReadSource("desktop/EDetection.Desktop/Views/AppShellView.xaml");
 
         Assert.Contains("private readonly UISettings _uiSettings = new();", shell);
-        Assert.Contains("var effectiveWidth = width / GetTextScaleFactor();", shell);
-        Assert.Contains("var statusCompact = effectiveWidth < CompactShellWidth;", shell);
-        Assert.Contains("var showPoetry = ViewModel?.EnablePoetryStatus == true && !showProgress && !statusCompact;", shell);
+        Assert.Contains("width / GetTextScaleFactor() >= CompactShellWidth;", shell);
+        Assert.Contains("ViewModel?.EnablePoetryStatus == true", shell);
+        Assert.Contains("ViewModel.IsRunning != true", shell);
+        Assert.Contains("var showPoetry = ShouldShowPoetry(width);", shell);
         Assert.Contains("PoetryPanel.Visibility = showPoetry", shell);
+        Assert.Contains("ShellSettings.SetPoetryStatusVisibility(showPoetry, showSource);", shell);
         Assert.Contains("Visibility=\"Collapsed\"", shellXaml);
         Assert.DoesNotContain("Visibility=\"{Binding PoetryStatusVisibility}\"", shellXaml);
         Assert.Contains("StatusPoetryColumn.Width = showPoetry", shell);
@@ -378,8 +418,9 @@ public sealed class MotionSourceContractTests
         // otherwise it would be arranged underneath the poem.
         Assert.DoesNotContain("StatusLayout.RowDefinitions[2]", shell);
         Assert.Contains("var stackProgress = showProgress && stackedStatus && !compactHeight;", shell);
-        Assert.Contains("PoetryPanel.ShowSource = !compactHeight", shell);
-        Assert.Contains("SettingsHeaderPoetryPanel.ShowSource = !compact", settingsResponsive);
+        Assert.Contains("var showSource = !IsCompactHeight(height);", shell);
+        Assert.Contains("PoetryPanel.ShowSource = showSource;", shell);
+        Assert.Contains("SettingsHeaderPoetryPanel.ShowSource = showSource;", settingsResponsive);
 
         // Page actions live in the shell title bar, not a page footer: the
         // Settings page keeps its title/poem header and no Apply action.
@@ -391,10 +432,13 @@ public sealed class MotionSourceContractTests
         Assert.DoesNotContain("ApplyFooterButtonLayout", settingsResponsive);
         Assert.DoesNotContain("FooterStackedBreakpoint", settingsResponsive);
         Assert.DoesNotContain("FooterHintMinimumWidth", settingsResponsive);
-        Assert.Contains("ApplyHeaderPoetryLayout", settingsResponsive);
-        Assert.Contains("SettingsHeaderPoetryPanel.ShowSource", settingsResponsive);
-        Assert.Contains("GetHeaderEffectiveWidth(contentWidth)", settingsResponsive);
-        Assert.Contains("CompactHorizontalChromeDelta", settingsResponsive);
+        // The old 720-DIP header reflow and its viewport-width compensation
+        // must not return; both pages now share the shell's window-width rule.
+        Assert.DoesNotContain("ApplyHeaderPoetryLayout", settingsResponsive);
+        Assert.DoesNotContain("GetHeaderEffectiveWidth", settingsResponsive);
+        Assert.DoesNotContain("CompactHorizontalChromeDelta", settingsResponsive);
+        Assert.DoesNotContain("SettingsHeaderPoetryRow", settingsXaml);
+        Assert.Contains("public void SetPoetryStatusVisibility(bool visible, bool showSource)", settingsResponsive);
 
         // Fixed content widths cannot squeeze the primary controls.
         foreach (var fixedWidth in new[] { " Width=\"520\"", " Width=\"420\"", " Width=\"320\"" })

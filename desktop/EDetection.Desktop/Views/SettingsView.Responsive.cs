@@ -8,7 +8,6 @@ public sealed partial class SettingsView
 {
     private const double CompactSettingsTitleFontSize = 24;
     private const double CompactSectionTitleFontSize = 14;
-    private const double CompactHorizontalChromeDelta = 24;
     private readonly Windows.UI.ViewManagement.UISettings _uiSettings = new();
     private bool? _compactHeight;
 
@@ -27,12 +26,9 @@ public sealed partial class SettingsView
 
         _compactHeight = compact;
         SettingsHeaderBand.Padding = compact
-            ? new Thickness(16, 10, 16, 10)
-            : new Thickness(24, 16, 24, 16);
+            ? new Thickness(12, 4, 12, 4)
+            : new Thickness(24, 8, 24, 8);
         SettingsPageTitle.FontSize = compact ? CompactSettingsTitleFontSize : 28;
-        // At 520 DIP the shared poem control folds the source line exactly like
-        // the workbench status band; the poem itself stays visible.
-        SettingsHeaderPoetryPanel.ShowSource = !compact;
         SettingsNavigation.Margin = compact
             ? new Thickness(12, 8, 12, 0)
             : new Thickness(24, 16, 24, 0);
@@ -95,7 +91,6 @@ public sealed partial class SettingsView
             ApplyActionGridLayout(grid, stackActions);
         }
 
-        ApplyHeaderPoetryLayout(GetHeaderEffectiveWidth(contentWidth) < CompactContentBreakpoint);
         if (ReferenceEquals(SettingsCategoryHost.Content, AboutCategoryPanel))
         {
             AboutSection.SetSingleColumn(effectiveWidth < CompactContentBreakpoint);
@@ -119,18 +114,30 @@ public sealed partial class SettingsView
         Math.Max(1, _uiSettings.TextScaleFactor);
 
     /// <summary>
-    /// The compact height state only tightens page margins; it must not move
-    /// the header poem between the inline and stacked rows.  Normalize the
-    /// compact viewport back to the normal-height margins so 960x520 and
-    /// 960x700 make the same decision, while 200% text still stacks at both.
+    /// The shell owns the shared poem decision so the workbench status band and
+    /// the Settings header can never disagree.  Both surfaces use the same
+    /// effective-width threshold, running-state gate and source-line folding.
     /// </summary>
-    private double GetHeaderEffectiveWidth(double contentWidth)
+    public void SetPoetryStatusVisibility(bool visible, bool showSource)
     {
-        var stableWidth = _compactHeight == true
-            ? contentWidth - CompactHorizontalChromeDelta
-            : contentWidth;
-        return stableWidth / GetTextScaleFactor();
+        SettingsHeaderPoetryPanel.Visibility = visible
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+        SettingsHeaderPoetryPanel.ShowSource = showSource;
     }
+
+    public bool IsPoetryStatusVisible =>
+        SettingsHeaderPoetryPanel.Visibility == Visibility.Visible;
+
+    /// <summary>
+    /// Routes the settings-driven cross-fade to the Settings header through
+    /// the same shared control.  Page switches never call this path.
+    /// </summary>
+    public void CrossFadePoetry(Action applyContent, bool animationsEnabled) =>
+        SettingsHeaderPoetryPanel.CrossFade(applyContent, animationsEnabled);
+
+    public void CancelPoetryCrossFade() =>
+        SettingsHeaderPoetryPanel.CancelCrossFade();
 
     private void ApplySectionTitleFontSize(bool compact)
     {
@@ -207,23 +214,6 @@ public sealed partial class SettingsView
                 yield return nested;
             }
         }
-    }
-
-    private void ApplyHeaderPoetryLayout(bool stack)
-    {
-        SettingsHeaderPoetryColumn.Width = stack
-            ? new GridLength(0)
-            : GridLength.Auto;
-        SettingsHeaderPoetryRow.Height = stack
-            ? GridLength.Auto
-            : new GridLength(0);
-        Grid.SetRow(SettingsHeaderPoetryPanel, stack ? 1 : 0);
-        Grid.SetColumn(SettingsHeaderPoetryPanel, stack ? 0 : 1);
-        Grid.SetColumnSpan(SettingsHeaderPoetryPanel, stack ? 2 : 1);
-        SettingsHeaderPoetryPanel.HorizontalAlignment = stack
-            ? HorizontalAlignment.Left
-            : HorizontalAlignment.Right;
-        SettingsHeaderPoetryPanel.MaxWidth = stack ? double.PositiveInfinity : 360;
     }
 
     private Grid[] GetResponsiveActionGrids() =>

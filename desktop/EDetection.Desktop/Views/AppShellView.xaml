@@ -135,6 +135,7 @@
 
         <Border x:Name="StatusBand"
                 Grid.Row="1"
+                MinHeight="56"
                 BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
                 BorderThickness="0,1,0,1"
                 Padding="24,8">
@@ -217,9 +218,11 @@
                 -->
                 <controls:PoetryStatusView x:Name="PoetryPanel"
                                            Grid.Column="2"
+                                           MaxWidth="420"
+                                           HorizontalAlignment="Right"
+                                           VerticalAlignment="Center"
                                            Visibility="Collapsed"
-                                           AutomationProperties.AutomationId="StatusBandPoetry"
-                                           VerticalAlignment="Center" />
+                                           AutomationProperties.AutomationId="StatusBandPoetry" />
             </Grid>
         </Border>
 
