@@ -82,12 +82,11 @@ public sealed class SecureCredentialService : IAppCredentialStore
                 continue;
             }
 
-            try
+            RemoveCredentialWithRetry(credential);
+            if (HasSecret(credential.Resource))
             {
-                _vault.Remove(credential);
-            }
-            catch
-            {
+                StartupDiagnostics.Write(
+                    $"Push-channel credential cleanup could not remove resource '{credential.Resource}'; it may remain in Windows Credential Locker.");
             }
         }
     }
@@ -176,12 +175,58 @@ public sealed class SecureCredentialService : IAppCredentialStore
 
     private void ClearSecret(string resource)
     {
-        try
+        for (var attempt = 0; attempt < 3; attempt++)
         {
-            _vault.Remove(_vault.Retrieve(resource, DefaultUserName));
+            if (!HasSecret(resource))
+            {
+                return;
+            }
+
+            try
+            {
+                _vault.Remove(_vault.Retrieve(resource, DefaultUserName));
+            }
+            catch
+            {
+                // A missing entry is success; a transient vault failure is
+                // retried below.  Never swallow the final failure silently.
+            }
+
+            if (!HasSecret(resource))
+            {
+                return;
+            }
         }
-        catch
+
+        StartupDiagnostics.Write(
+            $"Credential cleanup could not remove resource '{resource}'; it may remain in Windows Credential Locker.");
+    }
+
+    private void RemoveCredentialWithRetry(PasswordCredential credential)
+    {
+        for (var attempt = 0; attempt < 3; attempt++)
         {
+            try
+            {
+                _vault.Remove(credential);
+                return;
+            }
+            catch
+            {
+                if (!HasSecret(credential.Resource))
+                {
+                    return;
+                }
+
+                try
+                {
+                    credential = _vault.Retrieve(credential.Resource, credential.UserName);
+                }
+                catch
+                {
+                    return;
+                }
+            }
         }
     }
 }

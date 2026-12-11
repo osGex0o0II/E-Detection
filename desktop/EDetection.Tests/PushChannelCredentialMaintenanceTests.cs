@@ -25,6 +25,50 @@ public sealed class PushChannelCredentialMaintenanceTests
     }
 
     [Fact]
+    public void DeletingOneChannelVerifiesTheSecretIsGone()
+    {
+        var store = new RecordingCredentialStore();
+        store.SavePushChannelSecret("ntfy-1", PushCredentialSlot.Primary, "one");
+
+        var cleared = PushChannelCredentialMaintenance.DeleteChannel(
+            store,
+            Channel("ntfy-1", PushChannelProviders.Ntfy));
+
+        Assert.True(cleared);
+        Assert.False(store.HasPushChannelSecret("ntfy-1", PushCredentialSlot.Primary));
+    }
+
+    [Fact]
+    public void DeleteRetriesTransientCredentialLockerFailures()
+    {
+        var store = new RecordingCredentialStore { ClearFailuresRemaining = 2 };
+        store.SavePushChannelSecret("ntfy-1", PushCredentialSlot.Primary, "one");
+
+        var cleared = PushChannelCredentialMaintenance.DeleteChannel(
+            store,
+            Channel("ntfy-1", PushChannelProviders.Ntfy));
+
+        Assert.True(cleared);
+        Assert.False(store.HasPushChannelSecret("ntfy-1", PushCredentialSlot.Primary));
+        Assert.Equal(3, store.ClearAttempts);
+    }
+
+    [Fact]
+    public void DeleteReportsFailureWhenTheSecretRemainsAfterRetries()
+    {
+        var store = new RecordingCredentialStore { ClearFailuresRemaining = 3 };
+        store.SavePushChannelSecret("ntfy-1", PushCredentialSlot.Primary, "one");
+
+        var cleared = PushChannelCredentialMaintenance.DeleteChannel(
+            store,
+            Channel("ntfy-1", PushChannelProviders.Ntfy));
+
+        Assert.False(cleared);
+        Assert.True(store.HasPushChannelSecret("ntfy-1", PushCredentialSlot.Primary));
+        Assert.Equal(3, store.ClearAttempts);
+    }
+
+    [Fact]
     public void ClearAllRemovesEveryPushChannelSecret()
     {
         var store = new RecordingCredentialStore();
@@ -96,6 +140,10 @@ public sealed class PushChannelCredentialMaintenanceTests
 
         public IReadOnlyCollection<string> Secrets => _secrets.Values;
 
+        public int ClearFailuresRemaining { get; set; }
+
+        public int ClearAttempts { get; private set; }
+
         public string GetNtfyToken() =>
             GetPushChannelSecret("legacy-ntfy", PushCredentialSlot.Primary);
 
@@ -114,7 +162,19 @@ public sealed class PushChannelCredentialMaintenanceTests
             _secrets[Key(channelId, slot)] = secret;
 
         public void ClearPushChannelSecret(string channelId, PushCredentialSlot slot) =>
+            ClearPushChannelSecretCore(channelId, slot);
+
+        private void ClearPushChannelSecretCore(string channelId, PushCredentialSlot slot)
+        {
+            ClearAttempts++;
+            if (ClearFailuresRemaining > 0)
+            {
+                ClearFailuresRemaining--;
+                return;
+            }
+
             _secrets.Remove(Key(channelId, slot));
+        }
 
         public bool HasPushChannelSecret(string channelId, PushCredentialSlot slot) =>
             _secrets.ContainsKey(Key(channelId, slot));

@@ -10,10 +10,29 @@ namespace EDetection.Desktop.Services;
 /// </summary>
 public static class PushChannelCredentialMaintenance
 {
-    public static void DeleteChannel(
+    public const int DeleteAttempts = 3;
+
+    /// <summary>
+    /// Removes the channel's credential and verifies the vault entry is gone.
+    /// A transient Credential Locker failure is retried; the caller gets
+    /// <see langword="false"/> when the secret is still readable so it can log
+    /// and warn the user instead of claiming a clean deletion.
+    /// </summary>
+    public static bool DeleteChannel(
         IAppCredentialStore store,
-        PushChannelSettings channel) =>
-        store.ClearPushChannelSecret(channel.Id, PushCredentialSlot.Primary);
+        PushChannelSettings channel)
+    {
+        for (var attempt = 0; attempt < DeleteAttempts; attempt++)
+        {
+            store.ClearPushChannelSecret(channel.Id, PushCredentialSlot.Primary);
+            if (!store.HasPushChannelSecret(channel.Id, PushCredentialSlot.Primary))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     public static void ClearAll(IAppCredentialStore store) =>
         store.ClearAllPushChannelSecrets();

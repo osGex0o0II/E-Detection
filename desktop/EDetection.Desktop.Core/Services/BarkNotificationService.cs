@@ -201,7 +201,13 @@ public sealed class BarkNotificationService : IDisposable
     {
         if (request.Kind is DesktopNotificationKind.Update)
         {
-            return DiagnosticsRedactor.Redact(request.Message);
+            // Update notifications carry only fixed copy and the already
+            // validated action URL.  Local free-form text (for example an
+            // exception message) must never reach a remote service.
+            const string updateMessage = "发现新版本，请打开下载页面获取更新程序。";
+            return string.IsNullOrWhiteSpace(request.ActionUrl)
+                ? updateMessage
+                : $"{updateMessage}{Environment.NewLine}{request.ActionUrl}";
         }
 
         return request.Kind switch

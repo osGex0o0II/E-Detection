@@ -117,6 +117,8 @@ public sealed class PushChannelCredentialContractTests
         Assert.Contains("ConfirmationDialog.ConfirmDestructiveActionAsync", codeBehind);
         Assert.Contains("PushChannelCredentialMaintenance.DeleteChannel", viewModel);
         Assert.Contains("PushChannelCredentialMaintenance.ClearAll", viewModel);
+        Assert.Contains("HasPushChannelSecret(", viewModel);
+        Assert.Contains("密钥未能", viewModel);
     }
 
     private static string ReadSource(string relativePath)

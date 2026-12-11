@@ -99,11 +99,78 @@ public sealed class BarkNotificationServiceTests
         var root = document.RootElement;
         Assert.Equal("设备-密钥", root.GetProperty("device_key").GetString());
         Assert.Equal("发现新版本 ✓", root.GetProperty("title").GetString());
-        Assert.Equal("可更新到 2.0.4", root.GetProperty("body").GetString());
+        var body = root.GetProperty("body").GetString()!;
+        Assert.Contains("发现新版本", body, StringComparison.Ordinal);
+        Assert.Contains(
+            "https://github.com/osGex0o0II/E-Detection/releases/tag/v2.0.4",
+            body,
+            StringComparison.Ordinal);
         Assert.Equal("E-Detection", root.GetProperty("group").GetString());
         Assert.Equal(
             "https://github.com/osGex0o0II/E-Detection/releases/tag/v2.0.4",
             root.GetProperty("url").GetString());
+    }
+
+    [Fact]
+    public async Task TrySendAsync_UpdateRequestDoesNotForwardFreeFormMessage()
+    {
+        var handler = new CapturingHandler();
+        using var service = new BarkNotificationService(new FakeCredentialStore("device-key"), handler);
+        const string actionUrl = "https://github.com/osGex0o0II/E-Detection/releases/tag/v2.0.4";
+        const string sensitiveMessage = "读取 C:\\Users\\alice\\settings.json 失败: access denied";
+        var request = new DesktopNotificationRequest(
+            DesktopNotificationKind.Update,
+            "发现新版本",
+            sensitiveMessage,
+            ActionUrl: actionUrl);
+
+        var sent = await service.TrySendAsync(
+            request,
+            new FakeSettings(),
+            TestContext.Current.CancellationToken);
+
+        Assert.True(sent);
+        using var document = JsonDocument.Parse(handler.Body!);
+        var body = document.RootElement.GetProperty("body").GetString()!;
+        Assert.Contains(actionUrl, body, StringComparison.Ordinal);
+        Assert.DoesNotContain("access denied", body, StringComparison.Ordinal);
+        Assert.DoesNotContain("settings.json", body, StringComparison.Ordinal);
+        Assert.Equal(actionUrl, document.RootElement.GetProperty("url").GetString());
+    }
+
+    [Fact]
+    public async Task TrySendChannelAsync_UpdateRequestDoesNotForwardFreeFormMessage()
+    {
+        var handler = new CapturingHandler();
+        using var service = new BarkNotificationService(new FakeCredentialStore("device-key"), handler);
+        const string actionUrl = "https://github.com/osGex0o0II/E-Detection/releases/tag/v2.0.4";
+        var request = new DesktopNotificationRequest(
+            DesktopNotificationKind.Update,
+            "发现新版本",
+            "本地路径 C:\\Users\\alice\\settings.json 不可读",
+            ActionUrl: actionUrl);
+        var channel = new PushChannelSettings
+        {
+            Id = "legacy-bark",
+            Provider = PushChannelProviders.Bark,
+            Name = "Bark",
+            Enabled = true,
+            ServerUrl = "https://api.day.app",
+            Group = "E-Detection",
+            CredentialSlot = (int)PushCredentialSlot.Primary,
+        };
+
+        var result = await service.TrySendChannelAsync(
+            request,
+            channel,
+            TestContext.Current.CancellationToken);
+
+        Assert.True(result.Sent, result.ErrorMessage);
+        using var document = JsonDocument.Parse(handler.Body!);
+        var body = document.RootElement.GetProperty("body").GetString()!;
+        Assert.Contains(actionUrl, body, StringComparison.Ordinal);
+        Assert.DoesNotContain("settings.json", body, StringComparison.Ordinal);
+        Assert.DoesNotContain("不可读", body, StringComparison.Ordinal);
     }
 
     [Fact]

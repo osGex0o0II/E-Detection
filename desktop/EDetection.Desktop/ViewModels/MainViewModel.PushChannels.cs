@@ -106,13 +106,26 @@ public partial class MainViewModel
             return;
         }
 
-        PushChannelCredentialMaintenance.DeleteChannel(_credentials, item.ToSettings());
+        var credentialCleared = PushChannelCredentialMaintenance.DeleteChannel(
+            _credentials,
+            item.ToSettings());
+        var secretStillPresent = _credentials.HasPushChannelSecret(
+            item.Id,
+            PushCredentialSlot.Primary);
         item.PropertyChanged -= PushChannelItem_PropertyChanged;
         PushChannels.Remove(item);
         NotifyPushChannelsCollectionChanged();
         SavePreferenceSettings();
         RefreshSecureCredentialStatus();
-        AddLog("消息推送", $"已删除推送渠道 {item.DisplayName}，相关密钥已清除。");
+        if (credentialCleared && !secretStillPresent)
+        {
+            AddLog("消息推送", $"已删除推送渠道 {item.DisplayName}，相关密钥已清除。");
+            return;
+        }
+
+        const string message = "推送渠道已删除，但密钥未能从本机安全存储清除；请稍后重试，或在“关于 > 维护与安全”中清除已保存的密钥。";
+        ShowSettingsFeedback(message, InfoBarSeverity.Warning);
+        AddLog("消息推送", $"已删除推送渠道 {item.DisplayName}，但相关密钥清除失败。");
     }
 
     public void MovePushChannel(PushChannelItemViewModel item, int offset)
