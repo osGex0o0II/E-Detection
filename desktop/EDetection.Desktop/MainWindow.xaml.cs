@@ -11,6 +11,7 @@ using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
+using Windows.Foundation.Metadata;
 using Windows.Graphics;
 using Windows.System.Power;
 using Windows.UI;
@@ -20,7 +21,7 @@ using WinUIEx.Messaging;
 
 namespace EDetection.Desktop;
 
-public sealed partial class MainWindow : Window
+public sealed partial class MainWindow : Window, IDisposable
 {
     private readonly TaskbarProgressService _taskbarProgress = new();
     private readonly DesktopNotificationService _desktopNotifications = new();
@@ -31,7 +32,12 @@ public sealed partial class MainWindow : Window
     private readonly nint _windowHandle;
     private readonly string _idleIconPath;
     private readonly string _runningIconPath;
+    private readonly AccessibilitySettings _accessibilitySettings = new();
+    private readonly UISettings _uiSettings = new();
     private bool _windowShowsRunningIcon;
+    private bool _highContrastEventSubscribed;
+    private bool _advancedEffectsEventSubscribed;
+    private bool _energySaverEventSubscribed;
     private bool _isExitRequested;
     private bool _isHiddenToTray;
     private bool _isSessionEnding;
@@ -47,6 +53,12 @@ public sealed partial class MainWindow : Window
     private const double MaxRestoredWindowWorkAreaRatio = 0.92;
     private const int MinimumVisiblePlacementWidth = 320;
     private const int MinimumVisiblePlacementHeight = 220;
+    private const string UISettingsTypeName = "Windows.UI.ViewManagement.UISettings";
+    private const string AccessibilitySettingsTypeName = "Windows.UI.ViewManagement.AccessibilitySettings";
+    private const string PowerManagerTypeName = "Windows.System.Power.PowerManager";
+    private const string HighContrastChangedEventName = "HighContrastChanged";
+    private const string AdvancedEffectsEnabledChangedEventName = "AdvancedEffectsEnabledChanged";
+    private const string EnergySaverStatusChangedEventName = "EnergySaverStatusChanged";
 
     public MainViewModel ViewModel { get; }
 
@@ -88,6 +100,8 @@ public sealed partial class MainWindow : Window
         AppWindow.Changed += AppWindow_Changed;
         Shell.ActualThemeChanged += (_, _) =>
             ApplyCaptionButtonTheme(ResolveEffectiveTheme(Shell.RequestedTheme));
+        SubscribeSystemAppearanceChanges();
+        Shell.Unloaded += Shell_Unloaded;
 
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(Shell.TitleBarElement);
@@ -681,6 +695,7 @@ public sealed partial class MainWindow : Window
 
         _shellResourcesCleanedUp = true;
         ViewModel.PrepareForShellShutdown();
+        Dispose();
         AppWindow.Changed -= AppWindow_Changed;
         Activated -= MainWindow_Activated;
         Activated -= MainWindow_AppearanceActivated;
@@ -792,6 +807,117 @@ public sealed partial class MainWindow : Window
             isMaximized);
     }
 
+    /// <summary>
+    /// Keeps the material in sync while the app is running.  Each event is
+    /// probed first because the app still supports Windows 10 1809, where the
+    /// newer appearance events may be absent; a missing event must not stop the
+    /// remaining subscriptions.
+    /// </summary>
+    private void SubscribeSystemAppearanceChanges()
+    {
+        try
+        {
+            if (ApiInformation.IsTypePresent(AccessibilitySettingsTypeName)
+                && ApiInformation.IsEventPresent(
+                    AccessibilitySettingsTypeName,
+                    HighContrastChangedEventName))
+            {
+                _accessibilitySettings.HighContrastChanged += AccessibilitySettings_HighContrastChanged;
+                _highContrastEventSubscribed = true;
+            }
+
+            if (ApiInformation.IsTypePresent(UISettingsTypeName)
+                && ApiInformation.IsEventPresent(
+                    UISettingsTypeName,
+                    AdvancedEffectsEnabledChangedEventName))
+            {
+                _uiSettings.AdvancedEffectsEnabledChanged += UiSettings_AdvancedEffectsEnabledChanged;
+                _advancedEffectsEventSubscribed = true;
+            }
+
+            if (ApiInformation.IsTypePresent(PowerManagerTypeName)
+                && ApiInformation.IsEventPresent(
+                    PowerManagerTypeName,
+                    EnergySaverStatusChangedEventName))
+            {
+                PowerManager.EnergySaverStatusChanged += PowerManager_EnergySaverStatusChanged;
+                _energySaverEventSubscribed = true;
+            }
+        }
+        catch (Exception ex)
+        {
+            // Appearance is decorative; a partial subscription must never take
+            // the shell down at startup.
+            StartupDiagnostics.WriteException("Appearance settings subscription failed", ex);
+        }
+    }
+
+    private void UnsubscribeSystemAppearanceChanges()
+    {
+        try
+        {
+            if (_highContrastEventSubscribed)
+            {
+                _accessibilitySettings.HighContrastChanged -= AccessibilitySettings_HighContrastChanged;
+                _highContrastEventSubscribed = false;
+            }
+
+            if (_advancedEffectsEventSubscribed)
+            {
+                _uiSettings.AdvancedEffectsEnabledChanged -= UiSettings_AdvancedEffectsEnabledChanged;
+                _advancedEffectsEventSubscribed = false;
+            }
+
+            if (_energySaverEventSubscribed)
+            {
+                PowerManager.EnergySaverStatusChanged -= PowerManager_EnergySaverStatusChanged;
+                _energySaverEventSubscribed = false;
+            }
+        }
+        catch (Exception ex)
+        {
+            StartupDiagnostics.WriteException("Appearance settings unsubscription failed", ex);
+        }
+    }
+
+    private void Shell_Unloaded(object sender, RoutedEventArgs e) =>
+        Dispose();
+
+    public void Dispose()
+    {
+        UnsubscribeSystemAppearanceChanges();
+        Shell.Unloaded -= Shell_Unloaded;
+    }
+
+    private void AccessibilitySettings_HighContrastChanged(
+        AccessibilitySettings sender,
+        object args) =>
+        QueueAppearanceRefresh();
+
+    private void UiSettings_AdvancedEffectsEnabledChanged(
+        UISettings sender,
+        object args) =>
+        QueueAppearanceRefresh();
+
+    private void PowerManager_EnergySaverStatusChanged(object? sender, object args) =>
+        QueueAppearanceRefresh();
+
+    private void QueueAppearanceRefresh()
+    {
+        if (_isClosed)
+        {
+            return;
+        }
+
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            if (!_isClosed)
+            {
+                ApplyAppearance();
+            }
+        });
+    }
+
     private void ApplyAppearance()
     {
         var requestedTheme = ViewModel.ThemeMode switch
@@ -822,7 +948,7 @@ public sealed partial class MainWindow : Window
         ApplyCaptionButtonTheme(ResolveEffectiveTheme(requestedTheme));
     }
 
-    private static (SystemBackdrop? Backdrop, bool IsActive) CreateBackdrop(string mode)
+    private (SystemBackdrop? Backdrop, bool IsActive) CreateBackdrop(string mode)
     {
         if (mode == BackdropSupportPolicy.None || IsBackdropSuppressedBySystem())
         {
@@ -855,29 +981,20 @@ public sealed partial class MainWindow : Window
     /// switch and battery saver all make a material read as an opaque or
     /// unreadable surface.  Returning solid here keeps the page text legible.
     /// </summary>
-    private static bool IsBackdropSuppressedBySystem()
-    {
-        if (new AccessibilitySettings().HighContrast)
-        {
-            return true;
-        }
+    private bool IsBackdropSuppressedBySystem() =>
+        AppearanceFallbackPolicy.ShouldSuppressBackdrop(
+            _accessibilitySettings.HighContrast,
+            _uiSettings.AdvancedEffectsEnabled,
+            PowerManager.EnergySaverStatus == EnergySaverStatus.On);
 
-        if (!new UISettings().AdvancedEffectsEnabled)
-        {
-            return true;
-        }
-
-        return PowerManager.EnergySaverStatus == EnergySaverStatus.On;
-    }
-
-    private static ElementTheme ResolveEffectiveTheme(ElementTheme requestedTheme)
+    private ElementTheme ResolveEffectiveTheme(ElementTheme requestedTheme)
     {
         if (requestedTheme is ElementTheme.Light or ElementTheme.Dark)
         {
             return requestedTheme;
         }
 
-        var background = new UISettings().GetColorValue(UIColorType.Background);
+        var background = _uiSettings.GetColorValue(UIColorType.Background);
         return (background.R + background.G + background.B) < 384
             ? ElementTheme.Dark
             : ElementTheme.Light;
@@ -893,7 +1010,7 @@ public sealed partial class MainWindow : Window
         }
 
         var titleBar = AppWindow.TitleBar;
-        if (new AccessibilitySettings().HighContrast)
+        if (_accessibilitySettings.HighContrast)
         {
             // High contrast owns the window chrome colors; null means "use the
             // system high contrast value" for every caption button state.
