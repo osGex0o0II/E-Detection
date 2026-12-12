@@ -116,14 +116,15 @@ public sealed partial class SettingsView
     /// <summary>
     /// The shell owns the shared poem decision so the workbench status band and
     /// the Settings header can never disagree.  Both surfaces use the same
-    /// effective-width threshold, running-state gate and source-line folding.
+    /// effective-width threshold and running-state gate; the author, dynasty
+    /// and source line stay visible at every window height.
     /// </summary>
-    public void SetPoetryStatusVisibility(bool visible, bool showSource)
+    public void SetPoetryStatusVisibility(bool visible)
     {
         SettingsHeaderPoetryPanel.Visibility = visible
             ? Visibility.Visible
             : Visibility.Collapsed;
-        SettingsHeaderPoetryPanel.ShowSource = showSource;
+        SettingsHeaderPoetryPanel.ShowSource = true;
     }
 
     public bool IsPoetryStatusVisible =>

@@ -99,11 +99,7 @@ public sealed partial class RunSetupView : UserControl
 
     private double GetTextScaleFactor() => Math.Max(1, _uiSettings.TextScaleFactor);
 
-    public void SetCompactLayout(bool compact)
-    {
-        ApplyRunCommandLayout(compact);
-        ApplyDiagnosticsActionLayout(compact);
-    }
+    public void SetCompactLayout(bool compact) => ApplyRunCommandLayout(compact);
 
     public void ResetScroll() =>
         SetupScroll.ChangeView(null, 0, null, disableAnimation: true);
@@ -175,19 +171,6 @@ public sealed partial class RunSetupView : UserControl
         }
 
         return await picker.PickSingleFolderAsync();
-    }
-
-    private void ApplyDiagnosticsActionLayout(bool compact)
-    {
-        DiagnosticsActionGrid.RowDefinitions[1].Height = compact
-            ? GridLength.Auto
-            : new GridLength(0);
-        Grid.SetRow(RefreshDiagnosticsButton, 0);
-        Grid.SetColumn(RefreshDiagnosticsButton, 0);
-        Grid.SetColumnSpan(RefreshDiagnosticsButton, compact ? 2 : 1);
-        Grid.SetRow(CopyDiagnosticsButton, compact ? 1 : 0);
-        Grid.SetColumn(CopyDiagnosticsButton, compact ? 0 : 1);
-        Grid.SetColumnSpan(CopyDiagnosticsButton, compact ? 2 : 1);
     }
 
     private void ApplyRunCommandLayout(bool compact)

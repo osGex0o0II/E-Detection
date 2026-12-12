@@ -27,9 +27,10 @@ public sealed partial class AboutSettingsSection : UserControl
     }
 
     /// <summary>
-    /// At 200% text the two-column build and hardware grids would squeeze
-    /// values into a few characters.  Collapse them into one column based on
-    /// the unscaled effective content width.
+    /// At 200% text the two-column grids would squeeze values into a few
+    /// characters.  Collapse them into one column based on the unscaled
+    /// effective content width; the project block also moves below the
+    /// identity block instead of competing for the same row.
     /// </summary>
     public void SetSingleColumn(bool singleColumn)
     {
@@ -50,10 +51,8 @@ public sealed partial class AboutSettingsSection : UserControl
             AboutTechnicalGrid,
             [
                 AboutCommitCell,
-                AboutConfigurationCell,
                 AboutBuildDateCell,
                 AboutRuntimeCell,
-                AboutProcessArchitectureCell,
             ],
             singleColumn);
         ApplyGridColumns(
@@ -65,43 +64,58 @@ public sealed partial class AboutSettingsSection : UserControl
                 AboutArchitectureCell,
             ],
             singleColumn);
-        ApplyLinksGrid(singleColumn);
+        ApplyTopGrid(singleColumn);
+        ApplyProjectPanel(singleColumn);
     }
 
-    private void ApplyLinksGrid(bool singleColumn)
+    private void ApplyTopGrid(bool singleColumn)
     {
         var requiredRows = singleColumn ? 2 : 1;
-        while (AboutLinksGrid.RowDefinitions.Count < requiredRows)
+        while (AboutTopGrid.RowDefinitions.Count < requiredRows)
         {
-            AboutLinksGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            AboutTopGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         }
 
-        if (AboutLinksGrid.RowDefinitions.Count > 1)
-        {
-            AboutLinksGrid.RowDefinitions[1].Height = singleColumn
-                ? GridLength.Auto
-                : new GridLength(0);
-        }
+        AboutTopGrid.RowDefinitions[1].Height = singleColumn
+            ? GridLength.Auto
+            : new GridLength(0);
+        AboutTopGrid.ColumnSpacing = singleColumn ? 0 : 24;
+        AboutTopGrid.RowSpacing = singleColumn ? 14 : 0;
+        AboutTopGrid.ColumnDefinitions[0].Width = new GridLength(1, GridUnitType.Star);
+        AboutTopGrid.ColumnDefinitions[1].Width = singleColumn
+            ? new GridLength(0)
+            : GridLength.Auto;
 
-        AboutLinksGrid.ColumnSpacing = singleColumn ? 0 : 24;
-        AboutLinksGrid.RowSpacing = singleColumn ? 10 : 0;
-        AboutLinksActionsPanel.Orientation = singleColumn
+        Grid.SetRow(AboutIdentityPanel, 0);
+        Grid.SetColumn(AboutIdentityPanel, 0);
+        Grid.SetColumnSpan(AboutIdentityPanel, singleColumn ? 2 : 1);
+        Grid.SetRow(AboutProjectPanel, singleColumn ? 1 : 0);
+        Grid.SetColumn(AboutProjectPanel, singleColumn ? 0 : 1);
+        Grid.SetColumnSpan(AboutProjectPanel, singleColumn ? 2 : 1);
+    }
+
+    private void ApplyProjectPanel(bool singleColumn)
+    {
+        AboutProjectPanel.HorizontalAlignment = singleColumn
+            ? HorizontalAlignment.Stretch
+            : HorizontalAlignment.Right;
+        AboutProjectPanel.Spacing = singleColumn ? 6 : 8;
+
+        // At 200% the GitHub link and update button stack so neither label is
+        // clipped and the status row spans the full card width.
+        AboutProjectActions.Orientation = singleColumn
             ? Orientation.Vertical
             : Orientation.Horizontal;
-        AboutLinksActionsPanel.Spacing = singleColumn ? 6 : 12;
-        AboutLinksGrid.ColumnDefinitions[0].Width = singleColumn
-            ? new GridLength(1, GridUnitType.Star)
-            : GridLength.Auto;
-        AboutLinksGrid.ColumnDefinitions[1].Width = singleColumn
-            ? new GridLength(0)
-            : new GridLength(1, GridUnitType.Star);
-
-        Grid.SetRow(AboutLinksCell, 0);
-        Grid.SetColumn(AboutLinksCell, 0);
-        Grid.SetColumnSpan(AboutLinksCell, singleColumn ? 2 : 1);
-        Grid.SetRow(AboutLinksUpdateCell, singleColumn ? 1 : 0);
-        Grid.SetColumn(AboutLinksUpdateCell, singleColumn ? 0 : 1);
-        Grid.SetColumnSpan(AboutLinksUpdateCell, singleColumn ? 2 : 1);
+        AboutProjectActions.HorizontalAlignment = singleColumn
+            ? HorizontalAlignment.Stretch
+            : HorizontalAlignment.Right;
+        AboutProjectActions.Spacing = singleColumn ? 6 : 8;
+        AboutRepositoryLink.HorizontalAlignment = singleColumn
+            ? HorizontalAlignment.Stretch
+            : HorizontalAlignment.Left;
+        AboutCheckForUpdatesButton.HorizontalAlignment = singleColumn
+            ? HorizontalAlignment.Stretch
+            : HorizontalAlignment.Left;
     }
 
     private static void ApplyGridColumns(

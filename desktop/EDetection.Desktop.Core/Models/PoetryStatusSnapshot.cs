@@ -9,7 +9,7 @@ public sealed record PoetryStatusSnapshot(
 {
     public static PoetryStatusSnapshot Fallback { get; } = new(
         "山重水复疑无路，柳暗花明又一村。",
-        "陆游 · 游山西村",
+        "南宋 · 陆游 · 游山西村",
         true);
 }
 

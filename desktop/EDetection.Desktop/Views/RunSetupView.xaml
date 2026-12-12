@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <UserControl
     x:Class="EDetection.Desktop.Views.RunSetupView"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
@@ -145,101 +145,6 @@
                                                ToolTipService.ToolTip="{Binding RunSetupReadinessDetailText}" />
                                 </StackPanel>
                             </Grid>
-                            <Expander Header="查看排障选项"
-                                      HorizontalAlignment="Stretch"
-                                      IsExpanded="False">
-                                <StackPanel Spacing="10">
-                                    <Grid x:Name="DiagnosticsActionGrid"
-                                          ColumnSpacing="8"
-                                          RowSpacing="8">
-                                        <Grid.RowDefinitions>
-                                            <RowDefinition Height="Auto" />
-                                            <RowDefinition Height="0" />
-                                        </Grid.RowDefinitions>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="*" />
-                                        </Grid.ColumnDefinitions>
-                                        <Button x:Name="RefreshDiagnosticsButton"
-                                                Command="{Binding RefreshDiagnosticsCommand}"
-                                                HorizontalAlignment="Stretch"
-                                                HorizontalContentAlignment="Stretch"
-                                                AutomationProperties.Name="重新检查"
-                                                ToolTipService.ToolTip="重新检查状态">
-                                            <Grid ColumnSpacing="6">
-                                                <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="Auto" />
-                                                    <ColumnDefinition Width="*" />
-                                                </Grid.ColumnDefinitions>
-                                                <FontIcon Glyph="&#xE895;" FontSize="14" VerticalAlignment="Center" />
-                                                <TextBlock Grid.Column="1" Text="重新检查" TextWrapping="WrapWholeWords" VerticalAlignment="Center" />
-                                            </Grid>
-                                        </Button>
-                                        <Button x:Name="CopyDiagnosticsButton"
-                                                Grid.Column="1"
-                                                Command="{Binding CopyRunDiagnosticsCommand}"
-                                                HorizontalAlignment="Stretch"
-                                                HorizontalContentAlignment="Stretch"
-                                                AutomationProperties.Name="复制状态详情" ToolTipService.ToolTip="复制运行与报告诊断">
-                                            <Grid ColumnSpacing="6">
-                                                <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="Auto" />
-                                                    <ColumnDefinition Width="*" />
-                                                </Grid.ColumnDefinitions>
-                                                <FontIcon Glyph="&#xE8C8;" FontSize="14" VerticalAlignment="Center" />
-                                                <TextBlock Grid.Column="1" Text="复制详情" TextWrapping="WrapWholeWords" VerticalAlignment="Center" />
-                                            </Grid>
-                                        </Button>
-                                    </Grid>
-                                    <Expander Header="状态详情"
-                                              HorizontalAlignment="Stretch"
-                                              IsExpanded="False">
-                                        <Grid ColumnSpacing="10"
-                                              RowSpacing="6">
-                                            <Grid.RowDefinitions>
-                                                <RowDefinition Height="Auto" />
-                                                <RowDefinition Height="Auto" />
-                                                <RowDefinition Height="Auto" />
-                                                <RowDefinition Height="Auto" />
-                                            </Grid.RowDefinitions>
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="96" />
-                                                <ColumnDefinition Width="*" />
-                                            </Grid.ColumnDefinitions>
-                                            <TextBlock Text="输入"
-                                                       Style="{StaticResource TableHeaderTextStyle}" />
-                                            <TextBlock Grid.Column="1"
-                                                       Text="{Binding InputDiagnosticText}"
-                                                       TextWrapping="WrapWholeWords"
-                                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                                            <TextBlock Grid.Row="1"
-                                                       Text="阈值"
-                                                       Style="{StaticResource TableHeaderTextStyle}" />
-                                            <TextBlock Grid.Row="1"
-                                                       Grid.Column="1"
-                                                       Text="{Binding ConfigDiagnosticText}"
-                                                       TextWrapping="WrapWholeWords"
-                                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                                            <TextBlock Grid.Row="2"
-                                                       Text="检测功能"
-                                                       Style="{StaticResource TableHeaderTextStyle}" />
-                                            <TextBlock Grid.Row="2"
-                                                       Grid.Column="1"
-                                                       Text="{Binding BackendDiagnosticText}"
-                                                       TextWrapping="WrapWholeWords"
-                                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                                            <TextBlock Grid.Row="3"
-                                                       Text="报告"
-                                                       Style="{StaticResource TableHeaderTextStyle}" />
-                                            <TextBlock Grid.Row="3"
-                                                       Grid.Column="1"
-                                                       Text="{Binding OutputDiagnosticText}"
-                                                       TextWrapping="WrapWholeWords"
-                                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                                        </Grid>
-                                    </Expander>
-                                </StackPanel>
-                            </Expander>
                         </StackPanel>
                     </Border>
                 </StackPanel>

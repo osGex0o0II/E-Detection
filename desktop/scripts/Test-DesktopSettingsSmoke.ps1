@@ -252,7 +252,8 @@ if ($shellCode -match 'SetPoetryPanelVisibility' -or
     throw "Settings smoke: page switches must not report a hidden poetry period or advance the queue."
 }
 if ($shellCode -notmatch 'ShouldShowPoetry' -or
-    $shellCode -notmatch 'ShellSettings\.SetPoetryStatusVisibility\(showPoetry, showSource\);' -or
+    $shellCode -notmatch 'ShellSettings\.SetPoetryStatusVisibility\(showPoetry\);' -or
+    $shellCode -notmatch 'PoetryPanel\.ShowSource = true;' -or
     $shellCode -notmatch 'ShellSettings\.CrossFadePoetry' -or
     $shellCode -notmatch 'ShellSettings\.IsPoetryStatusVisible') {
     throw "Settings smoke: the shell must own the shared poem visibility and settings cross-fade."
@@ -358,10 +359,18 @@ if ($settingsXaml -notmatch 'x:Name="AboutCategoryPanel"' -or
 if ($aboutXaml -notmatch 'x:Name="AboutCheckForUpdatesButton"' -or
     $aboutXaml -notmatch 'Command="{Binding CheckForUpdatesCommand}"' -or
     $aboutXaml -notmatch 'AutomationProperties\.AutomationId="UpdateCheckStatus"' -or
-    $aboutXaml -notmatch 'AutomationProperties\.AutomationId="AboutReleasesLink"' -or
+    $aboutXaml -notmatch 'x:Name="AboutRepositoryLink"' -or
+    $aboutXaml -notmatch 'x:Name="AboutConnectivityCheckButton"' -or
+    $aboutXaml -notmatch 'AutomationProperties\.AutomationId="PoetryConnectivityStatus"' -or
+    $aboutXaml -notmatch 'AutomationProperties\.AutomationId="GitHubConnectivityStatus"' -or
     $aboutXaml -notmatch '完成后只打开所在文件夹，不会自动运行安装器' -or
-    $aboutXaml -match '当前安装包未签名') {
-    throw "Settings smoke: About must own one check/download action, inline status, release link and a single non-running hint."
+    $aboutXaml -match '当前安装包未签名' -or
+    $aboutXaml -match 'AboutReleasesLink' -or
+    $aboutXaml -match 'AboutIssuesLink' -or
+    $aboutXaml -match '链接与更新' -or
+    $aboutXaml -match '问题反馈' -or
+    $aboutXaml -match '打开发布页面') {
+    throw "Settings smoke: About must own the GitHub project actions, connectivity checks and one update action without the legacy links card."
 }
 if ($aboutXaml -match 'OpenUpdateFeedButton' -or
     $aboutXaml -match 'UpdateFeedRow' -or
@@ -428,7 +437,7 @@ foreach ($required in @(
     'new("ntfy 推送"',
     'new("Bark 推送"',
     'new("检查更新"',
-    'new("发布版本"',
+    'new("连接检测"',
     'new("生成 Excel 报告"',
     'new("重置设置"',
     'new("清除已保存的密钥"',
@@ -453,6 +462,8 @@ foreach ($forbidden in @('new("获取更新"', 'new("更新状态"', 'new("更�
 }
 foreach ($required in @(
     'TargetName: "AddPushChannelToolbarButton"',
+    'TargetName: "AboutRepositoryLink"',
+    'TargetName: "AboutConnectivityCheckButton"',
     'ExpanderName: "AboutDiagnosticsExpander"',
     'ExpandSearchEntryContainers(entry);'
 )) {
@@ -472,8 +483,8 @@ if ($settingsXaml -notmatch 'HorizontalScrollMode="Disabled"' -or
 if ($settingsResponsive -match 'StartupActionGrid|UpdateActionGrid') {
     throw "Settings smoke: responsive grids must not reference removed action grids."
 }
-if ($settingsResponsive -notmatch 'SetPoetryStatusVisibility\(bool visible, bool showSource\)' -or
-    $settingsResponsive -notmatch 'SettingsHeaderPoetryPanel\.ShowSource = showSource' -or
+if ($settingsResponsive -notmatch 'SetPoetryStatusVisibility\(bool visible\)' -or
+    $settingsResponsive -notmatch 'SettingsHeaderPoetryPanel\.ShowSource = true' -or
     $settingsResponsive -notmatch 'AboutSection.SetSingleColumn' -or
     $settingsResponsive -notmatch 'PushChannelsSection.SetCompactHeight') {
     throw "Settings smoke: responsive header/About/push-channel rules are missing."
@@ -2272,15 +2283,12 @@ try {
     # The workbench and Settings headers must place the poem at the same
     # x/y/width.  Measure the workbench first, then the Settings instance.
     $poetryCompactHeight = $actualClientHeightDip -lt 620
-    $homePoetrySnapshot = Get-PoetryHeaderSnapshot $mainWindow.Handle "StatusBandPoetry" -RequireSource:(-not $poetryCompactHeight)
+    $homePoetrySnapshot = Get-PoetryHeaderSnapshot $mainWindow.Handle "StatusBandPoetry" -RequireSource
     if ($null -eq $homePoetrySnapshot.Line -or [string]::IsNullOrWhiteSpace($homePoetrySnapshot.Text)) {
         throw "Settings smoke: the workbench poem is not visible before Settings opens."
     }
-    if ($poetryCompactHeight -and $homePoetrySnapshot.SourceVisible) {
-        throw "Settings smoke: the workbench poem source must fold at $([Math]::Round($actualClientHeightDip, 1)) DIP height."
-    }
-    if (!$poetryCompactHeight -and !$homePoetrySnapshot.SourceVisible) {
-        throw "Settings smoke: the workbench poem source must be visible above the compact-height threshold."
+    if (!$homePoetrySnapshot.SourceVisible -or [string]::IsNullOrWhiteSpace($homePoetrySnapshot.SourceText)) {
+        throw "Settings smoke: the workbench poem source must stay visible at $([Math]::Round($actualClientHeightDip, 1)) DIP height."
     }
     $poetryTextBaseline = $homePoetrySnapshot.Text
 
@@ -2349,7 +2357,7 @@ try {
         throw "Settings smoke: the page title overlaps the title-bar back action."
     }
     Start-Sleep -Milliseconds 500
-    $settingsPoetrySnapshot = Get-PoetryHeaderSnapshot $mainWindow.Handle "SettingsHeaderPoetry" -RequireSource:(-not $poetryCompactHeight)
+    $settingsPoetrySnapshot = Get-PoetryHeaderSnapshot $mainWindow.Handle "SettingsHeaderPoetry" -RequireSource
     $settingsPoetryVisible = $null -ne $settingsPoetrySnapshot.Line -and !$settingsPoetrySnapshot.Line.Current.IsOffscreen
     if ($null -eq $settingsPoetrySnapshot.Line -or [string]::IsNullOrWhiteSpace($settingsPoetrySnapshot.Text)) {
         throw "Settings smoke: the Settings poem is not visible at $([Math]::Round($actualClientWidthDip, 1))x$([Math]::Round($actualClientHeightDip, 1)) DIP."
@@ -2357,7 +2365,7 @@ try {
     if ($settingsPoetrySnapshot.Text -ne $poetryTextBaseline) {
         throw "Settings smoke: opening Settings changed the poem text ('$poetryTextBaseline' -> '$($settingsPoetrySnapshot.Text)')."
     }
-    if (!(Test-PoetrySnapshotMatches $homePoetrySnapshot $settingsPoetrySnapshot $scale -ExpectSource:(-not $poetryCompactHeight))) {
+    if (!(Test-PoetrySnapshotMatches $homePoetrySnapshot $settingsPoetrySnapshot $scale -ExpectSource)) {
         throw "Settings smoke: the workbench and Settings poem headers do not share x/y/width within 1 DIP."
     }
 
@@ -2370,7 +2378,7 @@ try {
         $cycleBack = Get-AutomationElementById $mainWindow.Handle "SettingsBackButton" $WaitSeconds
         $cycleBack.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
         Start-Sleep -Milliseconds 900
-        $cycleHomeSnapshot = Get-PoetryHeaderSnapshot $mainWindow.Handle "StatusBandPoetry" -RequireSource:(-not $poetryCompactHeight)
+        $cycleHomeSnapshot = Get-PoetryHeaderSnapshot $mainWindow.Handle "StatusBandPoetry" -RequireSource
         if ($null -eq $cycleHomeSnapshot.Line) {
             throw "Settings smoke: the workbench poem disappeared on page-switch cycle $poetryCycle."
         }
@@ -2380,7 +2388,7 @@ try {
         $cycleGear.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
         [void](Wait-ForAutomationName $mainWindow.Handle "搜索设置" $WaitSeconds)
         Start-Sleep -Milliseconds 900
-        $cycleSettingsSnapshot = Get-PoetryHeaderSnapshot $mainWindow.Handle "SettingsHeaderPoetry" -RequireSource:(-not $poetryCompactHeight)
+        $cycleSettingsSnapshot = Get-PoetryHeaderSnapshot $mainWindow.Handle "SettingsHeaderPoetry" -RequireSource
         if ($null -eq $cycleSettingsSnapshot.Line) {
             throw "Settings smoke: the Settings poem disappeared on page-switch cycle $poetryCycle."
         }
@@ -2967,8 +2975,11 @@ try {
         throw "Settings smoke: update check status row is named '$($updateCheckStatusElement.Current.Name)'."
     }
     $updateCheckStatusName = $updateCheckStatusElement.Current.Name
-    $aboutReleasesLink = Get-AutomationElementById $mainWindow.Handle "AboutReleasesLink" $WaitSeconds
-    $aboutReleasesLinkName = $aboutReleasesLink.Current.Name
+    $aboutRepositoryLink = Get-AutomationElementById $mainWindow.Handle "AboutRepositoryLink" $WaitSeconds
+    $aboutRepositoryLinkName = $aboutRepositoryLink.Current.Name
+    if ($aboutRepositoryLinkName -ne "打开项目仓库") {
+        throw "Settings smoke: About repository link is named '$aboutRepositoryLinkName'."
+    }
     if ($null -ne (Get-SettingsSurfaceElementByName $mainWindow.Handle "获取更新")) {
         throw "Settings smoke: the separate update download action must stay removed."
     }
@@ -3018,6 +3029,14 @@ try {
     Start-Sleep -Milliseconds 200
     $aboutDiagnosticsExpanderName = Expand-AutomationElement $mainWindow.Handle "诊断" $WaitSeconds
     Start-Sleep -Milliseconds 500
+    $aboutConnectivityButton = Wait-ForAutomationName $mainWindow.Handle "检测连接" $WaitSeconds
+    $aboutConnectivityButtonName = $aboutConnectivityButton.Current.Name
+    $poetryConnectivityStatus = Get-AutomationElementById $mainWindow.Handle "PoetryConnectivityStatus" $WaitSeconds
+    $githubConnectivityStatus = Get-AutomationElementById $mainWindow.Handle "GitHubConnectivityStatus" $WaitSeconds
+    if ($poetryConnectivityStatus.Current.Name -ne "诗词服务连接状态" -or
+        $githubConnectivityStatus.Current.Name -ne "GitHub 连接状态") {
+        throw "Settings smoke: About connectivity rows are named '$($poetryConnectivityStatus.Current.Name)' / '$($githubConnectivityStatus.Current.Name)'."
+    }
     $refreshAboutDiagnosticsButton = Wait-ForAutomationName $mainWindow.Handle "刷新诊断" $WaitSeconds
     $refreshAboutDiagnosticsElement = Get-AutomationElementByName $mainWindow.Handle "刷新诊断" $WaitSeconds
     $refreshAboutDiagnosticsElement.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
@@ -3028,15 +3047,10 @@ try {
     if ($aboutTechnicalState -ne [System.Windows.Automation.ExpandCollapseState]::Collapsed) {
         throw "Settings smoke: About technical details must start collapsed."
     }
-    $aboutTechnicalTextVisible = $false
-    try {
-        $aboutTechnicalText = Get-AutomationElementById $mainWindow.Handle "AboutTechnicalDetailsText" 1
-        $aboutTechnicalTextVisible = Test-ElementOnScreen $aboutTechnicalText $clientScreenRect
-    }
-    catch {
-    }
-    if ($aboutTechnicalTextVisible) {
-        throw "Settings smoke: About technical details are visible before the user expands them."
+    foreach ($removedTechnicalId in @("AboutTechnicalDetailsText", "AboutConfigurationText")) {
+        if ($null -ne (Find-AutomationElementByIdOrNull $mainWindow.Handle $removedTechnicalId 1)) {
+            throw "Settings smoke: the removed technical field '$removedTechnicalId' is still present."
+        }
     }
     $aboutMaintenanceSection = Get-AutomationElementByName $mainWindow.Handle "维护与安全" $WaitSeconds
     Bring-AutomationElementIntoView $mainWindow.Handle "重置设置" $WaitSeconds | Out-Null
@@ -3448,7 +3462,8 @@ try {
         PushChannelDisabledTestStatus = $backupStatus
         CheckUpdatesButton = $checkUpdatesButtonName
         UpdateCheckStatusName = $updateCheckStatusName
-        AboutReleasesLink = $aboutReleasesLinkName
+        AboutRepositoryLink = $aboutRepositoryLinkName
+        AboutConnectivityButton = $aboutConnectivityButtonName
         RemovedShortcutSettingsPersisted = @($removedShortcutSettings | Where-Object { $settingsJson.PSObject.Properties.Name -contains $_ })
         SettingsVersion = $settingsJson.SettingsVersion
         SkipStartupIntegrationMutation = [bool]$SkipStartupIntegrationMutation
@@ -3485,7 +3500,7 @@ try {
         SettingsPoetryLineBounds = $settingsPoetrySnapshot.LineBounds
         WorkbenchPoetrySourceBounds = $homePoetrySnapshot.SourceBounds
         SettingsPoetrySourceBounds = $settingsPoetrySnapshot.SourceBounds
-        PoetrySourceFolded = [bool]$poetryCompactHeight
+        PoetrySourceVisible = [bool]$homePoetrySnapshot.SourceVisible
         PoetryGeometryMatched = $true
         SettingsSearchBounds = $settingsSearchBounds
         SettingsSearchInPane = $settingsSearchInPane

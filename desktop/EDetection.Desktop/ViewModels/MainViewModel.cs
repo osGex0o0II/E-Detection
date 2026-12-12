@@ -146,6 +146,8 @@ public partial class MainViewModel
         RuntimeLogs.PropertyChanged += RuntimeLogs_PropertyChanged;
         RefreshLocalDiagnostics();
         RefreshDesktopHealth();
+        PoetryConnectivityStatus.Reset("尚未检测");
+        GitHubConnectivityStatus.Reset("尚未检测");
         InitializeDetectionAutoSave();
 
         _settingsLoaded = true;

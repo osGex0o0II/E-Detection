@@ -362,7 +362,7 @@ public sealed class MotionSourceContractTests
         Assert.Contains("ViewModel.IsRunning != true", shell);
         Assert.Contains("var showPoetry = ShouldShowPoetry(width);", shell);
         Assert.Contains("PoetryPanel.Visibility = showPoetry", shell);
-        Assert.Contains("ShellSettings.SetPoetryStatusVisibility(showPoetry, showSource);", shell);
+        Assert.Contains("ShellSettings.SetPoetryStatusVisibility(showPoetry);", shell);
         Assert.Contains("Visibility=\"Collapsed\"", shellXaml);
         Assert.DoesNotContain("Visibility=\"{Binding PoetryStatusVisibility}\"", shellXaml);
         Assert.Contains("StatusPoetryColumn.Width = showPoetry", shell);
@@ -413,15 +413,14 @@ public sealed class MotionSourceContractTests
         Assert.Contains("DetailTable.MaxHeight = compact ? 280 : 420", workbench);
         Assert.Contains("HorizontalScrollBarVisibility=\"Disabled\"", settingsXaml);
 
-        // The status band loses its unused third row and folds the poetry
-        // source beside the poem instead of stacking another line.  The status
-        // text may span all columns only while the progress panel is shown;
-        // otherwise it would be arranged underneath the poem.
+        // The status band loses its unused third row and keeps the source
+        // line beside the poem at every height.  The status text may span all
+        // columns only while the progress panel is shown; otherwise it would
+        // be arranged underneath the poem.
         Assert.DoesNotContain("StatusLayout.RowDefinitions[2]", shell);
         Assert.Contains("var stackProgress = showProgress && stackedStatus && !compactHeight;", shell);
-        Assert.Contains("var showSource = !IsCompactHeight(height);", shell);
-        Assert.Contains("PoetryPanel.ShowSource = showSource;", shell);
-        Assert.Contains("SettingsHeaderPoetryPanel.ShowSource = showSource;", settingsResponsive);
+        Assert.Contains("PoetryPanel.ShowSource = true;", shell);
+        Assert.Contains("SettingsHeaderPoetryPanel.ShowSource = true;", settingsResponsive);
 
         // Page actions live in the shell title bar, not a page footer: the
         // Settings page keeps its title/poem header and no Apply action.
@@ -439,7 +438,7 @@ public sealed class MotionSourceContractTests
         Assert.DoesNotContain("GetHeaderEffectiveWidth", settingsResponsive);
         Assert.DoesNotContain("CompactHorizontalChromeDelta", settingsResponsive);
         Assert.DoesNotContain("SettingsHeaderPoetryRow", settingsXaml);
-        Assert.Contains("public void SetPoetryStatusVisibility(bool visible, bool showSource)", settingsResponsive);
+        Assert.Contains("public void SetPoetryStatusVisibility(bool visible)", settingsResponsive);
 
         // Fixed content widths cannot squeeze the primary controls.
         foreach (var fixedWidth in new[] { " Width=\"520\"", " Width=\"420\"", " Width=\"320\"" })

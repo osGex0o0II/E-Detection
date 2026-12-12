@@ -14,15 +14,15 @@ public static class PoetryFallbackCatalog
         PoetryStatusSnapshot.Fallback,
         new PoetryStatusSnapshot(
             "长风破浪会有时，直挂云帆济沧海。",
-            "李白 · 行路难",
+            "唐 · 李白 · 行路难",
             true),
         new PoetryStatusSnapshot(
             "会当凌绝顶，一览众山小。",
-            "杜甫 · 望岳",
+            "唐 · 杜甫 · 望岳",
             true),
         new PoetryStatusSnapshot(
             "千磨万击还坚劲，任尔东西南北风。",
-            "郑燮 · 竹石",
+            "清 · 郑燮 · 竹石",
             true),
     ];
 

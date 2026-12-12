@@ -112,7 +112,7 @@ public sealed class PoetryCacheServiceTests
         var cache = new PoetryCacheService(temp.Path);
         var json = JsonSerializer.Serialize(new
         {
-            version = 1,
+            version = 2,
             cacheKey = CacheKey,
             lastShownText = "A",
             entries = new[]
@@ -168,6 +168,13 @@ public sealed class PoetryCacheServiceTests
     {
         Assert.Equal(4, PoetryFallbackCatalog.Poems.Count);
         Assert.All(PoetryFallbackCatalog.Poems, poem => Assert.True(poem.IsFallback));
+        // Every fallback names a dynasty, the author and the source so a
+        // failed network fetch still shows the full attribution.
+        Assert.All(
+            PoetryFallbackCatalog.Poems,
+            poem => Assert.True(
+                poem.Source.Split(" · ").Length >= 3,
+                $"Fallback source is missing dynasty/author/source: '{poem.Source}'."));
 
         var first = PoetryFallbackCatalog.Next(null);
         var second = PoetryFallbackCatalog.Next(first.Text);
@@ -183,6 +190,8 @@ public sealed class PoetryCacheServiceTests
     public void Cache_UsesItsOwnFileAndKeepsTheSettingsVersionUnchanged()
     {
         Assert.Equal(10, SettingsService.CurrentSettingsVersion);
+        Assert.Equal(2, PoetryCacheService.CurrentVersion);
+        Assert.Equal("南宋 · 陆游 · 游山西村", PoetryStatusSnapshot.Fallback.Source);
 
         using var temp = new TempDirectory();
         var cache = Load(temp);

@@ -322,7 +322,7 @@ public sealed partial class AppShellView : UserControl
         // The Settings header hosts the same poem as the workbench.  Page
         // switches only move which surface is visible; they must never count
         // as a hidden period that advances the poetry queue.
-        ApplyPoetryStatusVisibility(Root.ActualWidth, Root.ActualHeight);
+        ApplyPoetryStatusVisibility(Root.ActualWidth);
         SettingsTitleBarButton.Visibility = Visibility.Collapsed;
         SettingsBackButton.Visibility = Visibility.Visible;
 
@@ -589,20 +589,20 @@ public sealed partial class AppShellView : UserControl
         && ViewModel.IsRunning != true
         && width / GetTextScaleFactor() >= CompactShellWidth;
 
-    private void ApplyPoetryStatusVisibility(double width, double height)
+    private void ApplyPoetryStatusVisibility(double width)
     {
         var showPoetry = ShouldShowPoetry(width);
-        var showSource = !IsCompactHeight(height);
         // A zero-width column alone still leaves the poem's text in the
         // automation tree.  Collapse the panel itself whenever the strip is
         // folded so Narrator does not enumerate content the user cannot see.
         PoetryPanel.Visibility = showPoetry
             ? Visibility.Visible
             : Visibility.Collapsed;
-        PoetryPanel.ShowSource = showSource;
+        // The author, dynasty and source stay visible at every height.
+        PoetryPanel.ShowSource = true;
         // The Settings header uses the same control and the same decision, so
         // the two surfaces always show or hide together.
-        ShellSettings.SetPoetryStatusVisibility(showPoetry, showSource);
+        ShellSettings.SetPoetryStatusVisibility(showPoetry);
     }
 
     private void ApplyResponsiveLayout(double width, double height)
@@ -611,7 +611,7 @@ public sealed partial class AppShellView : UserControl
         ShellSettings.SetCompactHeight(compactHeight);
         RunSetup.SetCompactHeight(compactHeight);
         DetectionWorkbench.SetCompactHeight(compactHeight);
-        ApplyPoetryStatusVisibility(width, height);
+        ApplyPoetryStatusVisibility(width);
 
         if (_isSettingsPageVisible)
         {

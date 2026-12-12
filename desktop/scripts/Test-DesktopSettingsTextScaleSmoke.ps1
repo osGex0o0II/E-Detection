@@ -507,6 +507,25 @@ try {
     $aboutVersion = Get-AutomationElementById $mainWindow.Handle "AboutVersionText" $WaitSeconds
     $aboutOs = Get-AutomationElementById $mainWindow.Handle "AboutOsText" $WaitSeconds
     $aboutVersionVisible = Test-ElementOnScreen $aboutVersion $clientScreenRect
+
+    # At 200% the project block must move below the identity block instead of
+    # fighting the build grid for the same row.  Capture the top card as About
+    # evidence while both GitHub actions are on screen.
+    $aboutRepositoryLink = Get-AutomationElementById $mainWindow.Handle "AboutRepositoryLink" $WaitSeconds
+    $aboutUpdateButton = Get-AutomationElementById $mainWindow.Handle "AboutCheckForUpdatesButton" $WaitSeconds
+    $aboutRepositoryVisible = Test-ElementOnScreen $aboutRepositoryLink $clientScreenRect
+    $aboutUpdateVisible = Test-ElementOnScreen $aboutUpdateButton $clientScreenRect
+    if (!$aboutRepositoryVisible -or !$aboutUpdateVisible) {
+        throw "Text-scale smoke: the About project actions are clipped at ${TextScalePercent}% text (repository=$aboutRepositoryVisible, update=$aboutUpdateVisible)."
+    }
+    $aboutVersionBounds = $aboutVersion.Current.BoundingRectangle
+    $aboutRepositoryBounds = $aboutRepositoryLink.Current.BoundingRectangle
+    if ($aboutRepositoryBounds.Y -lt ($aboutVersionBounds.Y + $aboutVersionBounds.Height - 2)) {
+        throw "Text-scale smoke: the About project block did not move below the identity block at ${TextScalePercent}% text."
+    }
+    $aboutScreenshotPath = Join-Path $outputFull "settings-text$($TextScalePercent)-about-$timestamp.png"
+    Save-WindowScreenshot $mainWindow.Handle $aboutScreenshotPath
+
     try {
         $aboutOs.GetCurrentPattern([System.Windows.Automation.ScrollItemPattern]::Pattern).ScrollIntoView()
     }

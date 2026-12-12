@@ -215,23 +215,26 @@ public sealed class TextScalingContractTests
     }
 
     [Fact]
-    public void PoetryHeaderVisibilityAndSourceFoldingAreSharedAtTwoHundredPercent()
+    public void PoetryHeaderVisibilityIsSharedAndSourceStaysVisibleAtTwoHundredPercent()
     {
         var shell = ReadSource("desktop/EDetection.Desktop/Views/AppShellView.xaml.cs");
         var responsive = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.Responsive.cs");
         var settings = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.xaml");
 
         // 960 DIP at 200% text is 480 effective DIP, below the shared 900
-        // threshold, so both page headers must collapse the poem.
+        // threshold, so both page headers must collapse the poem.  The source
+        // line is never folded away by height; it stays with the poem.
         Assert.Contains("width / GetTextScaleFactor() >= CompactShellWidth;", shell);
         Assert.Contains("ViewModel?.EnablePoetryStatus == true", shell);
         Assert.Contains("ViewModel.IsRunning != true", shell);
-        Assert.Contains("ShellSettings.SetPoetryStatusVisibility(showPoetry, showSource);", shell);
-        Assert.Contains("var showSource = !IsCompactHeight(height);", shell);
+        Assert.Contains("ShellSettings.SetPoetryStatusVisibility(showPoetry);", shell);
+        Assert.Contains("PoetryPanel.ShowSource = true;", shell);
+        Assert.DoesNotContain("showSource = !IsCompactHeight", shell);
 
-        Assert.Contains("public void SetPoetryStatusVisibility(bool visible, bool showSource)", responsive);
+        Assert.Contains("public void SetPoetryStatusVisibility(bool visible)", responsive);
         Assert.Contains("SettingsHeaderPoetryPanel.Visibility = visible", responsive);
-        Assert.Contains("SettingsHeaderPoetryPanel.ShowSource = showSource;", responsive);
+        Assert.Contains("SettingsHeaderPoetryPanel.ShowSource = true;", responsive);
+        Assert.DoesNotContain("SetPoetryStatusVisibility(bool visible, bool showSource)", responsive);
         Assert.DoesNotContain("ApplyHeaderPoetryLayout", responsive);
         Assert.DoesNotContain("SettingsHeaderPoetryRow", settings);
         Assert.DoesNotContain("SettingsHeaderPoetryColumn", settings);

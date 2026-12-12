@@ -46,6 +46,18 @@ public sealed class InlineOperationStatusTests
     }
 
     [Fact]
+    public void Reset_CanKeepAnIdleHintVisible()
+    {
+        var status = new InlineOperationStatus();
+
+        status.Reset("尚未检测");
+
+        Assert.Equal(InlineOperationState.Idle, status.State);
+        Assert.False(status.IsBusy);
+        Assert.Equal("尚未检测", status.Text);
+    }
+
+    [Fact]
     public void StateChange_RaisesPropertyChangedForAllBindings()
     {
         var status = new InlineOperationStatus();

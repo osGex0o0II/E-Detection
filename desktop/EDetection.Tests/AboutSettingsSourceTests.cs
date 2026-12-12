@@ -5,7 +5,7 @@ namespace EDetection.Tests;
 public sealed class AboutSettingsSourceTests
 {
     [Fact]
-    public void AboutSurfaceBindsVersionBuildSystemHardwareAndLinks()
+    public void AboutSurfaceBindsVersionBuildSystemHardwareAndProjectActions()
     {
         var xaml = ReadSource("desktop/EDetection.Desktop/Views/Settings/AboutSettingsSection.xaml");
 
@@ -13,8 +13,8 @@ public sealed class AboutSettingsSourceTests
                  {
                      "About.ProductVersion",
                      "About.CommitText",
-                     "About.ConfigurationText",
                      "About.BuildDateText",
+                     "About.RuntimeText",
                      "About.OsName",
                      "About.OsVersionText",
                      "About.OsBuildText",
@@ -23,16 +23,23 @@ public sealed class AboutSettingsSourceTests
                      "About.Memory",
                      "About.Architecture",
                      "About.InstallMode",
-                     "About.TechnicalDetails",
                  })
         {
             Assert.Contains($"{{Binding {binding}}}", xaml);
         }
 
+        // The visible layer no longer repeats build configuration or the
+        // technical details paragraph; the copy command still keeps both.
+        Assert.DoesNotContain("{Binding About.ConfigurationText}", xaml);
+        Assert.DoesNotContain("{Binding About.TechnicalDetails}", xaml);
+        Assert.DoesNotContain("AboutTechnicalDetailsText", xaml);
+
         foreach (var id in new[]
                  {
                      "AboutVersionText",
                      "AboutBuildText",
+                     "AboutBuildDateText",
+                     "AboutRuntimeText",
                      "AboutOsText",
                      "AboutCpuText",
                      "AboutMemoryText",
@@ -44,12 +51,29 @@ public sealed class AboutSettingsSourceTests
         }
 
         Assert.Contains("https://github.com/osGex0o0II/E-Detection", xaml);
-        Assert.Contains("https://github.com/osGex0o0II/E-Detection/issues", xaml);
-        Assert.Contains("https://github.com/osGex0o0II/E-Detection/releases", xaml);
-        Assert.Contains("x:Name=\"AboutLinksGrid\"", xaml);
-        Assert.Contains("x:Name=\"AboutLinksCell\"", xaml);
-        Assert.Contains("x:Name=\"AboutLinksUpdateCell\"", xaml);
-        Assert.DoesNotContain("Text=\"项目链接\"", xaml);
+        Assert.Contains("x:Name=\"AboutTopGrid\"", xaml);
+        Assert.Contains("x:Name=\"AboutIdentityPanel\"", xaml);
+        Assert.Contains("x:Name=\"AboutProjectPanel\"", xaml);
+        Assert.Contains("x:Name=\"AboutRepositoryLink\"", xaml);
+        Assert.Contains("AutomationProperties.Name=\"打开项目仓库\"", xaml);
+        Assert.Contains("<PathIcon Data=\"M12 .297c", xaml);
+        Assert.Contains("Width=\"20\"", xaml);
+        Assert.Contains("Height=\"20\"", xaml);
+        Assert.Contains("x:Name=\"AboutCheckForUpdatesButton\"", xaml);
+        Assert.Contains("AutomationProperties.AutomationId=\"UpdateCheckStatus\"", xaml);
+
+        // The standalone links/update card and its extra actions are gone.
+        Assert.DoesNotContain("AboutIssuesLink", xaml);
+        Assert.DoesNotContain("AboutReleasesLink", xaml);
+        Assert.DoesNotContain("AboutLinksGrid", xaml);
+        Assert.DoesNotContain("AboutLinksCell", xaml);
+        Assert.DoesNotContain("AboutLinksUpdateCell", xaml);
+        Assert.DoesNotContain("AboutLinksActionsPanel", xaml);
+        Assert.DoesNotContain("https://github.com/osGex0o0II/E-Detection/issues", xaml);
+        Assert.DoesNotContain("https://github.com/osGex0o0II/E-Detection/releases", xaml);
+        Assert.DoesNotContain("链接与更新", xaml);
+        Assert.DoesNotContain("问题反馈", xaml);
+        Assert.DoesNotContain("打开发布页面", xaml);
         Assert.DoesNotContain("Text=\"检查更新\"", xaml);
     }
 
@@ -65,6 +89,13 @@ public sealed class AboutSettingsSourceTests
         Assert.Contains("Command=\"{Binding RefreshAboutDiagnosticsCommand}\"", xaml);
         Assert.Contains("AutomationProperties.Name=\"刷新诊断\"", xaml);
         Assert.Contains("Command=\"{Binding CopyAboutDiagnosticsCommand}\"", xaml);
+        Assert.Contains("AutomationProperties.Name=\"复制诊断信息\"", xaml);
+        Assert.Contains("Command=\"{Binding CheckConnectivityCommand}\"", xaml);
+        Assert.Contains("x:Name=\"AboutConnectivityCheckButton\"", xaml);
+        Assert.Contains("AutomationProperties.AutomationId=\"PoetryConnectivityStatus\"", xaml);
+        Assert.Contains("AutomationProperties.Name=\"诗词服务连接状态\"", xaml);
+        Assert.Contains("AutomationProperties.AutomationId=\"GitHubConnectivityStatus\"", xaml);
+        Assert.Contains("AutomationProperties.Name=\"GitHub 连接状态\"", xaml);
         Assert.Contains("private void RefreshAboutDiagnostics()", commands);
         Assert.Contains("RefreshDesktopHealth();", commands);
         Assert.Contains("About.Refresh();", commands);
@@ -91,14 +122,47 @@ public sealed class AboutSettingsSourceTests
         foreach (var binding in new[]
                  {
                      "About.CommitText",
-                     "About.ConfigurationText",
                      "About.BuildDateText",
                      "About.RuntimeText",
-                     "About.ProcessArchitectureText",
                  })
         {
             Assert.Contains($"{{Binding {binding}}}", technical);
         }
+
+        Assert.DoesNotContain("About.ConfigurationText", technical);
+        Assert.DoesNotContain("About.ProcessArchitectureText", technical);
+        Assert.DoesNotContain("About.TechnicalDetails", technical);
+        Assert.DoesNotContain("AboutConfigurationCell", technical);
+        Assert.DoesNotContain("AboutProcessArchitectureCell", technical);
+    }
+
+    [Fact]
+    public void AboutDiagnosticsShowOnlyTheFourImportantHealthRows()
+    {
+        var xaml = ReadSource("desktop/EDetection.Desktop/Views/Settings/AboutSettingsSection.xaml");
+        var diagnostics = Regex.Match(
+            xaml,
+            @"<Expander x:Name=""AboutDiagnosticsExpander""[\s\S]*?</Expander>").Value;
+
+        Assert.NotEmpty(diagnostics);
+        foreach (var binding in new[]
+                 {
+                     "DesktopHealth.SummaryText",
+                     "DesktopHealth.NotificationText",
+                     "DesktopHealth.StartupText",
+                     "DesktopHealth.PackageText",
+                     "DesktopHealth.InstallText",
+                 })
+        {
+            Assert.Contains($"{{Binding {binding}}}", diagnostics);
+        }
+
+        Assert.DoesNotContain("DesktopHealth.SettingsText", diagnostics);
+        Assert.DoesNotContain("DesktopHealth.BackendText", diagnostics);
+        Assert.DoesNotContain("DiagnosticActionText", diagnostics);
+        Assert.Contains("Text=\"应用状态\"", diagnostics);
+        Assert.Contains("Text=\"连接状态\"", diagnostics);
+        Assert.Contains("Text=\"检测连接\"", diagnostics);
     }
 
     [Fact]
@@ -132,9 +196,11 @@ public sealed class AboutSettingsSourceTests
         Assert.Contains("EnsureLoadedAsync", viewModel);
         Assert.Contains("Task.Run(() => _systemInfo.GetSnapshot", viewModel);
         Assert.DoesNotContain("GetSnapshot(", codeBehind);
-        Assert.Contains("ApplyLinksGrid(singleColumn);", codeBehind);
-        Assert.Contains("Grid.SetColumnSpan(AboutLinksUpdateCell, singleColumn ? 2 : 1);", codeBehind);
-        Assert.Contains("AboutLinksActionsPanel.Orientation = singleColumn", codeBehind);
+        Assert.Contains("ApplyTopGrid(singleColumn);", codeBehind);
+        Assert.Contains("ApplyProjectPanel(singleColumn);", codeBehind);
+        Assert.Contains("Grid.SetRow(AboutProjectPanel, singleColumn ? 1 : 0);", codeBehind);
+        Assert.Contains("AboutProjectActions.Orientation = singleColumn", codeBehind);
+        Assert.DoesNotContain("ApplyLinksGrid", codeBehind);
         Assert.Contains("AboutSection.EnsureLoaded();", responsive);
         Assert.Contains("Registry.LocalMachine", service);
         Assert.Contains("GlobalMemoryStatusEx", service);
@@ -214,13 +280,18 @@ public sealed class AboutSettingsSourceTests
             content,
             @"<Viewbox MaxWidth=""48""[\s\S]*?</Viewbox>",
             "");
+        // The GitHub PathIcon is the one deliberate 20 DIP square; it is not
+        // a fixed-size text row.
+        content = Regex.Replace(
+            content,
+            @"<PathIcon Data=""M12 \.297c[\s\S]*?/>",
+            "");
 
         Assert.DoesNotMatch(@"\bWidth=""\d+""", content);
         Assert.DoesNotMatch(@"\bHeight=""\d+""", content);
         Assert.True(
-            Regex.Matches(xaml, "TextWrapping=\"WrapWholeWords\"").Count >= 20,
+            Regex.Matches(xaml, "TextWrapping=\"WrapWholeWords\"").Count >= 18,
             "About text rows must wrap at 200% text scaling.");
-        Assert.Contains("IsTextSelectionEnabled=\"True\"", xaml);
     }
 
     private static string ReadSource(string relativePath)

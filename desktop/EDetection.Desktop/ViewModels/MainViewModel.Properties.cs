@@ -442,7 +442,7 @@ public partial class MainViewModel
     public partial string PoetryStatusText { get; set; } = "山重水复疑无路，柳暗花明又一村。";
 
     [ObservableProperty]
-    public partial string PoetryStatusSourceText { get; set; } = "陆游 · 游山西村";
+    public partial string PoetryStatusSourceText { get; set; } = "南宋 · 陆游 · 游山西村";
 
     [ObservableProperty]
     public partial bool IsSettingsFeedbackOpen { get; set; }

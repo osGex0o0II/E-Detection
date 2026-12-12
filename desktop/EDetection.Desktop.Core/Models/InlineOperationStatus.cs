@@ -35,7 +35,7 @@ public sealed class InlineOperationStatus : INotifyPropertyChanged
 
     public void Fail(string text) => Set(InlineOperationState.Failure, text);
 
-    public void Reset() => Set(InlineOperationState.Idle, "");
+    public void Reset(string text = "") => Set(InlineOperationState.Idle, text);
 
     private void Set(InlineOperationState state, string text)
     {
