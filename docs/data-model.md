@@ -322,7 +322,8 @@ $env:EDETECTION_NATIVE_PARITY_TRACE = "<本地随机密钥>"
 | 分组 | 字段 |
 | --- | --- |
 | 运行 | `InputDirectory`、`OutputDirectory`、`ConfigPath`、`WriteReport` |
-| 窗口/托盘 | `CloseToTrayOnClose`、`StartMinimizedToTray`、`AutoStartOnSignIn`、`WindowLeft`、`WindowTop`、`WindowWidth`、`WindowHeight`、`IsWindowMaximized` |
+| 窗口/托盘 | `CloseToTrayOnClose`、`StartMinimizedToTray`、`AutoStartOnSignIn`、`WindowLeft`、`WindowTop`、`WindowWidth`、`WindowHeight`、`WindowPlacementVersion`（0=旧物理像素，1=DIP）、`IsWindowMaximized` |
+| 更新 | `AutomaticUpdateChecksEnabled`、`SelectedUpdateCheckIntervalIndex`（0=24h、1=3 天、2=7 天）、`LastUpdateCheckUtc`、`LastUpdateCheckVersion`、`LastNotifiedUpdateVersion`、`LastNotifiedUpdateUtc` |
 | 通知 | `EnableDesktopNotifications` |
 | LLM | `EnableLlmAssistant`、`LlmEndpoint`、`LlmModel` |
 | 外部推送 | `PushChannels`（最多 12 个渠道：Id、Provider、Name、Enabled、ServerUrl、Topic、PriorityIndex、Group、CredentialSlot）、`PushPolicy`（`all` / `stopOnSuccess` / `stopOnFailure`） |
@@ -331,7 +332,7 @@ $env:EDETECTION_NATIVE_PARITY_TRACE = "<本地随机密钥>"
 | 外观 | `SelectedThemeIndex`（0–2）、`SelectedBackdropMaterial`（`Mica` / `Mica Alt` / `Acrylic`）、`SelectedBackdropIndex`（0–2，旧版兼容并双写） |
 | 诗词状态 | `EnablePoetryStatus`、`PoetryServiceUrl`、`SelectedPoetryLanguageIndex`（0–1）、`SelectedPoetryGenre`（空=随机，非空为内置体裁名，见下） |
 
-设置 JSON 仅保存非敏感值与 UI 选项索引；LLM API Key、ntfy Token、Bark 设备 Key 与推送渠道密钥不在其中。`PushChannels` 缺失时由旧 ntfy/Bark 字段生成 `legacy-ntfy` / `legacy-bark`，显式空数组表示用户已删除全部渠道；未知 provider 保留但禁用，非法条目跳过。`PushPolicy` 控制渠道之间的并发/顺序停止语义。`WriteReport` 只有一个用户入口（主页运行准备区），仍保存在本文件中并随 `DetectionRequest` 传给检测核心；设置页不再重复该开关。旧文件中的 `SelectedUpdateChannelIndex`、`UpdateFeedUrl` 与 `EnableUpdateChecks` 不再声明为设置属性，也不会影响检查或下载；加载时检测到任一旧成员会请求一次重写，下一次保存即删除它们，`SettingsVersion` 仍为 10。更新缓存位于同目录的 `update-cache.json`，只保存官方 API 元数据和 ETag，最多 24 小时；镜像 URL、凭据和密钥不会写入该文件。
+设置 JSON 仅保存非敏感值与 UI 选项索引；LLM API Key、ntfy Token、Bark 设备 Key 与推送渠道密钥不在其中。`PushChannels` 缺失时由旧 ntfy/Bark 字段生成 `legacy-ntfy` / `legacy-bark`，显式空数组表示用户已删除全部渠道；未知 provider 保留但禁用，非法条目跳过。`PushPolicy` 控制渠道之间的并发/顺序停止语义。`WriteReport` 只有一个用户入口（主页运行准备区），仍保存在本文件中并随 `DetectionRequest` 传给检测核心；设置页不再重复该开关。旧文件中的 `SelectedUpdateChannelIndex`、`UpdateFeedUrl` 与 `EnableUpdateChecks` 不再声明为设置属性，也不会影响检查或下载；加载时检测到任一旧成员会请求一次重写，旧 `EnableUpdateChecks=false` 会映射到新的 `AutomaticUpdateChecksEnabled=false`，下一次保存即删除旧成员，`SettingsVersion` 仍为 10。新增 `AutomaticUpdateChecksEnabled`、`SelectedUpdateCheckIntervalIndex`、`LastUpdateCheckUtc/Version`、`LastNotifiedUpdateVersion/Utc` 与 `WindowPlacementVersion`；窗口版本 1 表示 DIP，0 表示旧物理像素。更新缓存位于同目录的 `update-cache.json`，只保存官方 API 元数据、发布说明摘要和 ETag，最多 24 小时；镜像 URL、凭据和密钥不会写入该文件。
 
 ```json
 {

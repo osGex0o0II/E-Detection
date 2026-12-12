@@ -15,9 +15,13 @@ license terms of those components.
 | Microsoft.Extensions.DependencyInjection | MIT | https://github.com/dotnet/runtime |
 | Microsoft.Extensions.Hosting | MIT | https://github.com/dotnet/runtime |
 | WinUIEx | MIT | https://github.com/dotmorten/WinUIEx |
+| GitHub Octicons (mark-github path data) | MIT | https://github.com/primer/octicons |
 
 The published package is self-contained, so the .NET runtime and Windows App SDK binaries are
 included in the portable ZIP and in the installer payload.
+
+GitHub and the Octocat logo are trademarks of GitHub, Inc. The Octocat path is used only as a
+repository-link identifier; it is not the E-Detection product logo and does not imply endorsement.
 
 ## Used to build or test the project
 
@@ -39,6 +43,7 @@ MIT License
 
 Copyright (c) .NET Foundation and Contributors
 Copyright (c) Morten Nielsen
+Copyright (c) GitHub, Inc.
 Copyright (c) E-Detection contributors
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
