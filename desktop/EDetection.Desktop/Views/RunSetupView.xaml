@@ -99,8 +99,8 @@
                                       IsOn="{Binding WriteReport, Mode=TwoWay}"
                                       IsEnabled="{Binding IsIdle}"
                                       AutomationProperties.Name="生成 Excel 报告"
-                                      AutomationProperties.HelpText="关闭后仅完成检测并显示摘要，不生成 Excel 文件。报告生成开关只在这里提供。" />
-                        <TextBlock Text="关闭后仅完成检测并显示摘要，不生成 Excel 文件；设置会自动保存。"
+                                      AutomationProperties.HelpText="关闭后仅完成检测并显示摘要，不生成 Excel 文件。" />
+                        <TextBlock Text="关闭后仅完成检测并显示摘要。"
                                    FontSize="12"
                                    TextWrapping="Wrap"
                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"

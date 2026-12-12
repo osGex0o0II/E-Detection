@@ -378,7 +378,7 @@ try {
     Open-Settings $app3.Window.Handle
     Select-SettingsCategory $app3.Window.Handle "SettingsNav_Notifications"
     Expand-Element $app3.Window.Handle "展开编辑"
-    $topicBox = Get-EditByName $app3.Window.Handle "ntfy 主题（Topic）" $WaitSeconds
+    $topicBox = Get-EditByName $app3.Window.Handle "ntfy 主题" $WaitSeconds
     Set-ElementText $topicBox $topic
     Close-AppWindow $app3.Window.Handle
     Wait-ForWindowHidden $app3.Process.Id $WaitSeconds

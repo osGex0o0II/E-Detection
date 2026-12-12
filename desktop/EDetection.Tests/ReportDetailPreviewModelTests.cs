@@ -53,6 +53,29 @@ public sealed class ReportDetailPreviewModelTests
     }
 
     [Fact]
+    public void RecentReport_CopyUsesReadableUnits()
+    {
+        var empty = new RecentReport
+        {
+            TotalFiles = 0,
+            AnomalyRecords = 0,
+            AnomalyFiles = 0,
+            DurationSeconds = 12.34,
+        };
+        var completed = new RecentReport
+        {
+            TotalFiles = 2,
+            ProcessedFiles = 2,
+            AnomalyRecords = 3,
+            AnomalyFiles = 1,
+        };
+
+        Assert.Equal("0 异常 · 0 异常文件", empty.Summary);
+        Assert.Contains("用时 12.3 秒", empty.RunMetaText, StringComparison.Ordinal);
+        Assert.Equal("3 异常 · 1 异常文件 · 2/2 文件", completed.Summary);
+    }
+
+    [Fact]
     public void RecentReport_IsLatest_RaisesStatusTextNotification()
     {
         var report = new RecentReport();

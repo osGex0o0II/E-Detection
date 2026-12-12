@@ -66,6 +66,57 @@ public sealed class AboutSettingsSourceTests
     }
 
     [Fact]
+    public void AboutBuildMetadataLivesInTheTechnicalInfoExpander()
+    {
+        var xaml = ReadSource("desktop/EDetection.Desktop/Views/Settings/AboutSettingsSection.xaml");
+        var mainCard = Regex.Match(
+            xaml,
+            @"<Grid x:Name=""AboutBuildGrid""[\s\S]*?</Grid>").Value;
+        var technical = Regex.Match(
+            xaml,
+            @"<Expander x:Name=""AboutTechnicalInfoExpander""[\s\S]*?</Expander>").Value;
+
+        Assert.NotEmpty(mainCard);
+        Assert.NotEmpty(technical);
+        Assert.Contains("About.ProductVersion", mainCard);
+        Assert.Contains("About.InstallMode", mainCard);
+        Assert.DoesNotContain("About.CommitText", mainCard);
+        Assert.DoesNotContain("About.RuntimeText", mainCard);
+        Assert.DoesNotContain("About.ProcessArchitectureText", mainCard);
+        foreach (var binding in new[]
+                 {
+                     "About.CommitText",
+                     "About.ConfigurationText",
+                     "About.BuildDateText",
+                     "About.RuntimeText",
+                     "About.ProcessArchitectureText",
+                 })
+        {
+            Assert.Contains($"{{Binding {binding}}}", technical);
+        }
+    }
+
+    [Fact]
+    public void AboutUpdateCopyKeepsOneActionAndMovesTrustDetailsOutOfTheStatusLine()
+    {
+        var xaml = ReadSource("desktop/EDetection.Desktop/Views/Settings/AboutSettingsSection.xaml");
+        var commands = ReadSource("desktop/EDetection.Desktop/ViewModels/MainViewModel.DetailCommands.cs");
+
+        Assert.Contains("AutomationProperties.Name=\"检查并下载更新\"", xaml);
+        Assert.Contains("Text=\"检查并下载更新\"", xaml);
+        Assert.Contains("完成后只打开所在文件夹，不会自动运行安装器", xaml);
+        Assert.DoesNotContain("当前安装包未签名", xaml);
+        Assert.DoesNotContain("自动检查、下载并校验安装包", xaml);
+
+        Assert.Contains("检查更新失败，请稍后重试或打开发布页面", commands);
+        Assert.Contains("发布信息缺少完整性信息", commands);
+        Assert.Contains("暂时无法下载更新，已打开发布页面", commands);
+        Assert.Contains("更新下载失败，已打开发布页面", commands);
+        Assert.DoesNotContain("UpdateCheckStatus.Fail($\"{download.Message}", commands);
+        Assert.DoesNotContain("该资产未标记为不可变", commands);
+    }
+
+    [Fact]
     public void AboutDataIsLazyAndUsesRegistryMemoryCounterAndRuntimeInformation()
     {
         var viewModel = ReadSource("desktop/EDetection.Desktop/ViewModels/AboutViewModel.cs");

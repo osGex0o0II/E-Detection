@@ -16,16 +16,16 @@
                 so a CheckBox (not an instant-effect switch) matches the save
                 model while still committing automatically.
             -->
-            <controls:SettingsCard Header="电流过载检测" Description="修改后自动保存。" IsEnabled="{Binding CanEditRunConfiguration}">
+            <controls:SettingsCard Header="电流过载检测" IsEnabled="{Binding CanEditRunConfiguration}">
                 <CheckBox IsChecked="{Binding CurrentOverloadEnabled, Mode=TwoWay}" IsEnabled="{Binding CanEditRunConfiguration}" MinWidth="0" AutomationProperties.Name="电流过载检测" />
             </controls:SettingsCard>
-            <controls:SettingsCard Header="电流不平衡检测" Description="修改后自动保存。" IsEnabled="{Binding CanEditRunConfiguration}">
+            <controls:SettingsCard Header="电流不平衡检测" IsEnabled="{Binding CanEditRunConfiguration}">
                 <CheckBox IsChecked="{Binding CurrentUnbalanceEnabled, Mode=TwoWay}" IsEnabled="{Binding CanEditRunConfiguration}" MinWidth="0" AutomationProperties.Name="电流不平衡检测" />
             </controls:SettingsCard>
-            <controls:SettingsCard Header="功率因数检测" Description="修改后自动保存。" IsEnabled="{Binding CanEditRunConfiguration}">
+            <controls:SettingsCard Header="功率因数检测" IsEnabled="{Binding CanEditRunConfiguration}">
                 <CheckBox IsChecked="{Binding PowerFactorEnabled, Mode=TwoWay}" IsEnabled="{Binding CanEditRunConfiguration}" MinWidth="0" AutomationProperties.Name="功率因数检测" />
             </controls:SettingsCard>
-            <controls:SettingsCard Header="详细异常输出" Description="修改后自动保存；在报告中写入逐项异常详情，会增加文件大小。" IsEnabled="{Binding CanEditRunConfiguration}">
+            <controls:SettingsCard Header="详细异常输出" Description="在报告中写入逐项异常详情，会增加文件大小。" IsEnabled="{Binding CanEditRunConfiguration}">
                 <CheckBox IsChecked="{Binding DetailOutputEnabled, Mode=TwoWay}" IsEnabled="{Binding CanEditRunConfiguration}" MinWidth="0" AutomationProperties.Name="详细异常输出" />
             </controls:SettingsCard>
         </StackPanel>

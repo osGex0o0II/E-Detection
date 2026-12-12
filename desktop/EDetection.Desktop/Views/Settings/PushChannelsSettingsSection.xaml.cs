@@ -217,7 +217,7 @@ public sealed partial class PushChannelsSettingsSection : UserControl
                     XamlRoot,
                     this,
                     "删除推送渠道？",
-                    $"将删除“{item.DisplayName}”，并从本机安全存储清除其密钥。",
+                    $"将删除“{item.DisplayName}”，并从 Windows 凭据管理器清除其密钥。",
                     "删除渠道"))
             {
                 viewModel.RemovePushChannel(item);

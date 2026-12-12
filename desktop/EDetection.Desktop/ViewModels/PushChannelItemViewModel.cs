@@ -24,7 +24,7 @@ public partial class PushChannelItemViewModel : ObservableObject
         PriorityIndex = Math.Clamp(settings.PriorityIndex, 0, 4);
         Group = settings.Group;
         HasSecret = hasSecret;
-        SecretStatusText = hasSecret ? "已保存到本机安全存储" : "未保存";
+        SecretStatusText = hasSecret ? "已保存到 Windows 凭据管理器" : "尚未保存";
         IsExpanded = false;
     }
 
@@ -197,7 +197,7 @@ public partial class PushChannelItemViewModel : ObservableObject
     public void RefreshSecret(bool hasSecret)
     {
         HasSecret = hasSecret;
-        SecretStatusText = hasSecret ? "已保存到本机安全存储" : "未保存";
+        SecretStatusText = hasSecret ? "已保存到 Windows 凭据管理器" : "尚未保存";
         OnPropertyChanged(nameof(ConfigStatusText));
         OnPropertyChanged(nameof(SummaryText));
     }

@@ -748,7 +748,7 @@
                             </Grid.ColumnDefinitions>
                             <TextBox x:Name="DetailSearchBox"
                                      Text="{Binding DetailSearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                     PlaceholderText="搜索建筑、文件、异常或建议" AutomationProperties.Name="搜索异常明细"
+                                     PlaceholderText="搜索设备、文件、异常或建议" AutomationProperties.Name="搜索异常明细"
                                      AutomationProperties.AutomationId="DetailSearchBox" />
                             <ComboBox x:Name="SeverityFilter"
                                       Grid.Column="1"
@@ -804,16 +804,13 @@
                                         <MenuFlyout Opening="DetailActionsFlyout_Opening">
                                             <MenuFlyoutItem x:Name="CopyDetailPathMenuItem"
                                                             Text="复制源文件位置"
-                                                            Click="CopyDetailPathMenuItem_Click"
-                                                            ToolTipService.ToolTip="需要先在下方列表选中一条异常记录" />
+                                                            Click="CopyDetailPathMenuItem_Click" />
                                             <MenuFlyoutItem x:Name="CopyFilteredDetailsMenuItem"
                                                             Text="复制筛选结果"
-                                                            Click="CopyFilteredDetailsMenuItem_Click"
-                                                            ToolTipService.ToolTip="复制当前筛选出的明细；没有匹配记录时不可用" />
+                                                            Click="CopyFilteredDetailsMenuItem_Click" />
                                             <MenuFlyoutItem x:Name="ExplainSelectedDetailMenuItem"
                                                             Text="智能解读选中异常"
-                                                            Click="ExplainSelectedDetailMenuItem_Click"
-                                                            ToolTipService.ToolTip="需要选中一条异常，并先在设置中启用智能助手" />
+                                                            Click="ExplainSelectedDetailMenuItem_Click" />
                                         </MenuFlyout>
                                     </Button.Flyout>
                                     <Grid ColumnSpacing="6">
@@ -859,8 +856,7 @@
                                             HorizontalAlignment="Stretch"
                                             Command="{Binding SortDetailsCommand}"
                                             CommandParameter="severity"
-                                            AutomationProperties.Name="按等级排序"
-                                            AutomationProperties.HelpText="切换等级列的升序、降序与默认顺序">
+                                            AutomationProperties.Name="按等级排序">
                                         <TextBlock Text="{Binding DetailSeverityHeaderText}" Style="{StaticResource TableHeaderTextStyle}" TextWrapping="WrapWholeWords" />
                                     </Button>
                                     <Button x:Name="DetailHeaderDeviceButton"
@@ -871,8 +867,7 @@
                                             HorizontalAlignment="Stretch"
                                             Command="{Binding SortDetailsCommand}"
                                             CommandParameter="device"
-                                            AutomationProperties.Name="按设备排序"
-                                            AutomationProperties.HelpText="切换设备列的升序、降序与默认顺序">
+                                            AutomationProperties.Name="按设备排序">
                                         <TextBlock Text="{Binding DetailDeviceHeaderText}" Style="{StaticResource TableHeaderTextStyle}" TextWrapping="WrapWholeWords" />
                                     </Button>
                                     <Button x:Name="DetailHeaderIssueButton"
@@ -883,8 +878,7 @@
                                             HorizontalAlignment="Stretch"
                                             Command="{Binding SortDetailsCommand}"
                                             CommandParameter="issue"
-                                            AutomationProperties.Name="按异常排序"
-                                            AutomationProperties.HelpText="切换异常列的升序、降序与默认顺序">
+                                            AutomationProperties.Name="按异常排序">
                                         <TextBlock Text="{Binding DetailIssueHeaderText}" Style="{StaticResource TableHeaderTextStyle}" TextWrapping="WrapWholeWords" />
                                     </Button>
                                     <Button x:Name="DetailHeaderValueButton"
@@ -897,8 +891,7 @@
                                             CommandParameter="value"
                                             Visibility="{Binding DetailValueColumnVisibility}"
                                             AutomationProperties.AutomationId="DetailHeaderValueButton"
-                                            AutomationProperties.Name="按异常值排序"
-                                            AutomationProperties.HelpText="切换异常值列的升序、降序与默认顺序">
+                                            AutomationProperties.Name="按异常值排序">
                                         <TextBlock Text="{Binding DetailValueHeaderText}" Style="{StaticResource TableHeaderTextStyle}" TextWrapping="WrapWholeWords" />
                                     </Button>
                                     <Button x:Name="DetailHeaderRecommendationButton"
@@ -909,8 +902,7 @@
                                             HorizontalAlignment="Stretch"
                                             Command="{Binding SortDetailsCommand}"
                                             CommandParameter="recommendation"
-                                            AutomationProperties.Name="按建议排序"
-                                            AutomationProperties.HelpText="切换建议列的升序、降序与默认顺序">
+                                            AutomationProperties.Name="按建议排序">
                                         <TextBlock Text="{Binding DetailRecommendationHeaderText}" Style="{StaticResource TableHeaderTextStyle}" TextWrapping="WrapWholeWords" />
                                     </Button>
                                 </Grid>

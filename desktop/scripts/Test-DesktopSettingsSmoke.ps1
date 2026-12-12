@@ -359,9 +359,9 @@ if ($aboutXaml -notmatch 'x:Name="AboutCheckForUpdatesButton"' -or
     $aboutXaml -notmatch 'Command="{Binding CheckForUpdatesCommand}"' -or
     $aboutXaml -notmatch 'AutomationProperties\.AutomationId="UpdateCheckStatus"' -or
     $aboutXaml -notmatch 'AutomationProperties\.AutomationId="AboutReleasesLink"' -or
-    $aboutXaml -notmatch '自动检查、下载并校验安装包' -or
-    $aboutXaml -notmatch '完整性通过，发布者未验证') {
-    throw "Settings smoke: About must own one check/download/verify action, inline status, release link and the unsigned-publisher note."
+    $aboutXaml -notmatch '完成后只打开所在文件夹，不会自动运行安装器' -or
+    $aboutXaml -match '当前安装包未签名') {
+    throw "Settings smoke: About must own one check/download action, inline status, release link and a single non-running hint."
 }
 if ($aboutXaml -match 'OpenUpdateFeedButton' -or
     $aboutXaml -match 'UpdateFeedRow' -or
@@ -2562,10 +2562,10 @@ try {
     $currentActiveMinThreshold = Wait-ForAutomationName $mainWindow.Handle "电流激活下限" $WaitSeconds
     $freezeStdThreshold = Wait-ForAutomationName $mainWindow.Handle "数据波动容差" $WaitSeconds
     $voltageImbalanceThreshold = Wait-ForAutomationName $mainWindow.Handle "相电压不平衡阈值" $WaitSeconds
-    $voltageUnitHint = Wait-ForAutomationName $mainWindow.Handle "单位 V · 0-1000" $WaitSeconds
+    $voltageUnitHint = Wait-ForAutomationName $mainWindow.Handle "V（0–1000）" $WaitSeconds
     $currentUnitHint = Wait-ForAutomationName $mainWindow.Handle "单位 A" $WaitSeconds
-    $ratioUnitHint = Wait-ForAutomationNameLike $mainWindow.Handle "比例 · 0-1*" $WaitSeconds
-    $sampleCountHint = Wait-ForAutomationName $mainWindow.Handle "采样点数 · 1-1000" $WaitSeconds
+    $ratioUnitHint = Wait-ForAutomationNameLike $mainWindow.Handle "0–1（*" $WaitSeconds
+    $sampleCountHint = Wait-ForAutomationName $mainWindow.Handle "1–1000" $WaitSeconds
     $currentOverloadRule = Wait-ForAutomationName $mainWindow.Handle "电流过载检测" $WaitSeconds
     $currentUnbalanceRule = Wait-ForAutomationName $mainWindow.Handle "电流不平衡检测" $WaitSeconds
     $powerFactorRule = Wait-ForAutomationName $mainWindow.Handle "功率因数检测" $WaitSeconds
@@ -2811,7 +2811,7 @@ try {
     Start-Sleep -Milliseconds 400
     $channelNameControl = Get-AutomationElementByNameAndControlType $mainWindow.Handle "渠道名称" "ControlType.Edit" $WaitSeconds
     $channelServerControl = Get-AutomationElementByNameAndControlType $mainWindow.Handle "服务地址" "ControlType.Edit" $WaitSeconds
-    $ntfyTopicControl = Get-AutomationElementByNameAndControlType $mainWindow.Handle "ntfy 主题（Topic）" "ControlType.Edit" $WaitSeconds
+    $ntfyTopicControl = Get-AutomationElementByNameAndControlType $mainWindow.Handle "ntfy 主题" "ControlType.Edit" $WaitSeconds
     $ntfyTestButton = Get-AutomationElementByNameAndControlType $mainWindow.Handle "发送 ntfy 主渠道 测试推送" "ControlType.Button" $WaitSeconds
     $pushStatusElement = Get-AutomationElementById $mainWindow.Handle "PushChannelTestStatus_smoke-ntfy-1" $WaitSeconds
     if ($pushStatusElement.Current.Name -ne "推送渠道测试状态") {
@@ -2959,7 +2959,7 @@ try {
     $settingsScreenshots["AboutTop"] = (Save-WindowScreenshot $mainWindow.Handle $outputFull "settings-about-top" $screenshotTimestamp).Path
     $checkUpdatesButton = Get-AutomationElementById $mainWindow.Handle "AboutCheckForUpdatesButton" $WaitSeconds
     $checkUpdatesButtonName = $checkUpdatesButton.Current.Name
-    if ($checkUpdatesButtonName -ne "检查更新") {
+    if ($checkUpdatesButtonName -ne "检查并下载更新") {
         throw "Settings smoke: About check-update action is named '$checkUpdatesButtonName'."
     }
     $updateCheckStatusElement = Get-AutomationElementById $mainWindow.Handle "UpdateCheckStatus" $WaitSeconds

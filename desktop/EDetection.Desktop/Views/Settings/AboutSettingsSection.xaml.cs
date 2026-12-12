@@ -43,11 +43,17 @@ public sealed partial class AboutSettingsSection : UserControl
             AboutBuildGrid,
             [
                 AboutVersionCell,
-                AboutRuntimeCell,
+                AboutInstallModeCell,
+            ],
+            singleColumn);
+        ApplyGridColumns(
+            AboutTechnicalGrid,
+            [
                 AboutCommitCell,
                 AboutConfigurationCell,
                 AboutBuildDateCell,
-                AboutInstallModeCell,
+                AboutRuntimeCell,
+                AboutProcessArchitectureCell,
             ],
             singleColumn);
         ApplyGridColumns(

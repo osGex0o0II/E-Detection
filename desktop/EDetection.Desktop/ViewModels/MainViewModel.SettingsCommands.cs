@@ -220,7 +220,7 @@ public partial class MainViewModel
             $"逻辑处理器: {About.CpuCores}",
             $"内存: {About.Memory}",
             $"系统架构: {About.Architecture}",
-            $"{About.ProcessArchitectureText}",
+            $"应用进程架构: {About.ProcessArchitectureText}",
             $"安装方式: {About.InstallMode}",
             "",
             Diagnostics.BuildClipboardText(includeHeader: false),
@@ -279,7 +279,7 @@ public partial class MainViewModel
     {
         if (string.IsNullOrWhiteSpace(LlmEndpoint))
         {
-            ShowSettingsFeedback("请先填写智能助手服务地址。", InfoBarSeverity.Warning);
+            ShowSettingsFeedback("请填写 OpenAI 兼容的服务地址。", InfoBarSeverity.Warning);
             return;
         }
 

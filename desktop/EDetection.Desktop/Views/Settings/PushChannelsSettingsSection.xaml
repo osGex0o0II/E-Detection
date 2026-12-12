@@ -23,8 +23,7 @@
                    Style="{StaticResource PushChannelMetaTextStyle}" />
 
         <controls:SettingsCard x:Name="PushPolicyRow"
-                               Header="推送策略"
-                               Description="决定多个渠道之间的发送顺序和停止条件。">
+                               Header="推送策略">
             <ComboBox MaxWidth="280"
                       HorizontalAlignment="Stretch"
                       SelectedIndex="{Binding PushPolicyIndex, Mode=TwoWay}"
@@ -145,34 +144,29 @@
                                         <ToggleSwitch IsOn="{Binding Enabled, Mode=TwoWay}"
                                                       MinWidth="0"
                                                       AutomationProperties.AutomationId="{Binding ToggleAutomationId}"
-                                                      AutomationProperties.Name="{Binding EnableAutomationName}"
-                                                      ToolTipService.ToolTip="启用或停用这个渠道" />
+                                                      AutomationProperties.Name="{Binding EnableAutomationName}" />
                                         <Button Style="{StaticResource UtilityIconButtonStyle}"
                                                 Click="MoveUp_Click"
                                                 AutomationProperties.AutomationId="{Binding MoveUpAutomationId}"
-                                                AutomationProperties.Name="{Binding MoveUpAutomationName}"
-                                                ToolTipService.ToolTip="上移">
+                                                AutomationProperties.Name="{Binding MoveUpAutomationName}">
                                             <FontIcon Glyph="&#xE74A;" FontSize="14" IsTextScaleFactorEnabled="False" />
                                         </Button>
                                         <Button Style="{StaticResource UtilityIconButtonStyle}"
                                                 Click="MoveDown_Click"
                                                 AutomationProperties.AutomationId="{Binding MoveDownAutomationId}"
-                                                AutomationProperties.Name="{Binding MoveDownAutomationName}"
-                                                ToolTipService.ToolTip="下移">
+                                                AutomationProperties.Name="{Binding MoveDownAutomationName}">
                                             <FontIcon Glyph="&#xE74B;" FontSize="14" IsTextScaleFactorEnabled="False" />
                                         </Button>
                                         <Button Style="{StaticResource UtilityIconButtonStyle}"
                                                 Click="ToggleEditor_Click"
                                                 AutomationProperties.AutomationId="{Binding ExpandAutomationId}"
-                                                AutomationProperties.Name="{Binding ExpandAutomationName}"
-                                                ToolTipService.ToolTip="{Binding ExpandAutomationName}">
+                                                AutomationProperties.Name="{Binding ExpandAutomationName}">
                                             <FontIcon Glyph="&#xE70F;" FontSize="14" IsTextScaleFactorEnabled="False" />
                                         </Button>
                                         <Button Style="{StaticResource UtilityIconButtonStyle}"
                                                 Click="DeleteChannel_Click"
                                                 AutomationProperties.AutomationId="{Binding DeleteAutomationId}"
-                                                AutomationProperties.Name="{Binding DeleteAutomationName}"
-                                                ToolTipService.ToolTip="删除渠道">
+                                                AutomationProperties.Name="{Binding DeleteAutomationName}">
                                             <FontIcon Glyph="&#xE74D;" FontSize="14" IsTextScaleFactorEnabled="False" />
                                         </Button>
                                     </StackPanel>
@@ -199,12 +193,13 @@
                                     </StackPanel>
 
                                     <StackPanel Visibility="{Binding NtfyVisibility}" Spacing="3">
-                                        <TextBlock Text="主题（Topic）" Style="{StaticResource PushChannelFieldLabelStyle}" />
+                                        <TextBlock Text="主题" Style="{StaticResource PushChannelFieldLabelStyle}" />
                                         <TextBox Text="{Binding Topic, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
                                                  MaxLength="64"
                                                  HorizontalAlignment="Stretch"
-                                                 AutomationProperties.Name="ntfy 主题（Topic）"
-                                                 PlaceholderText="只允许字母、数字、下划线和短横线" />
+                                                 AutomationProperties.Name="ntfy 主题"
+                                                 AutomationProperties.HelpText="只允许字母、数字、下划线和短横线。"
+                                                 PlaceholderText="主题名" />
                                     </StackPanel>
                                     <StackPanel Visibility="{Binding NtfyVisibility}" Spacing="3">
                                         <TextBlock Text="优先级" Style="{StaticResource PushChannelFieldLabelStyle}" />

@@ -102,7 +102,7 @@
                                AutomationProperties.AutomationId="SettingsSearchNoResults"
                                AutomationProperties.LiveSetting="Polite" />
                     <TextBlock x:Name="SettingsSearchTruncatedText"
-                               Text="仅显示前 8 条结果，请继续输入以缩小范围。"
+                               Text="结果较多，请继续输入以缩小范围。"
                                Visibility="Collapsed"
                                TextWrapping="Wrap"
                                FontSize="12"
@@ -152,7 +152,7 @@
                                      IsClosable="False"
                                      Severity="Informational"
                                      Visibility="{Binding SettingsRunningBannerVisibility}"
-                                     Message="检测正在运行：检测阈值与检测规则暂时锁定，运行结束后可编辑；报告生成开关在主页面。"
+                                     Message="检测运行中，阈值与规则暂不可编辑。"
                                      AutomationProperties.AutomationId="SettingsRunningBanner" />
                             <!--
                                 Category switches replace this host's content with
@@ -202,12 +202,12 @@
                                             <StackPanel x:Name="VoltageMinThresholdRow" Spacing="8">
                                                 <TextBlock Text="电压下限" Style="{StaticResource SettingsRowTitleTextStyle}" />
                                                 <NumberBox Value="{Binding VoltageMinThreshold, Mode=TwoWay}" Minimum="0" Maximum="1000" SmallChange="1" LargeChange="10" SpinButtonPlacementMode="Inline" ValidationMode="InvalidInputOverwritten" HorizontalAlignment="Stretch" IsEnabled="{Binding CanEditRunConfiguration}" PreviewKeyDown="DetectionNumberBox_PreviewKeyDown" ValueChanged="DetectionNumberBox_ValueChanged" LostFocus="DetectionNumberBox_LostFocus" AutomationProperties.Name="电压下限" AutomationProperties.HelpText="单位 V，范围 0 到 1000" />
-                                                <TextBlock Text="单位 V · 0-1000" Style="{StaticResource TableHeaderTextStyle}" TextWrapping="Wrap" />
+                                                <TextBlock Text="V（0–1000）" Style="{StaticResource TableHeaderTextStyle}" TextWrapping="Wrap" />
                                             </StackPanel>
                                             <StackPanel x:Name="VoltageMaxThresholdRow" Grid.Column="1" Spacing="8">
                                                 <TextBlock Text="电压上限" Style="{StaticResource SettingsRowTitleTextStyle}" />
                                                 <NumberBox Value="{Binding VoltageMaxThreshold, Mode=TwoWay}" Minimum="0" Maximum="1000" SmallChange="1" LargeChange="10" SpinButtonPlacementMode="Inline" ValidationMode="InvalidInputOverwritten" HorizontalAlignment="Stretch" IsEnabled="{Binding CanEditRunConfiguration}" PreviewKeyDown="DetectionNumberBox_PreviewKeyDown" ValueChanged="DetectionNumberBox_ValueChanged" LostFocus="DetectionNumberBox_LostFocus" AutomationProperties.Name="电压上限" AutomationProperties.HelpText="单位 V，范围 0 到 1000" />
-                                                <TextBlock Text="单位 V · 0-1000" Style="{StaticResource TableHeaderTextStyle}" TextWrapping="Wrap" />
+                                                <TextBlock Text="V（0–1000）" Style="{StaticResource TableHeaderTextStyle}" TextWrapping="Wrap" />
                                             </StackPanel>
                                             <StackPanel x:Name="CurrentMaxThresholdRow" Grid.Row="1" Spacing="8">
                                                 <TextBlock Text="电流上限" Style="{StaticResource SettingsRowTitleTextStyle}" />
@@ -217,17 +217,17 @@
                                             <StackPanel x:Name="PowerFactorThresholdRow" Grid.Row="1" Grid.Column="1" Spacing="8">
                                                 <TextBlock Text="功率因数下限" Style="{StaticResource SettingsRowTitleTextStyle}" />
                                                 <NumberBox Value="{Binding PowerFactorMinThreshold, Mode=TwoWay}" Minimum="0" Maximum="1" SmallChange="0.01" LargeChange="0.05" SpinButtonPlacementMode="Inline" ValidationMode="InvalidInputOverwritten" HorizontalAlignment="Stretch" IsEnabled="{Binding CanEditRunConfiguration}" PreviewKeyDown="DetectionNumberBox_PreviewKeyDown" ValueChanged="DetectionNumberBox_ValueChanged" LostFocus="DetectionNumberBox_LostFocus" AutomationProperties.Name="功率因数下限" AutomationProperties.HelpText="比例，范围 0 到 1，例如 0.9 表示 90%" />
-                                                <TextBlock Text="比例 · 0-1，例如 0.9 表示 90%" Style="{StaticResource TableHeaderTextStyle}" TextWrapping="Wrap" />
+                                                <TextBlock Text="0–1（0.9=90%）" Style="{StaticResource TableHeaderTextStyle}" TextWrapping="Wrap" />
                                             </StackPanel>
                                             <StackPanel x:Name="TemperatureMaxThresholdRow" Grid.Row="2" Spacing="8">
                                                 <TextBlock Text="温度上限" Style="{StaticResource SettingsRowTitleTextStyle}" />
                                                 <NumberBox Value="{Binding TemperatureMaxThreshold, Mode=TwoWay}" Minimum="-50" Maximum="200" SmallChange="1" LargeChange="10" SpinButtonPlacementMode="Inline" ValidationMode="InvalidInputOverwritten" HorizontalAlignment="Stretch" IsEnabled="{Binding CanEditRunConfiguration}" PreviewKeyDown="DetectionNumberBox_PreviewKeyDown" ValueChanged="DetectionNumberBox_ValueChanged" LostFocus="DetectionNumberBox_LostFocus" AutomationProperties.Name="温度上限" AutomationProperties.HelpText="单位 ℃，范围 -50 到 200" />
-                                                <TextBlock Text="单位 ℃ · -50-200" Style="{StaticResource TableHeaderTextStyle}" TextWrapping="Wrap" />
+                                                <TextBlock Text="℃（-50–200）" Style="{StaticResource TableHeaderTextStyle}" TextWrapping="Wrap" />
                                             </StackPanel>
                                             <StackPanel x:Name="FreezeCountThresholdRow" Grid.Row="2" Grid.Column="1" Spacing="8">
                                                 <TextBlock Text="连续不变化点数" Style="{StaticResource SettingsRowTitleTextStyle}" />
                                                 <NumberBox Value="{Binding FreezeCountThreshold, Mode=TwoWay}" Minimum="1" Maximum="1000" SmallChange="1" LargeChange="10" SpinButtonPlacementMode="Inline" ValidationMode="InvalidInputOverwritten" HorizontalAlignment="Stretch" IsEnabled="{Binding CanEditRunConfiguration}" PreviewKeyDown="DetectionNumberBox_PreviewKeyDown" ValueChanged="DetectionNumberBox_ValueChanged" LostFocus="DetectionNumberBox_LostFocus" AutomationProperties.Name="连续不变化点数" AutomationProperties.HelpText="采样点数，范围 1 到 1000" />
-                                                <TextBlock Text="采样点数 · 1-1000" Style="{StaticResource TableHeaderTextStyle}" TextWrapping="Wrap" />
+                                                <TextBlock Text="1–1000" Style="{StaticResource TableHeaderTextStyle}" TextWrapping="Wrap" />
                                             </StackPanel>
                                         </Grid>
                                         <Border Height="1" Margin="18,0" Background="{ThemeResource SettingsRowDividerBrush}" />
@@ -245,17 +245,17 @@
                                                 <StackPanel x:Name="CurrentUnbalanceThresholdRow" Spacing="8">
                                                     <TextBlock Text="电流不平衡上限" Style="{StaticResource SettingsRowTitleTextStyle}" />
                                                     <NumberBox Value="{Binding CurrentUnbalanceMaxThreshold, Mode=TwoWay}" Minimum="0" Maximum="1" SmallChange="0.01" LargeChange="0.05" SpinButtonPlacementMode="Inline" ValidationMode="InvalidInputOverwritten" HorizontalAlignment="Stretch" IsEnabled="{Binding CanEditRunConfiguration}" PreviewKeyDown="DetectionNumberBox_PreviewKeyDown" ValueChanged="DetectionNumberBox_ValueChanged" LostFocus="DetectionNumberBox_LostFocus" AutomationProperties.Name="电流不平衡上限" AutomationProperties.HelpText="比例，范围 0 到 1，例如 0.15 表示 15%" />
-                                                    <TextBlock Text="比例 · 0-1，例如 0.15 表示 15%" Style="{StaticResource TableHeaderTextStyle}" TextWrapping="Wrap" />
+                                                    <TextBlock Text="0–1（0.15=15%）" Style="{StaticResource TableHeaderTextStyle}" TextWrapping="Wrap" />
                                                 </StackPanel>
                                                 <StackPanel Grid.Column="1" Spacing="8">
                                                     <TextBlock Text="有功功率下限" Style="{StaticResource SettingsRowTitleTextStyle}" />
                                                     <NumberBox Value="{Binding ActivePowerMinThreshold, Mode=TwoWay}" SmallChange="1" LargeChange="10" SpinButtonPlacementMode="Inline" ValidationMode="InvalidInputOverwritten" HorizontalAlignment="Stretch" IsEnabled="{Binding CanEditRunConfiguration}" PreviewKeyDown="DetectionNumberBox_PreviewKeyDown" ValueChanged="DetectionNumberBox_ValueChanged" LostFocus="DetectionNumberBox_LostFocus" AutomationProperties.Name="有功功率下限" AutomationProperties.HelpText="单位 kW" />
-                                                    <TextBlock Text="单位 kW" Style="{StaticResource TableHeaderTextStyle}" TextWrapping="Wrap" />
+                                                    <TextBlock Text="kW" Style="{StaticResource TableHeaderTextStyle}" TextWrapping="Wrap" />
                                                 </StackPanel>
                                                 <StackPanel x:Name="TemperatureMinThresholdRow" Grid.Row="1" Spacing="8">
                                                     <TextBlock Text="温度下限" Style="{StaticResource SettingsRowTitleTextStyle}" />
                                                     <NumberBox Value="{Binding TemperatureMinThreshold, Mode=TwoWay}" Minimum="-50" Maximum="200" SmallChange="1" LargeChange="10" SpinButtonPlacementMode="Inline" ValidationMode="InvalidInputOverwritten" HorizontalAlignment="Stretch" IsEnabled="{Binding CanEditRunConfiguration}" PreviewKeyDown="DetectionNumberBox_PreviewKeyDown" ValueChanged="DetectionNumberBox_ValueChanged" LostFocus="DetectionNumberBox_LostFocus" AutomationProperties.Name="温度下限" AutomationProperties.HelpText="单位 ℃，范围 -50 到 200" />
-                                                    <TextBlock Text="单位 ℃ · -50-200" Style="{StaticResource TableHeaderTextStyle}" TextWrapping="Wrap" />
+                                                    <TextBlock Text="℃（-50–200）" Style="{StaticResource TableHeaderTextStyle}" TextWrapping="Wrap" />
                                                 </StackPanel>
                                                 <StackPanel x:Name="CurrentActiveMinThresholdRow" Grid.Row="1" Grid.Column="1" Spacing="8">
                                                     <TextBlock Text="电流激活下限" Style="{StaticResource SettingsRowTitleTextStyle}" />
@@ -265,12 +265,12 @@
                                                 <StackPanel x:Name="FreezeStdThresholdRow" Grid.Row="2" Spacing="8">
                                                     <TextBlock Text="数据波动容差" Style="{StaticResource SettingsRowTitleTextStyle}" />
                                                     <NumberBox Value="{Binding FreezeStdThreshold, Mode=TwoWay}" Minimum="0" Maximum="1" SmallChange="0.01" LargeChange="0.05" SpinButtonPlacementMode="Inline" ValidationMode="InvalidInputOverwritten" HorizontalAlignment="Stretch" IsEnabled="{Binding CanEditRunConfiguration}" PreviewKeyDown="DetectionNumberBox_PreviewKeyDown" ValueChanged="DetectionNumberBox_ValueChanged" LostFocus="DetectionNumberBox_LostFocus" AutomationProperties.Name="数据波动容差" AutomationProperties.HelpText="比例，范围 0 到 1" />
-                                                    <TextBlock Text="比例 · 0-1" Style="{StaticResource TableHeaderTextStyle}" TextWrapping="Wrap" />
+                                                    <TextBlock Text="0–1" Style="{StaticResource TableHeaderTextStyle}" TextWrapping="Wrap" />
                                                 </StackPanel>
                                                 <StackPanel Grid.Row="2" Grid.Column="1" Spacing="8">
                                                     <TextBlock Text="相电压不平衡阈值" Style="{StaticResource SettingsRowTitleTextStyle}" />
                                                     <NumberBox Value="{Binding VoltageImbalanceThreshold, Mode=TwoWay}" Minimum="0.001" Maximum="1" SmallChange="0.01" LargeChange="0.05" SpinButtonPlacementMode="Inline" ValidationMode="InvalidInputOverwritten" HorizontalAlignment="Stretch" IsEnabled="{Binding CanEditRunConfiguration}" PreviewKeyDown="DetectionNumberBox_PreviewKeyDown" ValueChanged="DetectionNumberBox_ValueChanged" LostFocus="DetectionNumberBox_LostFocus" AutomationProperties.Name="相电压不平衡阈值" AutomationProperties.HelpText="比例，范围 0.001 到 1" />
-                                                    <TextBlock Text="比例 · 0.001-1" Style="{StaticResource TableHeaderTextStyle}" TextWrapping="Wrap" />
+                                                    <TextBlock Text="0.001–1" Style="{StaticResource TableHeaderTextStyle}" TextWrapping="Wrap" />
                                                 </StackPanel>
                                             </Grid>
                                         </Expander>
@@ -282,7 +282,7 @@
                                 <TextBlock Text="检测设置文件" Style="{StaticResource SectionTitleTextStyle}" TextWrapping="Wrap" />
                                 <StackPanel Spacing="4">
                                     <controls:SettingsCard Header="导入检测设置"
-                                                           Description="从 JSON 检测设置文件导入阈值与规则；通过校验后会立即应用并自动保存。">
+                                                           Description="从检测设置文件载入阈值与规则，校验后立即生效。">
                                         <Button x:Name="ImportDetectionConfigButton"
                                                 Command="{Binding ImportDetectionConfigCommand}"
                                                 IsEnabled="{Binding CanEditRunConfiguration}"
@@ -290,7 +290,7 @@
                                                 HorizontalContentAlignment="Stretch"
                                                 AutomationProperties.AutomationId="ImportDetectionConfigButton"
                                                 AutomationProperties.Name="导入检测设置"
-                                                ToolTipService.ToolTip="从 JSON 检测设置文件导入阈值与规则">
+                                                ToolTipService.ToolTip="导入检测设置">
                                             <Grid ColumnSpacing="8">
                                                 <Grid.ColumnDefinitions>
                                                     <ColumnDefinition Width="Auto" />
@@ -305,7 +305,7 @@
                                         </Button>
                                     </controls:SettingsCard>
                                     <controls:SettingsCard Header="导出检测设置"
-                                                           Description="将当前编辑中的阈值与规则写成 JSON 副本，不改变当前生效设置。">
+                                                           Description="将当前阈值与规则保存为文件副本，不改变生效设置。">
                                         <Button x:Name="ExportDetectionConfigButton"
                                                 Command="{Binding ExportDetectionConfigCommand}"
                                                 IsEnabled="{Binding CanEditRunConfiguration}"
@@ -313,7 +313,7 @@
                                                 HorizontalContentAlignment="Stretch"
                                                 AutomationProperties.AutomationId="ExportDetectionConfigButton"
                                                 AutomationProperties.Name="导出检测设置"
-                                                ToolTipService.ToolTip="将当前检测设置导出为 JSON 文件">
+                                                ToolTipService.ToolTip="导出检测设置">
                                             <Grid ColumnSpacing="8">
                                                 <Grid.ColumnDefinitions>
                                                     <ColumnDefinition Width="Auto" />
@@ -342,7 +342,7 @@
                                     -->
                                     <controls:SettingsCard x:Name="WriteReportLocationRow"
                                                            Header="生成 Excel 报告"
-                                                           Description="开关位于主页面“检测输入”区域，修改后自动保存；设置页不再重复。"
+                                                           Description="在主页面“检测输入”中设置。"
                                                            AutomationProperties.Name="生成 Excel 报告位置" />
                                     <controls:SettingsCard x:Name="ReportHistoryLimitRow" Header="报告历史上限">
                                         <StackPanel Spacing="8">
@@ -395,7 +395,7 @@
                                     -->
                                     <controls:SettingsCard x:Name="ClearRuntimeLogCard" Header="清空运行记录"
                                                            Description="移除应用中的运行记录，无法恢复。">
-                                        <Button Click="ClearRuntimeLogs_Click" IsEnabled="{Binding RuntimeLogs.HasLogs}" HorizontalAlignment="Stretch" AutomationProperties.Name="清空运行记录" ToolTipService.ToolTip="移除应用中的运行记录，无法恢复">
+                                        <Button Click="ClearRuntimeLogs_Click" IsEnabled="{Binding RuntimeLogs.HasLogs}" HorizontalAlignment="Stretch" AutomationProperties.Name="清空运行记录">
                                             <StackPanel Orientation="Horizontal" Spacing="8">
                                                 <FontIcon Glyph="&#xE74D;" FontSize="14" IsTextScaleFactorEnabled="False" />
                                                 <TextBlock Text="清空运行记录" TextWrapping="WrapWholeWords" />
@@ -409,13 +409,13 @@
                             <StackPanel x:Name="WindowSection" Spacing="8">
                                 <TextBlock Text="窗口与启动" Style="{StaticResource SectionTitleTextStyle}" />
                                 <StackPanel Spacing="4">
-                                    <controls:SettingsCard x:Name="CloseToTrayCard" Header="关闭窗口时隐藏到托盘" Description="开启后，点击窗口关闭按钮不会退出程序。">
+                                    <controls:SettingsCard x:Name="CloseToTrayCard" Header="关闭窗口时隐藏到托盘" Description="关闭窗口后继续在托盘运行。">
                                         <ToggleSwitch IsOn="{Binding CloseToTrayOnClose, Mode=TwoWay}" AutomationProperties.Name="关闭窗口时隐藏到托盘" />
                                     </controls:SettingsCard>
                                     <controls:SettingsCard x:Name="StartMinimizedCard" Header="启动时隐藏到托盘">
                                         <ToggleSwitch IsOn="{Binding StartMinimizedToTray, Mode=TwoWay}" AutomationProperties.Name="启动时隐藏到托盘" />
                                     </controls:SettingsCard>
-                                    <controls:SettingsCard x:Name="StartupIntegrationCard" Header="登录后自动启动" Description="开启后会注册当前用户的 Windows 启动项。">
+                                    <controls:SettingsCard x:Name="StartupIntegrationCard" Header="登录后自动启动" Description="登录 Windows 后自动启动。">
                                         <ToggleSwitch IsOn="{Binding AutoStartOnSignIn, Mode=TwoWay}" AutomationProperties.Name="登录后自动启动" AutomationProperties.AutomationId="AutoStartOnSignInToggle" />
                                     </controls:SettingsCard>
                                 </StackPanel>
@@ -446,8 +446,7 @@
                                                       SelectedIndex="{Binding SelectedBackdropMaterialIndex, Mode=TwoWay}"
                                                       HorizontalAlignment="Stretch"
                                                       AutomationProperties.Name="窗口背景"
-                                                      AutomationProperties.HelpText="{Binding BackdropSupportText}"
-                                                      ToolTipService.ToolTip="{Binding BackdropSupportText}">
+                                                      AutomationProperties.HelpText="{Binding BackdropSupportText}">
                                                 <ComboBoxItem Content="Mica"
                                                               IsEnabled="{Binding IsMicaBackdropSupported}"
                                                               AutomationProperties.AutomationId="BackdropMica"
@@ -461,7 +460,7 @@
                                                               AutomationProperties.AutomationId="BackdropAcrylic"
                                                               AutomationProperties.Name="Acrylic" />
                                             </ComboBox>
-                                            <TextBlock Text="{Binding BackdropSupportText}"
+                                            <TextBlock Text="不可用项会自动回退为纯色背景。"
                                                        Visibility="{Binding BackdropSupportVisibility}"
                                                        FontSize="12"
                                                        TextWrapping="WrapWholeWords"
@@ -492,9 +491,7 @@
                                                           SelectedIndex="{Binding SelectedPoetryGenreIndex, Mode=TwoWay}"
                                                           HorizontalAlignment="Stretch"
                                                           AutomationProperties.AutomationId="PoetryGenreComboBox"
-                                                          AutomationProperties.Name="诗词体裁"
-                                                          AutomationProperties.HelpText="选择顶部诗词的体裁；留空时随机推荐。"
-                                                          ToolTipService.ToolTip="选择顶部诗词的体裁；留空时随机推荐。" />
+                                                          AutomationProperties.Name="诗词体裁" />
                                             </controls:SettingsCard>
                                         </controls:SettingsExpander.Items>
                                     </controls:SettingsExpander>
@@ -643,12 +640,11 @@
                                         <StackPanel Spacing="4">
                                             <controls:SettingsCard x:Name="ResetSettingsCard"
                                                                    Header="重置设置"
-                                                                   Description="恢复检测阈值、目录、窗口、主题、诗词、推送渠道与策略等默认值；不会删除智能助手密钥、报告历史或运行记录。推送渠道密钥会被清除。">
+                                                                   Description="恢复默认设置；密钥与历史数据的保留范围见确认对话框。">
                                                 <Button Click="ResetSettings_Click"
                                                         IsEnabled="{Binding CanEditRunConfiguration}"
                                                         HorizontalAlignment="Stretch"
-                                                        AutomationProperties.Name="重置设置"
-                                                        ToolTipService.ToolTip="恢复默认值，保留智能助手密钥；推送渠道密钥会被清除，报告历史与运行记录不受影响">
+                                                        AutomationProperties.Name="重置设置">
                                                     <StackPanel Orientation="Horizontal" Spacing="8">
                                                         <FontIcon Glyph="&#xE777;" FontSize="14" IsTextScaleFactorEnabled="False" />
                                                         <TextBlock Text="重置设置" TextWrapping="WrapWholeWords" />
@@ -657,12 +653,12 @@
                                             </controls:SettingsCard>
                                             <controls:SettingsCard x:Name="ClearSavedSecretsCard"
                                                                    Header="清除已保存的密钥"
-                                                                   Description="从 Windows 凭据管理器删除智能助手与全部推送渠道密钥；不会修改 settings.json 中的其他设置。">
+                                                                   Description="从 Windows 凭据管理器删除智能助手与全部推送渠道密钥；不会修改其他设置。">
                                                 <Button Click="ClearSavedSecrets_Click"
                                                         IsEnabled="{Binding HasAnySavedSecret}"
                                                         HorizontalAlignment="Stretch"
                                                         AutomationProperties.Name="清除已保存的密钥"
-                                                        ToolTipService.ToolTip="从本机安全存储删除全部已保存密钥">
+                                                        ToolTipService.ToolTip="从 Windows 凭据管理器删除全部已保存密钥">
                                                     <StackPanel Orientation="Horizontal" Spacing="8">
                                                         <FontIcon Glyph="&#xE894;" FontSize="14" IsTextScaleFactorEnabled="False" />
                                                         <TextBlock Text="清除已保存的密钥" TextWrapping="WrapWholeWords" />

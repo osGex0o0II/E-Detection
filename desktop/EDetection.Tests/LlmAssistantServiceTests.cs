@@ -44,7 +44,7 @@ public sealed class LlmAssistantServiceTests
         var exception = Assert.Throws<InvalidOperationException>(
             () => LlmAssistantService.BuildEndpoint(input));
 
-        Assert.Contains("服务地址格式无效", exception.Message);
+        Assert.Contains("OpenAI 兼容", exception.Message);
     }
 
     [Fact]

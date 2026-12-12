@@ -66,7 +66,7 @@ public sealed class LlmAssistantService(
 
         if (string.IsNullOrWhiteSpace(settings.LlmEndpoint))
         {
-            throw new InvalidOperationException("请填写智能助手服务地址。");
+            throw new InvalidOperationException("请填写 OpenAI 兼容的服务地址。");
         }
 
         if (string.IsNullOrWhiteSpace(settings.LlmModel))
@@ -82,7 +82,7 @@ public sealed class LlmAssistantService(
         var isLocal = EndpointSecurity.IsLocal(endpoint);
         if (string.IsNullOrWhiteSpace(apiKey) && !isLocal)
         {
-            throw new InvalidOperationException("当前服务需要访问密钥，请先在设置中保存。");
+            throw new InvalidOperationException("请先保存访问密钥。");
         }
 
         using var client = httpMessageHandler is null
@@ -125,7 +125,7 @@ public sealed class LlmAssistantService(
             || (uri.Scheme != Uri.UriSchemeHttps && uri.Scheme != Uri.UriSchemeHttp))
         {
             throw new InvalidOperationException(
-                "智能助手服务地址格式无效，请填写完整的 HTTP 或 HTTPS 地址。");
+                "请填写 OpenAI 兼容的服务地址。");
         }
 
         try
@@ -154,7 +154,7 @@ public sealed class LlmAssistantService(
         catch (UriFormatException)
         {
             throw new InvalidOperationException(
-                "智能助手服务地址格式无效，请填写完整的 HTTP 或 HTTPS 地址。");
+                "请填写 OpenAI 兼容的服务地址。");
         }
     }
 

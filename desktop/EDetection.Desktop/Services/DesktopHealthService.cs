@@ -19,7 +19,7 @@ public sealed class DesktopHealthService
         var attentionItems = CollectAttention(
             ("系统通知", notificationText),
             ("登录自启动", startupText),
-            ("设置保存位置", settingsText),
+            ("设置保存", settingsText),
             ("应用文件", packageText),
             ("检测功能", backendText),
             ("安装状态", installText));
@@ -69,13 +69,13 @@ public sealed class DesktopHealthService
                 AppNotificationSetting.DisabledForApplication => "系统通知被应用设置关闭",
                 AppNotificationSetting.DisabledForUser => "系统通知被用户关闭",
                 AppNotificationSetting.DisabledByGroupPolicy => "系统通知被组策略关闭",
-                AppNotificationSetting.DisabledByManifest => "系统通知被清单配置关闭",
-                _ => $"系统通知状态: {AppNotificationManager.Default.Setting}",
+                AppNotificationSetting.DisabledByManifest => "系统通知被应用配置关闭",
+                _ => "系统通知状态异常",
             };
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            return $"系统通知检查失败 · {ex.Message}";
+            return "系统通知状态异常";
         }
     }
 

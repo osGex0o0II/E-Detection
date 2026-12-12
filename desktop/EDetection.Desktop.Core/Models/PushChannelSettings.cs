@@ -221,9 +221,9 @@ public static class PushChannelPolicy
 
     public static string DescribePolicy(int index) => Math.Clamp(index, 0, 2) switch
     {
-        1 => "按列表顺序发送，成功后立即停止；失败或配置不完整的渠道会继续尝试下一个。",
-        2 => "按列表顺序发送，遇到失败或配置不完整时立即停止；后续渠道标记为未尝试。",
-        _ => "并发发送到所有已启用渠道；单个渠道失败不会影响其他渠道。",
+        1 => "按顺序发送，成功一个即停止。",
+        2 => "按顺序发送，遇到失败即停止。",
+        _ => "同时发送到所有已启用渠道；单个失败不影响其他渠道。",
     };
 
     public static bool IsValidNtfyTopic(string? topic) =>

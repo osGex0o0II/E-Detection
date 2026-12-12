@@ -553,7 +553,7 @@ try {
     $expandButton.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
     Start-Sleep -Milliseconds 500
     $channelName = Get-AutomationElementByName $mainWindow.Handle "渠道名称" $WaitSeconds
-    $channelTopic = Get-AutomationElementByName $mainWindow.Handle "ntfy 主题（Topic）" $WaitSeconds
+    $channelTopic = Get-AutomationElementByName $mainWindow.Handle "ntfy 主题" $WaitSeconds
     $pushTestStatus = Get-AutomationElementById $mainWindow.Handle "PushChannelTestStatus_textscale-ntfy-1" $WaitSeconds
     $pushSummaryVisible = (Test-ElementOnScreen $pushChannelTitle $clientScreenRect) -and
         (Test-ElementOnScreen $pushChannelToggle $clientScreenRect)

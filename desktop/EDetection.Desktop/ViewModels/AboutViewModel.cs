@@ -133,9 +133,9 @@ public sealed partial class AboutViewModel : ObservableObject
     {
         var build = snapshot.Build;
         ProductVersion = build.ProductVersion;
-        CommitText = $"提交 {build.ShortCommit}";
-        ConfigurationText = $"配置 {build.Configuration}";
-        BuildDateText = $"构建于 {build.BuildDate}";
+        CommitText = build.ShortCommit;
+        ConfigurationText = build.Configuration;
+        BuildDateText = build.BuildDate;
         RuntimeText = build.Runtime;
         OsName = snapshot.OsName;
         OsVersionText = $"版本 {snapshot.OsVersion}";
@@ -144,7 +144,7 @@ public sealed partial class AboutViewModel : ObservableObject
         CpuCores = snapshot.CpuCores;
         Memory = snapshot.Memory;
         Architecture = snapshot.Architecture;
-        ProcessArchitectureText = $"应用进程 {build.ProcessArchitecture}";
+        ProcessArchitectureText = build.ProcessArchitecture;
         InstallMode = snapshot.InstallMode;
         TechnicalDetails = snapshot.TechnicalDetails;
     }
@@ -152,9 +152,9 @@ public sealed partial class AboutViewModel : ObservableObject
     private void ApplyUnavailable()
     {
         ProductVersion = Unknown;
-        CommitText = $"提交 {Unknown}";
-        ConfigurationText = $"配置 {Unknown}";
-        BuildDateText = $"构建于 {Unknown}";
+        CommitText = Unknown;
+        ConfigurationText = Unknown;
+        BuildDateText = Unknown;
         RuntimeText = Unknown;
         OsName = Unknown;
         OsVersionText = Unknown;

@@ -141,8 +141,8 @@ public sealed class SecureCredentialService : IAppCredentialStore
 
     private string BuildStatusText(string resource, string label) =>
         HasSecret(resource)
-            ? $"{label} 已保存到本机安全存储"
-            : $"{label} 未保存";
+            ? $"{label} 已保存到 Windows 凭据管理器"
+            : $"{label} 尚未保存";
 
     private bool HasSecret(string resource)
     {

@@ -404,12 +404,12 @@ public partial class MainViewModel
 
             if (IsDetectionConfigDirty)
             {
-                return "修改会在停止输入后自动保存，开始检测前也会保存。";
+                return "修改会在停止输入后自动保存。";
             }
 
             if (string.IsNullOrWhiteSpace(_activeDetectionConfigPath))
             {
-                return "当前检测设置尚未通过校验，请在设置中导入有效的检测设置文件。";
+                return "请检查检测设置，或导入有效文件。";
             }
 
             if (RunStatusText.IsFailure(StatusText))

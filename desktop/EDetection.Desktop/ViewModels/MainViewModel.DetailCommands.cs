@@ -179,25 +179,29 @@ public partial class MainViewModel
             var result = await _updateCheck.CheckLatestAsync(currentVersion);
             if (!result.IsUpdateAvailable)
             {
-                var notice = string.IsNullOrWhiteSpace(result.Notice)
-                    ? ""
-                    : $" · {result.Notice}";
+                var notice = result.Notice;
                 UpdateCheckStatus.Succeed(
-                    $"已是最新版本 {AppInfoService.FormatProductVersion(currentVersion)}{notice}");
-                AddLog("更新", $"已是最新版本 {AppInfoService.FormatProductVersion(currentVersion)}");
+                    $"已是最新版本 {AppInfoService.FormatProductVersion(currentVersion)}");
+                AddLog(
+                    "更新",
+                    string.IsNullOrWhiteSpace(notice)
+                        ? $"已是最新版本 {AppInfoService.FormatProductVersion(currentVersion)}"
+                        : $"已是最新版本 {AppInfoService.FormatProductVersion(currentVersion)}。{notice}");
                 return result;
             }
 
             if (!UpdateTrustPolicy.CanAutoDownload(result))
             {
                 var reason = result.HasInstallerDownload
-                    ? "发布信息缺少官方 SHA-256 摘要"
-                    : "官方发布页暂未提供可自动下载的安装包信息";
-                var notice = string.IsNullOrWhiteSpace(result.Notice)
-                    ? ""
-                    : $" {result.Notice}";
-                UpdateCheckStatus.Fail($"{reason}，已打开发布页面。{notice}");
-                AddLog("更新提醒", $"{reason}，未自动下载 {result.LatestVersion}。{notice}");
+                    ? "发布信息缺少完整性信息"
+                    : "暂时无法自动获取安装包";
+                var notice = result.Notice;
+                UpdateCheckStatus.Fail($"{reason}，已打开发布页面。");
+                AddLog(
+                    "更新提醒",
+                    string.IsNullOrWhiteSpace(notice)
+                        ? $"{reason}，未自动下载 {result.LatestVersion}。"
+                        : $"{reason}，未自动下载 {result.LatestVersion}。{notice}");
                 OpenUri(ResolveReleasePageUrl(result));
                 return result;
             }
@@ -205,7 +209,7 @@ public partial class MainViewModel
             var sources = await _updateSources.SelectDownloadSourcesAsync(result);
             if (sources.Count == 0)
             {
-                UpdateCheckStatus.Fail("没有可用的下载源，已打开发布页面。");
+                UpdateCheckStatus.Fail("暂时无法下载更新，已打开发布页面。");
                 AddLog("更新提醒", "没有可用的安装包下载源。");
                 OpenUri(ResolveReleasePageUrl(result));
                 return result;
@@ -236,32 +240,34 @@ public partial class MainViewModel
                 progress: progress);
             if (!download.Success)
             {
-                var notice = string.IsNullOrWhiteSpace(result.Notice)
-                    ? ""
-                    : $" {result.Notice}";
-                UpdateCheckStatus.Fail($"{download.Message}{notice}");
-                AddLog("更新提醒", $"{download.Message}{notice}");
+                var notice = result.Notice;
+                UpdateCheckStatus.Fail("更新下载失败，已打开发布页面。");
+                AddLog(
+                    "更新提醒",
+                    string.IsNullOrWhiteSpace(notice)
+                        ? download.Message
+                        : $"{download.Message} {notice}");
                 OpenUri(ResolveReleasePageUrl(result));
                 return result;
             }
 
             OpenContainingFolder(download.FilePath);
-            var immutableHint = result.IsImmutable
+            var immutableDetail = result.IsImmutable
                 ? ""
-                : " · 该资产未标记为不可变，可能被替换";
-            var sourceHint = string.IsNullOrWhiteSpace(result.Notice)
+                : " 资产未标记为不可变，可能被替换。";
+            var sourceDetail = string.IsNullOrWhiteSpace(result.Notice)
                 ? ""
-                : $" · {result.Notice}";
+                : $" {result.Notice}";
             UpdateCheckStatus.Succeed(
-                $"{UpdateTrustPolicy.IntegrityVerifiedUnsignedText} · 已打开文件夹{immutableHint}{sourceHint}");
+                $"{UpdateTrustPolicy.IntegrityVerifiedUnsignedText} · 已打开文件夹");
             AddLog(
                 "更新",
-                $"已下载并校验 {result.LatestVersion}（{download.SourceId}），未自动运行安装器。");
+                $"已下载并校验 {result.LatestVersion}（{download.SourceId}），未自动运行安装器。{immutableDetail}{sourceDetail}");
             return result;
         }
         catch (UpdateCheckException ex)
         {
-            UpdateCheckStatus.Fail($"检查更新失败：{ex.Message}");
+            UpdateCheckStatus.Fail("检查更新失败，请稍后重试或打开发布页面。");
             AddLog("更新提醒", $"检查更新失败: {ex.Message}");
             return null;
         }
@@ -273,7 +279,7 @@ public partial class MainViewModel
                                    or OperationCanceledException
                                    or UriFormatException)
         {
-            UpdateCheckStatus.Fail("检查更新失败：网络不可用，请稍后重试或打开发布页面。");
+            UpdateCheckStatus.Fail("检查更新失败，网络不可用。请稍后重试或打开发布页面。");
             AddLog("更新提醒", $"检查更新失败: {ex.Message}");
             return null;
         }

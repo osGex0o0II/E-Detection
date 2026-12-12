@@ -83,8 +83,8 @@ public sealed class RecentReport : INotifyPropertyChanged
 
     [JsonIgnore]
     public string Summary => TotalFiles > 0
-        ? $"{AnomalyRecords} 条异常 / {AnomalyFiles} 个异常文件 / {ProcessedFiles}/{TotalFiles} 个文件"
-        : $"{AnomalyRecords} 条异常 / {AnomalyFiles} 个异常文件";
+        ? $"{AnomalyRecords} 异常 · {AnomalyFiles} 异常文件 · {ProcessedFiles}/{TotalFiles} 文件"
+        : $"{AnomalyRecords} 异常 · {AnomalyFiles} 异常文件";
 
     [JsonIgnore]
     public string RunMetaText
@@ -92,7 +92,7 @@ public sealed class RecentReport : INotifyPropertyChanged
         get
         {
             var skipped = SkippedFiles > 0 ? $" · 跳过 {SkippedFiles}" : "";
-            var duration = DurationSeconds > 0 ? $" · {DurationSeconds:0.0}s" : "";
+            var duration = DurationSeconds > 0 ? $" · 用时 {DurationSeconds:0.0} 秒" : "";
             return $"{CreatedAtText}{skipped}{duration}";
         }
     }

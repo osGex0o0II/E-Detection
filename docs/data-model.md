@@ -387,7 +387,7 @@ $env:EDETECTION_NATIVE_PARITY_TRACE = "<本地随机密钥>"
 | Bark 设备 Key（旧版兼容） | `E-Detection.Desktop.Bark.DeviceKey` | `GetBarkDeviceKey` / `SaveBarkDeviceKey` / `ClearBarkDeviceKey` |
 | 推送渠道密钥 | `E-Detection.Desktop.PushChannel.<channelId>` | `GetPushChannelSecret` / `SavePushChannelSecret` / `ClearPushChannelSecret` |
 
-`legacy-ntfy` / `legacy-bark` 渠道直接读写原 ntfy/Bark 资源，升级后无需复制密钥。删除渠道时凭据维护会清除并复查 `HasPushChannelSecret`；Credential Locker 失败会重试 3 次，仍失败则写入启动诊断并在设置页提示，不静默留下孤儿条目。空字符串不保存；读取失败返回空字符串；UI 仅显示“已保存到 Windows 凭据”或“未保存”。密钥不写入 `settings.json`、日志或诊断快照。
+`legacy-ntfy` / `legacy-bark` 渠道直接读写原 ntfy/Bark 资源，升级后无需复制密钥。删除渠道时凭据维护会清除并复查 `HasPushChannelSecret`；Credential Locker 失败会重试 3 次，仍失败则写入启动诊断并在设置页提示，不静默留下孤儿条目。空字符串不保存；读取失败返回空字符串；UI 仅显示“已保存到 Windows 凭据管理器”或“尚未保存”。密钥不写入 `settings.json`、日志或诊断快照。
 
 ### 检测阈值：`DetectionConfigSettings`
 

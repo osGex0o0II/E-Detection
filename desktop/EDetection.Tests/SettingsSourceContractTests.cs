@@ -55,12 +55,45 @@ public sealed class SettingsSourceContractTests
     }
 
     [Fact]
+    public void SettingsVisibleCopyDropsFileFormatsAndRepeatedAutoSaveHints()
+    {
+        var settings = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.xaml");
+        var rules = ReadSource("desktop/EDetection.Desktop/Views/Settings/DetectionRulesSettingsSection.xaml");
+        var push = ReadSource("desktop/EDetection.Desktop/Views/Settings/PushChannelsSettingsSection.xaml");
+        var runSetup = ReadSource("desktop/EDetection.Desktop/Views/RunSetupView.xaml");
+
+        Assert.Contains("从检测设置文件载入阈值与规则，校验后立即生效。", settings);
+        Assert.Contains("将当前阈值与规则保存为文件副本，不改变生效设置。", settings);
+        Assert.DoesNotContain("JSON 检测设置文件", settings);
+        Assert.DoesNotContain("settings.json", settings);
+        Assert.DoesNotContain("本机安全存储", settings);
+        Assert.DoesNotContain("仅显示前 8 条结果", settings);
+        Assert.Contains("结果较多，请继续输入以缩小范围。", settings);
+        Assert.Contains("在主页面“检测输入”中设置。", settings);
+        Assert.Contains("关闭窗口后继续在托盘运行。", settings);
+        Assert.Contains("登录 Windows 后自动启动。", settings);
+        Assert.Contains("不可用项会自动回退为纯色背景。", settings);
+
+        Assert.DoesNotContain("修改后自动保存", rules);
+        Assert.DoesNotContain("自动保存", rules);
+
+        Assert.Contains("Text=\"主题\" Style=\"{StaticResource PushChannelFieldLabelStyle}\"", push);
+        Assert.Contains("AutomationProperties.Name=\"ntfy 主题\"", push);
+        Assert.Contains("PlaceholderText=\"主题名\"", push);
+        Assert.DoesNotContain("主题（Topic）", push);
+        Assert.DoesNotContain("ToolTipService.ToolTip=\"上移\"", push);
+
+        Assert.Contains("Text=\"关闭后仅完成检测并显示摘要。\"", runSetup);
+        Assert.DoesNotContain("报告生成开关只在这里提供", runSetup);
+    }
+
+    [Fact]
     public void RunningBannerLockMessageMatchesDisabledThresholdAndRuleEditors()
     {
         var settings = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.xaml");
         var rules = ReadSource("desktop/EDetection.Desktop/Views/Settings/DetectionRulesSettingsSection.xaml");
 
-        Assert.Contains("检测正在运行：检测阈值与检测规则暂时锁定", settings);
+        Assert.Contains("检测运行中，阈值与规则暂不可编辑", settings);
         Assert.DoesNotContain("报告生成设置暂时锁定", settings);
         Assert.Contains(
             "SpinButtonPlacementMode=\"Inline\" ValidationMode=\"InvalidInputOverwritten\" HorizontalAlignment=\"Stretch\" IsEnabled=\"{Binding CanEditRunConfiguration}\"",
@@ -889,6 +922,11 @@ public sealed class SettingsSourceContractTests
 
         Assert.Contains("检测功能可用", health);
         Assert.DoesNotContain("const string backendText = \"检测功能\";", health);
+        Assert.Contains("系统通知被应用配置关闭", health);
+        Assert.Contains("系统通知状态异常", health);
+        Assert.Contains("(\"设置保存\", settingsText)", health);
+        Assert.Contains("? \"已保存\"", ReadSource("desktop/EDetection.Desktop.Core/Services/SettingsService.cs"));
+        Assert.Contains(": \"尚未保存\"", ReadSource("desktop/EDetection.Desktop.Core/Services/SettingsService.cs"));
         Assert.Contains("开发版运行（未检查发布附加文件）", packageHealth);
         Assert.Contains("应用文件不完整，请重新安装", packageHealth);
         Assert.Contains("EDetection.runtimeconfig.dev.json", packageHealth);
