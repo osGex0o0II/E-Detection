@@ -85,5 +85,7 @@ public partial class MainViewModel
 
     public int WindowPlacementVersion { get; private set; }
 
+    public int WindowPlacementDpi { get; private set; }
+
     public bool IsWindowMaximized { get; private set; }
 }

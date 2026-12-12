@@ -224,7 +224,8 @@ public sealed class SettingsCompatibilityTests
             LastUpdateCheckVersion = "2.0.5",
             LastNotifiedUpdateVersion = "2.0.5",
             LastNotifiedUpdateUtc = DateTimeOffset.Parse("2026-12-12T08:01:00Z"),
-            WindowPlacementVersion = 1,
+            WindowPlacementVersion = 2,
+            WindowPlacementDpi = 144,
         };
 
         var restored = JsonSerializer.Deserialize<AppSettings>(
@@ -237,7 +238,9 @@ public sealed class SettingsCompatibilityTests
         Assert.Equal("2.0.5", restored.LastUpdateCheckVersion);
         Assert.Equal("2.0.5", restored.LastNotifiedUpdateVersion);
         Assert.Equal(original.LastNotifiedUpdateUtc, restored.LastNotifiedUpdateUtc);
-        Assert.Equal(1, restored.WindowPlacementVersion);
+        Assert.Equal(2, restored.WindowPlacementVersion);
+        Assert.Equal(144, restored.WindowPlacementDpi);
+        Assert.Equal(0, defaults.WindowPlacementDpi);
         Assert.Equal(10, SettingsService.CurrentSettingsVersion);
     }
 

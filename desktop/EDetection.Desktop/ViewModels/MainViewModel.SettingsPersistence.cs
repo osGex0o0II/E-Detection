@@ -99,6 +99,7 @@ public partial class MainViewModel
                 WindowWidth = WindowWidth,
                 WindowHeight = WindowHeight,
                 WindowPlacementVersion = WindowPlacementVersion,
+                WindowPlacementDpi = WindowPlacementDpi,
                 IsWindowMaximized = IsWindowMaximized,
                 AutomaticUpdateChecksEnabled = AutomaticUpdateChecksEnabled,
                 SelectedUpdateCheckIntervalIndex = SelectedUpdateCheckIntervalIndex,
@@ -317,13 +318,15 @@ public partial class MainViewModel
         int widthDip,
         int heightDip,
         bool isMaximized,
-        int placementVersion)
+        int placementVersion,
+        int placementDpi)
     {
         WindowLeft = left;
         WindowTop = top;
         WindowWidth = widthDip;
         WindowHeight = heightDip;
         WindowPlacementVersion = placementVersion;
+        WindowPlacementDpi = placementDpi;
         IsWindowMaximized = isMaximized;
         SaveSettings();
     }

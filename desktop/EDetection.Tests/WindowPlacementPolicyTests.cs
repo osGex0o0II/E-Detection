@@ -6,49 +6,131 @@ public sealed class WindowPlacementPolicyTests
 {
     private const int MinWidth = 960;
     private const int MinHeight = 520;
-    private const int MaxWidth = 1920;
-    private const int MaxHeight = 1080;
+
+    private static readonly WindowPlacementPolicy.WorkArea Primary =
+        new(Left: 0, Top: 0, Width: 1920, Height: 1040);
+
+    private static WindowPlacementPolicy.StoredPlacement Stored(
+        int version,
+        int left,
+        int top,
+        int width,
+        int height,
+        int dpi = 0) =>
+        new(version, left, top, width, height, IsMaximized: false, dpi);
+
+    private static WindowPlacementPolicy.RestoredPlacement Resolve(
+        WindowPlacementPolicy.StoredPlacement stored,
+        double targetScale,
+        double legacyScale = 1.0) =>
+        WindowPlacementPolicy.Resolve(stored, targetScale, legacyScale);
 
     [Fact]
-    public void LegacyDefaultSizeMigratesToTheNewFourteenByNineDefaultAndCenters()
+    public void CurrentVersionKeepsTheDefaultAtFourteenByNineDips()
     {
-        var restored = WindowPlacementPolicy.Resolve(
-            new WindowPlacementPolicy.StoredPlacement(
-                WindowPlacementPolicy.LegacyVersion,
-                Left: 100,
-                Top: 80,
-                Width: 1860,
-                Height: 1140,
-                IsMaximized: false),
-            scale: 1.5,
-            minWidthPixels: MinWidth * 3 / 2,
-            minHeightPixels: MinHeight * 3 / 2,
-            maxWidthPixels: 2500,
-            maxHeightPixels: 1300);
-
-        Assert.True(restored.Center);
-        Assert.Equal(WindowPlacementPolicy.ToPixels(WindowPlacementPolicy.DefaultWidthDip, 1.5), restored.Width);
-        Assert.Equal(WindowPlacementPolicy.ToPixels(WindowPlacementPolicy.DefaultHeightDip, 1.5), restored.Height);
-        Assert.Equal(-1, restored.Left);
-        Assert.Equal(-1, restored.Top);
+        Assert.Equal(2, WindowPlacementPolicy.CurrentVersion);
+        Assert.Equal(0, WindowPlacementPolicy.LegacyPhysicalVersion);
+        Assert.Equal(1, WindowPlacementPolicy.LegacyDipVersion);
+        Assert.Equal(1120, WindowPlacementPolicy.DefaultWidthDip);
+        Assert.Equal(720, WindowPlacementPolicy.DefaultHeightDip);
+        Assert.Equal(960, WindowPlacementPolicy.MinWidthDip);
+        Assert.Equal(520, WindowPlacementPolicy.MinHeightDip);
+        Assert.Equal(
+            WindowPlacementPolicy.DefaultWidthDip * 9,
+            WindowPlacementPolicy.DefaultHeightDip * 14);
+        Assert.Equal(0.92, WindowPlacementPolicy.MaxWorkAreaRatio);
+        Assert.Equal(48, WindowPlacementPolicy.MinimumRecordedDpi);
     }
 
     [Fact]
-    public void LegacyCustomSizeKeepsItsOldPhysicalMeaning()
+    public void VersionTwoKeepsThePhysicalPositionAndScalesTheDipSizeWithTheTargetDpi()
     {
-        var restored = WindowPlacementPolicy.Resolve(
-            new WindowPlacementPolicy.StoredPlacement(
-                WindowPlacementPolicy.LegacyVersion,
-                Left: 40,
-                Top: 50,
-                Width: 1400,
-                Height: 900,
-                IsMaximized: false),
-            scale: 1.25,
-            minWidthPixels: MinWidth,
-            minHeightPixels: MinHeight,
-            maxWidthPixels: MaxWidth,
-            maxHeightPixels: MaxHeight);
+        var restored = Resolve(
+            Stored(
+                WindowPlacementPolicy.CurrentVersion,
+                left: -1800,
+                top: 100,
+                width: 1400,
+                height: 900,
+                dpi: 144),
+            targetScale: 1.5,
+            legacyScale: 2.0);
+
+        Assert.False(restored.Center);
+        Assert.Equal(-1800, restored.Left);
+        Assert.Equal(100, restored.Top);
+        Assert.Equal(2100, restored.Width);
+        Assert.Equal(1350, restored.Height);
+    }
+
+    [Fact]
+    public void MixedDpiRestoreKeepsTheLogicalSizeAtOneHundredAndFiftyPercent()
+    {
+        // Saved on a 100% display: 1120x720 DIP.  Restored on a 150% display
+        // under the saved physical point.
+        var restored = Resolve(
+            Stored(
+                WindowPlacementPolicy.CurrentVersion,
+                left: 2000,
+                top: 100,
+                width: 1120,
+                height: 720,
+                dpi: 96),
+            targetScale: 1.5);
+        var secondary = new WindowPlacementPolicy.WorkArea(
+            Left: 1920,
+            Top: 0,
+            Width: 2880,
+            Height: 1620);
+
+        Assert.Equal(1680, restored.Width);
+        Assert.Equal(1080, restored.Height);
+
+        var fitted = WindowPlacementPolicy.FitToWorkArea(
+            restored,
+            secondary,
+            Primary,
+            minWidthPixels: 1440,
+            minHeightPixels: 780);
+
+        Assert.Equal(2000, fitted.Left);
+        Assert.Equal(100, fitted.Top);
+        Assert.Equal(1680, fitted.Width);
+        Assert.Equal(1080, fitted.Height);
+    }
+
+    [Fact]
+    public void MixedDpiRestoreShrinksBackAtOneHundredPercent()
+    {
+        // Saved on a 150% display as 1120x720 DIP; a 100% target must not
+        // reuse the old 1680x1080 physical size.
+        var restored = Resolve(
+            Stored(
+                WindowPlacementPolicy.CurrentVersion,
+                left: 40,
+                top: 50,
+                width: 1120,
+                height: 720,
+                dpi: 144),
+            targetScale: 1.0);
+
+        Assert.Equal(1120, restored.Width);
+        Assert.Equal(720, restored.Height);
+        Assert.Equal(40, restored.Left);
+        Assert.Equal(50, restored.Top);
+    }
+
+    [Fact]
+    public void VersionZeroCustomSizeKeepsItsOldPhysicalMeaning()
+    {
+        var restored = Resolve(
+            Stored(
+                WindowPlacementPolicy.LegacyPhysicalVersion,
+                left: 40,
+                top: 50,
+                width: 1400,
+                height: 900),
+            targetScale: 1.5);
 
         Assert.False(restored.Center);
         Assert.Equal(1400, restored.Width);
@@ -58,87 +140,278 @@ public sealed class WindowPlacementPolicyTests
     }
 
     [Fact]
-    public void VersionOneSizesAreStoredInDipAndConvertedBackToPixels()
+    public void VersionOneDipsUseTheLegacyScaleForPositionAndTheTargetScaleForSize()
     {
-        var restored = WindowPlacementPolicy.Resolve(
-            new WindowPlacementPolicy.StoredPlacement(
-                WindowPlacementPolicy.CurrentVersion,
-                Left: 100,
-                Top: 60,
-                Width: 1120,
-                Height: 720,
-                IsMaximized: false),
-            scale: 1.5,
-            minWidthPixels: MinWidth,
-            minHeightPixels: MinHeight,
-            maxWidthPixels: MaxWidth * 2,
-            maxHeightPixels: MaxHeight * 2);
+        var restored = Resolve(
+            Stored(
+                WindowPlacementPolicy.LegacyDipVersion,
+                left: 40,
+                top: 50,
+                width: 1400,
+                height: 900),
+            targetScale: 1.5,
+            legacyScale: 1.25);
 
         Assert.False(restored.Center);
-        Assert.Equal(1680, restored.Width);
-        Assert.Equal(1080, restored.Height);
-        Assert.Equal(150, restored.Left);
-        Assert.Equal(90, restored.Top);
+        Assert.Equal(2100, restored.Width);
+        Assert.Equal(1350, restored.Height);
+        Assert.Equal(50, restored.Left);
+        Assert.Equal(63, restored.Top);
+    }
+
+    [Theory]
+    [InlineData(WindowPlacementPolicy.LegacyPhysicalVersion, 1860, 1140)]
+    [InlineData(WindowPlacementPolicy.LegacyDipVersion, 1240, 760)]
+    public void LegacyDefaultMigratesToTheNewDefaultAndCenters(
+        int version,
+        int width,
+        int height)
+    {
+        var stored = Stored(
+            version,
+            left: 100,
+            top: 80,
+            width: width,
+            height: height);
+
+        Assert.True(WindowPlacementPolicy.MatchesLegacyDefault(stored, fallbackScale: 1.5));
+
+        var restored = Resolve(stored, targetScale: 1.5, legacyScale: 1.5);
+
+        Assert.True(restored.Center);
+        Assert.Equal(WindowPlacementPolicy.ToPixels(WindowPlacementPolicy.DefaultWidthDip, 1.5), restored.Width);
+        Assert.Equal(WindowPlacementPolicy.ToPixels(WindowPlacementPolicy.DefaultHeightDip, 1.5), restored.Height);
+        Assert.Equal(-1, restored.Left);
+        Assert.Equal(-1, restored.Top);
+    }
+
+    [Fact]
+    public void LegacyPhysicalDefaultAt150PercentIsRecognizedOnA100PercentStartupDisplay()
+    {
+        // Version 0 has no saved DPI.  The 150% shape (1860x1140 physical)
+        // must still be recognized when the app starts on a 100% primary.
+        var stored = Stored(
+            WindowPlacementPolicy.LegacyPhysicalVersion,
+            left: 100,
+            top: 80,
+            width: 1860,
+            height: 1140);
+
+        Assert.True(WindowPlacementPolicy.MatchesLegacyDefault(stored, fallbackScale: 1.0));
+
+        var restored = Resolve(stored, targetScale: 1.0, legacyScale: 1.0);
+
+        Assert.True(restored.Center);
+        Assert.Equal(1120, restored.Width);
+        Assert.Equal(720, restored.Height);
+        Assert.False(WindowPlacementPolicy.MatchesLegacyDefault(
+            Stored(
+                WindowPlacementPolicy.LegacyPhysicalVersion,
+                left: 100,
+                top: 80,
+                width: 4096,
+                height: 2304),
+            fallbackScale: 1.0));
+    }
+
+    [Fact]
+    public void CustomVersionOneDefaultIsNotMistakenForTheLegacyDefault()
+    {
+        var stored = Stored(
+            WindowPlacementPolicy.LegacyDipVersion,
+            left: 100,
+            top: 80,
+            width: 1240,
+            height: 800);
+
+        Assert.False(WindowPlacementPolicy.MatchesLegacyDefault(stored, fallbackScale: 1.5));
     }
 
     [Fact]
     public void MissingSizeUsesTheDefaultAndCenters()
     {
-        var restored = WindowPlacementPolicy.Resolve(
-            new WindowPlacementPolicy.StoredPlacement(
+        var restored = Resolve(
+            Stored(
                 WindowPlacementPolicy.CurrentVersion,
-                Left: -1,
-                Top: -1,
-                Width: 0,
-                Height: 0,
-                IsMaximized: false),
-            scale: 1.0,
-            minWidthPixels: MinWidth,
-            minHeightPixels: MinHeight,
-            maxWidthPixels: MaxWidth,
-            maxHeightPixels: MaxHeight);
+                left: -1,
+                top: -1,
+                width: 0,
+                height: 0,
+                dpi: 96),
+            targetScale: 1.0);
 
         Assert.True(restored.Center);
         Assert.Equal(1120, restored.Width);
         Assert.Equal(720, restored.Height);
+
+        var centered = WindowPlacementPolicy.FitToWorkArea(
+            restored,
+            Primary,
+            Primary,
+            MinWidth,
+            MinHeight);
+
+        Assert.Equal(400, centered.Left);
+        Assert.Equal(160, centered.Top);
+        Assert.Equal(1120, centered.Width);
+        Assert.Equal(720, centered.Height);
+    }
+
+    [Fact]
+    public void NegativeSecondaryCoordinatesArePreservedOnTheTargetDisplay()
+    {
+        var restored = Resolve(
+            Stored(
+                WindowPlacementPolicy.CurrentVersion,
+                left: -1800,
+                top: 100,
+                width: 1200,
+                height: 800,
+                dpi: 96),
+            targetScale: 1.0);
+        var secondary = new WindowPlacementPolicy.WorkArea(
+            Left: -1920,
+            Top: 0,
+            Width: 1920,
+            Height: 1080);
+
+        var fitted = WindowPlacementPolicy.FitToWorkArea(
+            restored,
+            secondary,
+            Primary,
+            MinWidth,
+            MinHeight);
+
+        Assert.Equal(-1800, fitted.Left);
+        Assert.Equal(100, fitted.Top);
+        Assert.Equal(1200, fitted.Width);
+        Assert.Equal(800, fitted.Height);
+    }
+
+    [Fact]
+    public void OffscreenPlacementFallsBackToThePrimaryCenter()
+    {
+        var restored = Resolve(
+            Stored(
+                WindowPlacementPolicy.CurrentVersion,
+                left: -5000,
+                top: -5000,
+                width: 1200,
+                height: 800,
+                dpi: 96),
+            targetScale: 1.0);
+
+        var fitted = WindowPlacementPolicy.FitToWorkArea(
+            restored,
+            Primary,
+            Primary,
+            MinWidth,
+            MinHeight);
+
+        Assert.Equal(360, fitted.Left);
+        Assert.Equal(120, fitted.Top);
+        Assert.Equal(1200, fitted.Width);
+        Assert.Equal(800, fitted.Height);
+    }
+
+    [Fact]
+    public void PartiallyOffscreenPlacementIsClampedIntoTheTargetWorkArea()
+    {
+        var restored = Resolve(
+            Stored(
+                WindowPlacementPolicy.CurrentVersion,
+                left: 1600,
+                top: 800,
+                width: 1200,
+                height: 800,
+                dpi: 96),
+            targetScale: 1.0);
+
+        var fitted = WindowPlacementPolicy.FitToWorkArea(
+            restored,
+            Primary,
+            Primary,
+            MinWidth,
+            MinHeight);
+
+        Assert.Equal(720, fitted.Left);
+        Assert.Equal(240, fitted.Top);
+        Assert.Equal(1200, fitted.Width);
+        Assert.Equal(800, fitted.Height);
     }
 
     [Fact]
     public void RestoreClampsToTheMinimumAndTheNinetyTwoPercentMaximum()
     {
-        var tiny = WindowPlacementPolicy.Resolve(
-            new WindowPlacementPolicy.StoredPlacement(
+        var tiny = Resolve(
+            Stored(
                 WindowPlacementPolicy.CurrentVersion,
-                Left: 0,
-                Top: 0,
-                Width: 200,
-                Height: 100,
-                IsMaximized: false),
-            scale: 1.0,
-            minWidthPixels: MinWidth,
-            minHeightPixels: MinHeight,
-            maxWidthPixels: MaxWidth,
-            maxHeightPixels: MaxHeight);
+                left: 0,
+                top: 0,
+                width: 200,
+                height: 100,
+                dpi: 96),
+            targetScale: 1.0);
+        var tinyFit = WindowPlacementPolicy.FitToWorkArea(
+            tiny,
+            Primary,
+            Primary,
+            MinWidth,
+            MinHeight);
 
-        Assert.Equal(MinWidth, tiny.Width);
-        Assert.Equal(MinHeight, tiny.Height);
+        Assert.Equal(MinWidth, tinyFit.Width);
+        Assert.Equal(MinHeight, tinyFit.Height);
 
-        var huge = WindowPlacementPolicy.Resolve(
-            new WindowPlacementPolicy.StoredPlacement(
+        var huge = Resolve(
+            Stored(
+                WindowPlacementPolicy.LegacyPhysicalVersion,
+                left: 100,
+                top: 80,
+                width: 4096,
+                height: 2304),
+            targetScale: 1.0);
+        var hugeFit = WindowPlacementPolicy.FitToWorkArea(
+            huge,
+            Primary,
+            Primary,
+            MinWidth,
+            MinHeight);
+
+        Assert.Equal(1766, hugeFit.Width);
+        Assert.Equal(956, hugeFit.Height);
+        Assert.Equal(100, hugeFit.Left);
+        Assert.Equal(80, hugeFit.Top);
+    }
+
+    [Fact]
+    public void CustomSizeInsideTheWorkAreaIsPreserved()
+    {
+        var restored = Resolve(
+            Stored(
                 WindowPlacementPolicy.CurrentVersion,
-                Left: 0,
-                Top: 0,
-                Width: 9000,
-                Height: 9000,
-                IsMaximized: false),
-            scale: 1.0,
-            minWidthPixels: MinWidth,
-            minHeightPixels: MinHeight,
-            maxWidthPixels: MaxWidth,
-            maxHeightPixels: MaxHeight);
+                left: 80,
+                top: 60,
+                width: 1400,
+                height: 900,
+                dpi: 96),
+            targetScale: 1.0);
+        var large = new WindowPlacementPolicy.WorkArea(
+            Left: 0,
+            Top: 0,
+            Width: 2560,
+            Height: 1400);
 
-        Assert.Equal(MaxWidth, huge.Width);
-        Assert.Equal(MaxHeight, huge.Height);
+        var fitted = WindowPlacementPolicy.FitToWorkArea(
+            restored,
+            large,
+            large,
+            MinWidth,
+            MinHeight);
+
+        Assert.Equal(80, fitted.Left);
+        Assert.Equal(60, fitted.Top);
+        Assert.Equal(1400, fitted.Width);
+        Assert.Equal(900, fitted.Height);
     }
 
     [Fact]
@@ -147,6 +420,27 @@ public sealed class WindowPlacementPolicyTests
         Assert.Equal(920, WindowPlacementPolicy.MaxRestoredDimension(1000, 500));
         Assert.Equal(960, WindowPlacementPolicy.MaxRestoredDimension(1000, 960));
         Assert.Equal(1200, WindowPlacementPolicy.MaxRestoredDimension(1000, 1200));
+        Assert.Equal(1766, WindowPlacementPolicy.MaxRestoredDimension(1920, 960));
+    }
+
+    [Fact]
+    public void SavedScalePrefersTheRecordedDpiAndFallsBackForLegacyFiles()
+    {
+        Assert.Equal(
+            1.5,
+            WindowPlacementPolicy.SavedScale(
+                Stored(WindowPlacementPolicy.CurrentVersion, 0, 0, 1120, 720, dpi: 144),
+                fallbackScale: 2.0));
+        Assert.Equal(
+            2.0,
+            WindowPlacementPolicy.SavedScale(
+                Stored(WindowPlacementPolicy.LegacyDipVersion, 0, 0, 1120, 720),
+                fallbackScale: 2.0));
+        Assert.Equal(
+            2.0,
+            WindowPlacementPolicy.SavedScale(
+                Stored(WindowPlacementPolicy.CurrentVersion, 0, 0, 1120, 720, dpi: 0),
+                fallbackScale: 2.0));
     }
 
     [Theory]

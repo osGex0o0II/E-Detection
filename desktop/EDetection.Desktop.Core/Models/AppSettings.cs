@@ -87,10 +87,15 @@ public sealed class AppSettings
 
     public bool IsWindowMaximized { get; set; }
 
-    // 0 = legacy physical pixels, 1 = DIP.  Missing in older files, so the
+    // 2 = physical position + DIP size + saved display DPI (current), 1 =
+    // legacy DIP, 0 = legacy physical pixels.  Missing in older files, so the
     // default keeps their saved placement readable without changing
     // SettingsVersion.
     public int WindowPlacementVersion { get; set; }
+
+    // Effective DPI of the display the version 2 placement was saved on
+    // (96 = 100%).  0 = not recorded (legacy files or a failed probe).
+    public int WindowPlacementDpi { get; set; }
 
     public bool AutomaticUpdateChecksEnabled { get; set; } = true;
 

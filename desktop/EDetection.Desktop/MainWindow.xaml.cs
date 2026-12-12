@@ -56,9 +56,6 @@ public sealed partial class MainWindow : Window, IDisposable
     private const uint WmQueryEndSession = 0x0011;
     private const uint WmEndSession = 0x0016;
     private const uint WmGetMinMaxInfo = 0x0024;
-    private const double MaxRestoredWindowWorkAreaRatio = 0.92;
-    private const int MinimumVisiblePlacementWidth = 320;
-    private const int MinimumVisiblePlacementHeight = 220;
     private const string UISettingsTypeName = "Windows.UI.ViewManagement.UISettings";
     private const string AccessibilitySettingsTypeName = "Windows.UI.ViewManagement.AccessibilitySettings";
     private const string PowerManagerTypeName = "Windows.System.Power.PowerManager";
@@ -965,49 +962,39 @@ public sealed partial class MainWindow : Window, IDisposable
 
     private void RestoreWindowPlacement()
     {
-        var workArea = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Primary).WorkArea;
-        var minSize = GetMinWindowSizePixels(workArea);
-        var maxRestoredSize = GetMaxRestoredWindowSizePixels(workArea, minSize);
-        var restored = WindowPlacementPolicy.Resolve(
-            new WindowPlacementPolicy.StoredPlacement(
-                ViewModel.WindowPlacementVersion,
-                ViewModel.WindowLeft,
-                ViewModel.WindowTop,
-                ViewModel.WindowWidth,
-                ViewModel.WindowHeight,
-                ViewModel.IsWindowMaximized),
-            GetWindowScale(),
-            minSize.Width,
-            minSize.Height,
-            maxRestoredSize.Width,
-            maxRestoredSize.Height);
-        var width = restored.Width;
-        var height = restored.Height;
-        if (!restored.Center
-            && IsSavedPlacementUsable(
-                workArea,
-                restored.Left,
-                restored.Top,
-                width,
-                height))
+        var primaryRect = DisplayArea
+            .GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Primary)
+            .WorkArea;
+        var startupScale = GetWindowScale();
+        var stored = new WindowPlacementPolicy.StoredPlacement(
+            ViewModel.WindowPlacementVersion,
+            ViewModel.WindowLeft,
+            ViewModel.WindowTop,
+            ViewModel.WindowWidth,
+            ViewModel.WindowHeight,
+            ViewModel.IsWindowMaximized,
+            ViewModel.WindowPlacementDpi);
+
+        // Version 2 keeps the DIP size and converts it with the DPI of the
+        // display under the saved physical point.  The first pass estimates
+        // that DPI (monitor, then the DPI recorded by the last save); moving
+        // the window reports the real DPI through WM_DPICHANGED, so a stale
+        // estimate is corrected once before the window is shown.
+        var restore = ResolveRestoreBounds(stored, primaryRect, startupScale, startupScale);
+        AppWindow.MoveAndResize(new RectInt32(
+            restore.Bounds.Left,
+            restore.Bounds.Top,
+            restore.Bounds.Width,
+            restore.Bounds.Height));
+        var actualScale = GetWindowScale();
+        if (Math.Abs(actualScale - restore.Scale) > 0.001)
         {
-            var left = Math.Clamp(
-                restored.Left,
-                workArea.X,
-                Math.Max(workArea.X, workArea.X + workArea.Width - width));
-            var top = Math.Clamp(
-                restored.Top,
-                workArea.Y,
-                Math.Max(workArea.Y, workArea.Y + workArea.Height - height));
+            restore = ResolveRestoreBounds(stored, primaryRect, startupScale, actualScale);
             AppWindow.MoveAndResize(new RectInt32(
-                left,
-                top,
-                width,
-                height));
-        }
-        else
-        {
-            AppWindow.MoveAndResize(GetVisibleDefaultBounds(workArea, width, height));
+                restore.Bounds.Left,
+                restore.Bounds.Top,
+                restore.Bounds.Width,
+                restore.Bounds.Height));
         }
 
         if (ViewModel.IsWindowMaximized
@@ -1015,36 +1002,107 @@ public sealed partial class MainWindow : Window, IDisposable
         {
             presenter.Maximize();
         }
+
+        // v0 stored physical pixels and v1 stored DIPs.  Rewrite both once,
+        // immediately, so the next launch never depends on the startup DPI or
+        // on whether the user happens to move the window before closing.
+        if (stored.Version < WindowPlacementPolicy.CurrentVersion)
+        {
+            SaveWindowPlacement(
+                new RectInt32(
+                    restore.Bounds.Left,
+                    restore.Bounds.Top,
+                    restore.Bounds.Width,
+                    restore.Bounds.Height),
+                ViewModel.IsWindowMaximized,
+                restore.Scale);
+        }
     }
 
-    private static bool IsSavedPlacementUsable(RectInt32 workArea, int left, int top, int width, int height)
+    private RestoredWindowBounds ResolveRestoreBounds(
+        WindowPlacementPolicy.StoredPlacement stored,
+        RectInt32 primaryWorkArea,
+        double legacyScale,
+        double preferredScale)
     {
-        // -1 is the "never saved" sentinel from AppSettings, not a real
-        // coordinate.  Treating it as valid pinned the first launch to the
-        // work-area origin instead of the centered default placement.
-        if (left == -1 || top == -1 || left <= -30000 || top <= -30000 || width <= 0 || height <= 0)
+        var preferred = WindowPlacementPolicy.Resolve(stored, preferredScale, legacyScale);
+        var targetRect = preferred.Center
+            ? primaryWorkArea
+            : FindTargetDisplayArea(preferred, primaryWorkArea);
+        var targetScale = GetScaleForWorkArea(targetRect, stored, preferredScale);
+        if (Math.Abs(targetScale - preferredScale) <= 0.001)
         {
-            return false;
+            targetScale = preferredScale;
+        }
+        else
+        {
+            // The display under the saved point may use another scale than the
+            // saved or startup one; re-resolve the size with the target DPI.
+            var targetPlacement = WindowPlacementPolicy.Resolve(stored, targetScale, legacyScale);
+            targetRect = targetPlacement.Center
+                ? primaryWorkArea
+                : FindTargetDisplayArea(targetPlacement, primaryWorkArea);
+            targetScale = GetScaleForWorkArea(targetRect, stored, targetScale);
         }
 
-        var right = left + width;
-        var bottom = top + height;
-        var visibleLeft = Math.Max(left, workArea.X);
-        var visibleTop = Math.Max(top, workArea.Y);
-        var visibleRight = Math.Min(right, workArea.X + workArea.Width);
-        var visibleBottom = Math.Min(bottom, workArea.Y + workArea.Height);
-        return visibleRight - visibleLeft >= Math.Min(MinimumVisiblePlacementWidth, width)
-            && visibleBottom - visibleTop >= Math.Min(MinimumVisiblePlacementHeight, height);
+        var restored = WindowPlacementPolicy.Resolve(stored, targetScale, legacyScale);
+        var minSize = GetMinWindowSizePixels(targetRect, targetScale);
+        var bounds = WindowPlacementPolicy.FitToWorkArea(
+            restored,
+            ToWorkArea(targetRect),
+            ToWorkArea(primaryWorkArea),
+            minSize.Width,
+            minSize.Height);
+        return new RestoredWindowBounds(bounds, targetScale);
     }
 
-    private static RectInt32 GetVisibleDefaultBounds(RectInt32 workArea, int width, int height)
+    private double GetScaleForWorkArea(
+        RectInt32 workArea,
+        WindowPlacementPolicy.StoredPlacement stored,
+        double fallbackScale)
     {
-        var safeWidth = Math.Min(width, Math.Max(1, workArea.Width));
-        var safeHeight = Math.Min(height, Math.Max(1, workArea.Height));
-        var left = workArea.X + Math.Max(0, (workArea.Width - safeWidth) / 2);
-        var top = workArea.Y + Math.Max(0, (workArea.Height - safeHeight) / 2);
-        return new RectInt32(left, top, safeWidth, safeHeight);
+        // GetDpiForMonitor is only an estimate in a per-monitor aware process;
+        // the restore corrects a stale value after the window has moved.  Fall
+        // back to the DPI recorded by the last save, then to the startup DPI.
+        var center = new PointInt32(
+            workArea.X + workArea.Width / 2,
+            workArea.Y + workArea.Height / 2);
+        var monitor = MonitorFromPoint(
+            new POINT { X = center.X, Y = center.Y },
+            MonitorDefaultToNearest);
+        if (monitor != 0
+            && GetDpiForMonitor(monitor, MonitorDpiType.Effective, out var dpiX, out _) == 0
+            && dpiX >= WindowPlacementPolicy.MinimumRecordedDpi)
+        {
+            return dpiX / 96.0;
+        }
+
+        return WindowPlacementPolicy.SavedScale(stored, fallbackScale);
     }
+
+    private static RectInt32 FindTargetDisplayArea(
+        WindowPlacementPolicy.RestoredPlacement placement,
+        RectInt32 primaryWorkArea)
+    {
+        // The version 2 position is physical.  Look for the display under the
+        // rectangle center first, then under its top-left corner, and only
+        // fall back to the primary display when neither point exists.
+        var center = new PointInt32(
+            placement.Left + placement.Width / 2,
+            placement.Top + placement.Height / 2);
+        var display = DisplayArea.GetFromPoint(center, DisplayAreaFallback.None)
+            ?? DisplayArea.GetFromPoint(
+                new PointInt32(placement.Left, placement.Top),
+                DisplayAreaFallback.None);
+        return display?.WorkArea ?? primaryWorkArea;
+    }
+
+    private static WindowPlacementPolicy.WorkArea ToWorkArea(RectInt32 workArea) =>
+        new(workArea.X, workArea.Y, workArea.Width, workArea.Height);
+
+    private readonly record struct RestoredWindowBounds(
+        WindowPlacementPolicy.PixelRect Bounds,
+        double Scale);
 
     private void SaveWindowPlacement()
     {
@@ -1059,15 +1117,27 @@ public sealed partial class MainWindow : Window, IDisposable
         {
             State: OverlappedPresenterState.Maximized,
         };
-        var scale = GetWindowScale();
-        ViewModel.SaveWindowPlacement(
-            WindowPlacementPolicy.PositionToDip(AppWindow.Position.X, scale),
-            WindowPlacementPolicy.PositionToDip(AppWindow.Position.Y, scale),
-            WindowPlacementPolicy.ToDip(AppWindow.Size.Width, scale),
-            WindowPlacementPolicy.ToDip(AppWindow.Size.Height, scale),
+        SaveWindowPlacement(
+            new RectInt32(
+                AppWindow.Position.X,
+                AppWindow.Position.Y,
+                AppWindow.Size.Width,
+                AppWindow.Size.Height),
             isMaximized,
-            WindowPlacementPolicy.CurrentVersion);
+            GetWindowScale());
     }
+
+    private void SaveWindowPlacement(RectInt32 bounds, bool isMaximized, double scale) =>
+        ViewModel.SaveWindowPlacement(
+            bounds.X,
+            bounds.Y,
+            WindowPlacementPolicy.ToDip(bounds.Width, scale),
+            WindowPlacementPolicy.ToDip(bounds.Height, scale),
+            isMaximized,
+            WindowPlacementPolicy.CurrentVersion,
+            Math.Max(
+                WindowPlacementPolicy.MinimumRecordedDpi,
+                (int)Math.Round(scale * 96, MidpointRounding.AwayFromZero)));
 
     /// <summary>
     /// Keeps the material in sync while the app is running.  Each event is
@@ -1313,7 +1383,7 @@ public sealed partial class MainWindow : Window, IDisposable
     {
         var minMaxInfo = Marshal.PtrToStructure<MINMAXINFO>(lParam);
         var workArea = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Primary).WorkArea;
-        var minSize = GetMinWindowSizePixels(workArea);
+        var minSize = GetMinWindowSizePixels(workArea, GetWindowScale());
         minMaxInfo.ptMinTrackSize.X = minSize.Width;
         minMaxInfo.ptMinTrackSize.Y = minSize.Height;
         Marshal.StructureToPtr(minMaxInfo, lParam, false);
@@ -1327,31 +1397,22 @@ public sealed partial class MainWindow : Window, IDisposable
         }
 
         var workArea = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Primary).WorkArea;
-        var minSize = GetMinWindowSizePixels(workArea);
+        var minSize = GetMinWindowSizePixels(workArea, GetWindowScale());
         presenter.PreferredMinimumWidth = minSize.Width;
         presenter.PreferredMinimumHeight = minSize.Height;
     }
 
-    private SizeInt32 GetMaxRestoredWindowSizePixels(RectInt32 workArea, SizeInt32 minSize)
+    private SizeInt32 GetMinWindowSizePixels(RectInt32 workArea, double scale)
     {
-        var width = Math.Max(minSize.Width, (int)Math.Floor(workArea.Width * MaxRestoredWindowWorkAreaRatio));
-        var height = Math.Max(minSize.Height, (int)Math.Floor(workArea.Height * MaxRestoredWindowWorkAreaRatio));
-        return new SizeInt32(
-            Math.Min(width, Math.Max(minSize.Width, workArea.Width)),
-            Math.Min(height, Math.Max(minSize.Height, workArea.Height)));
-    }
-
-    private SizeInt32 GetMinWindowSizePixels(RectInt32 workArea)
-    {
-        var width = DipToPixels(MainViewModel.MinWindowWidthDip);
-        var height = DipToPixels(MainViewModel.MinWindowHeightDip);
+        var width = DipToPixels(MainViewModel.MinWindowWidthDip, scale);
+        var height = DipToPixels(MainViewModel.MinWindowHeightDip, scale);
         return new SizeInt32(
             Math.Min(width, Math.Max(800, workArea.Width)),
             Math.Min(height, Math.Max(520, workArea.Height)));
     }
 
-    private int DipToPixels(double value) =>
-        Math.Max(1, (int)Math.Ceiling(value * GetWindowScale()));
+    private int DipToPixels(double value, double scale) =>
+        Math.Max(1, (int)Math.Ceiling(value * scale));
 
     private double GetWindowScale()
     {
@@ -1368,11 +1429,28 @@ public sealed partial class MainWindow : Window, IDisposable
     [DllImport("user32.dll")]
     private static extern uint GetDpiForWindow(nint hwnd);
 
+    [DllImport("user32.dll")]
+    private static extern nint MonitorFromPoint(POINT point, uint flags);
+
+    [DllImport("Shcore.dll")]
+    private static extern int GetDpiForMonitor(
+        nint monitor,
+        MonitorDpiType dpiType,
+        out uint dpiX,
+        out uint dpiY);
+
+    private const uint MonitorDefaultToNearest = 2;
+
     private enum ShowWindowCommand
     {
         Hide = 0,
         Show = 5,
         Restore = 9,
+    }
+
+    private enum MonitorDpiType
+    {
+        Effective = 0,
     }
 
     [StructLayout(LayoutKind.Sequential)]
