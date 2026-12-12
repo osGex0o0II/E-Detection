@@ -24,6 +24,7 @@
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
                 <TextBlock x:Name="SettingsPageTitle"
                            Grid.Column="0"
@@ -40,7 +41,7 @@
                                                 Grid.Column="1"
                                                 MaxWidth="420"
                                                 VerticalAlignment="Center"
-                                                HorizontalAlignment="Right"
+                                                HorizontalAlignment="Center"
                                                 Visibility="Collapsed"
                                                 AutomationProperties.AutomationId="SettingsHeaderPoetry" />
             </Grid>
@@ -346,7 +347,7 @@
                                                            AutomationProperties.Name="生成 Excel 报告位置" />
                                     <controls:SettingsCard x:Name="ReportHistoryLimitRow" Header="报告历史上限">
                                         <StackPanel Spacing="8">
-                                            <ComboBox SelectedIndex="{Binding ReportHistory.SelectedRecentReportLimitIndex, Mode=TwoWay}" HorizontalAlignment="Stretch" AutomationProperties.Name="报告历史上限">
+                                            <ComboBox SelectedIndex="{Binding ReportHistory.SelectedRecentReportLimitIndex, Mode=TwoWay}" HorizontalAlignment="Right" MinWidth="140" AutomationProperties.Name="报告历史上限">
                                                 <ComboBoxItem Content="10 个" />
                                                 <ComboBoxItem Content="20 个" />
                                                 <ComboBoxItem Content="50 个" />
@@ -367,7 +368,7 @@
                                 <StackPanel Spacing="4">
                                     <controls:SettingsCard x:Name="RuntimeLogLimitRow" Header="运行记录上限">
                                         <StackPanel Spacing="8">
-                                            <ComboBox SelectedIndex="{Binding RuntimeLogs.SelectedRetentionIndex, Mode=TwoWay}" HorizontalAlignment="Stretch" AutomationProperties.Name="运行记录上限">
+                                            <ComboBox SelectedIndex="{Binding RuntimeLogs.SelectedRetentionIndex, Mode=TwoWay}" HorizontalAlignment="Right" MinWidth="160" AutomationProperties.Name="运行记录上限">
                                                 <ComboBoxItem Content="200 条" />
                                                 <ComboBoxItem Content="500 条" />
                                                 <ComboBoxItem Content="1000 条" />
@@ -424,50 +425,38 @@
                                 <TextBlock Text="外观" Style="{StaticResource SectionTitleTextStyle}" />
                                 <StackPanel Spacing="4">
                                     <controls:SettingsCard x:Name="ThemeCard" Header="应用主题">
-                                        <ComboBox SelectedIndex="{Binding SelectedThemeIndex, Mode=TwoWay}" HorizontalAlignment="Stretch" AutomationProperties.Name="应用主题">
+                                        <ComboBox SelectedIndex="{Binding SelectedThemeIndex, Mode=TwoWay}" HorizontalAlignment="Right" MinWidth="150" AutomationProperties.Name="应用主题">
                                             <ComboBoxItem Content="跟随系统" />
                                             <ComboBoxItem Content="浅色" />
                                             <ComboBoxItem Content="深色" />
                                         </ComboBox>
                                     </controls:SettingsCard>
-                                    <controls:SettingsCard x:Name="BackdropCard" Header="窗口背景"
-                                                           HorizontalContentAlignment="Stretch">
-                                        <StackPanel Spacing="6"
-                                                    HorizontalAlignment="Stretch"
-                                                    MaxWidth="560">
-                                            <!--
-                                                The three official English names
-                                                stay in one drop-down.  Unsupported
-                                                rows remain visible but disabled;
-                                                the support line below explains the
-                                                system fallback to a solid surface.
-                                            -->
-                                            <ComboBox x:Name="BackdropComboBox"
-                                                      SelectedIndex="{Binding SelectedBackdropMaterialIndex, Mode=TwoWay}"
-                                                      HorizontalAlignment="Stretch"
-                                                      AutomationProperties.Name="窗口背景"
-                                                      AutomationProperties.HelpText="{Binding BackdropSupportText}">
-                                                <ComboBoxItem Content="Mica"
-                                                              IsEnabled="{Binding IsMicaBackdropSupported}"
-                                                              AutomationProperties.AutomationId="BackdropMica"
-                                                              AutomationProperties.Name="Mica" />
-                                                <ComboBoxItem Content="Mica Alt"
-                                                              IsEnabled="{Binding IsMicaBackdropSupported}"
-                                                              AutomationProperties.AutomationId="BackdropMicaAlt"
-                                                              AutomationProperties.Name="Mica Alt" />
-                                                <ComboBoxItem Content="Acrylic"
-                                                              IsEnabled="{Binding IsAcrylicBackdropSupported}"
-                                                              AutomationProperties.AutomationId="BackdropAcrylic"
-                                                              AutomationProperties.Name="Acrylic" />
-                                            </ComboBox>
-                                            <TextBlock Text="不可用项会自动回退为纯色背景。"
-                                                       Visibility="{Binding BackdropSupportVisibility}"
-                                                       FontSize="12"
-                                                       TextWrapping="WrapWholeWords"
-                                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                                       AutomationProperties.AutomationId="BackdropSupportText"
-                                                       AutomationProperties.LiveSetting="Off" />
-                                        </StackPanel>
+                                    <controls:SettingsCard x:Name="BackdropCard" Header="窗口背景">
+                                        <!--
+                                            The three official English names stay in
+                                            one drop-down. Unsupported rows remain
+                                            visible but disabled; the accessibility
+                                            help text explains the system fallback.
+                                        -->
+                                        <ComboBox x:Name="BackdropComboBox"
+                                                  SelectedIndex="{Binding SelectedBackdropMaterialIndex, Mode=TwoWay}"
+                                                  HorizontalAlignment="Right"
+                                                  MinWidth="150"
+                                                  AutomationProperties.Name="窗口背景"
+                                                  AutomationProperties.HelpText="{Binding BackdropSupportText}">
+                                            <ComboBoxItem Content="Mica"
+                                                          IsEnabled="{Binding IsMicaBackdropSupported}"
+                                                          AutomationProperties.AutomationId="BackdropMica"
+                                                          AutomationProperties.Name="Mica" />
+                                            <ComboBoxItem Content="Mica Alt"
+                                                          IsEnabled="{Binding IsMicaBackdropSupported}"
+                                                          AutomationProperties.AutomationId="BackdropMicaAlt"
+                                                          AutomationProperties.Name="Mica Alt" />
+                                            <ComboBoxItem Content="Acrylic"
+                                                          IsEnabled="{Binding IsAcrylicBackdropSupported}"
+                                                          AutomationProperties.AutomationId="BackdropAcrylic"
+                                                          AutomationProperties.Name="Acrylic" />
+                                        </ComboBox>
                                     </controls:SettingsCard>
                                     <controls:SettingsCard x:Name="PoetryEnableCard" Header="顶部诗词">
                                         <ToggleSwitch Style="{StaticResource DefaultToggleSwitchStyle}" IsOn="{Binding EnablePoetryStatus, Mode=TwoWay}" AutomationProperties.Name="顶部诗词" />
@@ -478,7 +467,7 @@
                                                 <TextBox Text="{Binding PoetryServiceUrl, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" PlaceholderText="https://poetry.palemoky.com/" AutomationProperties.Name="顶部诗词来源" />
                                             </controls:SettingsCard>
                                             <controls:SettingsCard x:Name="PoetryLanguageRow" Header="诗词语言">
-                                                <ComboBox SelectedIndex="{Binding SelectedPoetryLanguageIndex, Mode=TwoWay}" HorizontalAlignment="Stretch" AutomationProperties.Name="诗词语言">
+                                                <ComboBox SelectedIndex="{Binding SelectedPoetryLanguageIndex, Mode=TwoWay}" HorizontalAlignment="Right" MinWidth="150" AutomationProperties.Name="诗词语言">
                                                     <ComboBoxItem Content="简体中文" />
                                                     <ComboBoxItem Content="繁体中文" />
                                                 </ComboBox>
@@ -489,7 +478,8 @@
                                                 <ComboBox x:Name="PoetryGenreComboBox"
                                                           ItemsSource="{Binding PoetryGenreOptions}"
                                                           SelectedIndex="{Binding SelectedPoetryGenreIndex, Mode=TwoWay}"
-                                                          HorizontalAlignment="Stretch"
+                                                          HorizontalAlignment="Right"
+                                                          MinWidth="180"
                                                           AutomationProperties.AutomationId="PoetryGenreComboBox"
                                                           AutomationProperties.Name="诗词体裁" />
                                             </controls:SettingsCard>
@@ -508,13 +498,14 @@
                                     <controls:SettingsExpander x:Name="LlmConnectionExpander" Header="连接设置（启用后生效）">
                                         <controls:SettingsExpander.Items>
                                             <controls:SettingsCard x:Name="LlmPresetRow" Header="服务预设" Description="选择预设只填入服务地址和模型；启用开关和已保存的密钥不会改变。">
-                                                <StackPanel MaxWidth="420" HorizontalAlignment="Stretch" Spacing="4">
+                                                <StackPanel MaxWidth="420" HorizontalAlignment="Right" Spacing="4">
                                                     <ComboBox x:Name="LlmPresetComboBox"
                                                               ItemsSource="{Binding LlmPresetOptions}"
                                                               SelectedIndex="{Binding SelectedLlmPresetIndex, Mode=OneWay}"
                                                               DisplayMemberPath="DisplayName"
                                                               SelectionChanged="LlmPresetComboBox_SelectionChanged"
-                                                              HorizontalAlignment="Stretch"
+                                                              HorizontalAlignment="Right"
+                                                              MinWidth="200"
                                                               AutomationProperties.Name="智能助手服务预设"
                                                               AutomationProperties.HelpText="选择内置服务预设，或选择自定义后自行填写地址和模型。" />
                                                     <HyperlinkButton Content="恢复此预设默认值"

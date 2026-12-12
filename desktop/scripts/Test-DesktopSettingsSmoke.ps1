@@ -209,7 +209,7 @@ foreach ($required in @(
     'x:Name="SettingsHeaderPoetryPanel"',
     '<localControls:PoetryStatusView',
     'MaxWidth="420"',
-    'HorizontalAlignment="Right"',
+    'HorizontalAlignment="Center"',
     'AutomationProperties.AutomationId="SettingsHeaderPoetry"',
     'TextTrimming="CharacterEllipsis"'
 )) {

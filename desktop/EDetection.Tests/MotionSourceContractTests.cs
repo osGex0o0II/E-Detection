@@ -366,7 +366,8 @@ public sealed class MotionSourceContractTests
         Assert.Contains("Visibility=\"Collapsed\"", shellXaml);
         Assert.DoesNotContain("Visibility=\"{Binding PoetryStatusVisibility}\"", shellXaml);
         Assert.Contains("StatusPoetryColumn.Width = showPoetry", shell);
-        Assert.Contains("StatusTextColumn.Width = showProgress || !showPoetry", shell);
+        Assert.Contains("Grid.SetColumn(PoetryPanel, 1);", shell);
+        Assert.Contains("Grid.SetColumn(ProgressPanel, 2);", shell);
         Assert.DoesNotContain("StatusPoetryColumn.Width = new GridLength(1.4, GridUnitType.Star);", shell);
     }
 

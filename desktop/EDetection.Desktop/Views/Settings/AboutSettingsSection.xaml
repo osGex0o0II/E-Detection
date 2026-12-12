@@ -83,9 +83,21 @@
 
             <TextBlock Text="链接与更新" Style="{StaticResource SectionTitleTextStyle}" TextWrapping="Wrap" />
             <Border Style="{StaticResource SettingsGroupStyle}">
-                <StackPanel Padding="16" Spacing="12">
-                    <StackPanel Spacing="2">
-                        <TextBlock Text="项目链接" Style="{StaticResource TableHeaderTextStyle}" />
+                <Grid x:Name="AboutLinksGrid"
+                      Padding="16"
+                      ColumnSpacing="24">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel x:Name="AboutLinksCell"
+                                Grid.Column="0"
+                                Orientation="Horizontal"
+                                Spacing="4"
+                                VerticalAlignment="Center">
                         <HyperlinkButton x:Name="AboutRepositoryLink"
                                          NavigateUri="https://github.com/osGex0o0II/E-Detection"
                                          HorizontalContentAlignment="Left"
@@ -101,39 +113,42 @@
                             <TextBlock Text="问题反馈" TextWrapping="WrapWholeWords" />
                         </HyperlinkButton>
                     </StackPanel>
-                    <Border BorderThickness="0,1,0,0" BorderBrush="{ThemeResource SettingsRowDividerBrush}" />
-                    <StackPanel Spacing="8">
-                        <TextBlock Text="检查更新" Style="{StaticResource TableHeaderTextStyle}" />
-                        <Button x:Name="AboutCheckForUpdatesButton"
-                                Command="{Binding CheckForUpdatesCommand}"
-                                HorizontalAlignment="Stretch"
-                                HorizontalContentAlignment="Center"
-                                AutomationProperties.AutomationId="AboutCheckForUpdatesButton"
-                                AutomationProperties.Name="检查并下载更新"
-                                AutomationProperties.HelpText="检查并下载最新安装包">
-                            <StackPanel Orientation="Horizontal" Spacing="8">
-                                <FontIcon Glyph="&#xE895;" FontSize="14" IsTextScaleFactorEnabled="False" />
-                                <TextBlock Text="检查并下载更新" TextWrapping="WrapWholeWords" />
-                            </StackPanel>
-                        </Button>
+                    <StackPanel x:Name="AboutLinksUpdateCell"
+                                Grid.Column="1"
+                                Spacing="6"
+                                VerticalAlignment="Center">
+                        <StackPanel x:Name="AboutLinksActionsPanel"
+                                    Orientation="Horizontal"
+                                    Spacing="12">
+                            <Button x:Name="AboutCheckForUpdatesButton"
+                                    Command="{Binding CheckForUpdatesCommand}"
+                                    HorizontalAlignment="Left"
+                                    HorizontalContentAlignment="Center"
+                                    AutomationProperties.AutomationId="AboutCheckForUpdatesButton"
+                                    AutomationProperties.Name="检查并下载更新"
+                                    AutomationProperties.HelpText="检查并下载最新安装包；完成后只打开所在文件夹，不会自动运行安装器。"
+                                    ToolTipService.ToolTip="检查并下载最新安装包；完成后只打开所在文件夹，不会自动运行安装器。">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <FontIcon Glyph="&#xE895;" FontSize="14" IsTextScaleFactorEnabled="False" />
+                                    <TextBlock Text="检查并下载更新" TextWrapping="WrapWholeWords" />
+                                </StackPanel>
+                            </Button>
+                            <HyperlinkButton x:Name="AboutReleasesLink"
+                                             NavigateUri="https://github.com/osGex0o0II/E-Detection/releases"
+                                             HorizontalContentAlignment="Left"
+                                             VerticalAlignment="Center"
+                                             AutomationProperties.AutomationId="AboutReleasesLink"
+                                             AutomationProperties.Name="打开发布版本">
+                                <TextBlock Text="打开发布页面" TextWrapping="WrapWholeWords" />
+                            </HyperlinkButton>
+                        </StackPanel>
                         <localControls:InlineStatusRow IsBusy="{Binding UpdateCheckStatus.IsBusy}"
                                                        Text="{Binding UpdateCheckStatus.Text}"
                                                        Status="{Binding UpdateCheckStatus.State}"
                                                        AutomationProperties.AutomationId="UpdateCheckStatus"
                                                        AutomationProperties.Name="更新检查状态" />
-                        <HyperlinkButton x:Name="AboutReleasesLink"
-                                         NavigateUri="https://github.com/osGex0o0II/E-Detection/releases"
-                                         HorizontalContentAlignment="Left"
-                                         AutomationProperties.AutomationId="AboutReleasesLink"
-                                         AutomationProperties.Name="打开发布版本">
-                            <TextBlock Text="打开发布页面" TextWrapping="WrapWholeWords" />
-                        </HyperlinkButton>
-                        <TextBlock Text="完成后只打开所在文件夹，不会自动运行安装器。"
-                                   FontSize="12"
-                                   TextWrapping="WrapWholeWords"
-                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                     </StackPanel>
-                </StackPanel>
+                </Grid>
             </Border>
 
             <TextBlock Text="系统与硬件" Style="{StaticResource SectionTitleTextStyle}" TextWrapping="Wrap" />

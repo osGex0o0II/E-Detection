@@ -661,24 +661,22 @@ public sealed partial class AppShellView : UserControl
         if (compact)
         {
             StatusTextColumn.Width = new GridLength(1, GridUnitType.Star);
+            StatusPoetryColumn.Width = new GridLength(0);
             StatusProgressColumn.Width = showProgress
                 ? compactHeight
                     ? new GridLength(168)
                     : new GridLength(1, GridUnitType.Star)
-                : new GridLength(0);
-            StatusPoetryColumn.Width = showPoetry
-                ? new GridLength(compactHeight ? 1.2 : 1.4, GridUnitType.Star)
                 : new GridLength(0);
 
             Grid.SetRow(StatusTextPanel, 0);
             Grid.SetColumn(StatusTextPanel, 0);
             Grid.SetColumnSpan(StatusTextPanel, stackProgress ? 3 : 1);
             Grid.SetRow(ProgressPanel, stackProgress ? 1 : 0);
-            Grid.SetColumn(ProgressPanel, stackProgress ? 0 : 1);
+            Grid.SetColumn(ProgressPanel, stackProgress ? 0 : 2);
             Grid.SetColumnSpan(ProgressPanel, stackProgress ? 3 : 1);
             Grid.SetRow(PoetryPanel, 0);
-            Grid.SetColumn(PoetryPanel, showProgress ? 2 : 1);
-            Grid.SetColumnSpan(PoetryPanel, showProgress ? 1 : 2);
+            Grid.SetColumn(PoetryPanel, 1);
+            Grid.SetColumnSpan(PoetryPanel, 1);
 
             SetupColumn.Width = new GridLength(1, GridUnitType.Star);
             WorkbenchColumn.Width = new GridLength(1, GridUnitType.Star);
@@ -706,27 +704,27 @@ public sealed partial class AppShellView : UserControl
             return;
         }
 
-        StatusTextColumn.Width = showProgress || !showPoetry
-            ? new GridLength(1, GridUnitType.Star)
-            : new GridLength(320);
-        StatusProgressColumn.Width = !showProgress
-            ? new GridLength(0)
-            : reduced
-            ? new GridLength(188)
-            : new GridLength(220);
+        StatusTextColumn.Width = new GridLength(1, GridUnitType.Star);
         StatusPoetryColumn.Width = showPoetry
-            ? new GridLength(1.4, GridUnitType.Star)
+            ? GridLength.Auto
             : new GridLength(0);
+        StatusProgressColumn.Width = showProgress
+            ? reduced
+                ? new GridLength(188)
+                : new GridLength(220)
+            : showPoetry
+                ? new GridLength(1, GridUnitType.Star)
+                : new GridLength(0);
 
         Grid.SetRow(StatusTextPanel, 0);
         Grid.SetColumn(StatusTextPanel, 0);
         Grid.SetColumnSpan(StatusTextPanel, 1);
         Grid.SetRow(ProgressPanel, 0);
-        Grid.SetColumn(ProgressPanel, 1);
+        Grid.SetColumn(ProgressPanel, 2);
         Grid.SetColumnSpan(ProgressPanel, 1);
         Grid.SetRow(PoetryPanel, 0);
-        Grid.SetColumn(PoetryPanel, showProgress ? 2 : 1);
-        Grid.SetColumnSpan(PoetryPanel, showProgress ? 1 : 2);
+        Grid.SetColumn(PoetryPanel, 1);
+        Grid.SetColumnSpan(PoetryPanel, 1);
 
         // Grow the setup rail with the window but keep it compact enough for
         // the workbench metrics; the ratio only applies between the clamps.

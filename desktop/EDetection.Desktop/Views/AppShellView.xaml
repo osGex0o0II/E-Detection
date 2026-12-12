@@ -135,8 +135,8 @@
                 </Grid.RowDefinitions>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition x:Name="StatusTextColumn" Width="*" />
+                    <ColumnDefinition x:Name="StatusPoetryColumn" Width="Auto" />
                     <ColumnDefinition x:Name="StatusProgressColumn" Width="220" />
-                    <ColumnDefinition x:Name="StatusPoetryColumn" Width="1.4*" />
                 </Grid.ColumnDefinitions>
 
                 <StackPanel x:Name="StatusTextPanel"
@@ -170,7 +170,7 @@
                 </StackPanel>
 
                 <StackPanel x:Name="ProgressPanel"
-                            Grid.Column="1"
+                            Grid.Column="2"
                             Visibility="{Binding StatusProgressVisibility}"
                             Spacing="5"
                             VerticalAlignment="Center">
@@ -204,9 +204,9 @@
                     never diverge between the two surfaces.
                 -->
                 <controls:PoetryStatusView x:Name="PoetryPanel"
-                                           Grid.Column="2"
+                                           Grid.Column="1"
                                            MaxWidth="420"
-                                           HorizontalAlignment="Right"
+                                           HorizontalAlignment="Center"
                                            VerticalAlignment="Center"
                                            Visibility="Collapsed"
                                            AutomationProperties.AutomationId="StatusBandPoetry" />

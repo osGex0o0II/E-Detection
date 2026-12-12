@@ -134,6 +134,18 @@ public sealed class ShellCloseStateContractTests
         Assert.Contains("InitializeDetectionAutoSave();", resume);
     }
 
+    [Fact]
+    public void WindowIconInitializesEvenWhenTheFirstStatusIsIdle()
+    {
+        var window = ReadSource("desktop/EDetection.Desktop/MainWindow.xaml.cs");
+        var update = MethodBody(window, "UpdateWindowIcon");
+
+        Assert.Contains("private bool _windowIconInitialized;", window);
+        Assert.Contains("if (_windowIconInitialized && _windowShowsRunningIcon == isRunning)", update);
+        Assert.Contains("AppWindow.SetIcon(iconPath);", update);
+        Assert.Contains("_windowIconInitialized = true;", update);
+    }
+
     private static string MethodBody(string source, string methodName)
     {
         var match = Regex.Match(

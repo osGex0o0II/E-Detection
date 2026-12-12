@@ -24,8 +24,8 @@
 
         <controls:SettingsCard x:Name="PushPolicyRow"
                                Header="推送策略">
-            <ComboBox MaxWidth="280"
-                      HorizontalAlignment="Stretch"
+            <ComboBox HorizontalAlignment="Right"
+                      MinWidth="160"
                       SelectedIndex="{Binding PushPolicyIndex, Mode=TwoWay}"
                       AutomationProperties.Name="推送策略">
                 <ComboBoxItem Content="全部发送" />
@@ -204,7 +204,8 @@
                                     <StackPanel Visibility="{Binding NtfyVisibility}" Spacing="3">
                                         <TextBlock Text="优先级" Style="{StaticResource PushChannelFieldLabelStyle}" />
                                         <ComboBox SelectedIndex="{Binding PriorityIndex, Mode=TwoWay}"
-                                                  HorizontalAlignment="Stretch"
+                                                  HorizontalAlignment="Left"
+                                                  MinWidth="120"
                                                   AutomationProperties.Name="ntfy 优先级">
                                             <ComboBoxItem Content="最低" />
                                             <ComboBoxItem Content="低" />

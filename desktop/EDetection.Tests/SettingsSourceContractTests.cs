@@ -72,7 +72,8 @@ public sealed class SettingsSourceContractTests
         Assert.Contains("在主页面“检测输入”中设置。", settings);
         Assert.Contains("关闭窗口后继续在托盘运行。", settings);
         Assert.Contains("登录 Windows 后自动启动。", settings);
-        Assert.Contains("不可用项会自动回退为纯色背景。", settings);
+        Assert.Contains("AutomationProperties.HelpText=\"{Binding BackdropSupportText}\"", settings);
+        Assert.DoesNotContain("AutomationProperties.AutomationId=\"BackdropSupportText\"", settings);
 
         Assert.DoesNotContain("修改后自动保存", rules);
         Assert.DoesNotContain("自动保存", rules);
@@ -423,6 +424,10 @@ public sealed class SettingsSourceContractTests
 
         Assert.NotEmpty(backdrop);
         Assert.Contains("<ComboBox x:Name=\"BackdropComboBox\"", backdrop);
+        Assert.Contains("HorizontalAlignment=\"Right\"", backdrop);
+        Assert.Contains("AutomationProperties.HelpText=\"{Binding BackdropSupportText}\"", backdrop);
+        Assert.DoesNotContain("AutomationProperties.AutomationId=\"BackdropSupportText\"", backdrop);
+        Assert.DoesNotContain("MaxWidth=\"560\"", backdrop);
         Assert.DoesNotContain("<RadioButton", backdrop);
         Assert.Contains("Content=\"Mica\"", backdrop);
         Assert.Contains("Content=\"Mica Alt\"", backdrop);
@@ -607,7 +612,7 @@ public sealed class SettingsSourceContractTests
             @"<views:AppTitleBar.RightHeader>[\s\S]*?</views:AppTitleBar.RightHeader>").Value;
 
         Assert.NotEmpty(header);
-        Assert.Equal(2, Regex.Matches(header, "<ColumnDefinition").Count);
+        Assert.Equal(3, Regex.Matches(header, "<ColumnDefinition").Count);
         Assert.Contains("x:Name=\"SettingsPageTitle\"", header);
         Assert.Contains("TextTrimming=\"CharacterEllipsis\"", header);
         Assert.Contains("TextWrapping=\"NoWrap\"", header);
@@ -687,12 +692,12 @@ public sealed class SettingsSourceContractTests
             Assert.Contains(expected, settings);
         }
 
-        // Both surfaces right-align the same control at the same maximum
-        // width, so the poem starts at the same x after 24 DIP page padding.
+        // Both surfaces center the same control at the same maximum width,
+        // so the poem keeps one window-centered anchor across the two pages.
         foreach (var xaml in new[] { shell, settings })
         {
             Assert.Contains("MaxWidth=\"420\"", xaml);
-            Assert.Contains("HorizontalAlignment=\"Right\"", xaml);
+            Assert.Contains("HorizontalAlignment=\"Center\"", xaml);
         }
 
         Assert.Contains("AutomationProperties.AutomationId=\"StatusBandPoetry\"", shell);

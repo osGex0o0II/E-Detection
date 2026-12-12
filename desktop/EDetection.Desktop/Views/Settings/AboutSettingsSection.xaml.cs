@@ -65,6 +65,43 @@ public sealed partial class AboutSettingsSection : UserControl
                 AboutArchitectureCell,
             ],
             singleColumn);
+        ApplyLinksGrid(singleColumn);
+    }
+
+    private void ApplyLinksGrid(bool singleColumn)
+    {
+        var requiredRows = singleColumn ? 2 : 1;
+        while (AboutLinksGrid.RowDefinitions.Count < requiredRows)
+        {
+            AboutLinksGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        }
+
+        if (AboutLinksGrid.RowDefinitions.Count > 1)
+        {
+            AboutLinksGrid.RowDefinitions[1].Height = singleColumn
+                ? GridLength.Auto
+                : new GridLength(0);
+        }
+
+        AboutLinksGrid.ColumnSpacing = singleColumn ? 0 : 24;
+        AboutLinksGrid.RowSpacing = singleColumn ? 10 : 0;
+        AboutLinksActionsPanel.Orientation = singleColumn
+            ? Orientation.Vertical
+            : Orientation.Horizontal;
+        AboutLinksActionsPanel.Spacing = singleColumn ? 6 : 12;
+        AboutLinksGrid.ColumnDefinitions[0].Width = singleColumn
+            ? new GridLength(1, GridUnitType.Star)
+            : GridLength.Auto;
+        AboutLinksGrid.ColumnDefinitions[1].Width = singleColumn
+            ? new GridLength(0)
+            : new GridLength(1, GridUnitType.Star);
+
+        Grid.SetRow(AboutLinksCell, 0);
+        Grid.SetColumn(AboutLinksCell, 0);
+        Grid.SetColumnSpan(AboutLinksCell, singleColumn ? 2 : 1);
+        Grid.SetRow(AboutLinksUpdateCell, singleColumn ? 1 : 0);
+        Grid.SetColumn(AboutLinksUpdateCell, singleColumn ? 0 : 1);
+        Grid.SetColumnSpan(AboutLinksUpdateCell, singleColumn ? 2 : 1);
     }
 
     private static void ApplyGridColumns(

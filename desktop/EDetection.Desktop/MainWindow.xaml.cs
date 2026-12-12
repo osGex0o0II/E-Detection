@@ -35,6 +35,7 @@ public sealed partial class MainWindow : Window, IDisposable
     private readonly AccessibilitySettings _accessibilitySettings = new();
     private readonly UISettings _uiSettings = new();
     private bool _windowShowsRunningIcon;
+    private bool _windowIconInitialized;
     private bool _highContrastEventSubscribed;
     private bool _advancedEffectsEventSubscribed;
     private bool _energySaverEventSubscribed;
@@ -545,7 +546,7 @@ public sealed partial class MainWindow : Window, IDisposable
 
     private void UpdateWindowIcon(bool isRunning)
     {
-        if (_windowShowsRunningIcon == isRunning)
+        if (_windowIconInitialized && _windowShowsRunningIcon == isRunning)
         {
             return;
         }
@@ -557,6 +558,7 @@ public sealed partial class MainWindow : Window, IDisposable
         {
             AppWindow.SetIcon(iconPath);
             _windowShowsRunningIcon = isRunning;
+            _windowIconInitialized = true;
         }
     }
 

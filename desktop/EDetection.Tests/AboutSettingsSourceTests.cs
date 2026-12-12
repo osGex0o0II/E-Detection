@@ -46,6 +46,11 @@ public sealed class AboutSettingsSourceTests
         Assert.Contains("https://github.com/osGex0o0II/E-Detection", xaml);
         Assert.Contains("https://github.com/osGex0o0II/E-Detection/issues", xaml);
         Assert.Contains("https://github.com/osGex0o0II/E-Detection/releases", xaml);
+        Assert.Contains("x:Name=\"AboutLinksGrid\"", xaml);
+        Assert.Contains("x:Name=\"AboutLinksCell\"", xaml);
+        Assert.Contains("x:Name=\"AboutLinksUpdateCell\"", xaml);
+        Assert.DoesNotContain("Text=\"项目链接\"", xaml);
+        Assert.DoesNotContain("Text=\"检查更新\"", xaml);
     }
 
     [Fact]
@@ -127,6 +132,9 @@ public sealed class AboutSettingsSourceTests
         Assert.Contains("EnsureLoadedAsync", viewModel);
         Assert.Contains("Task.Run(() => _systemInfo.GetSnapshot", viewModel);
         Assert.DoesNotContain("GetSnapshot(", codeBehind);
+        Assert.Contains("ApplyLinksGrid(singleColumn);", codeBehind);
+        Assert.Contains("Grid.SetColumnSpan(AboutLinksUpdateCell, singleColumn ? 2 : 1);", codeBehind);
+        Assert.Contains("AboutLinksActionsPanel.Orientation = singleColumn", codeBehind);
         Assert.Contains("AboutSection.EnsureLoaded();", responsive);
         Assert.Contains("Registry.LocalMachine", service);
         Assert.Contains("GlobalMemoryStatusEx", service);
