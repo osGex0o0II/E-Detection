@@ -149,6 +149,7 @@ public partial class MainViewModel
         WindowHeight = saved.WindowHeight;
         IsWindowMaximized = saved.IsWindowMaximized;
         WindowPlacementVersion = saved.WindowPlacementVersion;
+        WindowPlacementDpi = saved.WindowPlacementDpi;
         ReportHistory.Load(saved.RecentReports, saved.SelectedRecentReportLimitIndex);
         ReportHistory.PropertyChanged += ReportHistory_PropertyChanged;
         Diagnostics.PropertyChanged += Diagnostics_PropertyChanged;
@@ -360,62 +361,22 @@ public partial class MainViewModel
             ? Visibility.Visible
             : Visibility.Collapsed;
 
+    private RunSetupReadinessState RunSetupReadiness => new(
+        IsRunning,
+        IsDetectionConfigDirty,
+        !string.IsNullOrWhiteSpace(_activeDetectionConfigPath),
+        StatusText,
+        ReportPath,
+        IsLocalInputReady(),
+        IsConfigReady());
+
     public Visibility RunSetupReadinessVisibility =>
-        IsRunning
-        || string.IsNullOrWhiteSpace(_activeDetectionConfigPath)
-        || RunStatusText.IsFailure(StatusText)
-        || StatusText == RunStatusText.Completed
-        || !string.IsNullOrWhiteSpace(ReportPath)
+        RunSetupReadinessPolicy.ShouldShow(RunSetupReadiness)
             ? Visibility.Visible
             : Visibility.Collapsed;
 
-    public string RunSetupReadinessText
-    {
-        get
-        {
-            if (IsRunning)
-            {
-                return "正在检测";
-            }
-
-            if (IsDetectionConfigDirty)
-            {
-                return "检测设置将自动保存";
-            }
-
-            if (string.IsNullOrWhiteSpace(_activeDetectionConfigPath))
-            {
-                return "需要确认检测设置";
-            }
-
-            if (StatusText == RunStatusText.Blocked)
-            {
-                return "需要处理后再开始";
-            }
-
-            if (StatusText == RunStatusText.Failed)
-            {
-                return "检测未完成";
-            }
-
-            if (!string.IsNullOrWhiteSpace(ReportPath))
-            {
-                return RunStatusText.Completed;
-            }
-
-            if (!IsLocalInputReady())
-            {
-                return "";
-            }
-
-            if (!IsConfigReady())
-            {
-                return "确认检测设置";
-            }
-
-            return "准备开始检测";
-        }
-    }
+    public string RunSetupReadinessText =>
+        RunSetupReadinessPolicy.ResolveText(RunSetupReadiness);
 
     public string RunSetupReadinessDetailText
     {

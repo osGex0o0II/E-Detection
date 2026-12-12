@@ -16,16 +16,17 @@ public sealed class DesktopHealthService
         var packageText = DesktopPackageHealth.BuildPackageText();
         const string backendText = "检测功能可用";
         var installText = BuildInstallText();
-        var attentionItems = CollectAttention(
+        // Only the four rows rendered in the About card may contribute to the
+        // visible summary.  Settings and backend still travel in
+        // DesktopHealthSnapshot for the copied diagnostics.
+        var attentionItems = DesktopHealthPolicy.CollectAttention(
             ("系统通知", notificationText),
             ("登录自启动", startupText),
-            ("设置保存", settingsText),
             ("应用文件", packageText),
-            ("检测功能", backendText),
             ("安装状态", installText));
 
         return new DesktopHealthSnapshot(
-            BuildSummaryText(attentionItems),
+            DesktopHealthPolicy.BuildSummaryText(attentionItems.Count),
             notificationText,
             startupText,
             settingsText,
@@ -34,26 +35,6 @@ public sealed class DesktopHealthService
             installText,
             attentionItems.Count);
     }
-
-    private static string BuildSummaryText(IReadOnlyList<string> attentionItems) =>
-        attentionItems.Count == 0
-            ? "应用状态正常"
-            : $"有 {attentionItems.Count} 项需要检查";
-
-    private static IReadOnlyList<string> CollectAttention(
-        params (string Label, string Value)[] values) =>
-        values
-            .Where(item => NeedsAttention(item.Value))
-            .Select(item => item.Label)
-            .ToArray();
-
-    private static bool NeedsAttention(string value) =>
-        value.Contains("不可用", StringComparison.OrdinalIgnoreCase)
-        || value.Contains("不支持", StringComparison.OrdinalIgnoreCase)
-        || value.Contains("关闭", StringComparison.OrdinalIgnoreCase)
-        || value.Contains("失败", StringComparison.OrdinalIgnoreCase)
-        || value.Contains("不完整", StringComparison.OrdinalIgnoreCase)
-        || value.Contains("缺失", StringComparison.OrdinalIgnoreCase);
 
     private static string BuildNotificationText()
     {

@@ -100,6 +100,7 @@ public partial class MainViewModel
     [NotifyPropertyChangedFor(nameof(DetectionConfigStatusText))]
     [NotifyPropertyChangedFor(nameof(RunSetupReadinessText))]
     [NotifyPropertyChangedFor(nameof(RunSetupReadinessDetailText))]
+    [NotifyPropertyChangedFor(nameof(RunSetupReadinessVisibility))]
     [NotifyCanExecuteChangedFor(nameof(StartCommand))]
     public partial bool IsDetectionConfigDirty { get; set; }
 

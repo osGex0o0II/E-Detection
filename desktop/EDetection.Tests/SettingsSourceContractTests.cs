@@ -495,6 +495,8 @@ public sealed class SettingsSourceContractTests
         Assert.Contains("plainExpander.IsExpanded = true;", navigation);
         Assert.Contains("FindSearchTargetCore(\"AddPushChannelButton\")", navigation);
         Assert.Contains("ExpandSearchEntryContainers(entry);", search);
+        Assert.Contains("\"AboutHealthSummary\" or \"AboutDiagnosticsCard\" => \"AboutRefreshDiagnosticsButton\"", navigation);
+        Assert.Contains("\"AboutTechnicalInfoSection\" => \"AboutCopyDiagnosticsButton\"", navigation);
     }
 
     [Fact]
@@ -514,9 +516,10 @@ public sealed class SettingsSourceContractTests
         var download = ReadSource("desktop/EDetection.Desktop.Core/Services/UpdateDownloadService.cs");
 
         Assert.Contains("ConfirmUpdateDownloadAsync", commands);
-        Assert.Contains("if (result is null || !result.IsUpdateAvailable)", commands);
+        Assert.Contains("attempt.Result is not { IsUpdateAvailable: true }", commands);
         Assert.Contains("UpdateTrustPolicy.CanAutoDownload(result)", commands);
-        Assert.Contains("_updateSources.SelectDownloadSourcesAsync(result)", commands);
+        Assert.Contains("_updateSources.SelectDownloadSourcesAsync(", commands);
+        Assert.Contains("cancellationToken: cancellationToken", commands);
         Assert.Contains("_updateDownload.DownloadAsync(", commands);
         Assert.Contains("OpenContainingFolder(download.FilePath)", commands);
         Assert.DoesNotContain("OpenPath(download.FilePath)", commands);
@@ -945,15 +948,17 @@ public sealed class SettingsSourceContractTests
     public void AboutHealthDescribesDetectorAvailabilityAndDevelopmentPackages()
     {
         var health = ReadSource("desktop/EDetection.Desktop/Services/DesktopHealthService.cs");
+        var healthPolicy = ReadSource("desktop/EDetection.Desktop.Core/Services/DesktopHealthPolicy.cs");
         var packageHealth = ReadSource("desktop/EDetection.Desktop.Core/Services/DesktopPackageHealth.cs");
 
         Assert.Contains("检测功能可用", health);
         Assert.DoesNotContain("const string backendText = \"检测功能\";", health);
         Assert.Contains("系统通知被应用配置关闭", health);
         Assert.Contains("系统通知状态异常", health);
-        Assert.Contains("有 {attentionItems.Count} 项需要检查", health);
-        Assert.DoesNotContain("请打开“关于”中的诊断", health);
-        Assert.Contains("(\"设置保存\", settingsText)", health);
+        Assert.Contains("有 {attentionCount} 项需要检查", healthPolicy);
+        Assert.Contains("settingsText,", health);
+        Assert.Contains("backendText,", health);
+        Assert.DoesNotContain("(\"设置保存\", settingsText)", health);
         Assert.Contains("? \"已保存\"", ReadSource("desktop/EDetection.Desktop.Core/Services/SettingsService.cs"));
         Assert.Contains(": \"尚未保存\"", ReadSource("desktop/EDetection.Desktop.Core/Services/SettingsService.cs"));
         Assert.Contains("开发版运行（未检查发布附加文件）", packageHealth);
@@ -1235,9 +1240,16 @@ public sealed class SettingsSourceContractTests
         Assert.Contains("x:Name=\"WriteReportToggle\"", runSetup);
         Assert.Contains("AutomationProperties.HelpText=\"关闭后仅完成检测并显示摘要，不生成 Excel 文件。\"", runSetup);
         Assert.Contains("RunSetupReadinessVisibility =>", main);
-        Assert.Contains("RunStatusText.IsFailure(StatusText)", main);
-        Assert.Contains("|| string.IsNullOrWhiteSpace(_activeDetectionConfigPath)", main);
-        Assert.Contains("return \"\";", main);
+        Assert.Contains("RunSetupReadinessPolicy.ShouldShow(RunSetupReadiness)", main);
+        Assert.Contains("RunSetupReadinessPolicy.ResolveText(RunSetupReadiness)", main);
+        Assert.Contains(
+            "state.StatusText == RunStatusText.Completed",
+            ReadSource("desktop/EDetection.Desktop.Core/Services/RunSetupReadinessPolicy.cs"));
+        Assert.Contains("return \"\";", ReadSource("desktop/EDetection.Desktop.Core/Services/RunSetupReadinessPolicy.cs"));
+        // Visibility now depends on the dirty flag, so the flag must notify it.
+        Assert.Contains(
+            "[NotifyPropertyChangedFor(nameof(RunSetupReadinessVisibility))]\n    [NotifyCanExecuteChangedFor(nameof(StartCommand))]\n    public partial bool IsDetectionConfigDirty",
+            properties);
 
         Assert.Contains("WorkbenchDetailPreviewStatusVisibility =>", main);
         Assert.Contains("Visibility=\"{Binding WorkbenchDetailPreviewStatusVisibility}\"", workbench);

@@ -107,7 +107,7 @@ public sealed partial class SettingsView
 
     private void FocusSearchTarget(string elementName)
     {
-        if (FindSearchTarget(elementName) is not DependencyObject root)
+        if (FindFocusTarget(elementName) is not DependencyObject root)
         {
             return;
         }
@@ -140,6 +140,21 @@ public sealed partial class SettingsView
         }
 
         SettingsSearchBox.Focus(FocusState.Programmatic);
+    }
+
+    private DependencyObject? FindFocusTarget(string elementName)
+    {
+        // The merged About diagnostics card is a Border and its health
+        // summary is an InfoBar; neither reliably accepts focus.  Send focus
+        // to a real action in the same card while NavigateToElementByName
+        // still scrolls the requested section into view.
+        var focusName = elementName switch
+        {
+            "AboutHealthSummary" or "AboutDiagnosticsCard" => "AboutRefreshDiagnosticsButton",
+            "AboutTechnicalInfoSection" => "AboutCopyDiagnosticsButton",
+            _ => elementName,
+        };
+        return FindSearchTarget(focusName) ?? FindSearchTarget(elementName);
     }
 
     private static bool TryFocus(Control control) =>
@@ -219,9 +234,10 @@ public sealed partial class SettingsView
             expander.IsExpanded = true;
         }
 
-        // The About section uses a plain Expander, not the toolkit
-        // SettingsExpander, for its diagnostics block.  Search must open it or
-        // the "刷新诊断/复制诊断信息" buttons stay out of view.
+        // Some sections still use a plain Expander instead of the toolkit
+        // SettingsExpander.  Search must open those containers so their
+        // actions are reachable.  The merged About diagnostics card no longer
+        // uses an expander and is always visible.
         if (!string.IsNullOrWhiteSpace(entry.ExpanderName)
             && FindSearchTarget(entry.ExpanderName) is Expander plainExpander)
         {
