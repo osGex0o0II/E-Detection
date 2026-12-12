@@ -13,9 +13,11 @@ public static class SettingsLegacyMigration
     /// <summary>
     /// The update surface now has a single manual action.  Older files may
     /// still contain a custom feed, a channel index or the pre-channel
-    /// <c>EnableUpdateChecks</c> flag; none of them can influence a check or a
-    /// download any more.  Their presence requests one rewrite so the next save
-    /// drops them without changing <see cref="SettingsService.CurrentSettingsVersion"/>.
+    /// <c>EnableUpdateChecks</c> flag.  The feed and channel values no longer
+    /// influence a check or download; <c>EnableUpdateChecks=false</c> is
+    /// migrated once to disable the new automatic-check preference.  Their
+    /// presence requests one rewrite so the next save drops them without
+    /// changing <see cref="SettingsService.CurrentSettingsVersion"/>.
     /// </summary>
     public static bool HasLegacyUpdateSettings(JsonElement root) =>
         root.TryGetProperty("EnableUpdateChecks", out _)

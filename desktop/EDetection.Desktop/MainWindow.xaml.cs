@@ -37,6 +37,8 @@ public sealed partial class MainWindow : Window, IDisposable
     private readonly UISettings _uiSettings = new();
     private DispatcherQueueTimer? _automaticUpdateCheckTimer;
     private CancellationTokenSource? _automaticUpdateCheckCts;
+    private CancellationTokenSource _updateOperationCts = new();
+    private int _automaticUpdateCheckGeneration;
     private bool _windowShowsRunningIcon;
     private bool _windowIconInitialized;
     private bool _highContrastEventSubscribed;
@@ -114,6 +116,8 @@ public sealed partial class MainWindow : Window, IDisposable
         ApplyWindowSizeConstraints();
         RestoreWindowPlacement();
         ViewModel.ConfirmUpdateDownloadAsync = ShowUpdateConfirmationAsync;
+        ViewModel.UpdateCancellationTokenProvider = () => _updateOperationCts.Token;
+        ViewModel.IsUpdatePromptAvailable = CanShowUpdatePrompt;
         ViewModel.UpdateCheckScheduleRequested += HandleUpdateCheckScheduleRequested;
         InitializeAutomaticUpdateChecks();
         ViewModel.AppearanceChanged += (_, _) => ApplyAppearance();
@@ -288,9 +292,11 @@ public sealed partial class MainWindow : Window, IDisposable
             if (await dialog.ShowAsync() != ContentDialogResult.Primary)
             {
                 // A cancelled close must leave the app in its previous state,
-                // including close-to-tray behaviour on the next close.
+                // including close-to-tray behaviour on the next close and the
+                // automatic update plan that the tray exit stopped.
                 _isExitRequested = false;
                 _closeConfirmed = false;
+                ResumeUpdateOperationsAfterCancelledClose();
                 ViewModel.ResumeAfterCancelledShellShutdown();
                 return;
             }
@@ -301,7 +307,7 @@ public sealed partial class MainWindow : Window, IDisposable
             _closeConfirmed = true;
             _isExitRequested = true;
             // Only a confirmed close may tear down the run and save settings.
-            ViewModel.PrepareForShellShutdown();
+            PrepareShellShutdown();
             Close();
         }
         catch (Exception ex) when (ex is InvalidOperationException or COMException)
@@ -310,6 +316,7 @@ public sealed partial class MainWindow : Window, IDisposable
             // The close was cancelled, so restore the prompt/exit state.
             _isExitRequested = false;
             _closeConfirmed = false;
+            ResumeUpdateOperationsAfterCancelledClose();
             ViewModel.ResumeAfterCancelledShellShutdown();
             StartupDiagnostics.WriteException("Close confirmation failed", ex);
         }
@@ -389,7 +396,66 @@ public sealed partial class MainWindow : Window, IDisposable
     {
         MarkSessionEnding();
         CommitPendingEdits();
+        PrepareShellShutdown();
+    }
+
+    private void PrepareShellShutdown()
+    {
+        CancelUpdateOperations();
         ViewModel.PrepareForShellShutdown();
+    }
+
+    private void CancelUpdateOperations()
+    {
+        _automaticUpdateCheckCts?.Cancel();
+        _updateOperationCts.Cancel();
+    }
+
+    private void ResetUpdateOperations()
+    {
+        if (_isClosed || !_updateOperationCts.IsCancellationRequested)
+        {
+            return;
+        }
+
+        _updateOperationCts.Dispose();
+        _updateOperationCts = new CancellationTokenSource();
+    }
+
+    private void ResumeUpdateOperationsAfterCancelledClose()
+    {
+        // ExitFromTray cancels before the confirmation dialog runs.  When the
+        // user keeps the app open, the tray exit never happened, so the update
+        // plan must not stay cancelled or stopped until the next settings edit.
+        if (_isClosed || !_updateOperationCts.IsCancellationRequested)
+        {
+            return;
+        }
+
+        ResetUpdateOperations();
+        if (ViewModel.AutomaticUpdateChecksEnabled)
+        {
+            ViewModel.ReplanAutomaticUpdateChecks();
+        }
+    }
+
+    private bool CanShowUpdatePrompt()
+    {
+        if (_isClosed || _isHiddenToTray)
+        {
+            // Do not touch Shell.XamlRoot after the window has closed.
+            return UpdatePromptPolicy.CanShow(
+                _isClosed,
+                _isHiddenToTray,
+                appWindowVisible: false,
+                hasXamlRoot: false);
+        }
+
+        return UpdatePromptPolicy.CanShow(
+            isClosed: false,
+            isHiddenToTray: false,
+            AppWindow.IsVisible,
+            Shell.XamlRoot is not null);
     }
 
     private void HandleDesktopNotificationActivation(DesktopNotificationActivation activation)
@@ -615,6 +681,12 @@ public sealed partial class MainWindow : Window, IDisposable
             return false;
         }
 
+        // A check or download must not keep running against a window that is
+        // about to lose its XamlRoot.  The next visible session gets a fresh
+        // token and re-arms the automatic check plan.
+        CancelUpdateOperations();
+        StopAutomaticUpdateChecks();
+
         if (savePlacement)
         {
             SaveWindowPlacement();
@@ -656,6 +728,14 @@ public sealed partial class MainWindow : Window, IDisposable
         // Showing the window invalidates any earlier confirmed-close state;
         // the next close must ask again if the session is still busy.
         _closeConfirmed = false;
+        ResetUpdateOperations();
+        if (ViewModel.AutomaticUpdateChecksEnabled)
+        {
+            // The hide path canceled the in-flight attempt and its timer.
+            // Re-arm the plan now that a prompt can be displayed again.
+            ViewModel.ReplanAutomaticUpdateChecks();
+        }
+
         AppWindow.IsShownInSwitchers = true;
         RestoreWindowPlacement();
 
@@ -684,11 +764,13 @@ public sealed partial class MainWindow : Window, IDisposable
         // Closing prompts when a run is active or thresholds are unsaved, so
         // those states must not be torn down here before the user confirms.
         // The shutdown path that follows a confirmed close prepares the shell.
+        CancelUpdateOperations();
+        StopAutomaticUpdateChecks();
         CommitPendingEdits();
         _isExitRequested = true;
         if (_closeConfirmed)
         {
-            ViewModel.PrepareForShellShutdown();
+            PrepareShellShutdown();
         }
 
         Close();
@@ -702,10 +784,13 @@ public sealed partial class MainWindow : Window, IDisposable
         }
 
         _shellResourcesCleanedUp = true;
-        ViewModel.PrepareForShellShutdown();
+        PrepareShellShutdown();
         StopAutomaticUpdateChecks();
         ViewModel.UpdateCheckScheduleRequested -= HandleUpdateCheckScheduleRequested;
         ViewModel.ConfirmUpdateDownloadAsync = null;
+        ViewModel.UpdateCancellationTokenProvider = null;
+        ViewModel.IsUpdatePromptAvailable = null;
+        _updateOperationCts.Dispose();
         Dispose();
         AppWindow.Changed -= AppWindow_Changed;
         Activated -= MainWindow_Activated;
@@ -753,6 +838,10 @@ public sealed partial class MainWindow : Window, IDisposable
 
     private void ScheduleAutomaticUpdateCheck(TimeSpan delay)
     {
+        // Every schedule gets a generation.  An awaiting tick captures the
+        // generation it started with, so a manual check, a settings change or
+        // a hide that replans the timer cannot be overwritten by its result.
+        _automaticUpdateCheckGeneration++;
         var timer = EnsureAutomaticUpdateCheckTimer();
         timer.Stop();
         timer.Interval = delay > TimeSpan.Zero
@@ -779,7 +868,8 @@ public sealed partial class MainWindow : Window, IDisposable
         object args)
     {
         sender.Stop();
-        if (_isClosed || !ViewModel.AutomaticUpdateChecksEnabled)
+        var generation = _automaticUpdateCheckGeneration;
+        if (_isClosed || !ViewModel.AutomaticUpdateChecksEnabled || _isHiddenToTray)
         {
             return;
         }
@@ -788,28 +878,34 @@ public sealed partial class MainWindow : Window, IDisposable
         // previous check must not keep the timer alive after a newer schedule.
         _automaticUpdateCheckCts?.Cancel();
         _automaticUpdateCheckCts?.Dispose();
-        _automaticUpdateCheckCts = new CancellationTokenSource();
-        TimeSpan next;
+        var cts = new CancellationTokenSource();
+        _automaticUpdateCheckCts = cts;
+        UpdateCheckAttemptOutcome outcome;
         try
         {
-            next = await ViewModel.RunAutomaticUpdateCheckAsync(
-                _automaticUpdateCheckCts.Token);
+            outcome = await ViewModel.RunAutomaticUpdateCheckAsync(cts.Token);
         }
         catch (OperationCanceledException)
         {
-            return;
+            outcome = UpdateCheckAttemptOutcome.Canceled;
         }
         catch (Exception ex)
         {
             StartupDiagnostics.WriteException("Automatic update check failed", ex);
-            next = UpdateCheckSchedulePolicy.FailureRetryDelay;
+            outcome = UpdateCheckAttemptOutcome.Failure;
         }
 
-        if (_isClosed || !ViewModel.AutomaticUpdateChecksEnabled)
+        if (_isClosed
+            || generation != _automaticUpdateCheckGeneration
+            || !ViewModel.AutomaticUpdateChecksEnabled
+            || _isHiddenToTray)
         {
             return;
         }
 
+        var next = UpdateCheckSchedulePolicy.ResolveAfterAutomaticAttempt(
+            outcome,
+            ViewModel.SelectedUpdateCheckIntervalIndex);
         if (next != Timeout.InfiniteTimeSpan)
         {
             ScheduleAutomaticUpdateCheck(next);
@@ -818,6 +914,7 @@ public sealed partial class MainWindow : Window, IDisposable
 
     private void StopAutomaticUpdateChecks()
     {
+        _automaticUpdateCheckGeneration++;
         _automaticUpdateCheckTimer?.Stop();
         _automaticUpdateCheckCts?.Cancel();
         _automaticUpdateCheckCts?.Dispose();
@@ -826,7 +923,7 @@ public sealed partial class MainWindow : Window, IDisposable
 
     private async Task<bool> ShowUpdateConfirmationAsync(UpdateCheckResult result)
     {
-        if (Shell.XamlRoot is null)
+        if (!CanShowUpdatePrompt())
         {
             return false;
         }

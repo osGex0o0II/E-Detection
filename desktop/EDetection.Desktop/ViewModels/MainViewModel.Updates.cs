@@ -24,6 +24,20 @@ public partial class MainViewModel
     /// </summary>
     public Func<UpdateCheckResult, Task<bool>>? ConfirmUpdateDownloadAsync { get; set; }
 
+    /// <summary>
+    /// Set by the shell.  Hiding to the tray or closing the window cancels
+    /// the token so an in-flight manual check or download cannot continue
+    /// against an invisible XamlRoot.
+    /// </summary>
+    public Func<CancellationToken>? UpdateCancellationTokenProvider { get; set; }
+
+    /// <summary>
+    /// Set by the shell.  A hidden or minimized window cannot host the update
+    /// ContentDialog; the manual check keeps the result in the status row
+    /// instead of opening an invisible modal.
+    /// </summary>
+    public Func<bool>? IsUpdatePromptAvailable { get; set; }
+
     partial void OnAutomaticUpdateChecksEnabledChanged(bool value)
     {
         if (!_settingsLoaded)
@@ -78,13 +92,32 @@ public partial class MainViewModel
             return;
         }
 
+        var cancellationToken = UpdateCancellationTokenProvider?.Invoke()
+            ?? CancellationToken.None;
         try
         {
-            var result = await CheckLatestMetadataAsync(
+            var attempt = await CheckLatestMetadataAsync(
                 automatic: false,
-                CancellationToken.None);
-            if (result is null || !result.IsUpdateAvailable)
+                cancellationToken);
+            if (attempt.Result is not { IsUpdateAvailable: true } result)
             {
+                if (attempt.Canceled)
+                {
+                    UpdateCheckStatus.Reset("检查已取消。");
+                    AddLog("更新", "检查更新已取消。");
+                }
+
+                return;
+            }
+
+            if (IsUpdatePromptAvailable is { } canShowPrompt
+                && !canShowPrompt())
+            {
+                UpdateCheckStatus.Reset(
+                    $"发现新版本 {result.LatestVersion}，请打开窗口后重新检查。");
+                AddLog(
+                    "更新",
+                    $"发现新版本 {result.LatestVersion}；窗口不可见，未显示更新确认。");
                 return;
             }
 
@@ -94,7 +127,7 @@ public partial class MainViewModel
                 return;
             }
 
-            await DownloadUpdateAsync(result);
+            await DownloadUpdateAsync(result, cancellationToken);
         }
         finally
         {
@@ -103,42 +136,62 @@ public partial class MainViewModel
     }
 
     /// <summary>
-    /// Runs the automatic attempt and returns the delay the window timer must
-    /// use next.  No modal dialog, no installer, and no download can be started
-    /// from this path.
+    /// Runs the automatic attempt and returns its classified outcome.  No
+    /// modal dialog, no installer, and no download can be started from this
+    /// path.
     /// </summary>
-    public async Task<TimeSpan> RunAutomaticUpdateCheckAsync(
+    public async Task<UpdateCheckAttemptOutcome> RunAutomaticUpdateCheckAsync(
         CancellationToken cancellationToken)
     {
         if (!AutomaticUpdateChecksEnabled)
         {
-            return Timeout.InfiniteTimeSpan;
+            return UpdateCheckAttemptOutcome.Canceled;
         }
 
         if (IsCheckingForUpdates || IsRunning)
         {
-            return UpdateCheckSchedulePolicy.BusyDelay;
+            return UpdateCheckAttemptOutcome.Busy;
         }
 
-        var result = await CheckLatestMetadataAsync(
+        var attempt = await CheckLatestMetadataAsync(
             automatic: true,
             cancellationToken);
+        if (attempt.Canceled)
+        {
+            return UpdateCheckAttemptOutcome.Canceled;
+        }
 
-        return result is null
-            ? UpdateCheckSchedulePolicy.FailureRetryDelay
-            : UpdateCheckSchedulePolicy.ResolveAfterAttempt(
-                succeeded: true,
-                detectionRunning: IsRunning,
-                selectedIntervalIndex: SelectedUpdateCheckIntervalIndex);
+        if (attempt.Busy)
+        {
+            return UpdateCheckAttemptOutcome.Busy;
+        }
+
+        if (attempt.Result is null)
+        {
+            return UpdateCheckAttemptOutcome.Failure;
+        }
+
+        // A run may have started while the request was in flight; the next
+        // automatic attempt should wait rather than count as a full interval.
+        return IsRunning
+            ? UpdateCheckAttemptOutcome.Busy
+            : UpdateCheckAttemptOutcome.Success;
     }
 
-    private async Task<UpdateCheckResult?> CheckLatestMetadataAsync(
+    private async Task<MetadataCheckAttempt> CheckLatestMetadataAsync(
         bool automatic,
         CancellationToken cancellationToken)
     {
-        if (!await _updateCheckGate.WaitAsync(0, cancellationToken))
+        try
         {
-            return null;
+            if (!await _updateCheckGate.WaitAsync(0, cancellationToken))
+            {
+                return MetadataCheckAttempt.CreateBusy();
+            }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            return MetadataCheckAttempt.CreateCanceled();
         }
 
         IsCheckingForUpdates = true;
@@ -185,21 +238,21 @@ public partial class MainViewModel
                 }
             }
 
-            return result;
+            return MetadataCheckAttempt.Success(result);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            return null;
+            return MetadataCheckAttempt.CreateCanceled();
         }
         catch (UpdateCheckException ex)
         {
             if (!automatic)
             {
-                UpdateCheckStatus.Fail("检查更新失败，请稍后重试或打开发布页面。");
+                UpdateCheckStatus.Fail("检查更新失败，请稍后重试或检查网络。");
             }
 
             AddLog("更新提醒", $"检查更新失败: {ex.Message}");
-            return null;
+            return MetadataCheckAttempt.CreateFailure();
         }
         catch (Exception ex) when (ex is HttpRequestException
                                    or JsonException
@@ -211,11 +264,11 @@ public partial class MainViewModel
         {
             if (!automatic)
             {
-                UpdateCheckStatus.Fail("检查更新失败，网络不可用。请稍后重试或打开发布页面。");
+                UpdateCheckStatus.Fail("检查更新失败，网络不可用。请稍后重试或检查网络。");
             }
 
             AddLog("更新提醒", $"检查更新失败: {ex.Message}");
-            return null;
+            return MetadataCheckAttempt.CreateFailure();
         }
         finally
         {
@@ -266,8 +319,16 @@ public partial class MainViewModel
                 ForwardToRemoteNotifications: false));
     }
 
-    private async Task DownloadUpdateAsync(UpdateCheckResult result)
+    private async Task DownloadUpdateAsync(
+        UpdateCheckResult result,
+        CancellationToken cancellationToken)
     {
+        if (cancellationToken.IsCancellationRequested)
+        {
+            UpdateCheckStatus.Reset("更新已取消。");
+            return;
+        }
+
         if (!UpdateTrustPolicy.CanAutoDownload(result))
         {
             var reason = result.HasInstallerDownload
@@ -284,7 +345,27 @@ public partial class MainViewModel
             return;
         }
 
-        var sources = await _updateSources.SelectDownloadSourcesAsync(result);
+        IReadOnlyList<UpdateDownloadSource> sources;
+        try
+        {
+            sources = await _updateSources.SelectDownloadSourcesAsync(
+                result,
+                cancellationToken: cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            UpdateCheckStatus.Reset("更新已取消。");
+            AddLog("更新", $"已取消下载 {result.LatestVersion}。");
+            return;
+        }
+
+        if (cancellationToken.IsCancellationRequested)
+        {
+            UpdateCheckStatus.Reset("更新已取消。");
+            AddLog("更新", $"已取消下载 {result.LatestVersion}。");
+            return;
+        }
+
         if (sources.Count == 0)
         {
             UpdateCheckStatus.Fail("暂时无法下载更新，已打开发布页面。");
@@ -315,7 +396,18 @@ public partial class MainViewModel
             result,
             sources,
             UpdateDownloadService.DefaultDownloadDirectory,
-            progress: progress);
+            progress: progress,
+            cancellationToken: cancellationToken);
+        if (download.FailureKind == UpdateDownloadFailureKind.Canceled
+            || cancellationToken.IsCancellationRequested)
+        {
+            // A hide/close cancellation is not a download failure and must
+            // not open the release page.
+            UpdateCheckStatus.Reset("更新已取消。");
+            AddLog("更新", $"已取消下载 {result.LatestVersion}。");
+            return;
+        }
+
         if (!download.Success)
         {
             var notice = result.Notice;
@@ -347,4 +439,22 @@ public partial class MainViewModel
         string.IsNullOrWhiteSpace(result.ReleaseUrl)
             ? UpdateCheckService.OfficialLatestReleaseUrl
             : result.ReleaseUrl;
+
+    private readonly record struct MetadataCheckAttempt(
+        UpdateCheckResult? Result,
+        bool Busy,
+        bool Canceled)
+    {
+        public static MetadataCheckAttempt Success(UpdateCheckResult result) =>
+            new(result, Busy: false, Canceled: false);
+
+        public static MetadataCheckAttempt CreateFailure() =>
+            new(null, Busy: false, Canceled: false);
+
+        public static MetadataCheckAttempt CreateBusy() =>
+            new(null, Busy: true, Canceled: false);
+
+        public static MetadataCheckAttempt CreateCanceled() =>
+            new(null, Busy: false, Canceled: true);
+    }
 }

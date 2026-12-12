@@ -52,6 +52,7 @@ $autoSavePath = Join-Path $repoRoot "desktop\EDetection.Desktop\ViewModels\MainV
 $updatesPath = Join-Path $repoRoot "desktop\EDetection.Desktop\ViewModels\MainViewModel.Updates.cs"
 $autoSavePolicyPath = Join-Path $repoRoot "desktop\EDetection.Desktop.Core\Services\DetectionSettingsAutoSavePolicy.cs"
 $mainWindowPath = Join-Path $repoRoot "desktop\EDetection.Desktop\MainWindow.xaml.cs"
+$mainViewModelPath = Join-Path $repoRoot "desktop\EDetection.Desktop\ViewModels\MainViewModel.cs"
 $runSetupXaml = Get-Content -LiteralPath $runSetupXamlPath -Raw
 $motionXaml = (Get-Content -LiteralPath $workbenchXamlPath -Raw) + $runSetupXaml
 $settingsXaml = Get-Content -LiteralPath $settingsXamlPath -Raw
@@ -70,6 +71,7 @@ $autoSaveCode = Get-Content -LiteralPath $autoSavePath -Raw
 $updatesCode = Get-Content -LiteralPath $updatesPath -Raw
 $autoSavePolicyCode = Get-Content -LiteralPath $autoSavePolicyPath -Raw
 $mainWindowCode = Get-Content -LiteralPath $mainWindowPath -Raw
+$mainViewModelCode = Get-Content -LiteralPath $mainViewModelPath -Raw
 $listTransitionCount = ([regex]::Matches($motionXaml, '<ListView\.ItemContainerTransitions>')).Count
 if ($listTransitionCount -lt 3) {
     throw "Settings smoke: expected three ListViews with ItemContainerTransitions cleared, found $listTransitionCount."
@@ -420,8 +422,10 @@ if ($mainWindowCode -notmatch 'ConfirmUpdateDownloadAsync' -or
     $mainWindowCode -notmatch 'MaxHeight = 240' -or
     $mainWindowCode -notmatch 'UpdateCheckSchedulePolicy.StartupDelay' -or
     $mainWindowCode -notmatch 'DispatcherQueueTimer' -or
-    $updatesCode -notmatch 'UpdateCheckSchedulePolicy.FailureRetryDelay' -or
-    $updatesCode -notmatch 'UpdateCheckSchedulePolicy.BusyDelay' -or
+    $mainWindowCode -notmatch 'ResolveAfterAutomaticAttempt' -or
+    $mainWindowCode -notmatch 'UpdatePromptPolicy.CanShow' -or
+    $updatesCode -notmatch 'UpdateCheckAttemptOutcome' -or
+    $updatesCode -notmatch 'UpdateCancellationTokenProvider' -or
     $updatesCode -notmatch 'ConfirmUpdateDownloadAsync is not { } confirm') {
     throw "Settings smoke: the update confirmation dialog or automatic check timer contract is incomplete."
 }
@@ -438,7 +442,9 @@ if ($runSetupXaml -match '选择 CSV 根目录和报告输出' -or
     $runSetupXaml -match 'Text="关闭后仅完成检测并显示摘要。"' -or
     $runSetupXaml -notmatch 'x:Name="WriteReportToggle"' -or
     $runSetupXaml -notmatch 'AutomationProperties\.HelpText="关闭后仅完成检测并显示摘要，不生成 Excel 文件。"' -or
-    $runSetupXaml -notmatch 'Visibility="\{Binding RunSetupReadinessVisibility\}"') {
+    $runSetupXaml -notmatch 'Visibility="\{Binding RunSetupReadinessVisibility\}"' -or
+    $mainViewModelCode -notmatch 'RunSetupReadinessPolicy\.ShouldShow' -or
+    $mainViewModelCode -notmatch 'RunSetupReadinessPolicy\.ResolveText') {
     throw "Settings smoke: redundant run-setup hints must stay removed while HelpText and readiness state remain available."
 }
 

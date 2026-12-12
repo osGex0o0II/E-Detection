@@ -46,6 +46,107 @@ public sealed class UpdatePresentationTests
     }
 
     [Fact]
+    public void SummarizeReleaseNotes_TurnsBlockHtmlIntoLinesAndKeepsTableContent()
+    {
+        const string notes = """
+            <body>
+            <p>第一段</p>
+            <script>alert('bad')</script>
+            <style>.hidden { color: red; }</style>
+            <table>
+              <tr><td>项目</td><td>结果</td></tr>
+              <tr><td>更新</td><td>正常</td></tr>
+            </table>
+            <p>snake_case_name 保留，_强调_ 去掉。</p>
+            </body>
+            """;
+
+        var summary = UpdatePresentation.SummarizeReleaseNotes(notes);
+
+        Assert.DoesNotContain("<", summary);
+        Assert.DoesNotContain("bad", summary);
+        Assert.DoesNotContain(".hidden", summary);
+        Assert.DoesNotContain("|", summary);
+        Assert.DoesNotContain("---", summary);
+        Assert.Contains("第一段", summary);
+        Assert.Contains("项目", summary);
+        Assert.Contains("更新", summary);
+        Assert.Contains("正常", summary);
+        Assert.Contains("snake_case_name", summary);
+        Assert.Contains("强调", summary);
+        Assert.Contains('\n', summary);
+    }
+
+    [Fact]
+    public void SummarizeReleaseNotes_RemovesFencedCodeButKeepsSurroundingText()
+    {
+        const string notes = """
+            说明
+            ```powershell
+            Get-Item .\secret.txt
+            ```
+            结束
+            """;
+
+        var summary = UpdatePresentation.SummarizeReleaseNotes(notes);
+
+        Assert.DoesNotContain("```", summary);
+        Assert.DoesNotContain("Get-Item", summary);
+        Assert.Contains("说明", summary);
+        Assert.Contains("结束", summary);
+    }
+
+    [Fact]
+    public void SummarizeReleaseNotes_CompatibleWithMarkdownTables()
+    {
+        const string notes = """
+            | 项目 | 结果 |
+            | --- | --- |
+            | 更新 | 正常 |
+            | 窗口 | 已恢复 |
+            """;
+
+        var summary = UpdatePresentation.SummarizeReleaseNotes(notes);
+
+        Assert.DoesNotContain("|", summary);
+        Assert.DoesNotContain("---", summary);
+        Assert.Contains("项目 结果", summary);
+        Assert.Contains("更新 正常", summary);
+        Assert.Contains("窗口 已恢复", summary);
+    }
+
+    [Fact]
+    public void SummarizeReleaseNotes_UnderlineEmphasisDoesNotSplitSnakeCase()
+    {
+        var summary = UpdatePresentation.SummarizeReleaseNotes(
+            "请保留 snake_case_name、body_text 与 _强调_ 文本。");
+
+        Assert.Contains("snake_case_name", summary);
+        Assert.Contains("body_text", summary);
+        Assert.Contains("强调", summary);
+        Assert.DoesNotContain("_强调_", summary);
+        Assert.DoesNotContain("snakecasename", summary);
+        Assert.DoesNotContain("bodytext", summary);
+    }
+
+    [Fact]
+    public void SummarizeReleaseNotes_KeepsNegativeNumbersAndDropsOnlyTableSeparators()
+    {
+        var summary = UpdatePresentation.SummarizeReleaseNotes(
+            """
+            | 指标 | 数值 |
+            | --- | --- |
+            | 差值 | -1 |
+            | 变化 | 2 |
+            """);
+
+        Assert.Contains("指标 数值", summary);
+        Assert.Contains("差值 -1", summary);
+        Assert.Contains("变化 2", summary);
+        Assert.DoesNotContain("---", summary);
+    }
+
+    [Fact]
     public void SummarizeReleaseNotes_LimitsTheResultToSixHundredCharacters()
     {
         var summary = UpdatePresentation.SummarizeReleaseNotes(new string('长', 900));
@@ -91,6 +192,7 @@ public sealed class UpdatePresentationTests
 
         var content = UpdatePresentation.BuildPromptContent(result, "2.0.4");
 
-        Assert.Contains("打开发布页查看更新内容。", content);
+        Assert.Contains("暂无更新内容摘要。", content);
+        Assert.DoesNotContain("打开发布页", content);
     }
 }

@@ -41,9 +41,17 @@ public static partial class UpdatePresentation
 
         var text = HtmlCommentRegex().Replace(releaseNotes, "");
         text = ScriptStyleRegex().Replace(text, "");
+        // Fenced code is release-note implementation detail, not user-facing
+        // text.  Remove the whole block before the inline backtick rule runs.
+        text = FencedCodeRegex().Replace(text, "\n");
+        text = FenceMarkerRegex().Replace(text, "");
         text = ImageRegex().Replace(text, match => match.Groups["alt"].Value);
         text = LinkRegex().Replace(text, match => match.Groups["text"].Value);
         text = BreakTagRegex().Replace(text, "\n");
+        // Block-level HTML must become line breaks; stripping tags alone
+        // glued adjacent paragraphs and table rows together.
+        text = BlockTagRegex().Replace(text, "\n");
+        text = TableCellTagRegex().Replace(text, " ");
         text = HtmlTagRegex().Replace(text, "");
         text = WebUtility.HtmlDecode(text);
         text = text.Replace("\r\n", "\n", StringComparison.Ordinal)
@@ -60,6 +68,18 @@ public static partial class UpdatePresentation
             line = TaskListRegex().Replace(line, "");
             line = InlineCodeRegex().Replace(line, "$1");
             line = EmphasisRegex().Replace(line, "");
+            if (TableDelimiterRegex().IsMatch(line))
+            {
+                line = "";
+            }
+            else if (line.Contains('|'))
+            {
+                // GitHub Markdown tables use pipes both as delimiters and as
+                // content separators.  The prompt is plain text, so a space
+                // reads better than a wall of pipes.
+                line = line.Replace('|', ' ');
+            }
+
             line = InlineWhitespaceRegex().Replace(line, " ").Trim();
             lines.Add(line);
         }
@@ -90,7 +110,7 @@ public static partial class UpdatePresentation
             $"安装包大小：{FormatInstallerSize(result.InstallerSize)}",
             "",
             "更新内容：",
-            string.IsNullOrWhiteSpace(notes) ? "打开发布页查看更新内容。" : notes,
+            string.IsNullOrWhiteSpace(notes) ? "暂无更新内容摘要。" : notes,
         };
 
         if (!string.IsNullOrWhiteSpace(result.Notice))
@@ -107,6 +127,21 @@ public static partial class UpdatePresentation
 
     [GeneratedRegex(@"<(script|style)\b[^>]*>[\s\S]*?</\1>", RegexOptions.IgnoreCase)]
     private static partial Regex ScriptStyleRegex();
+
+    [GeneratedRegex(
+        @"(?ms)^[ \t]*(?:```|~~~)[^\r\n]*\r?\n.*?^[ \t]*(?:```|~~~)[ \t]*$")]
+    private static partial Regex FencedCodeRegex();
+
+    [GeneratedRegex(@"(?m)^[ \t]*(?:```|~~~).*$")]
+    private static partial Regex FenceMarkerRegex();
+
+    [GeneratedRegex(
+        @"</?(?:p|div|li|ul|ol|tr|table|thead|tbody|tfoot|h[1-6]|blockquote|section|article|header|footer|pre|hr)\b[^>]*>",
+        RegexOptions.IgnoreCase)]
+    private static partial Regex BlockTagRegex();
+
+    [GeneratedRegex(@"</t[dh]\s*>", RegexOptions.IgnoreCase)]
+    private static partial Regex TableCellTagRegex();
 
     [GeneratedRegex(@"!\[(?<alt>[^\]]*)\]\([^)]*\)")]
     private static partial Regex ImageRegex();
@@ -138,8 +173,19 @@ public static partial class UpdatePresentation
     [GeneratedRegex(@"`([^`]*)`")]
     private static partial Regex InlineCodeRegex();
 
-    [GeneratedRegex(@"(?:\*\*|__|~~|\*|_)")]
+    // Emphasis markers only count at word boundaries.  The old pattern
+    // removed every underscore, turning snake_case identifiers in release
+    // notes into snakecase.
+    [GeneratedRegex(
+        @"(?<![\p{L}\p{N}])(?:\*\*|__|~~|\*|_)(?=\S)|(?<=\S)(?:\*\*|__|~~|\*|_)(?![\p{L}\p{N}])")]
     private static partial Regex EmphasisRegex();
+
+    // A markdown table separator has at least three dashes per column.  The
+    // looser "only pipes, colons, spaces and one dash" check also blanked a
+    // real row such as "| -1 | 2 |".
+    [GeneratedRegex(
+        @"^(?:\s*\|?\s*:?-{3,}:?\s*(?:\|\s*:?-{3,}:?\s*)*\|?\s*|\s*:?-{3,}:?\s*)$")]
+    private static partial Regex TableDelimiterRegex();
 
     [GeneratedRegex(@"[ \t\f\v]+")]
     private static partial Regex InlineWhitespaceRegex();

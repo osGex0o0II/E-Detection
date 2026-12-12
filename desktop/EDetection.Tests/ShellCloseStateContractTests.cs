@@ -13,8 +13,8 @@ public sealed class ShellCloseStateContractTests
 
         var confirmed = prompt.IndexOf("_closeConfirmed = true;", StringComparison.Ordinal);
         var exit = prompt.IndexOf("_isExitRequested = true;", StringComparison.Ordinal);
-        var prepare = prompt.IndexOf("ViewModel.PrepareForShellShutdown();", StringComparison.Ordinal);
-        var close = prompt.IndexOf("Close();", StringComparison.Ordinal);
+        var prepare = prompt.IndexOf("PrepareShellShutdown();", StringComparison.Ordinal);
+        var close = prompt.LastIndexOf("Close();", StringComparison.Ordinal);
 
         Assert.True(confirmed >= 0, "The confirmed-close branch must set _closeConfirmed.");
         Assert.True(exit > confirmed, "The confirmed-close branch must set _isExitRequested after confirming.");

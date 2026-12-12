@@ -31,19 +31,21 @@ public static class UpdateCheckSchedulePolicy
         Intervals[Math.Clamp(selectedIndex, 0, Intervals.Count - 1)];
 
     /// <summary>
-    /// Returns the delay after a completed automatic attempt.  Detection runs
-    /// and a manual check own the same single-flight gate, so both postpone
-    /// the next automatic attempt instead of starting a parallel request.
+    /// Resolves the next timer delay for an automatic attempt.  A canceled
+    /// attempt must not be re-armed by an older tick; the window restarts the
+    /// plan when it becomes visible again.  A busy attempt retries quickly,
+    /// while a real failure uses the longer retry delay.
     /// </summary>
-    public static TimeSpan ResolveAfterAttempt(
-        bool succeeded,
-        bool detectionRunning,
+    public static TimeSpan ResolveAfterAutomaticAttempt(
+        UpdateCheckAttemptOutcome outcome,
         int selectedIntervalIndex) =>
-        !succeeded
-            ? FailureRetryDelay
-            : detectionRunning
-                ? BusyDelay
-                : GetInterval(selectedIntervalIndex);
+        outcome switch
+        {
+            UpdateCheckAttemptOutcome.Canceled => Timeout.InfiniteTimeSpan,
+            UpdateCheckAttemptOutcome.Busy => BusyDelay,
+            UpdateCheckAttemptOutcome.Failure => FailureRetryDelay,
+            _ => GetInterval(selectedIntervalIndex),
+        };
 
     /// <summary>
     /// A manual check resets the automatic cadence.  When the app has been
@@ -65,4 +67,12 @@ public static class UpdateCheckSchedulePolicy
 
         return interval - elapsed;
     }
+}
+
+public enum UpdateCheckAttemptOutcome
+{
+    Success,
+    Failure,
+    Busy,
+    Canceled,
 }

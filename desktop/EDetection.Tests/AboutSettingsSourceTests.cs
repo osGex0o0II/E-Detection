@@ -202,7 +202,7 @@ public sealed class AboutSettingsSourceTests
         Assert.DoesNotContain("当前安装包未签名", xaml);
         Assert.DoesNotContain("自动检查、下载并校验安装包", xaml);
 
-        Assert.Contains("检查更新失败，请稍后重试或打开发布页面", commands);
+        Assert.Contains("检查更新失败，请稍后重试或检查网络", commands);
         Assert.Contains("发布信息缺少完整性信息", commands);
         Assert.Contains("暂时无法下载更新，已打开发布页面", commands);
         Assert.Contains("更新下载失败，已打开发布页面", commands);

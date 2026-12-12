@@ -70,7 +70,7 @@ public sealed class UpdateCheckService
         if (total.IsCancellationRequested || cancellationToken.IsCancellationRequested)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            throw new UpdateCheckException("检查更新超时，请稍后重试或打开发布页面。");
+            throw new UpdateCheckException("检查更新超时，请稍后重试或检查网络。");
         }
 
         var notice = apiFailure.IsRateLimited
@@ -100,7 +100,7 @@ public sealed class UpdateCheckService
         if (total.IsCancellationRequested || cancellationToken.IsCancellationRequested)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            throw new UpdateCheckException("检查更新超时，请稍后重试或打开发布页面。");
+            throw new UpdateCheckException("检查更新超时，请稍后重试或检查网络。");
         }
 
         if (_cache.TryGetRelease(

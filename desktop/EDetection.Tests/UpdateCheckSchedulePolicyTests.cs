@@ -31,21 +31,29 @@ public sealed class UpdateCheckSchedulePolicyTests
     {
         Assert.Equal(
             TimeSpan.FromHours(1),
-            UpdateCheckSchedulePolicy.ResolveAfterAttempt(
-                succeeded: false,
-                detectionRunning: false,
+            UpdateCheckSchedulePolicy.ResolveAfterAutomaticAttempt(
+                UpdateCheckAttemptOutcome.Failure,
                 selectedIntervalIndex: 0));
     }
 
     [Fact]
-    public void DetectionRunningPostponesForFifteenMinutes()
+    public void BusyAttemptPostponesForFifteenMinutes()
     {
         Assert.Equal(
             TimeSpan.FromMinutes(15),
-            UpdateCheckSchedulePolicy.ResolveAfterAttempt(
-                succeeded: true,
-                detectionRunning: true,
+            UpdateCheckSchedulePolicy.ResolveAfterAutomaticAttempt(
+                UpdateCheckAttemptOutcome.Busy,
                 selectedIntervalIndex: 2));
+    }
+
+    [Fact]
+    public void CanceledAttemptDoesNotScheduleARetry()
+    {
+        Assert.Equal(
+            Timeout.InfiniteTimeSpan,
+            UpdateCheckSchedulePolicy.ResolveAfterAutomaticAttempt(
+                UpdateCheckAttemptOutcome.Canceled,
+                selectedIntervalIndex: 0));
     }
 
     [Fact]
@@ -53,9 +61,8 @@ public sealed class UpdateCheckSchedulePolicyTests
     {
         Assert.Equal(
             TimeSpan.FromDays(3),
-            UpdateCheckSchedulePolicy.ResolveAfterAttempt(
-                succeeded: true,
-                detectionRunning: false,
+            UpdateCheckSchedulePolicy.ResolveAfterAutomaticAttempt(
+                UpdateCheckAttemptOutcome.Success,
                 selectedIntervalIndex: 1));
     }
 
