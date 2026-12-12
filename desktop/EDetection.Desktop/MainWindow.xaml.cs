@@ -945,7 +945,7 @@ public sealed partial class MainWindow : Window, IDisposable
         var safeWidth = Math.Min(width, Math.Max(1, workArea.Width));
         var safeHeight = Math.Min(height, Math.Max(1, workArea.Height));
         var left = workArea.X + Math.Max(0, (workArea.Width - safeWidth) / 2);
-        var top = workArea.Y + Math.Max(0, (workArea.Height - safeHeight) / 3);
+        var top = workArea.Y + Math.Max(0, (workArea.Height - safeHeight) / 2);
         return new RectInt32(left, top, safeWidth, safeHeight);
     }
 
