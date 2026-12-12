@@ -16,7 +16,8 @@ public sealed record UpdateCheckResult(
     bool IsImmutable = false,
     string MetadataTrust = "official-api",
     string SourceId = "github-api",
-    string Notice = "")
+    string Notice = "",
+    string ReleaseNotes = "")
 {
     public bool HasInstallerDownload => !string.IsNullOrWhiteSpace(InstallerDownloadUrl);
 

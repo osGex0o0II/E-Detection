@@ -526,6 +526,32 @@ try {
     $aboutScreenshotPath = Join-Path $outputFull "settings-text$($TextScalePercent)-about-$timestamp.png"
     Save-WindowScreenshot $mainWindow.Handle $aboutScreenshotPath
 
+    $aboutHealthSummary = Get-AutomationElementById $mainWindow.Handle "AboutHealthSummary" $WaitSeconds
+    $aboutRefreshDiagnostics = Get-AutomationElementById $mainWindow.Handle "AboutRefreshDiagnosticsButton" $WaitSeconds
+    $aboutCopyDiagnostics = Get-AutomationElementById $mainWindow.Handle "AboutCopyDiagnosticsButton" $WaitSeconds
+    $aboutHealthNotification = Get-AutomationElementById $mainWindow.Handle "AboutHealthNotificationText" $WaitSeconds
+    $aboutHealthStartup = Get-AutomationElementById $mainWindow.Handle "AboutHealthStartupText" $WaitSeconds
+    try {
+        $aboutHealthNotification.GetCurrentPattern(
+            [System.Windows.Automation.ScrollItemPattern]::Pattern).ScrollIntoView()
+    }
+    catch {
+    }
+    Start-Sleep -Milliseconds 400
+    if ($aboutRefreshDiagnostics.Current.Name -ne "刷新诊断" -or
+        $aboutCopyDiagnostics.Current.Name -ne "复制诊断信息") {
+        throw "Text-scale smoke: the About diagnostics icon actions are missing their accessible names."
+    }
+    $healthNotificationBounds = $aboutHealthNotification.Current.BoundingRectangle
+    $healthStartupBounds = $aboutHealthStartup.Current.BoundingRectangle
+    $healthRowsStacked = $healthStartupBounds.Y -gt ($healthNotificationBounds.Y + ($healthNotificationBounds.Height * 0.5))
+    if (!$healthRowsStacked) {
+        throw "Text-scale smoke: the About health grid did not become a single column at ${TextScalePercent}% text."
+    }
+    if ([string]::IsNullOrWhiteSpace($aboutHealthSummary.Current.Name)) {
+        throw "Text-scale smoke: the About health summary is empty at ${TextScalePercent}% text."
+    }
+
     try {
         $aboutOs.GetCurrentPattern([System.Windows.Automation.ScrollItemPattern]::Pattern).ScrollIntoView()
     }
@@ -629,6 +655,7 @@ try {
         ImportVisible = $importVisible
         ExportVisible = $exportVisible
         AboutVisible = $aboutVisible
+        AboutHealthRowsStacked = $healthRowsStacked
         PushChannelsStacked = $pushRowsStacked
         PushChannelsVisible = $pushChannelControlsVisible
         PushChannelsScreenshot = $pushChannelsScreenshotPath

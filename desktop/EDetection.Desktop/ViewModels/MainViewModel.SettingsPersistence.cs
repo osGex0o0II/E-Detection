@@ -98,7 +98,14 @@ public partial class MainViewModel
                 WindowTop = WindowTop,
                 WindowWidth = WindowWidth,
                 WindowHeight = WindowHeight,
+                WindowPlacementVersion = WindowPlacementVersion,
                 IsWindowMaximized = IsWindowMaximized,
+                AutomaticUpdateChecksEnabled = AutomaticUpdateChecksEnabled,
+                SelectedUpdateCheckIntervalIndex = SelectedUpdateCheckIntervalIndex,
+                LastUpdateCheckUtc = LastUpdateCheckUtc,
+                LastUpdateCheckVersion = LastUpdateCheckVersion,
+                LastNotifiedUpdateVersion = _lastNotifiedUpdateVersion,
+                LastNotifiedUpdateUtc = _lastNotifiedUpdateUtc,
             });
             return true;
         }
@@ -126,6 +133,13 @@ public partial class MainViewModel
         CloseToTrayOnClose = defaults.CloseToTrayOnClose;
         StartMinimizedToTray = defaults.StartMinimizedToTray;
         EnableDesktopNotifications = defaults.EnableDesktopNotifications;
+        AutomaticUpdateChecksEnabled = defaults.AutomaticUpdateChecksEnabled;
+        SelectedUpdateCheckIntervalIndex = defaults.SelectedUpdateCheckIntervalIndex;
+        LastUpdateCheckUtc = defaults.LastUpdateCheckUtc;
+        LastUpdateCheckVersion = defaults.LastUpdateCheckVersion;
+        _lastNotifiedUpdateVersion = defaults.LastNotifiedUpdateVersion;
+        _lastNotifiedUpdateUtc = defaults.LastNotifiedUpdateUtc;
+        ReplanAutomaticUpdateChecks();
         EnableLlmAssistant = defaults.EnableLlmAssistant;
         LlmEndpoint = defaults.LlmEndpoint;
         LlmModel = defaults.LlmModel;
@@ -248,6 +262,7 @@ public partial class MainViewModel
         OnPropertyChanged(nameof(DetectionConfigStatusText));
         OnPropertyChanged(nameof(RunSetupReadinessText));
         OnPropertyChanged(nameof(RunSetupReadinessDetailText));
+        OnPropertyChanged(nameof(RunSetupReadinessVisibility));
         StartCommand.NotifyCanExecuteChanged();
     }
 
@@ -296,12 +311,19 @@ public partial class MainViewModel
         }
     }
 
-    public void SaveWindowPlacement(int left, int top, int width, int height, bool isMaximized)
+    public void SaveWindowPlacement(
+        int left,
+        int top,
+        int widthDip,
+        int heightDip,
+        bool isMaximized,
+        int placementVersion)
     {
         WindowLeft = left;
         WindowTop = top;
-        WindowWidth = width;
-        WindowHeight = height;
+        WindowWidth = widthDip;
+        WindowHeight = heightDip;
+        WindowPlacementVersion = placementVersion;
         IsWindowMaximized = isMaximized;
         SaveSettings();
     }

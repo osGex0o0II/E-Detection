@@ -163,6 +163,26 @@ public partial class MainViewModel
     public partial bool IsCheckingForUpdates { get; set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(UpdateCheckLastCheckText))]
+    public partial DateTimeOffset? LastUpdateCheckUtc { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(UpdateCheckLastCheckText))]
+    public partial string LastUpdateCheckVersion { get; set; } = "";
+
+    [ObservableProperty]
+    public partial bool AutomaticUpdateChecksEnabled { get; set; } = true;
+
+    [ObservableProperty]
+    public partial int SelectedUpdateCheckIntervalIndex { get; set; }
+
+    public string UpdateCheckLastCheckText => LastUpdateCheckUtc is { } lastCheck
+        ? string.IsNullOrWhiteSpace(LastUpdateCheckVersion)
+            ? $"上次检查：{lastCheck.ToLocalTime():yyyy-MM-dd HH:mm}"
+            : $"上次检查：{lastCheck.ToLocalTime():yyyy-MM-dd HH:mm} · 最新版本 {LastUpdateCheckVersion}"
+        : "尚未检查";
+
+    [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShellStatus))]
     [NotifyPropertyChangedFor(nameof(IsIdle))]
     [NotifyPropertyChangedFor(nameof(CanEditRunConfiguration))]
@@ -177,6 +197,7 @@ public partial class MainViewModel
     [NotifyPropertyChangedFor(nameof(WorkbenchStatusBadgeVisibility))]
     [NotifyPropertyChangedFor(nameof(RunSetupReadinessText))]
     [NotifyPropertyChangedFor(nameof(RunSetupReadinessDetailText))]
+    [NotifyPropertyChangedFor(nameof(RunSetupReadinessVisibility))]
     [NotifyPropertyChangedFor(nameof(SettingsRunningBannerVisibility))]
     [NotifyPropertyChangedFor(nameof(DetectionConfigStatusText))]
     [NotifyCanExecuteChangedFor(nameof(StartCommand))]
@@ -202,6 +223,7 @@ public partial class MainViewModel
     [NotifyPropertyChangedFor(nameof(CompletionActionBodyText))]
     [NotifyPropertyChangedFor(nameof(RunSetupReadinessText))]
     [NotifyPropertyChangedFor(nameof(RunSetupReadinessDetailText))]
+    [NotifyPropertyChangedFor(nameof(RunSetupReadinessVisibility))]
     [NotifyCanExecuteChangedFor(nameof(CopyCompletionSummaryCommand))]
     public partial string StatusText { get; set; } = "就绪";
 
@@ -259,6 +281,7 @@ public partial class MainViewModel
     [NotifyPropertyChangedFor(nameof(CompletionActionBodyText))]
     [NotifyPropertyChangedFor(nameof(RunSetupReadinessText))]
     [NotifyPropertyChangedFor(nameof(RunSetupReadinessDetailText))]
+    [NotifyPropertyChangedFor(nameof(RunSetupReadinessVisibility))]
     [NotifyCanExecuteChangedFor(nameof(OpenCurrentReportCommand))]
     [NotifyCanExecuteChangedFor(nameof(OpenCurrentReportFolderCommand))]
     [NotifyCanExecuteChangedFor(nameof(CopyCurrentReportPathCommand))]
@@ -299,6 +322,8 @@ public partial class MainViewModel
     [NotifyPropertyChangedFor(nameof(WorkbenchDetailPreviewTotalCount))]
     [NotifyPropertyChangedFor(nameof(WorkbenchFilteredDetailPreview))]
     [NotifyPropertyChangedFor(nameof(WorkbenchDetailPreviewStatusText))]
+    [NotifyPropertyChangedFor(nameof(WorkbenchDetailPreviewStatusVisibility))]
+    [NotifyPropertyChangedFor(nameof(DetailSortStatusVisibility))]
     [NotifyPropertyChangedFor(nameof(WorkbenchReportDeviceCountText))]
     [NotifyPropertyChangedFor(nameof(DetailTableEmptyStateTitle))]
     [NotifyPropertyChangedFor(nameof(DetailTableEmptyStateHint))]
@@ -376,6 +401,7 @@ public partial class MainViewModel
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(DetailSortStatusText))]
+    [NotifyPropertyChangedFor(nameof(DetailSortStatusVisibility))]
     [NotifyPropertyChangedFor(nameof(DetailSeverityHeaderText))]
     [NotifyPropertyChangedFor(nameof(DetailDeviceHeaderText))]
     [NotifyPropertyChangedFor(nameof(DetailIssueHeaderText))]
@@ -404,6 +430,8 @@ public partial class MainViewModel
     [NotifyPropertyChangedFor(nameof(DetailPreviewStatusText))]
     [NotifyPropertyChangedFor(nameof(WorkbenchDetailPreviewTotalCount))]
     [NotifyPropertyChangedFor(nameof(WorkbenchDetailPreviewStatusText))]
+    [NotifyPropertyChangedFor(nameof(WorkbenchDetailPreviewStatusVisibility))]
+    [NotifyPropertyChangedFor(nameof(DetailSortStatusVisibility))]
     [NotifyPropertyChangedFor(nameof(DetailTableEmptyStateTitle))]
     [NotifyPropertyChangedFor(nameof(DetailTableEmptyStateHint))]
     [NotifyPropertyChangedFor(nameof(DetailTableEmptyStateVisibility))]

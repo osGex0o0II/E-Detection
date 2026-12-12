@@ -114,6 +114,7 @@ static void RunMigration(string settingsRoot)
 
     var loaded = new SettingsService().Load();
     Assert(!loaded.EnablePoetryStatus, "Migrating v7 settings must not opt the user into poetry networking.");
+    Assert(!loaded.AutomaticUpdateChecksEnabled, "Legacy EnableUpdateChecks=false must keep automatic checks off.");
     Assert(loaded.SettingsVersion == SettingsService.CurrentSettingsVersion, "Migration must keep SettingsVersion at 10.");
     using var persisted = JsonDocument.Parse(File.ReadAllText(settingsPath));
     Assert(

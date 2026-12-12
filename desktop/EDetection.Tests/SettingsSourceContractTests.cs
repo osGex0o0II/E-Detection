@@ -84,7 +84,8 @@ public sealed class SettingsSourceContractTests
         Assert.DoesNotContain("主题（Topic）", push);
         Assert.DoesNotContain("ToolTipService.ToolTip=\"上移\"", push);
 
-        Assert.Contains("Text=\"关闭后仅完成检测并显示摘要。\"", runSetup);
+        Assert.DoesNotContain("Text=\"关闭后仅完成检测并显示摘要。\"", runSetup);
+        Assert.Contains("AutomationProperties.HelpText=\"关闭后仅完成检测并显示摘要，不生成 Excel 文件。\"", runSetup);
         Assert.DoesNotContain("报告生成开关只在这里提供", runSetup);
     }
 
@@ -355,8 +356,10 @@ public sealed class SettingsSourceContractTests
         Assert.DoesNotContain("OpenUpdateFeedButton", settings);
         Assert.DoesNotContain("UpdateFeedRow", settings);
         Assert.DoesNotContain("UpdateDownloadStatus", about);
-        Assert.DoesNotContain("CheckForUpdatesInBackgroundAsync", window);
-        Assert.DoesNotContain("Background update check", window);
+        Assert.Contains("AutomaticUpdateChecksEnabled", ReadSource("desktop/EDetection.Desktop.Core/Models/AppSettings.cs"));
+        Assert.Contains("SelectedUpdateCheckIntervalIndex", ReadSource("desktop/EDetection.Desktop.Core/Models/AppSettings.cs"));
+        Assert.Contains("UpdateCheckSchedulePolicy.GetInterval", ReadSource("desktop/EDetection.Desktop/ViewModels/MainViewModel.Updates.cs"));
+        Assert.Contains("UpdateCheckSchedulePolicy.StartupDelay", ReadSource("desktop/EDetection.Desktop/MainWindow.xaml.cs"));
 
         Assert.Contains("x:Name=\"AboutCategoryPanel\"", settings);
         Assert.Contains("x:Name=\"AboutSection\"", settings);
@@ -364,6 +367,7 @@ public sealed class SettingsSourceContractTests
         Assert.Contains("Text=\"维护与安全\"", settings);
         Assert.Contains("x:Name=\"AboutCheckForUpdatesButton\"", about);
         Assert.Contains("Command=\"{Binding CheckForUpdatesCommand}\"", about);
+        Assert.Contains("AutomationProperties.Name=\"检查更新\"", about);
         Assert.Contains("AutomationProperties.AutomationId=\"UpdateCheckStatus\"", about);
         Assert.Contains("NavigateUri=\"https://github.com/osGex0o0II/E-Detection\"", about);
         Assert.Contains("x:Name=\"AboutRepositoryLink\"", about);
@@ -475,7 +479,7 @@ public sealed class SettingsSourceContractTests
     }
 
     [Fact]
-    public void SearchOpensThePushChannelToolbarButtonAndDiagnosticsExpander()
+    public void SearchOpensThePushChannelToolbarButtonAndNoLongerNeedsAboutExpanders()
     {
         var search = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.Search.cs");
         var navigation = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.Navigation.cs");
@@ -484,7 +488,9 @@ public sealed class SettingsSourceContractTests
             "new(\"添加推送渠道\", \"通知\", \"添加 新建 推送 渠道 ntfy bark\", \"NotificationsSection\", TargetName: \"AddPushChannelToolbarButton\")",
             search,
             StringComparison.Ordinal);
-        Assert.Contains("ExpanderName: \"AboutDiagnosticsExpander\"", search);
+        Assert.DoesNotContain("AboutDiagnosticsExpander", search);
+        Assert.Contains("TargetName: \"AboutDiagnosticsCard\"", search);
+        Assert.Contains("TargetName: \"AboutHealthSummary\"", search);
         Assert.Contains("is Expander plainExpander", navigation);
         Assert.Contains("plainExpander.IsExpanded = true;", navigation);
         Assert.Contains("FindSearchTargetCore(\"AddPushChannelButton\")", navigation);
@@ -503,10 +509,12 @@ public sealed class SettingsSourceContractTests
     [Fact]
     public void AboutUpdateCheckDownloadsOnlyFromOfficialMetadataAndOpensTheFolder()
     {
-        var commands = ReadSource("desktop/EDetection.Desktop/ViewModels/MainViewModel.DetailCommands.cs");
+        var commands = ReadSource("desktop/EDetection.Desktop/ViewModels/MainViewModel.Updates.cs");
         var check = ReadSource("desktop/EDetection.Desktop.Core/Services/UpdateCheckService.cs");
         var download = ReadSource("desktop/EDetection.Desktop.Core/Services/UpdateDownloadService.cs");
 
+        Assert.Contains("ConfirmUpdateDownloadAsync", commands);
+        Assert.Contains("if (result is null || !result.IsUpdateAvailable)", commands);
         Assert.Contains("UpdateTrustPolicy.CanAutoDownload(result)", commands);
         Assert.Contains("_updateSources.SelectDownloadSourcesAsync(result)", commands);
         Assert.Contains("_updateDownload.DownloadAsync(", commands);
@@ -532,7 +540,13 @@ public sealed class SettingsSourceContractTests
         Assert.DoesNotContain("EnableUpdateChecks", settingsModel);
         Assert.DoesNotContain("SelectedUpdateChannelIndex", settingsModel);
         Assert.DoesNotContain("UpdateFeedUrl", settingsModel);
+        Assert.Contains("AutomaticUpdateChecksEnabled", settingsModel);
+        Assert.Contains("SelectedUpdateCheckIntervalIndex", settingsModel);
+        Assert.Contains("LastUpdateCheckUtc", settingsModel);
+        Assert.Contains("LastNotifiedUpdateVersion", settingsModel);
+        Assert.Contains("WindowPlacementVersion", settingsModel);
         Assert.Contains("HasLegacyUpdateSettings", migration);
+        Assert.Contains("ApplyLegacyUpdateChecks", migration);
         Assert.Contains("SelectedUpdateChannelIndex", migration);
         Assert.Contains("UpdateFeedUrl", migration);
         Assert.Contains("EnableUpdateChecks", migration);
@@ -830,9 +844,11 @@ public sealed class SettingsSourceContractTests
 
         Assert.DoesNotContain("Binding WriteReport", settings);
         Assert.Contains("x:Name=\"WriteReportLocationRow\"", settings);
+        Assert.Contains("x:Name=\"WriteReportToggle\"", runSetup);
         Assert.Contains("IsOn=\"{Binding WriteReport, Mode=TwoWay}\"", runSetup);
         Assert.Contains("AutomationProperties.AutomationId=\"WriteReportDescription\"", runSetup);
-        Assert.Contains("关闭后仅完成检测并显示摘要", runSetup);
+        Assert.Contains("AutomationProperties.HelpText=\"关闭后仅完成检测并显示摘要，不生成 Excel 文件。\"", runSetup);
+        Assert.DoesNotContain("Text=\"关闭后仅完成检测并显示摘要。\"", runSetup);
         Assert.Contains("WriteReport = WriteReport", persistence);
         Assert.Contains("WriteReport = WriteReport", runCommands);
         Assert.Contains("报告 excel 生成 关闭 write report", search);
@@ -895,6 +911,7 @@ public sealed class SettingsSourceContractTests
                      "About.Architecture",
                      "About.InstallMode",
                      "About.CommitText",
+                     "About.TechnicalDetails",
                      "DiagnosticsRedactor.Redact",
                      "Diagnostics.BuildClipboardText(includeHeader: false)",
                  })
@@ -934,6 +951,8 @@ public sealed class SettingsSourceContractTests
         Assert.DoesNotContain("const string backendText = \"检测功能\";", health);
         Assert.Contains("系统通知被应用配置关闭", health);
         Assert.Contains("系统通知状态异常", health);
+        Assert.Contains("有 {attentionItems.Count} 项需要检查", health);
+        Assert.DoesNotContain("请打开“关于”中的诊断", health);
         Assert.Contains("(\"设置保存\", settingsText)", health);
         Assert.Contains("? \"已保存\"", ReadSource("desktop/EDetection.Desktop.Core/Services/SettingsService.cs"));
         Assert.Contains(": \"尚未保存\"", ReadSource("desktop/EDetection.Desktop.Core/Services/SettingsService.cs"));
@@ -967,6 +986,8 @@ public sealed class SettingsSourceContractTests
                      "关闭窗口时隐藏到托盘",
                      "启动时隐藏到托盘",
                      "登录后自动启动",
+                     "自动检查更新",
+                     "检查频率",
                      "桌面通知",
                      "启用智能助手",
                      "消息推送",
@@ -1074,56 +1095,44 @@ public sealed class SettingsSourceContractTests
         Assert.Contains("TargetName: \"AboutRepositoryLink\"", search);
         Assert.Contains("new(\"连接检测\", \"关于\"", search);
         Assert.Contains("TargetName: \"AboutConnectivityCheckButton\"", search);
-        Assert.Contains("ExpanderName: \"AboutDiagnosticsExpander\"", search);
+        Assert.DoesNotContain("AboutDiagnosticsExpander", search);
+        Assert.Contains("TargetName: \"AboutDiagnosticsCard\"", search);
+        Assert.Contains("TargetName: \"AboutTechnicalInfoSection\"", search);
     }
 
     [Fact]
-    public void AboutDiagnosticsKeepFourHealthRowsAndThreeTechnicalRows()
+    public void AboutStatusCardReplacesTheTwoExpandersAndKeepsTechnicalInfoVisible()
     {
         var about = ReadSource("desktop/EDetection.Desktop/Views/Settings/AboutSettingsSection.xaml");
         var diagnostics = Regex.Match(
             about,
-            @"<Expander x:Name=""AboutDiagnosticsExpander""[\s\S]*?</Expander>").Value;
-        var technical = Regex.Match(
-            about,
-            @"<Expander x:Name=""AboutTechnicalInfoExpander""[\s\S]*?</Expander>").Value;
+            @"<Border x:Name=""AboutDiagnosticsCard""[\s\S]*?<TextBlock Text=""系统与硬件""").Value;
 
+        Assert.DoesNotContain("AboutDiagnosticsExpander", about);
+        Assert.DoesNotContain("AboutTechnicalInfoExpander", about);
         Assert.NotEmpty(diagnostics);
-        Assert.NotEmpty(technical);
         foreach (var visible in new[]
                  {
                      "DesktopHealth.NotificationText",
                      "DesktopHealth.StartupText",
                      "DesktopHealth.PackageText",
                      "DesktopHealth.InstallText",
-                 })
-        {
-            Assert.Contains($"{{Binding {visible}}}", diagnostics);
-        }
-
-        Assert.DoesNotContain("DesktopHealth.SettingsText", diagnostics);
-        Assert.DoesNotContain("DesktopHealth.BackendText", diagnostics);
-        Assert.DoesNotContain("DiagnosticActionText", diagnostics);
-
-        foreach (var visible in new[]
-                 {
                      "About.CommitText",
                      "About.BuildDateText",
                      "About.RuntimeText",
                  })
         {
-            Assert.Contains($"{{Binding {visible}}}", technical);
+            Assert.Contains($"{{Binding {visible}}}", diagnostics);
         }
 
-        Assert.DoesNotContain("About.ConfigurationText", technical);
-        Assert.DoesNotContain("About.ProcessArchitectureText", technical);
-        Assert.DoesNotContain("About.TechnicalDetails", technical);
-        Assert.Equal(2, Regex.Matches(technical, "<RowDefinition").Count);
-        Assert.Equal(3, Regex.Matches(technical, "TableHeaderTextStyle").Count);
-
-        // The refresh/copy pair is compact but keeps both accessible names.
-        Assert.Contains("AutomationProperties.Name=\"刷新诊断\"", diagnostics);
-        Assert.Contains("AutomationProperties.Name=\"复制诊断信息\"", diagnostics);
+        Assert.Contains("x:Name=\"AboutHealthGrid\"", diagnostics);
+        Assert.Contains("x:Name=\"AboutTechnicalInfoSection\"", diagnostics);
+        Assert.Contains("AutomationProperties.AutomationId=\"AboutRefreshDiagnosticsButton\"", diagnostics);
+        Assert.Contains("AutomationProperties.AutomationId=\"AboutCopyDiagnosticsButton\"", diagnostics);
+        Assert.Contains("AutomationProperties.AutomationId=\"AboutHealthSummary\"", diagnostics);
+        Assert.DoesNotContain("DesktopHealth.SettingsText", diagnostics);
+        Assert.DoesNotContain("DesktopHealth.BackendText", diagnostics);
+        Assert.DoesNotContain("About.ConfigurationText", diagnostics);
         Assert.Contains("ToolTipService.ToolTip=\"重新检查应用、通知、启动与检测状态\"", diagnostics);
         Assert.Contains("ToolTipService.ToolTip=\"复制已脱敏的诊断信息\"", diagnostics);
     }
@@ -1186,6 +1195,56 @@ public sealed class SettingsSourceContractTests
         Assert.Contains(
             "public void SetCompactLayout(bool compact) => ApplyRunCommandLayout(compact);",
             codeBehind);
+    }
+
+    [Fact]
+    public void AutomaticUpdateChecksAreDefaultOnAndCanBeDisabledWithoutChangingVersion()
+    {
+        var settingsModel = ReadSource("desktop/EDetection.Desktop.Core/Models/AppSettings.cs");
+        var updates = ReadSource("desktop/EDetection.Desktop/ViewModels/MainViewModel.Updates.cs");
+        var settings = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.xaml");
+        var schedule = ReadSource("desktop/EDetection.Desktop.Core/Services/UpdateCheckSchedulePolicy.cs");
+
+        Assert.Contains("AutomaticUpdateChecksEnabled { get; set; } = true;", settingsModel);
+        Assert.Contains("UpdateCheckSchedulePolicy.StartupDelay", ReadSource("desktop/EDetection.Desktop/MainWindow.xaml.cs"));
+        Assert.Contains("ReplanAutomaticUpdateChecks()", updates);
+        Assert.Contains("UpdateCheckSchedulePolicy.GetInterval(", updates);
+        Assert.Contains("UpdateCheckSchedulePolicy.ResolveAfterManualCheck(", updates);
+        Assert.Contains("UpdateCheckScheduleRequested?.Invoke(null);", updates);
+        Assert.Contains("DailyInterval = TimeSpan.FromHours(24)", schedule);
+        Assert.Contains("x:Name=\"AutomaticUpdateCheckCard\"", settings);
+        Assert.Contains("x:Name=\"UpdateCheckIntervalCard\"", settings);
+        Assert.Contains("IsOn=\"{Binding AutomaticUpdateChecksEnabled, Mode=TwoWay}\"", settings);
+        Assert.Contains("SelectedIndex=\"{Binding SelectedUpdateCheckIntervalIndex, Mode=TwoWay}\"", settings);
+        Assert.Contains("Description=\"{Binding UpdateCheckLastCheckText}\"", settings);
+        Assert.Contains("SettingsVersion = CurrentSettingsVersion", ReadSource("desktop/EDetection.Desktop.Core/Services/SettingsService.cs"));
+        Assert.Equal(10, EDetection.Desktop.Models.SettingsServiceVersion.Current);
+    }
+
+    [Fact]
+    public void RedundantRunSetupAndDetailHintsStayHiddenUntilTheyCarryState()
+    {
+        var runSetup = ReadSource("desktop/EDetection.Desktop/Views/RunSetupView.xaml");
+        var main = ReadSource("desktop/EDetection.Desktop/ViewModels/MainViewModel.cs");
+        var accessibility = ReadSource("desktop/EDetection.Desktop/ViewModels/MainViewModel.Accessibility.cs");
+        var workbench = ReadSource("desktop/EDetection.Desktop/Views/DetectionWorkbenchView.xaml");
+        var properties = ReadSource("desktop/EDetection.Desktop/ViewModels/MainViewModel.Properties.cs");
+
+        Assert.DoesNotContain("选择 CSV 根目录和报告输出，运行前检查会自动完成", runSetup);
+        Assert.Contains("Visibility=\"{Binding RunSetupReadinessVisibility}\"", runSetup);
+        Assert.Contains("x:Name=\"WriteReportToggle\"", runSetup);
+        Assert.Contains("AutomationProperties.HelpText=\"关闭后仅完成检测并显示摘要，不生成 Excel 文件。\"", runSetup);
+        Assert.Contains("RunSetupReadinessVisibility =>", main);
+        Assert.Contains("RunStatusText.IsFailure(StatusText)", main);
+        Assert.Contains("|| string.IsNullOrWhiteSpace(_activeDetectionConfigPath)", main);
+        Assert.Contains("return \"\";", main);
+
+        Assert.Contains("WorkbenchDetailPreviewStatusVisibility =>", main);
+        Assert.Contains("Visibility=\"{Binding WorkbenchDetailPreviewStatusVisibility}\"", workbench);
+        Assert.Contains("DetailSortStatusVisibility =>", accessibility);
+        Assert.Contains("Visibility=\"{Binding DetailSortStatusVisibility}\"", workbench);
+        Assert.Contains("AutomationProperties.HelpText=\"默认按检测顺序显示；选择列标题可排序。\"", workbench);
+        Assert.Contains("NotifyPropertyChangedFor(nameof(DetailSortStatusVisibility))", properties);
     }
 
     private static string ReadSource(string relativePath)

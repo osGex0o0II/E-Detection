@@ -45,6 +45,8 @@ public sealed class UpdateCheckServiceTests
         Assert.Equal(UpdateTrustPolicy.OfficialApiTrust, result.MetadataTrust);
         Assert.Equal("github-api", result.SourceId);
         Assert.True(result.HasChecksumAsset);
+        Assert.Contains("自动检查更新", result.ReleaseNotes, StringComparison.Ordinal);
+        Assert.DoesNotContain("#", result.ReleaseNotes, StringComparison.Ordinal);
 
         var request = Assert.Single(handler.Requests);
         Assert.Contains("application/vnd.github+json", request.Accept, StringComparison.Ordinal);
@@ -54,6 +56,7 @@ public sealed class UpdateCheckServiceTests
         var cache = new UpdateCacheStore(Path.Combine(directory.Path, "update-cache.json")).Load();
         Assert.Equal("\"etag-1\"", cache.ETag);
         Assert.Equal("v2.0.5", cache.Release?.ReleaseTag);
+        Assert.Contains("自动检查更新", cache.Release?.ReleaseNotes ?? "", StringComparison.Ordinal);
     }
 
     [Fact]
@@ -88,6 +91,8 @@ public sealed class UpdateCheckServiceTests
             TestContext.Current.CancellationToken);
 
         Assert.Equal(first.InstallerDownloadUrl, second.InstallerDownloadUrl);
+        Assert.Equal(first.ReleaseNotes, second.ReleaseNotes);
+        Assert.Contains("自动检查更新", second.ReleaseNotes, StringComparison.Ordinal);
         Assert.Equal(2, handler.Requests.Count);
     }
 
@@ -255,6 +260,63 @@ public sealed class UpdateCheckServiceTests
         Assert.False(UpdateTrustPolicy.CanAutoDownload(result));
     }
 
+    [Fact]
+    public async Task CheckLatest_FallsBackToMarkdownBodyWhenBodyTextIsMissing()
+    {
+        using var directory = new TemporaryDirectory();
+        var service = CreateService(directory);
+        var json = """
+            {
+              "tag_name": "v2.0.5",
+              "name": "v2.0.5",
+              "html_url": "https://github.com/osGex0o0II/E-Detection/releases/tag/v2.0.5",
+              "body": "## 更新\n- **确认后**再下载",
+              "assets": []
+            }
+            """;
+        var handler = new StubHttpMessageHandler(_ => TestResponses.Json(json));
+
+        var result = await service.CheckLatestAsync(
+            "2.0.4",
+            handler,
+            TestContext.Current.CancellationToken);
+
+        Assert.Contains("确认后再下载", result.ReleaseNotes, StringComparison.Ordinal);
+        Assert.DoesNotContain("#", result.ReleaseNotes, StringComparison.Ordinal);
+        Assert.DoesNotContain("**", result.ReleaseNotes, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task CheckLatest_PageFallbackLeavesReleaseNotesEmpty()
+    {
+        using var directory = new TemporaryDirectory();
+        var service = CreateService(directory);
+        var handler = new StubHttpMessageHandler(request =>
+        {
+            if (request.RequestUri!.AbsoluteUri == ApiUrl)
+            {
+                throw new HttpRequestException("blocked");
+            }
+
+            if (request.RequestUri.AbsoluteUri == LatestPageUrl)
+            {
+                return TestResponses.Redirect(
+                    "https://github.com/osGex0o0II/E-Detection/releases/tag/v2.0.5");
+            }
+
+            Assert.Fail($"Unexpected request: {request.RequestUri}");
+            return TestResponses.Status(HttpStatusCode.NotFound);
+        });
+
+        var result = await service.CheckLatestAsync(
+            "2.0.4",
+            handler,
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal("github-page", result.SourceId);
+        Assert.Equal("", result.ReleaseNotes);
+    }
+
     private static UpdateCheckService CreateService(TemporaryDirectory directory) =>
         new(new UpdateCacheStore(Path.Combine(directory.Path, "update-cache.json")));
 
@@ -266,6 +328,7 @@ public sealed class UpdateCheckServiceTests
             "html_url": "https://github.com/osGex0o0II/E-Detection/releases/tag/v2.0.5",
             "published_at": "2026-12-01T08:00:00Z",
             "immutable": true,
+            "body_text": "### 修复\n- 自动检查更新\n\n- 更新前先确认下载",
             "assets": [
               {
                 "name": "{{InstallerName}}",

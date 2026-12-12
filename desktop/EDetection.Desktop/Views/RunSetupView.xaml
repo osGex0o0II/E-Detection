@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <UserControl
     x:Class="EDetection.Desktop.Views.RunSetupView"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
@@ -29,9 +29,6 @@
                                FontSize="18"
                                FontWeight="SemiBold"
                                AutomationProperties.HeadingLevel="Level2" />
-                    <TextBlock Text="选择 CSV 根目录和报告输出，运行前检查会自动完成"
-                               TextWrapping="Wrap"
-                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                 </StackPanel>
 
                 <StackPanel Spacing="10">
@@ -95,16 +92,13 @@
                     </StackPanel>
 
                     <StackPanel Spacing="4">
-                        <ToggleSwitch Header="生成 Excel 报告"
+                        <ToggleSwitch x:Name="WriteReportToggle"
+                                      Header="生成 Excel 报告"
                                       IsOn="{Binding WriteReport, Mode=TwoWay}"
                                       IsEnabled="{Binding IsIdle}"
                                       AutomationProperties.Name="生成 Excel 报告"
+                                      AutomationProperties.AutomationId="WriteReportDescription"
                                       AutomationProperties.HelpText="关闭后仅完成检测并显示摘要，不生成 Excel 文件。" />
-                        <TextBlock Text="关闭后仅完成检测并显示摘要。"
-                                   FontSize="12"
-                                   TextWrapping="Wrap"
-                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                   AutomationProperties.AutomationId="WriteReportDescription" />
                     </StackPanel>
 
                     <!--
@@ -122,7 +116,9 @@
 
                     <Border BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
                             BorderThickness="0,1,0,0"
-                            Padding="0,10,0,0">
+                            Padding="0,10,0,0"
+                            AutomationProperties.AutomationId="RunSetupReadinessPanel"
+                            Visibility="{Binding RunSetupReadinessVisibility}">
                         <StackPanel Spacing="8">
                             <Grid ColumnSpacing="10">
                                 <Grid.ColumnDefinitions>

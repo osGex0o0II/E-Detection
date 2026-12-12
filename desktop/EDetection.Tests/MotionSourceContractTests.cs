@@ -402,7 +402,10 @@ public sealed class MotionSourceContractTests
 
         // 960x520 DIP must remain a usable client area; the old 700 DIP
         // minimum made the requested minimum reachable only by clamping.
-        Assert.Contains("MinWindowHeightDip = 520", viewModel);
+        Assert.Contains(
+            "public const int MinWindowHeightDip = WindowPlacementPolicy.MinHeightDip;",
+            viewModel);
+        Assert.Contains("MinHeightDip = 520", ReadSource("desktop/EDetection.Desktop.Core/Services/WindowPlacementPolicy.cs"));
         Assert.Contains("CompactHeightThreshold = 620", shell);
         Assert.Contains("CompactContentHeightThreshold = 560", shell);
         Assert.Contains("CompactSetupRowWeight = 0.45", shell);

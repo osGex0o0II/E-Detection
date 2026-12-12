@@ -23,6 +23,28 @@ public static class SettingsLegacyMigration
         || root.TryGetProperty("UpdateFeedUrl", out _);
 
     /// <summary>
+    /// The old background check switch is replaced by an explicit automatic
+    /// check preference.  A stored <c>false</c> must stay off; <c>true</c> is
+    /// the new default.  A file that already has the new property keeps it.
+    /// </summary>
+    public static bool ApplyLegacyUpdateChecks(AppSettings settings, JsonElement root)
+    {
+        if (root.TryGetProperty(nameof(AppSettings.AutomaticUpdateChecksEnabled), out _)
+            || !root.TryGetProperty("EnableUpdateChecks", out var legacy)
+            || legacy.ValueKind is not JsonValueKind.True and not JsonValueKind.False)
+        {
+            return false;
+        }
+
+        if (legacy.ValueKind == JsonValueKind.False)
+        {
+            settings.AutomaticUpdateChecksEnabled = false;
+        }
+
+        return true;
+    }
+
+    /// <summary>
     /// Settings files written before the material name existed only carry the
     /// three-value index.  Rewrite it once; a file that already has the
     /// material name keeps that authoritative value.

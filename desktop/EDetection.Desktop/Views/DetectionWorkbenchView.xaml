@@ -719,6 +719,7 @@
                                        Margin="0,0,12,0"
                                        MinWidth="80"
                                        Text="{Binding WorkbenchDetailPreviewStatusText}"
+                                       Visibility="{Binding WorkbenchDetailPreviewStatusVisibility}"
                                        TextWrapping="WrapWholeWords"
                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                        AutomationProperties.LiveSetting="Polite"
@@ -726,6 +727,7 @@
                             <TextBlock Grid.Column="2"
                                        MinWidth="80"
                                        Text="{Binding DetailSortStatusText}"
+                                       Visibility="{Binding DetailSortStatusVisibility}"
                                        TextWrapping="WrapWholeWords"
                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                        AutomationProperties.AutomationId="DetailSortStatus"
@@ -953,6 +955,7 @@
                                           ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                                           ScrollViewer.HorizontalScrollMode="Disabled"
                                           AutomationProperties.Name="异常明细表"
+                                          AutomationProperties.HelpText="默认按检测顺序显示；选择列标题可排序。"
                                           AutomationProperties.AutomationId="DetailTable">
                                     <ListView.ItemContainerTransitions>
                                         <TransitionCollection />

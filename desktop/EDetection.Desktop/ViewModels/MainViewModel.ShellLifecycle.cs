@@ -83,5 +83,7 @@ public partial class MainViewModel
 
     public int WindowHeight { get; private set; }
 
+    public int WindowPlacementVersion { get; private set; }
+
     public bool IsWindowMaximized { get; private set; }
 }

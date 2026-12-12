@@ -20,10 +20,10 @@ public partial class MainViewModel
     : ObservableObject,
         ILlmAssistantSettings
 {
-    public const int MinWindowWidthDip = 960;
-    public const int MinWindowHeightDip = 520;
-    public const int DefaultWindowWidthDip = 1240;
-    public const int DefaultWindowHeightDip = 760;
+    public const int MinWindowWidthDip = WindowPlacementPolicy.MinWidthDip;
+    public const int MinWindowHeightDip = WindowPlacementPolicy.MinHeightDip;
+    public const int DefaultWindowWidthDip = WindowPlacementPolicy.DefaultWidthDip;
+    public const int DefaultWindowHeightDip = WindowPlacementPolicy.DefaultHeightDip;
     private const string WindowsNotificationSettingsUri = "ms-settings:notifications";
 
     private readonly SettingsService _settings;
@@ -117,6 +117,15 @@ public partial class MainViewModel
         var startupStatus = _startup.GetStatus();
         AutoStartOnSignIn = startupStatus.IsEnabled;
         EnableDesktopNotifications = saved.EnableDesktopNotifications;
+        AutomaticUpdateChecksEnabled = saved.AutomaticUpdateChecksEnabled;
+        SelectedUpdateCheckIntervalIndex = Math.Clamp(
+            saved.SelectedUpdateCheckIntervalIndex,
+            0,
+            UpdateCheckSchedulePolicy.Intervals.Count - 1);
+        LastUpdateCheckUtc = saved.LastUpdateCheckUtc;
+        LastUpdateCheckVersion = saved.LastUpdateCheckVersion ?? "";
+        _lastNotifiedUpdateVersion = saved.LastNotifiedUpdateVersion ?? "";
+        _lastNotifiedUpdateUtc = saved.LastNotifiedUpdateUtc;
         EnableLlmAssistant = saved.EnableLlmAssistant;
         LlmEndpoint = saved.LlmEndpoint;
         LlmModel = saved.LlmModel;
@@ -139,6 +148,7 @@ public partial class MainViewModel
         WindowWidth = saved.WindowWidth;
         WindowHeight = saved.WindowHeight;
         IsWindowMaximized = saved.IsWindowMaximized;
+        WindowPlacementVersion = saved.WindowPlacementVersion;
         ReportHistory.Load(saved.RecentReports, saved.SelectedRecentReportLimitIndex);
         ReportHistory.PropertyChanged += ReportHistory_PropertyChanged;
         Diagnostics.PropertyChanged += Diagnostics_PropertyChanged;
@@ -251,6 +261,11 @@ public partial class MainViewModel
         ? BuildPreviewStatusText(WorkbenchFilteredDetailPreview.Count(), WorkbenchDetailPreviewTotalCount)
         : "暂无异常明细";
 
+    public Visibility WorkbenchDetailPreviewStatusVisibility =>
+        WorkbenchDetailPreviewTotalCount > 0
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+
     public string ReportHistoryStatusText => ReportHistory.StatusText;
 
     public bool IsShowingReportSnapshot => SelectedReport is not null;
@@ -345,6 +360,15 @@ public partial class MainViewModel
             ? Visibility.Visible
             : Visibility.Collapsed;
 
+    public Visibility RunSetupReadinessVisibility =>
+        IsRunning
+        || string.IsNullOrWhiteSpace(_activeDetectionConfigPath)
+        || RunStatusText.IsFailure(StatusText)
+        || StatusText == RunStatusText.Completed
+        || !string.IsNullOrWhiteSpace(ReportPath)
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+
     public string RunSetupReadinessText
     {
         get
@@ -381,7 +405,7 @@ public partial class MainViewModel
 
             if (!IsLocalInputReady())
             {
-                return "选择检测数据";
+                return "";
             }
 
             if (!IsConfigReady())
@@ -428,7 +452,7 @@ public partial class MainViewModel
 
             if (!IsLocalInputReady())
             {
-                return "选择包含 CSV 文件的目录后即可开始。";
+                return "";
             }
 
             if (!IsConfigReady())

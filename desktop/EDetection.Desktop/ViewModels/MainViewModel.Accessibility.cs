@@ -79,6 +79,11 @@ public partial class MainViewModel
         _ => "默认顺序",
     };
 
+    public Visibility DetailSortStatusVisibility =>
+        !string.IsNullOrEmpty(SelectedDetailSortKey) && WorkbenchDetailPreviewTotalCount > 0
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+
     // Sighted users need the same state the screen reader gets from
     // DetailSortStatusText, so the active column carries an arrow.
     public string DetailSeverityHeaderText =>

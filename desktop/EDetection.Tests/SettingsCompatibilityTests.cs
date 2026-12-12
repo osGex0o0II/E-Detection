@@ -193,6 +193,69 @@ public sealed class SettingsCompatibilityTests
         Assert.DoesNotContain("UpdateFeedUrl", json, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void LegacyDisabledUpdateChecks_MapsToTheAutomaticCheckSwitch()
+    {
+        using var document = JsonDocument.Parse("""{"EnableUpdateChecks":false}""");
+        var settings = new AppSettings();
+
+        var changed = SettingsLegacyMigration.ApplyLegacyUpdateChecks(
+            settings,
+            document.RootElement);
+
+        Assert.True(changed);
+        Assert.False(settings.AutomaticUpdateChecksEnabled);
+        Assert.Equal(10, SettingsService.CurrentSettingsVersion);
+    }
+
+    [Fact]
+    public void AutomaticUpdateChecks_DefaultOnAndRoundTripWithoutChangingSettingsVersion()
+    {
+        var defaults = new AppSettings();
+        Assert.True(defaults.AutomaticUpdateChecksEnabled);
+        Assert.Equal(0, defaults.SelectedUpdateCheckIntervalIndex);
+        Assert.Equal(0, defaults.WindowPlacementVersion);
+
+        var original = new AppSettings
+        {
+            AutomaticUpdateChecksEnabled = false,
+            SelectedUpdateCheckIntervalIndex = 2,
+            LastUpdateCheckUtc = DateTimeOffset.Parse("2026-12-12T08:00:00Z"),
+            LastUpdateCheckVersion = "2.0.5",
+            LastNotifiedUpdateVersion = "2.0.5",
+            LastNotifiedUpdateUtc = DateTimeOffset.Parse("2026-12-12T08:01:00Z"),
+            WindowPlacementVersion = 1,
+        };
+
+        var restored = JsonSerializer.Deserialize<AppSettings>(
+            JsonSerializer.Serialize(original));
+
+        Assert.NotNull(restored);
+        Assert.False(restored.AutomaticUpdateChecksEnabled);
+        Assert.Equal(2, restored.SelectedUpdateCheckIntervalIndex);
+        Assert.Equal(original.LastUpdateCheckUtc, restored.LastUpdateCheckUtc);
+        Assert.Equal("2.0.5", restored.LastUpdateCheckVersion);
+        Assert.Equal("2.0.5", restored.LastNotifiedUpdateVersion);
+        Assert.Equal(original.LastNotifiedUpdateUtc, restored.LastNotifiedUpdateUtc);
+        Assert.Equal(1, restored.WindowPlacementVersion);
+        Assert.Equal(10, SettingsService.CurrentSettingsVersion);
+    }
+
+    [Fact]
+    public void NewAutomaticCheckPreferenceWinsOverTheLegacySwitch()
+    {
+        using var document = JsonDocument.Parse(
+            """{"AutomaticUpdateChecksEnabled":true,"EnableUpdateChecks":false}""");
+        var settings = new AppSettings { AutomaticUpdateChecksEnabled = true };
+
+        var changed = SettingsLegacyMigration.ApplyLegacyUpdateChecks(
+            settings,
+            document.RootElement);
+
+        Assert.False(changed);
+        Assert.True(settings.AutomaticUpdateChecksEnabled);
+    }
+
     private static string ReadSource(string relativePath)
     {
         for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)

@@ -80,6 +80,7 @@ public sealed class UpdateCacheStore
                 IsImmutable = result.IsImmutable,
                 MetadataTrust = result.MetadataTrust,
                 SourceId = result.SourceId,
+                ReleaseNotes = result.ReleaseNotes,
             },
         };
 
@@ -192,4 +193,6 @@ public sealed class UpdateCacheRelease
     public string MetadataTrust { get; set; } = "";
 
     public string SourceId { get; set; } = "";
+
+    public string ReleaseNotes { get; set; } = "";
 }

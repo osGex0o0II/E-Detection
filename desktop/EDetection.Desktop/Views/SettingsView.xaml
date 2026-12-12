@@ -419,6 +419,27 @@
                                     <controls:SettingsCard x:Name="StartupIntegrationCard" Header="登录后自动启动" Description="登录 Windows 后自动启动。">
                                         <ToggleSwitch IsOn="{Binding AutoStartOnSignIn, Mode=TwoWay}" AutomationProperties.Name="登录后自动启动" AutomationProperties.AutomationId="AutoStartOnSignInToggle" />
                                     </controls:SettingsCard>
+                                    <controls:SettingsCard x:Name="AutomaticUpdateCheckCard"
+                                                           Header="自动检查更新"
+                                                           Description="{Binding UpdateCheckLastCheckText}">
+                                        <ToggleSwitch IsOn="{Binding AutomaticUpdateChecksEnabled, Mode=TwoWay}"
+                                                      AutomationProperties.Name="自动检查更新"
+                                                      AutomationProperties.AutomationId="AutomaticUpdateCheckToggle" />
+                                    </controls:SettingsCard>
+                                    <controls:SettingsCard x:Name="UpdateCheckIntervalCard"
+                                                           Header="检查频率"
+                                                           Description="自动检查只提示新版本；下载仍需手动确认。"
+                                                           IsEnabled="{Binding AutomaticUpdateChecksEnabled, Mode=OneWay}">
+                                        <ComboBox SelectedIndex="{Binding SelectedUpdateCheckIntervalIndex, Mode=TwoWay}"
+                                                  HorizontalAlignment="Right"
+                                                  MinWidth="160"
+                                                  AutomationProperties.Name="更新检查频率"
+                                                  AutomationProperties.AutomationId="UpdateCheckIntervalComboBox">
+                                            <ComboBoxItem Content="每天（24 小时）" />
+                                            <ComboBoxItem Content="每 3 天" />
+                                            <ComboBoxItem Content="每 7 天" />
+                                        </ComboBox>
+                                    </controls:SettingsCard>
                                 </StackPanel>
                             </StackPanel>
                             <StackPanel x:Name="AppearanceSection" Spacing="8">

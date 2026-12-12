@@ -12,7 +12,10 @@ public sealed class UpdateCacheStoreTests
         var store = new UpdateCacheStore(path);
         var metadata = UpdateTestData.Metadata(
             size: 42,
-            digest: "sha256:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA");
+            digest: "sha256:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA") with
+        {
+            ReleaseNotes = "修复更新确认流程",
+        };
 
         store.Save(metadata, "\"etag\"", DateTimeOffset.UtcNow);
 
@@ -23,6 +26,7 @@ public sealed class UpdateCacheStoreTests
             out var checkedAt));
         Assert.Equal("v2.0.5", release.ReleaseTag);
         Assert.Equal(42, release.InstallerSize);
+        Assert.Equal("修复更新确认流程", release.ReleaseNotes);
         Assert.True(checkedAt > DateTimeOffset.UtcNow.AddMinutes(-1));
 
         var document = store.Load();

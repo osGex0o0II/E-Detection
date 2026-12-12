@@ -7,4 +7,5 @@ public sealed record DesktopHealthSnapshot(
     string SettingsText,
     string PackageText,
     string BackendText,
-    string InstallText);
+    string InstallText,
+    int AttentionCount = 0);

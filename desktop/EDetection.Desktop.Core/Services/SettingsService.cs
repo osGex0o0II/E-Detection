@@ -89,6 +89,21 @@ public sealed class SettingsService
             changed = true;
         }
 
+        if (SettingsLegacyMigration.ApplyLegacyUpdateChecks(settings, root))
+        {
+            changed = true;
+        }
+
+        var normalizedUpdateInterval = Math.Clamp(
+            settings.SelectedUpdateCheckIntervalIndex,
+            0,
+            2);
+        if (normalizedUpdateInterval != settings.SelectedUpdateCheckIntervalIndex)
+        {
+            settings.SelectedUpdateCheckIntervalIndex = normalizedUpdateInterval;
+            changed = true;
+        }
+
         if (SettingsLegacyMigration.ApplyBackdropMaterial(settings, root))
         {
             changed = true;

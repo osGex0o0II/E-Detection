@@ -49,6 +49,7 @@ $aboutXamlPath = Join-Path $repoRoot "desktop\EDetection.Desktop\Views\Settings\
 $ruleXamlPath = Join-Path $repoRoot "desktop\EDetection.Desktop\Views\Settings\DetectionRulesSettingsSection.xaml"
 $pushChannelsXamlPath = Join-Path $repoRoot "desktop\EDetection.Desktop\Views\Settings\PushChannelsSettingsSection.xaml"
 $autoSavePath = Join-Path $repoRoot "desktop\EDetection.Desktop\ViewModels\MainViewModel.DetectionAutoSave.cs"
+$updatesPath = Join-Path $repoRoot "desktop\EDetection.Desktop\ViewModels\MainViewModel.Updates.cs"
 $autoSavePolicyPath = Join-Path $repoRoot "desktop\EDetection.Desktop.Core\Services\DetectionSettingsAutoSavePolicy.cs"
 $mainWindowPath = Join-Path $repoRoot "desktop\EDetection.Desktop\MainWindow.xaml.cs"
 $runSetupXaml = Get-Content -LiteralPath $runSetupXamlPath -Raw
@@ -66,6 +67,7 @@ $aboutXaml = Get-Content -LiteralPath $aboutXamlPath -Raw
 $ruleXaml = Get-Content -LiteralPath $ruleXamlPath -Raw
 $pushChannelsXaml = Get-Content -LiteralPath $pushChannelsXamlPath -Raw
 $autoSaveCode = Get-Content -LiteralPath $autoSavePath -Raw
+$updatesCode = Get-Content -LiteralPath $updatesPath -Raw
 $autoSavePolicyCode = Get-Content -LiteralPath $autoSavePolicyPath -Raw
 $mainWindowCode = Get-Content -LiteralPath $mainWindowPath -Raw
 $listTransitionCount = ([regex]::Matches($motionXaml, '<ListView\.ItemContainerTransitions>')).Count
@@ -358,19 +360,41 @@ if ($settingsXaml -notmatch 'x:Name="AboutCategoryPanel"' -or
 }
 if ($aboutXaml -notmatch 'x:Name="AboutCheckForUpdatesButton"' -or
     $aboutXaml -notmatch 'Command="{Binding CheckForUpdatesCommand}"' -or
+    $aboutXaml -notmatch 'AutomationProperties\.Name="检查更新"' -or
     $aboutXaml -notmatch 'AutomationProperties\.AutomationId="UpdateCheckStatus"' -or
     $aboutXaml -notmatch 'x:Name="AboutRepositoryLink"' -or
     $aboutXaml -notmatch 'x:Name="AboutConnectivityCheckButton"' -or
     $aboutXaml -notmatch 'AutomationProperties\.AutomationId="PoetryConnectivityStatus"' -or
     $aboutXaml -notmatch 'AutomationProperties\.AutomationId="GitHubConnectivityStatus"' -or
     $aboutXaml -notmatch '完成后只打开所在文件夹，不会自动运行安装器' -or
+    $aboutXaml -match '检查并下载更新' -or
     $aboutXaml -match '当前安装包未签名' -or
     $aboutXaml -match 'AboutReleasesLink' -or
     $aboutXaml -match 'AboutIssuesLink' -or
     $aboutXaml -match '链接与更新' -or
     $aboutXaml -match '问题反馈' -or
     $aboutXaml -match '打开发布页面') {
-    throw "Settings smoke: About must own the GitHub project actions, connectivity checks and one update action without the legacy links card."
+    throw "Settings smoke: About must own the GitHub project actions, connectivity checks and one confirmed update action without the legacy links card."
+}
+if ($aboutXaml -notmatch '<Viewbox Width="20" Height="20" Stretch="Uniform">' -or
+    $aboutXaml -notmatch '<Path Width="24"' -or
+    $aboutXaml -notmatch 'Data="F0 M12 \.297c' -or
+    $aboutXaml -match '<PathIcon' -or
+    $aboutXaml -match 'AboutDiagnosticsExpander' -or
+    $aboutXaml -match 'AboutTechnicalInfoExpander' -or
+    $aboutXaml -notmatch 'x:Name="AboutDiagnosticsCard"' -or
+    $aboutXaml -notmatch 'x:Name="AboutHealthGrid"' -or
+    $aboutXaml -notmatch 'x:Name="AboutTechnicalInfoSection"' -or
+    $aboutXaml -notmatch 'AutomationProperties\.AutomationId="AboutHealthSummary"' -or
+    $aboutXaml -notmatch 'AutomationProperties\.AutomationId="AboutRefreshDiagnosticsButton"' -or
+    $aboutXaml -notmatch 'AutomationProperties\.AutomationId="AboutCopyDiagnosticsButton"') {
+    throw "Settings smoke: About must use the official GitHub mark and one merged diagnostics card without expanders."
+}
+$projectActions = [regex]::Match(
+    $aboutXaml,
+    '<StackPanel x:Name="AboutProjectActions"[\s\S]*?</StackPanel>').Value
+if ($projectActions -notmatch 'Orientation="Vertical"') {
+    throw "Settings smoke: About project actions must stack vertically."
 }
 if ($aboutXaml -match 'OpenUpdateFeedButton' -or
     $aboutXaml -match 'UpdateFeedRow' -or
@@ -386,6 +410,36 @@ if ($settingsXaml -notmatch 'x:Name="AboutMaintenanceSection"' -or
     $settingsXaml -notmatch 'x:Name="ResetSettingsCard"' -or
     $settingsXaml -notmatch 'x:Name="ClearSavedSecretsCard"') {
     throw "Settings smoke: About must own 维护与安全 with reset and secret cleanup."
+}
+
+if ($mainWindowCode -notmatch 'ConfirmUpdateDownloadAsync' -or
+    $mainWindowCode -notmatch 'ShowUpdateConfirmationAsync' -or
+    $mainWindowCode -notmatch 'PrimaryButtonText = "更新"' -or
+    $mainWindowCode -notmatch 'CloseButtonText = "取消"' -or
+    $mainWindowCode -notmatch 'DefaultButton = ContentDialogButton.Close' -or
+    $mainWindowCode -notmatch 'MaxHeight = 240' -or
+    $mainWindowCode -notmatch 'UpdateCheckSchedulePolicy.StartupDelay' -or
+    $mainWindowCode -notmatch 'DispatcherQueueTimer' -or
+    $updatesCode -notmatch 'UpdateCheckSchedulePolicy.FailureRetryDelay' -or
+    $updatesCode -notmatch 'UpdateCheckSchedulePolicy.BusyDelay' -or
+    $updatesCode -notmatch 'ConfirmUpdateDownloadAsync is not { } confirm') {
+    throw "Settings smoke: the update confirmation dialog or automatic check timer contract is incomplete."
+}
+
+if ($settingsXaml -notmatch 'x:Name="AutomaticUpdateCheckCard"' -or
+    $settingsXaml -notmatch 'x:Name="UpdateCheckIntervalCard"' -or
+    $settingsXaml -notmatch 'AutomationProperties\.AutomationId="AutomaticUpdateCheckToggle"' -or
+    $settingsXaml -notmatch 'Content="每天（24 小时）"' -or
+    $settingsXaml -notmatch 'Content="每 3 天"' -or
+    $settingsXaml -notmatch 'Content="每 7 天"') {
+    throw "Settings smoke: automatic update checks must live under 常规 with a toggle and 24h/3d/7d frequencies."
+}
+if ($runSetupXaml -match '选择 CSV 根目录和报告输出' -or
+    $runSetupXaml -match 'Text="关闭后仅完成检测并显示摘要。"' -or
+    $runSetupXaml -notmatch 'x:Name="WriteReportToggle"' -or
+    $runSetupXaml -notmatch 'AutomationProperties\.HelpText="关闭后仅完成检测并显示摘要，不生成 Excel 文件。"' -or
+    $runSetupXaml -notmatch 'Visibility="\{Binding RunSetupReadinessVisibility\}"') {
+    throw "Settings smoke: redundant run-setup hints must stay removed while HelpText and readiness state remain available."
 }
 
 # Login autostart keeps one switch and no system-settings/status row.
@@ -429,6 +483,8 @@ foreach ($required in @(
     'new("关闭窗口时隐藏到托盘"',
     'new("启动时隐藏到托盘"',
     'new("登录后自动启动"',
+    'new("自动检查更新"',
+    'new("检查频率"',
     'new("桌面通知"',
     'new("启用智能助手"',
     'new("消息推送"',
@@ -449,6 +505,7 @@ foreach ($required in @(
     'new("构建信息"',
     'new("仓库地址"',
     'new("安装方式"',
+    'new("技术信息"',
     'new("诊断"'
 )) {
     if ($settingsSearch -notmatch [regex]::Escape($required)) {
@@ -464,16 +521,21 @@ foreach ($required in @(
     'TargetName: "AddPushChannelToolbarButton"',
     'TargetName: "AboutRepositoryLink"',
     'TargetName: "AboutConnectivityCheckButton"',
-    'ExpanderName: "AboutDiagnosticsExpander"',
+    'TargetName: "AboutDiagnosticsCard"',
+    'TargetName: "AboutHealthSummary"',
+    'TargetName: "AboutTechnicalInfoSection"',
     'ExpandSearchEntryContainers(entry);'
 )) {
     if ($settingsSearch -notmatch [regex]::Escape($required)) {
         throw "Settings smoke: the search navigation contract is missing '$required'."
     }
 }
+if ($settingsSearch -match 'AboutDiagnosticsExpander') {
+    throw "Settings smoke: About diagnostics no longer use an expander search target."
+}
 if ($settingsNavigation -notmatch 'is Expander plainExpander' -or
     $settingsNavigation -notmatch 'plainExpander\.IsExpanded = true;') {
-    throw "Settings smoke: the About diagnostics expander is not opened by search."
+    throw "Settings smoke: the shared expander fallback is missing."
 }
 
 if ($settingsXaml -notmatch 'HorizontalScrollMode="Disabled"' -or
@@ -2794,6 +2856,25 @@ try {
 
     $startupTrayToggle = Wait-ForAutomationName $mainWindow.Handle "启动时隐藏到托盘" $WaitSeconds
     $autoStartToggle = Wait-ForAutomationName $mainWindow.Handle "登录后自动启动" $WaitSeconds
+    $autoUpdateToggleElement = Get-AutomationElementById $mainWindow.Handle "AutomaticUpdateCheckToggle" $WaitSeconds
+    $autoUpdateToggleState = $autoUpdateToggleElement.GetCurrentPattern(
+        [System.Windows.Automation.TogglePattern]::Pattern).Current.ToggleState
+    if ($autoUpdateToggleState -ne [System.Windows.Automation.ToggleState]::On) {
+        throw "Settings smoke: automatic update checks must start enabled."
+    }
+    $autoUpdateIntervalElement = Get-AutomationElementById $mainWindow.Handle "UpdateCheckIntervalComboBox" $WaitSeconds
+    $autoUpdateIntervalSelection = [System.Windows.Automation.SelectionPattern]$autoUpdateIntervalElement.GetCurrentPattern(
+        [System.Windows.Automation.SelectionPattern]::Pattern)
+    $autoUpdateIntervalItems = $autoUpdateIntervalSelection.Current.GetSelection()
+    $autoUpdateIntervalName = if ($autoUpdateIntervalItems.Count -gt 0) {
+        $autoUpdateIntervalItems[0].Current.Name
+    }
+    else {
+        ""
+    }
+    if ($autoUpdateIntervalName -ne "每天（24 小时）") {
+        throw "Settings smoke: automatic update interval default is '$autoUpdateIntervalName'."
+    }
     if ($null -ne (Get-SettingsSurfaceElementByName $mainWindow.Handle "打开 Windows 启动应用设置")) {
         throw "Settings smoke: the system-startup button must stay removed."
     }
@@ -2967,7 +3048,7 @@ try {
     $settingsScreenshots["AboutTop"] = (Save-WindowScreenshot $mainWindow.Handle $outputFull "settings-about-top" $screenshotTimestamp).Path
     $checkUpdatesButton = Get-AutomationElementById $mainWindow.Handle "AboutCheckForUpdatesButton" $WaitSeconds
     $checkUpdatesButtonName = $checkUpdatesButton.Current.Name
-    if ($checkUpdatesButtonName -ne "检查并下载更新") {
+    if ($checkUpdatesButtonName -ne "检查更新") {
         throw "Settings smoke: About check-update action is named '$checkUpdatesButtonName'."
     }
     $updateCheckStatusElement = Get-AutomationElementById $mainWindow.Handle "UpdateCheckStatus" $WaitSeconds
@@ -3021,14 +3102,16 @@ try {
             throw "Settings smoke: About $($entry.Key) value is '$($entry.Value)'."
         }
     }
-    $aboutDiagnosticsExpander = Get-AutomationElementById $mainWindow.Handle "AboutDiagnosticsExpander" $WaitSeconds
-    if ($aboutDiagnosticsExpander.Current.Name -ne "诊断") {
-        throw "Settings smoke: About diagnostics expander is named '$($aboutDiagnosticsExpander.Current.Name)'."
+    $aboutHealthSummary = Get-AutomationElementById $mainWindow.Handle "AboutHealthSummary" $WaitSeconds
+    $aboutHealthSummaryName = $aboutHealthSummary.Current.Name
+    if ([string]::IsNullOrWhiteSpace($aboutHealthSummaryName)) {
+        throw "Settings smoke: the About health summary is empty."
     }
-    Bring-AutomationElementIntoView $mainWindow.Handle "诊断" $WaitSeconds | Out-Null
-    Start-Sleep -Milliseconds 200
-    $aboutDiagnosticsExpanderName = Expand-AutomationElement $mainWindow.Handle "诊断" $WaitSeconds
-    Start-Sleep -Milliseconds 500
+    foreach ($removedExpanderId in @("AboutDiagnosticsExpander", "AboutTechnicalInfoExpander")) {
+        if ($null -ne (Find-AutomationElementByIdOrNull $mainWindow.Handle $removedExpanderId 1)) {
+            throw "Settings smoke: the removed About expander '$removedExpanderId' is still present."
+        }
+    }
     $aboutConnectivityButton = Wait-ForAutomationName $mainWindow.Handle "检测连接" $WaitSeconds
     $aboutConnectivityButtonName = $aboutConnectivityButton.Current.Name
     $poetryConnectivityStatus = Get-AutomationElementById $mainWindow.Handle "PoetryConnectivityStatus" $WaitSeconds
@@ -3037,15 +3120,38 @@ try {
         $githubConnectivityStatus.Current.Name -ne "GitHub 连接状态") {
         throw "Settings smoke: About connectivity rows are named '$($poetryConnectivityStatus.Current.Name)' / '$($githubConnectivityStatus.Current.Name)'."
     }
-    $refreshAboutDiagnosticsButton = Wait-ForAutomationName $mainWindow.Handle "刷新诊断" $WaitSeconds
-    $refreshAboutDiagnosticsElement = Get-AutomationElementByName $mainWindow.Handle "刷新诊断" $WaitSeconds
+    $refreshAboutDiagnosticsElement = Get-AutomationElementById $mainWindow.Handle "AboutRefreshDiagnosticsButton" $WaitSeconds
+    $refreshAboutDiagnosticsButton = $refreshAboutDiagnosticsElement.Current.Name
     $refreshAboutDiagnosticsElement.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
     Start-Sleep -Milliseconds 800
-    $aboutTechnicalInfoExpander = Get-AutomationElementById $mainWindow.Handle "AboutTechnicalInfoExpander" $WaitSeconds
-    $aboutTechnicalState = $aboutTechnicalInfoExpander.GetCurrentPattern(
-        [System.Windows.Automation.ExpandCollapsePattern]::Pattern).Current.ExpandCollapseState
-    if ($aboutTechnicalState -ne [System.Windows.Automation.ExpandCollapseState]::Collapsed) {
-        throw "Settings smoke: About technical details must start collapsed."
+    try {
+        $settingsScrollElement = Get-AutomationElementById $mainWindow.Handle "SettingsScroll" $WaitSeconds
+        $settingsScrollPattern = [System.Windows.Automation.ScrollPattern]$settingsScrollElement.GetCurrentPattern(
+            [System.Windows.Automation.ScrollPattern]::Pattern)
+    }
+    catch {
+        $settingsScrollPattern = $null
+    }
+    $aboutRuntimeElement = Get-AutomationElementById $mainWindow.Handle "AboutRuntimeText" $WaitSeconds
+    $aboutTechnicalInfoVisible = Test-ElementOnScreen $aboutRuntimeElement $clientScreenRect
+    if (!$aboutTechnicalInfoVisible -and $null -ne $settingsScrollPattern) {
+        foreach ($scrollPercent in @(30, 40, 50, 60, 70, 80, 90, 100)) {
+            $settingsScrollPattern.SetScrollPercent(
+                [System.Windows.Automation.ScrollPattern]::NoScroll,
+                $scrollPercent)
+            Start-Sleep -Milliseconds 250
+            if (Test-ElementOnScreen $aboutRuntimeElement $clientScreenRect) {
+                $aboutTechnicalInfoVisible = $true
+                break
+            }
+        }
+    }
+    if (!$aboutTechnicalInfoVisible) {
+        throw "Settings smoke: technical information must be visible in the merged diagnostics card."
+    }
+    $aboutExpanderCount = ([regex]::Matches($aboutXaml, '<Expander ')).Count
+    if ($aboutExpanderCount -ne 0) {
+        throw "Settings smoke: About must not hold any collapsed diagnostics expanders."
     }
     foreach ($removedTechnicalId in @("AboutTechnicalDetailsText", "AboutConfigurationText")) {
         if ($null -ne (Find-AutomationElementByIdOrNull $mainWindow.Handle $removedTechnicalId 1)) {
@@ -3438,6 +3544,8 @@ try {
         OpenWindowsNotificationSettingsButton = $openWindowsNotificationSettingsButton
         StartupTrayToggle = $startupTrayToggle
         AutoStartToggle = $autoStartToggle
+        AutomaticUpdateCheckEnabled = ($autoUpdateToggleState -eq [System.Windows.Automation.ToggleState]::On)
+        AutomaticUpdateCheckInterval = $autoUpdateIntervalName
         LlmSection = $llmSection
         LlmConnectionExpander = $llmConnectionExpander
         LlmPresetControl = $llmPresetControl
@@ -3468,13 +3576,13 @@ try {
         SettingsVersion = $settingsJson.SettingsVersion
         SkipStartupIntegrationMutation = [bool]$SkipStartupIntegrationMutation
         ThemeIndex = $ThemeIndex
-        AboutDiagnosticsExpander = $aboutDiagnosticsExpanderName
+        AboutDiagnosticsCard = $aboutHealthSummaryName
         RefreshAboutDiagnosticsButton = $refreshAboutDiagnosticsButton
+        AboutTechnicalInfoVisible = $aboutTechnicalInfoVisible
         AboutPageTitle = $aboutPageTitle
         AboutVersionText = $aboutVersionText
         AboutSystemTexts = $aboutSystemTexts
         AboutCategorySearchSelected = if ($interactiveDesktopUnavailable) { $null } else { $aboutSearchSelected }
-        AboutTechnicalDetailsCollapsed = ($aboutTechnicalState -eq [System.Windows.Automation.ExpandCollapseState]::Collapsed)
         RecentLimitControl = $recentLimitControl
         LogLimitControl = $logLimitControl
         DetectionAutoSaveSucceeded = $detectionAutoSaveSucceeded

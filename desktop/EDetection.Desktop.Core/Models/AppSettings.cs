@@ -86,4 +86,21 @@ public sealed class AppSettings
     public int WindowHeight { get; set; }
 
     public bool IsWindowMaximized { get; set; }
+
+    // 0 = legacy physical pixels, 1 = DIP.  Missing in older files, so the
+    // default keeps their saved placement readable without changing
+    // SettingsVersion.
+    public int WindowPlacementVersion { get; set; }
+
+    public bool AutomaticUpdateChecksEnabled { get; set; } = true;
+
+    public int SelectedUpdateCheckIntervalIndex { get; set; }
+
+    public DateTimeOffset? LastUpdateCheckUtc { get; set; }
+
+    public string LastUpdateCheckVersion { get; set; } = "";
+
+    public string LastNotifiedUpdateVersion { get; set; } = "";
+
+    public DateTimeOffset? LastNotifiedUpdateUtc { get; set; }
 }

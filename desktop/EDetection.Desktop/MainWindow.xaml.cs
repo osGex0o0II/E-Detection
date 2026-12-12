@@ -7,6 +7,7 @@ using EDetection.Desktop.ViewModels;
 using EDetection.Desktop.Views;
 using Microsoft.UI;
 using Microsoft.UI.Composition.SystemBackdrops;
+using Microsoft.UI.Dispatching;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -34,6 +35,8 @@ public sealed partial class MainWindow : Window, IDisposable
     private readonly string _runningIconPath;
     private readonly AccessibilitySettings _accessibilitySettings = new();
     private readonly UISettings _uiSettings = new();
+    private DispatcherQueueTimer? _automaticUpdateCheckTimer;
+    private CancellationTokenSource? _automaticUpdateCheckCts;
     private bool _windowShowsRunningIcon;
     private bool _windowIconInitialized;
     private bool _highContrastEventSubscribed;
@@ -110,6 +113,9 @@ public sealed partial class MainWindow : Window, IDisposable
         AppWindow.Closing += AppWindow_Closing;
         ApplyWindowSizeConstraints();
         RestoreWindowPlacement();
+        ViewModel.ConfirmUpdateDownloadAsync = ShowUpdateConfirmationAsync;
+        ViewModel.UpdateCheckScheduleRequested += HandleUpdateCheckScheduleRequested;
+        InitializeAutomaticUpdateChecks();
         ViewModel.AppearanceChanged += (_, _) => ApplyAppearance();
         ViewModel.DesktopNotificationRequested += ViewModel_DesktopNotificationRequested;
         ViewModel.PropertyChanged += ViewModel_PropertyChanged;
@@ -697,6 +703,9 @@ public sealed partial class MainWindow : Window, IDisposable
 
         _shellResourcesCleanedUp = true;
         ViewModel.PrepareForShellShutdown();
+        StopAutomaticUpdateChecks();
+        ViewModel.UpdateCheckScheduleRequested -= HandleUpdateCheckScheduleRequested;
+        ViewModel.ConfirmUpdateDownloadAsync = null;
         Dispose();
         AppWindow.Changed -= AppWindow_Changed;
         Activated -= MainWindow_Activated;
@@ -717,30 +726,182 @@ public sealed partial class MainWindow : Window, IDisposable
         Shell.DisposeMotionSettings();
     }
 
+    private void InitializeAutomaticUpdateChecks()
+    {
+        if (ViewModel.AutomaticUpdateChecksEnabled)
+        {
+            ScheduleAutomaticUpdateCheck(UpdateCheckSchedulePolicy.StartupDelay);
+        }
+    }
+
+    private void HandleUpdateCheckScheduleRequested(TimeSpan? delay)
+    {
+        if (_isClosed)
+        {
+            return;
+        }
+
+        if (delay is { } next)
+        {
+            ScheduleAutomaticUpdateCheck(next);
+        }
+        else
+        {
+            StopAutomaticUpdateChecks();
+        }
+    }
+
+    private void ScheduleAutomaticUpdateCheck(TimeSpan delay)
+    {
+        var timer = EnsureAutomaticUpdateCheckTimer();
+        timer.Stop();
+        timer.Interval = delay > TimeSpan.Zero
+            ? delay
+            : TimeSpan.FromSeconds(1);
+        timer.Start();
+    }
+
+    private DispatcherQueueTimer EnsureAutomaticUpdateCheckTimer()
+    {
+        if (_automaticUpdateCheckTimer is not null)
+        {
+            return _automaticUpdateCheckTimer;
+        }
+
+        _automaticUpdateCheckTimer = DispatcherQueue.CreateTimer();
+        _automaticUpdateCheckTimer.IsRepeating = false;
+        _automaticUpdateCheckTimer.Tick += AutomaticUpdateCheckTimer_Tick;
+        return _automaticUpdateCheckTimer;
+    }
+
+    private async void AutomaticUpdateCheckTimer_Tick(
+        DispatcherQueueTimer sender,
+        object args)
+    {
+        sender.Stop();
+        if (_isClosed || !ViewModel.AutomaticUpdateChecksEnabled)
+        {
+            return;
+        }
+
+        // Cancel a still-running attempt before replacing the token source; a
+        // previous check must not keep the timer alive after a newer schedule.
+        _automaticUpdateCheckCts?.Cancel();
+        _automaticUpdateCheckCts?.Dispose();
+        _automaticUpdateCheckCts = new CancellationTokenSource();
+        TimeSpan next;
+        try
+        {
+            next = await ViewModel.RunAutomaticUpdateCheckAsync(
+                _automaticUpdateCheckCts.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        catch (Exception ex)
+        {
+            StartupDiagnostics.WriteException("Automatic update check failed", ex);
+            next = UpdateCheckSchedulePolicy.FailureRetryDelay;
+        }
+
+        if (_isClosed || !ViewModel.AutomaticUpdateChecksEnabled)
+        {
+            return;
+        }
+
+        if (next != Timeout.InfiniteTimeSpan)
+        {
+            ScheduleAutomaticUpdateCheck(next);
+        }
+    }
+
+    private void StopAutomaticUpdateChecks()
+    {
+        _automaticUpdateCheckTimer?.Stop();
+        _automaticUpdateCheckCts?.Cancel();
+        _automaticUpdateCheckCts?.Dispose();
+        _automaticUpdateCheckCts = null;
+    }
+
+    private async Task<bool> ShowUpdateConfirmationAsync(UpdateCheckResult result)
+    {
+        if (Shell.XamlRoot is null)
+        {
+            return false;
+        }
+
+        var currentVersion = AppInfoService.FormatProductVersion(
+            new AppInfoService().GetInfo(typeof(MainViewModel).Assembly).Version);
+        var content = new ScrollViewer
+        {
+            MaxHeight = 240,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            Content = new TextBlock
+            {
+                Text = UpdatePresentation.BuildPromptContent(result, currentVersion),
+                TextWrapping = TextWrapping.Wrap,
+                IsTextSelectionEnabled = true,
+            },
+        };
+        var dialog = new ContentDialog
+        {
+            XamlRoot = Shell.XamlRoot,
+            Title = $"发现新版本 {result.LatestVersion}",
+            Content = content,
+            PrimaryButtonText = "更新",
+            CloseButtonText = "取消",
+            DefaultButton = ContentDialogButton.Close,
+        };
+        DialogTheme.Apply(dialog, Shell);
+        try
+        {
+            return await dialog.ShowAsync() == ContentDialogResult.Primary;
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or COMException)
+        {
+            StartupDiagnostics.WriteException("Update confirmation failed", ex);
+            return false;
+        }
+    }
+
     private void RestoreWindowPlacement()
     {
         var workArea = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Primary).WorkArea;
         var minSize = GetMinWindowSizePixels(workArea);
-        var defaultSize = GetDefaultWindowSizePixels(workArea, minSize);
         var maxRestoredSize = GetMaxRestoredWindowSizePixels(workArea, minSize);
-        var requestedWidth = ViewModel.WindowWidth > 0
-            ? ViewModel.WindowWidth
-            : defaultSize.Width;
-        var requestedHeight = ViewModel.WindowHeight > 0
-            ? ViewModel.WindowHeight
-            : defaultSize.Height;
-        var savedSizeLooksLikeWorkArea = requestedWidth >= workArea.Width * 0.96
-            || requestedHeight >= workArea.Height * 0.96;
-        var width = savedSizeLooksLikeWorkArea && !ViewModel.IsWindowMaximized
-            ? defaultSize.Width
-            : Math.Clamp(requestedWidth, minSize.Width, maxRestoredSize.Width);
-        var height = savedSizeLooksLikeWorkArea && !ViewModel.IsWindowMaximized
-            ? defaultSize.Height
-            : Math.Clamp(requestedHeight, minSize.Height, maxRestoredSize.Height);
-        if (IsSavedPlacementUsable(workArea, ViewModel.WindowLeft, ViewModel.WindowTop, width, height))
+        var restored = WindowPlacementPolicy.Resolve(
+            new WindowPlacementPolicy.StoredPlacement(
+                ViewModel.WindowPlacementVersion,
+                ViewModel.WindowLeft,
+                ViewModel.WindowTop,
+                ViewModel.WindowWidth,
+                ViewModel.WindowHeight,
+                ViewModel.IsWindowMaximized),
+            GetWindowScale(),
+            minSize.Width,
+            minSize.Height,
+            maxRestoredSize.Width,
+            maxRestoredSize.Height);
+        var width = restored.Width;
+        var height = restored.Height;
+        if (!restored.Center
+            && IsSavedPlacementUsable(
+                workArea,
+                restored.Left,
+                restored.Top,
+                width,
+                height))
         {
-            var left = Math.Clamp(ViewModel.WindowLeft, workArea.X, Math.Max(workArea.X, workArea.X + workArea.Width - width));
-            var top = Math.Clamp(ViewModel.WindowTop, workArea.Y, Math.Max(workArea.Y, workArea.Y + workArea.Height - height));
+            var left = Math.Clamp(
+                restored.Left,
+                workArea.X,
+                Math.Max(workArea.X, workArea.X + workArea.Width - width));
+            var top = Math.Clamp(
+                restored.Top,
+                workArea.Y,
+                Math.Max(workArea.Y, workArea.Y + workArea.Height - height));
             AppWindow.MoveAndResize(new RectInt32(
                 left,
                 top,
@@ -801,12 +962,14 @@ public sealed partial class MainWindow : Window, IDisposable
         {
             State: OverlappedPresenterState.Maximized,
         };
+        var scale = GetWindowScale();
         ViewModel.SaveWindowPlacement(
-            AppWindow.Position.X,
-            AppWindow.Position.Y,
-            AppWindow.Size.Width,
-            AppWindow.Size.Height,
-            isMaximized);
+            WindowPlacementPolicy.PositionToDip(AppWindow.Position.X, scale),
+            WindowPlacementPolicy.PositionToDip(AppWindow.Position.Y, scale),
+            WindowPlacementPolicy.ToDip(AppWindow.Size.Width, scale),
+            WindowPlacementPolicy.ToDip(AppWindow.Size.Height, scale),
+            isMaximized,
+            WindowPlacementPolicy.CurrentVersion);
     }
 
     /// <summary>
@@ -1070,16 +1233,6 @@ public sealed partial class MainWindow : Window, IDisposable
         var minSize = GetMinWindowSizePixels(workArea);
         presenter.PreferredMinimumWidth = minSize.Width;
         presenter.PreferredMinimumHeight = minSize.Height;
-    }
-
-    private SizeInt32 GetDefaultWindowSizePixels(RectInt32 workArea, SizeInt32 minSize)
-    {
-        var width = Math.Max(minSize.Width, DipToPixels(MainViewModel.DefaultWindowWidthDip));
-        var height = Math.Max(minSize.Height, DipToPixels(MainViewModel.DefaultWindowHeightDip));
-        var maxSize = GetMaxRestoredWindowSizePixels(workArea, minSize);
-        return new SizeInt32(
-            Math.Min(width, maxSize.Width),
-            Math.Min(height, maxSize.Height));
     }
 
     private SizeInt32 GetMaxRestoredWindowSizePixels(RectInt32 workArea, SizeInt32 minSize)

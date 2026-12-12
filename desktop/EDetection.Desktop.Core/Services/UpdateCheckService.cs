@@ -198,6 +198,8 @@ public sealed class UpdateCheckService
                 && immutableElement.ValueKind is JsonValueKind.True;
             var installer = FindInstallerAsset(root);
             var checksum = FindChecksumAsset(root);
+            var releaseNotes = UpdatePresentation.SummarizeReleaseNotes(
+                FirstNonEmpty(GetString(root, "body_text"), GetString(root, "body")));
             var result = new UpdateCheckResult(
                 NormalizeVersionText(tag),
                 string.IsNullOrWhiteSpace(releaseName) ? tag : releaseName,
@@ -213,7 +215,8 @@ public sealed class UpdateCheckService
                 InstallerSize: installer.Size,
                 IsImmutable: immutable,
                 MetadataTrust: UpdateTrustPolicy.OfficialApiTrust,
-                SourceId: "github-api");
+                SourceId: "github-api",
+                ReleaseNotes: releaseNotes);
             _cache.Save(result, response.Headers.ETag?.ToString(), DateTimeOffset.UtcNow);
             return result;
         }
@@ -350,7 +353,8 @@ public sealed class UpdateCheckService
             IsImmutable: cached.IsImmutable,
             MetadataTrust: UpdateTrustPolicy.OfficialCacheTrust,
             SourceId: "github-cache",
-            Notice: notice);
+            Notice: notice,
+            ReleaseNotes: cached.ReleaseNotes);
 
     private static UpdateCheckException BuildRateLimitException(HttpResponseMessage response)
     {
@@ -400,6 +404,9 @@ public sealed class UpdateCheckService
         root.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String
             ? value.GetString() ?? ""
             : "";
+
+    private static string FirstNonEmpty(params string[] values) =>
+        values.FirstOrDefault(value => !string.IsNullOrWhiteSpace(value)) ?? "";
 
     private static long GetInt64(JsonElement root, string name) =>
         root.TryGetProperty(name, out var value)

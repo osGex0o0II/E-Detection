@@ -56,6 +56,15 @@ public sealed partial class AboutSettingsSection : UserControl
             ],
             singleColumn);
         ApplyGridColumns(
+            AboutHealthGrid,
+            [
+                AboutHealthNotificationCell,
+                AboutHealthStartupCell,
+                AboutHealthPackageCell,
+                AboutHealthInstallCell,
+            ],
+            singleColumn);
+        ApplyGridColumns(
             AboutHardwareGrid,
             [
                 AboutOsCell,
@@ -101,21 +110,15 @@ public sealed partial class AboutSettingsSection : UserControl
             : HorizontalAlignment.Right;
         AboutProjectPanel.Spacing = singleColumn ? 6 : 8;
 
-        // At 200% the GitHub link and update button stack so neither label is
-        // clipped and the status row spans the full card width.
-        AboutProjectActions.Orientation = singleColumn
-            ? Orientation.Vertical
-            : Orientation.Horizontal;
+        // The repository link and update action are always stacked: the
+        // project card is a compact identifier, not a second toolbar.
+        AboutProjectActions.Orientation = Orientation.Vertical;
         AboutProjectActions.HorizontalAlignment = singleColumn
             ? HorizontalAlignment.Stretch
             : HorizontalAlignment.Right;
         AboutProjectActions.Spacing = singleColumn ? 6 : 8;
-        AboutRepositoryLink.HorizontalAlignment = singleColumn
-            ? HorizontalAlignment.Stretch
-            : HorizontalAlignment.Left;
-        AboutCheckForUpdatesButton.HorizontalAlignment = singleColumn
-            ? HorizontalAlignment.Stretch
-            : HorizontalAlignment.Left;
+        AboutRepositoryLink.HorizontalAlignment = HorizontalAlignment.Left;
+        AboutCheckForUpdatesButton.HorizontalAlignment = HorizontalAlignment.Stretch;
     }
 
     private static void ApplyGridColumns(

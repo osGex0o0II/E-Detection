@@ -648,6 +648,17 @@ try {
     $inputPathButtonElement = Find-AutomationElementById $handle "InputDirectoryButton" $WaitSeconds
     $outputPathTextBoxElement = Find-AutomationElementById $handle "OutputDirectoryTextBox" $WaitSeconds
     $outputPathButtonElement = Find-AutomationElementById $handle "OutputDirectoryButton" $WaitSeconds
+    $readinessInitiallyHidden = $false
+    try {
+        $readinessElement = Find-AutomationElementById $handle "RunSetupReadinessPanel" 1
+        $readinessInitiallyHidden = $null -eq $readinessElement -or $readinessElement.Current.IsOffscreen
+    }
+    catch {
+        $readinessInitiallyHidden = $true
+    }
+    if (!$readinessInitiallyHidden) {
+        throw "Visual smoke: the run-setup readiness hint must stay hidden in the initial ready state."
+    }
 
     # Start-up focus can leave either pane scrolled to its previous/focused
     # element (especially at 200% text).  Metric cards and the first path row
@@ -964,9 +975,10 @@ try {
         [void](Set-AutomationScrollPercent $setupScrollElement 100)
     }
 
-    $writeReportDescriptionElement = Find-AutomationElementById $handle "WriteReportDescription" $WaitSeconds
+    $writeReportToggleElement = Wait-ForAutomationElement $handle "生成 Excel 报告" $WaitSeconds
     Start-Sleep -Milliseconds 300
-    $setupBottomReachable = Test-ElementOnScreen $writeReportDescriptionElement $clientScreenRect
+    $setupBottomReachable = (Test-ElementOnScreen $writeReportToggleElement $clientScreenRect) `
+        -and (Test-ElementOnScreen $startElement $clientScreenRect)
 
     $timestamp = Get-Date -Format "yyyyMMdd-HHmmss"
     $setupBottomScreenshotPath = Join-Path $outputFull "main-setup-bottom-$timestamp.png"
@@ -1038,16 +1050,45 @@ try {
 
     $sortHeaderElement = Wait-ForAutomationElement $handle "按等级排序" $WaitSeconds
     [void](Bring-AutomationElementIntoView $sortHeaderElement)
-    $sortHeaderElement.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
-    Start-Sleep -Milliseconds 300
-    $sortAscending = (Find-AutomationElementById $handle "DetailSortStatus" $WaitSeconds).Current.Name -eq "按等级升序"
-    $sortHeaderElement.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
-    Start-Sleep -Milliseconds 300
-    $sortDescending = (Find-AutomationElementById $handle "DetailSortStatus" $WaitSeconds).Current.Name -eq "按等级降序"
-    $sortHeaderElement.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
-    Start-Sleep -Milliseconds 300
-    $sortDefault = (Find-AutomationElementById $handle "DetailSortStatus" $WaitSeconds).Current.Name -eq "默认顺序"
-    $sortStateOk = $sortAscending -and $sortDescending -and $sortDefault
+    $sortStatusInitiallyHidden = $false
+    try {
+        $initialSortStatus = Find-AutomationElementById $handle "DetailSortStatus" 1
+        $sortStatusInitiallyHidden = $null -eq $initialSortStatus -or $initialSortStatus.Current.IsOffscreen
+    }
+    catch {
+        $sortStatusInitiallyHidden = $true
+    }
+    if (!$sortStatusInitiallyHidden) {
+        throw "Visual smoke: the default sort status must stay hidden until a column is selected."
+    }
+    if ($detailEmptyExpected) {
+        # The sort status is intentionally hidden whenever there are no detail
+        # rows, so this dataset can only prove the default state stays hidden.
+        $sortHeaderElement.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+        Start-Sleep -Milliseconds 300
+        $sortAscending = $true
+        $sortDescending = $true
+        $sortDefaultHidden = $true
+    }
+    else {
+        $sortHeaderElement.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+        Start-Sleep -Milliseconds 300
+        $sortAscending = (Find-AutomationElementById $handle "DetailSortStatus" $WaitSeconds).Current.Name -eq "按等级升序"
+        $sortHeaderElement.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+        Start-Sleep -Milliseconds 300
+        $sortDescending = (Find-AutomationElementById $handle "DetailSortStatus" $WaitSeconds).Current.Name -eq "按等级降序"
+        $sortHeaderElement.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+        Start-Sleep -Milliseconds 300
+        $sortDefaultHidden = $false
+        try {
+            $defaultSortStatus = Find-AutomationElementById $handle "DetailSortStatus" 1
+            $sortDefaultHidden = $null -eq $defaultSortStatus -or $defaultSortStatus.Current.IsOffscreen
+        }
+        catch {
+            $sortDefaultHidden = $true
+        }
+    }
+    $sortStateOk = $sortAscending -and $sortDescending -and $sortDefaultHidden
 
     # The anomaly-value sort header is absent when detail_output is off.  When
     # it is present (detail output enabled) it must stay inside the workbench
@@ -1222,8 +1263,9 @@ try {
         AccessibleNamesOk = $accessibleNamesOk
         SortAscending = $sortAscending
         SortDescending = $sortDescending
-        SortDefault = $sortDefault
+        SortDefaultHidden = $sortDefaultHidden
         SortStateOk = $sortStateOk
+        ReadinessInitiallyHidden = $readinessInitiallyHidden
         DetailValueHeaderContained = $detailValueHeaderContained
         WorkbenchWidthDip = [Math]::Round($workbenchWidthDip, 1)
         WorkbenchPaneWidthDip = [Math]::Round($workbenchPaneWidthDip, 1)
@@ -1405,7 +1447,7 @@ try {
     }
 
     if (!$sortStateOk) {
-        throw "Visual smoke failed: the anomaly detail sort state did not cycle through ascending, descending and default."
+        throw "Visual smoke failed: the anomaly detail sort status must appear for ascending/descending and hide again for the default order."
     }
 
     if (!$detailValueHeaderContained) {
