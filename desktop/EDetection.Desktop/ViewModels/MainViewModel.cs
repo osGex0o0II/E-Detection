@@ -211,7 +211,11 @@ public partial class MainViewModel
         ? Visibility.Visible
         : Visibility.Collapsed;
 
-    public string CancelButtonText => IsCancelConfirmationPending ? "确认取消" : "取消";
+    public string CancelButtonText => IsRunCompleting
+        ? "正在完成"
+        : IsCancelConfirmationPending
+            ? "确认取消"
+            : "取消";
 
     public string CancelConfirmationText =>
         "再次按 Esc 或点击“确认取消”即可停止检测，当前检测任务会被终止。";
@@ -273,16 +277,25 @@ public partial class MainViewModel
 
     public string WorkbenchProgressText => SelectedReport is { TotalFiles: > 0 }
         ? "历史"
-        : ProgressText;
+        : TotalFiles > 0
+            ? ProgressText
+            : "";
+
+    public string WorkbenchProgressCountText => TotalFiles > 0
+        ? $"{ProcessedFiles}/{TotalFiles}"
+        : ProcessedFiles > 0
+            ? ProcessedFiles.ToString()
+            : "";
 
     public double WorkbenchProgressPercent => SelectedReport is { TotalFiles: > 0 }
         ? 100
         : ProgressPercent;
 
-    // Before the first file completes the bar has nothing to show, so a
-    // determinate 0% looked like a stalled task.
+    // The telemetry strip owns "is this run in a phase without a reliable
+    // percentage?".  Before the first event, an empty input, and the
+    // preparing walk all report indeterminate instead of a fake 0%.
     public bool WorkbenchProgressIsIndeterminate =>
-        IsRunning && ProcessedFiles == 0 && SelectedReport is null;
+        SelectedReport is null && RunTelemetry.IsIndeterminate;
 
     public string WorkbenchProcessedSummary => SelectedReport is { } report
         ? (report.TotalFiles > 0 ? $"{report.ProcessedFiles}/{report.TotalFiles}" : "-")

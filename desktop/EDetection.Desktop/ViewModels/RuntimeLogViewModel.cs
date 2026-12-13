@@ -72,6 +72,17 @@ public sealed partial class RuntimeLogViewModel(
         NotifyStatusChanged();
     }
 
+    public void AddBatch(IReadOnlyList<(string Kind, string Message)> entries)
+    {
+        if (entries.Count == 0)
+        {
+            return;
+        }
+
+        logs.AddRange(LogItems, entries, RetentionLimit);
+        NotifyStatusChanged();
+    }
+
     public void Refresh()
     {
         var result = logs.Refresh(

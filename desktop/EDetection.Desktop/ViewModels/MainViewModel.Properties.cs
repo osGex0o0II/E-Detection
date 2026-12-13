@@ -231,6 +231,7 @@ public partial class MainViewModel
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ProcessedSummary))]
     [NotifyPropertyChangedFor(nameof(WorkbenchProcessedSummary))]
+    [NotifyPropertyChangedFor(nameof(WorkbenchProgressCountText))]
     [NotifyPropertyChangedFor(nameof(CompletionActionBodyText))]
     [NotifyPropertyChangedFor(nameof(WorkbenchProgressText))]
     [NotifyPropertyChangedFor(nameof(WorkbenchProgressPercent))]
@@ -240,6 +241,7 @@ public partial class MainViewModel
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ProcessedSummary))]
     [NotifyPropertyChangedFor(nameof(WorkbenchProcessedSummary))]
+    [NotifyPropertyChangedFor(nameof(WorkbenchProgressCountText))]
     [NotifyPropertyChangedFor(nameof(CompletionActionBodyText))]
     [NotifyPropertyChangedFor(nameof(RunTelemetryVisibility))]
     [NotifyPropertyChangedFor(nameof(WorkbenchProgressIsIndeterminate))]
@@ -554,6 +556,11 @@ public partial class MainViewModel
     [NotifyPropertyChangedFor(nameof(CancelConfirmationVisibility))]
     [NotifyPropertyChangedFor(nameof(CancelButtonText))]
     public partial bool IsCancelConfirmationPending { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CancelButtonText))]
+    [NotifyCanExecuteChangedFor(nameof(CancelCommand))]
+    public partial bool IsRunCompleting { get; set; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(FailureActionBodyText))]

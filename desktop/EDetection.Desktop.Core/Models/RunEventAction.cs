@@ -18,6 +18,8 @@ public sealed class RunEventAction
 
     public double? TaskbarPercent { get; init; }
 
+    public RunTelemetryPhase? TelemetryPhase { get; init; }
+
     public string? LogKind { get; init; }
 
     public string? LogMessage { get; init; }

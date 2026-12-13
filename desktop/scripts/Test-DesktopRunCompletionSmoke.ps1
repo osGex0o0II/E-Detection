@@ -19,6 +19,21 @@ $scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 . (Join-Path $scriptDir "DesktopUiAutomation.ps1")
 $repoRoot = Resolve-Path (Join-Path $scriptDir "..\..")
 
+function Find-AutomationIdElement {
+    param(
+        [IntPtr]$RootHandle,
+        [string]$AutomationId
+    )
+
+    $root = [System.Windows.Automation.AutomationElement]::FromHandle($RootHandle)
+    $condition = New-Object System.Windows.Automation.PropertyCondition(
+        [System.Windows.Automation.AutomationElement]::AutomationIdProperty,
+        $AutomationId)
+    return $root.FindFirst(
+        [System.Windows.Automation.TreeScope]::Descendants,
+        $condition)
+}
+
 if (![string]::IsNullOrWhiteSpace($PackagePath) -and [string]::IsNullOrWhiteSpace($AppPath)) {
     $packageFull = [System.IO.Path]::GetFullPath((Resolve-Path $PackagePath).Path)
     $AppPath = Join-Path $packageFull "EDetection.exe"
@@ -143,10 +158,57 @@ try {
         throw "开始检测 button was not found, so the run could not be started."
     }
 
+    $sawPreparingFrame = $false
+    $sawCompletingFrame = $false
+    $sawRunningFrame = $false
+    $frameDeadline = (Get-Date).AddSeconds($WaitSeconds)
+    while ((Get-Date) -lt $frameDeadline) {
+        $progressBar = Find-AutomationIdElement -RootHandle $mainWindow.Handle -AutomationId "RunTelemetryProgressBar"
+        $progressDetail = Find-AutomationIdElement -RootHandle $mainWindow.Handle -AutomationId "RunTelemetryProgressDetailText"
+        $currentFile = Find-AutomationIdElement -RootHandle $mainWindow.Handle -AutomationId "RunTelemetryCurrentFileText"
+
+        $progressDetailText = if ($null -ne $progressDetail) { $progressDetail.Current.Name } else { "" }
+        $currentFileText = if ($null -ne $currentFile) { $currentFile.Current.Name } else { "" }
+
+        if ($null -ne $progressBar) {
+            $sawRunningFrame = $true
+        }
+
+        if ($progressDetailText -match "准备中" -or $currentFileText -match "准备中") {
+            $sawPreparingFrame = $true
+        }
+
+        if ($progressDetailText -match "正在完成" -or $currentFileText -match "正在完成") {
+            $sawCompletingFrame = $true
+        }
+
+        if ($progressDetailText -match "检测完成") {
+            break
+        }
+
+        Start-Sleep -Milliseconds 50
+    }
+
+    $finalDetailElement = Find-AutomationIdElement -RootHandle $mainWindow.Handle -AutomationId "RunTelemetryProgressDetailText"
+    $finalElapsedElement = Find-AutomationIdElement -RootHandle $mainWindow.Handle -AutomationId "RunTelemetryElapsedText"
+    $finalProgressDetailText = if ($null -ne $finalDetailElement) { $finalDetailElement.Current.Name } else { "" }
+    $finalElapsedText = if ($null -ne $finalElapsedElement) { $finalElapsedElement.Current.Name } else { "" }
+
+    if (!$sawCompletingFrame) {
+        throw "The run never exposed a visible completing frame."
+    }
+
+    if (!$sawRunningFrame) {
+        throw "The run never exposed the run progress bar."
+    }
+
+    if ([string]::IsNullOrWhiteSpace($finalElapsedText)) {
+        throw "The completed run did not keep its elapsed time."
+    }
+
     $completionTitle = Wait-ForAutomationName $mainWindow.Handle "检测完成" $WaitSeconds
     $speedLabel = Wait-ForAutomationName $mainWindow.Handle "速度" $WaitSeconds
     $elapsedLabel = Wait-ForAutomationName $mainWindow.Handle "已用" $WaitSeconds
-    $remainingLabel = Wait-ForAutomationName $mainWindow.Handle "剩余" $WaitSeconds
     $copySummaryAction = Wait-ForAutomationName $mainWindow.Handle "复制摘要" $WaitSeconds
     $openFirstAnomalyAction = Wait-ForAutomationName $mainWindow.Handle "定位首个异常" $WaitSeconds
 
@@ -159,7 +221,11 @@ try {
         CompletionTitle = $completionTitle
         SpeedLabel = $speedLabel
         ElapsedLabel = $elapsedLabel
-        RemainingLabel = $remainingLabel
+        SawPreparingFrame = $sawPreparingFrame
+        SawCompletingFrame = $sawCompletingFrame
+        SawRunningFrame = $sawRunningFrame
+        FinalElapsedText = $finalElapsedText
+        FinalProgressDetailText = $finalProgressDetailText
         CopySummaryAction = $copySummaryAction
         OpenFirstAnomalyAction = $openFirstAnomalyAction
         Dpi = $dpi

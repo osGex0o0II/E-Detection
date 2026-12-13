@@ -18,6 +18,7 @@ public sealed class RunEventService
             {
                 CurrentFileText = "正在汇总报告数据",
                 ApplyReportSummary = true,
+                TelemetryPhase = RunTelemetryPhase.Completing,
             },
             "run_completed" => BuildRunCompleted(state),
             "error" => BuildError(evt, state),
@@ -38,16 +39,26 @@ public sealed class RunEventService
         $"高风险设备 {state.HighRiskDeviceCount} 个，异常类型 {state.TopIssueTypeCount} 类。";
 
     public string BuildRunCompletedLogMessage(RunEventState state) =>
-        HasFaultResult(state)
-            ? $"发现故障: 异常 {state.AnomalyRecords} 条，传感器问题 {BuildSensorIssueCount(state)} 项，跳过 {state.SkippedFiles} 个文件。"
-            : HasIncompleteResult(state)
-                ? $"检测部分完成: 已处理 {state.ProcessedFiles}/{state.TotalFiles} 个文件，跳过 {state.SkippedFiles} 个文件。"
-                : $"检测成功: 已处理 {state.ProcessedFiles}/{state.TotalFiles} 个文件，未发现异常。";
+        state.TotalFiles == 0
+            ? "没有可处理的 CSV 文件，未执行检测。"
+            : HasFaultResult(state)
+                ? $"发现故障: 异常 {state.AnomalyRecords} 条，传感器问题 {BuildSensorIssueCount(state)} 项，跳过 {state.SkippedFiles} 个文件。"
+                : HasIncompleteResult(state)
+                    ? $"检测部分完成: 已处理 {state.ProcessedFiles}/{state.TotalFiles} 个文件，跳过 {state.SkippedFiles} 个文件。"
+                    : $"检测成功: 已处理 {state.ProcessedFiles}/{state.TotalFiles} 个文件，未发现异常。";
 
     public DesktopNotificationRequest BuildRunCompletedNotification(
         RunEventState state,
         string? reportPath)
     {
+        if (state.TotalFiles == 0)
+        {
+            return new DesktopNotificationRequest(
+                DesktopNotificationKind.Warning,
+                "没有可处理的 CSV 文件",
+                "输入目录中未找到可检测的 CSV 文件。");
+        }
+
         var normalizedReportPath = string.IsNullOrWhiteSpace(reportPath) ? null : reportPath;
         if (!HasFaultResult(state) && !HasIncompleteResult(state))
         {
@@ -81,17 +92,32 @@ public sealed class RunEventService
     private static RunEventAction BuildRunStarted(DetectionBackendEvent evt)
     {
         var totalFiles = evt.TotalFiles ?? 0;
-        var progressPercent = totalFiles == 0 ? 100 : 0;
+        if (totalFiles == 0)
+        {
+            return new RunEventAction
+            {
+                TotalFiles = 0,
+                ProcessedFiles = 0,
+                CurrentFileText = "没有可处理的 CSV 文件",
+                StatusText = "没有可处理的 CSV 文件",
+                TaskbarKind = TaskbarProgressKind.Indeterminate,
+                TaskbarPercent = 0,
+                TelemetryPhase = RunTelemetryPhase.Empty,
+                LogKind = "开始",
+                LogMessage = "没有可处理的 CSV 文件",
+            };
+        }
+
         var status = $"开始检测，共 {totalFiles} 个文件";
         return new RunEventAction
         {
             TotalFiles = totalFiles,
             ProcessedFiles = 0,
-            ProgressPercent = progressPercent,
-            CurrentFileText = totalFiles == 0 ? "没有可处理的 CSV 文件" : "等待首个文件",
+            CurrentFileText = "准备中",
             StatusText = status,
-            TaskbarKind = TaskbarProgressKind.Normal,
-            TaskbarPercent = progressPercent,
+            TaskbarKind = TaskbarProgressKind.Indeterminate,
+            TaskbarPercent = 0,
+            TelemetryPhase = RunTelemetryPhase.Preparing,
             LogKind = "开始",
             LogMessage = status,
         };
@@ -105,6 +131,7 @@ public sealed class RunEventService
             ProcessedFiles = evt.ProcessedFiles,
             TotalFiles = evt.TotalFiles,
             CurrentFileText = string.IsNullOrWhiteSpace(sourceText) ? null : $"已完成: {sourceText}",
+            TelemetryPhase = RunTelemetryPhase.Running,
             LogKind = LocalizeFileResultKind(evt.Status),
             LogMessage = evt.Message ?? evt.SourceFile ?? "文件处理完成",
         };
@@ -140,6 +167,7 @@ public sealed class RunEventService
             StatusText = status,
             TaskbarKind = TaskbarProgressKind.Normal,
             TaskbarPercent = progressPercent,
+            TelemetryPhase = RunTelemetryPhase.Running,
         };
     }
 
@@ -147,22 +175,35 @@ public sealed class RunEventService
         new()
         {
             CurrentFileText = "报告已写入",
+            TelemetryPhase = RunTelemetryPhase.Completing,
             LogKind = "报告",
             LogMessage = string.IsNullOrWhiteSpace(evt.ReportPath) ? "报告已生成" : evt.ReportPath,
             AddRecentReport = true,
         };
 
     private static RunEventAction BuildRunCompleted(RunEventState state) =>
-        new()
-        {
-            ProgressPercent = 100,
-            CurrentFileText = RunStatusText.Completed,
-            StatusText = RunStatusText.Completed,
-            StopTelemetry = true,
-            TaskbarKind = TaskbarProgressKind.Normal,
-            TaskbarPercent = 100,
-            ApplySummary = true,
-        };
+        state.TotalFiles == 0
+            ? new()
+            {
+                CurrentFileText = "没有可处理的 CSV 文件",
+                StatusText = RunStatusText.Completed,
+                StopTelemetry = true,
+                TaskbarKind = TaskbarProgressKind.None,
+                TaskbarPercent = 0,
+                ApplySummary = true,
+                TelemetryPhase = RunTelemetryPhase.Empty,
+            }
+            : new()
+            {
+                ProgressPercent = 100,
+                CurrentFileText = RunStatusText.Completed,
+                StatusText = RunStatusText.Completed,
+                StopTelemetry = true,
+                TaskbarKind = TaskbarProgressKind.Normal,
+                TaskbarPercent = 100,
+                ApplySummary = true,
+                TelemetryPhase = RunTelemetryPhase.Completed,
+            };
 
     private static RunEventAction BuildError(
         DetectionBackendEvent evt,
@@ -177,6 +218,7 @@ public sealed class RunEventService
             StopTelemetry = true,
             TaskbarKind = TaskbarProgressKind.Error,
             TaskbarPercent = Math.Max(state.ProgressPercent, 100),
+            TelemetryPhase = RunTelemetryPhase.Failed,
             LogKind = "错误",
             LogMessage = failure,
             Notification = new DesktopNotificationRequest(

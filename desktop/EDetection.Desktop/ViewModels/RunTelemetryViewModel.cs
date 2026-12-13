@@ -14,17 +14,23 @@ public sealed partial class RunTelemetryViewModel(
     public partial string ElapsedText { get; set; } = RunDurationFormatter.Zero;
 
     [ObservableProperty]
-    public partial string SpeedText { get; set; } = "计算中";
-
-    [ObservableProperty]
-    public partial string RemainingText { get; set; } = "计算中";
+    public partial string SpeedText { get; set; } = "—";
 
     [ObservableProperty]
     public partial string ProgressDetailText { get; set; } = "尚未开始";
 
+    [ObservableProperty]
+    public partial bool IsIndeterminate { get; set; }
+
+    [ObservableProperty]
+    public partial bool ShowError { get; set; }
+
+    [ObservableProperty]
+    public partial bool ShowPaused { get; set; }
+
     public void Start()
     {
-        CurrentFileText = "等待检测进度";
+        CurrentFileText = "准备中";
         Apply(telemetry.InitialSnapshot);
     }
 
@@ -33,14 +39,16 @@ public sealed partial class RunTelemetryViewModel(
         bool isRunning,
         int processedFiles,
         int totalFiles,
-        double progressPercent)
+        double progressPercent,
+        RunTelemetryPhase phase)
     {
         Update(
             elapsed,
             isRunning,
             processedFiles,
             totalFiles,
-            progressPercent);
+            progressPercent,
+            phase);
     }
 
     public void Update(
@@ -48,14 +56,16 @@ public sealed partial class RunTelemetryViewModel(
         bool isRunning,
         int processedFiles,
         int totalFiles,
-        double progressPercent)
+        double progressPercent,
+        RunTelemetryPhase phase)
     {
         Apply(telemetry.Build(
             elapsed,
             isRunning,
             processedFiles,
             totalFiles,
-            progressPercent));
+            progressPercent,
+            phase));
     }
 
     public void Reset()
@@ -70,7 +80,9 @@ public sealed partial class RunTelemetryViewModel(
     {
         ElapsedText = snapshot.ElapsedText;
         SpeedText = snapshot.SpeedText;
-        RemainingText = snapshot.RemainingText;
         ProgressDetailText = snapshot.ProgressDetailText;
+        IsIndeterminate = snapshot.IsIndeterminate;
+        ShowError = snapshot.ShowError;
+        ShowPaused = snapshot.ShowPaused;
     }
 }

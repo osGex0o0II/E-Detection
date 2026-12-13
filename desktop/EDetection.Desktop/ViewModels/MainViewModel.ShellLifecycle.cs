@@ -40,6 +40,9 @@ public partial class MainViewModel
             StopRunTelemetry();
         }
 
+        DisposeRunTelemetryTimers();
+        IsRunCompleting = false;
+
         if (IsRunning)
         {
             StatusText = "正在退出...";

@@ -81,6 +81,9 @@ public partial class MainViewModel
             case nameof(RunTelemetryViewModel.ElapsedText):
                 OnPropertyChanged(nameof(RunElapsedText));
                 break;
+            case nameof(RunTelemetryViewModel.IsIndeterminate):
+                OnPropertyChanged(nameof(WorkbenchProgressIsIndeterminate));
+                break;
         }
     }
 

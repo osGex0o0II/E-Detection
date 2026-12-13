@@ -179,7 +179,7 @@
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
-                        <TextBlock Text="{Binding WorkbenchProcessedSummary}"
+                        <TextBlock Text="{Binding WorkbenchProgressCountText}"
                                    FontSize="12"
                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                    AutomationProperties.LiveSetting="Off" />
@@ -193,6 +193,8 @@
                                  Maximum="100"
                                  Value="{Binding WorkbenchProgressPercent}"
                                  IsIndeterminate="{Binding WorkbenchProgressIsIndeterminate}"
+                                 ShowError="{Binding RunTelemetry.ShowError}"
+                                 ShowPaused="{Binding RunTelemetry.ShowPaused}"
                                  AutomationProperties.Name="检测进度"
                                  AutomationProperties.AutomationId="StatusBandProgressBar"
                                  AutomationProperties.LiveSetting="Off" />

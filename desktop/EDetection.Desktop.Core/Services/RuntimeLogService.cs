@@ -29,6 +29,25 @@ public sealed class RuntimeLogService
         }
     }
 
+    /// <summary>
+    /// Adds a batch of already-redacted entries without rebuilding the
+    /// filtered view.  The caller refreshes at its own cadence so a run that
+    /// finishes hundreds of files does not trigger hundreds of 500-row
+    /// collection syncs.
+    /// </summary>
+    public void AddRange(
+        ObservableCollection<DetectionLogItem> items,
+        IReadOnlyList<(string Kind, string Message)> entries,
+        int retentionLimit)
+    {
+        foreach (var entry in entries)
+        {
+            items.Insert(0, new DetectionLogItem(entry.Kind, entry.Message));
+        }
+
+        Trim(items, retentionLimit);
+    }
+
     public RuntimeLogRefreshResult Refresh(
         IEnumerable<DetectionLogItem> items,
         IReadOnlyList<string> currentKindFilters,

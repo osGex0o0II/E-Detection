@@ -400,12 +400,11 @@ public sealed partial class DetectionWorkbenchView : UserControl
 
     private void ApplyTelemetryLayout(bool compact)
     {
-        SetFourColumnGrid(RunTelemetryStatsGrid, compact, TelemetryColumn0, TelemetryColumn1, TelemetryColumn2, TelemetryColumn3);
+        SetThreeColumnGrid(RunTelemetryStatsGrid, compact, TelemetryColumn0, TelemetryColumn1, TelemetryColumn2);
         TelemetryColumn0.Width = compact ? new GridLength(1, GridUnitType.Star) : new GridLength(1.4, GridUnitType.Star);
-        PlaceWide(TelemetryProgressPanel, 0);
-        PlaceWide(TelemetrySpeedPanel, 1);
-        PlaceCompactOrWide(TelemetryElapsedPanel, compact, 1, 0, 2);
-        PlaceCompactOrWide(TelemetryRemainingPanel, compact, 1, 1, 3);
+        Place(TelemetryProgressPanel, 0, 0);
+        Place(TelemetrySpeedPanel, 0, 1);
+        Place(TelemetryElapsedPanel, compact ? 1 : 0, compact ? 0 : 2, compact ? 2 : 1);
     }
 
     private void ApplyActionLayouts(bool compact, bool stackButtons)
@@ -586,19 +585,17 @@ public sealed partial class DetectionWorkbenchView : UserControl
         Place(RemoveSelectedReportButton, stackActions ? 1 : 0, stackActions ? 0 : 1, stackActions ? 2 : 1);
     }
 
-    private static void SetFourColumnGrid(
+    private static void SetThreeColumnGrid(
         Grid grid,
         bool compact,
         ColumnDefinition first,
         ColumnDefinition second,
-        ColumnDefinition third,
-        ColumnDefinition fourth)
+        ColumnDefinition third)
     {
         grid.RowDefinitions[1].Height = compact ? GridLength.Auto : new GridLength(0);
         first.Width = new GridLength(1, GridUnitType.Star);
         second.Width = new GridLength(1, GridUnitType.Star);
         third.Width = compact ? new GridLength(0) : new GridLength(1, GridUnitType.Star);
-        fourth.Width = compact ? new GridLength(0) : new GridLength(1, GridUnitType.Star);
     }
 
     private static void ApplyTwoColumnActionLayout(
@@ -618,17 +615,6 @@ public sealed partial class DetectionWorkbenchView : UserControl
             ? Orientation.Vertical
             : Orientation.Horizontal;
     }
-
-    private static void PlaceWide(FrameworkElement element, int column) =>
-        Place(element, 0, column);
-
-    private static void PlaceCompactOrWide(
-        FrameworkElement element,
-        bool compact,
-        int compactRow,
-        int compactColumn,
-        int wideColumn) =>
-        Place(element, compact ? compactRow : 0, compact ? compactColumn : wideColumn);
 
     private static void Place(FrameworkElement element, int row, int column, int columnSpan = 1)
     {

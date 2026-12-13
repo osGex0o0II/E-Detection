@@ -78,7 +78,7 @@ public partial class MainViewModel
         StatusText = RunStatusText.Preparing;
         SetTaskbarProgress(TaskbarProgressKind.Indeterminate, 0);
         _runCts = new CancellationTokenSource();
-        SaveSettings();
+        QueueRunStartSettingsSave();
 
         var progress = new Progress<DetectionBackendEvent>(HandleBackendEvent);
 
@@ -93,8 +93,8 @@ public partial class MainViewModel
 
             if (exitCode != 0)
             {
+                StopRunTelemetry(_runStopwatch.Elapsed, RunTelemetryPhase.Failed);
                 RunTelemetry.ApplyCurrentFile(RunStatusText.Failed);
-                StopRunTelemetry();
                 LastFailureText = $"检测功能退出码: {exitCode}";
                 AddLog("错误", LastFailureText);
                 StatusText = RunStatusText.Failed;
@@ -105,12 +105,16 @@ public partial class MainViewModel
                     LastFailureText,
                     ReportPath);
             }
+            else
+            {
+                await CompleteRunAsync();
+            }
         }
         catch (OperationCanceledException)
         {
             ClearCancelConfirmation();
+            StopRunTelemetry(_runStopwatch.Elapsed, RunTelemetryPhase.Cancelled);
             RunTelemetry.ApplyCurrentFile(RunStatusText.Cancelled);
-            StopRunTelemetry();
             AddLog("取消", "检测已取消。");
             StatusText = RunStatusText.Cancelled;
             SetTaskbarProgress(TaskbarProgressKind.Paused, ProgressPercent);
@@ -123,8 +127,8 @@ public partial class MainViewModel
         catch (Exception ex)
         {
             ClearCancelConfirmation();
+            StopRunTelemetry(_runStopwatch.Elapsed, RunTelemetryPhase.Failed);
             RunTelemetry.ApplyCurrentFile(RunStatusText.Failed);
-            StopRunTelemetry();
             LastFailureText = ex.Message;
             AddLog("错误", ex.Message);
             StatusText = RunStatusText.Failed;
@@ -142,6 +146,7 @@ public partial class MainViewModel
                 StopRunTelemetry();
             }
 
+            IsRunCompleting = false;
             IsRunning = false;
             ClearCancelConfirmation();
             _runCts?.Dispose();
@@ -149,11 +154,16 @@ public partial class MainViewModel
         }
     }
 
-    private bool CanCancel() => IsRunning;
+    private bool CanCancel() => IsRunning && !IsRunCompleting;
 
     [RelayCommand(CanExecute = nameof(CanCancel))]
     private void Cancel()
     {
+        if (IsRunCompleting)
+        {
+            return;
+        }
+
         if (!IsCancelConfirmationPending)
         {
             ArmCancelConfirmation();
@@ -167,6 +177,42 @@ public partial class MainViewModel
 
     private void HandleBackendEvent(DetectionBackendEvent evt)
     {
+        if (evt.EventName == "run_completed")
+        {
+            if (RunTelemetryPhasePolicy.IsFinal(_runPhase))
+            {
+                return;
+            }
+
+            // The backend has finished.  Keep its completion payload until the
+            // display hold elapsed so a sub-400 ms run still paints a working
+            // frame; until then the UI says "正在完成", never "检测完成" early.
+            FlushPendingFileEvents();
+            _pendingCompletionEvent = evt;
+            _pendingCompletionAction = _runEvents.BuildAction(evt, BuildRunEventState());
+            SetRunPhase(RunTelemetryPhase.Completing);
+            IsRunCompleting = true;
+            RunTelemetry.ApplyCurrentFile("正在完成");
+            StatusText = "正在完成";
+            UpdateRunTelemetry();
+            return;
+        }
+
+        if (IsBatchableFileEvent(evt.EventName))
+        {
+            if (RunTelemetryPhasePolicy.IsTerminal(_runPhase))
+            {
+                return;
+            }
+
+            QueueFileEvent(evt);
+            return;
+        }
+
+        // Control events (start, report, error, stderr, unknown) are applied in
+        // order and never merged.  Flush the pending file snapshot first so the
+        // control event sees the counters it is supposed to describe.
+        FlushPendingFileEvents();
         var action = _runEvents.BuildAction(evt, BuildRunEventState());
         ApplyRunEventAction(action, evt);
     }
@@ -175,6 +221,11 @@ public partial class MainViewModel
         RunEventAction action,
         DetectionBackendEvent evt)
     {
+        if (action.TelemetryPhase is { } telemetryPhase)
+        {
+            SetRunPhase(telemetryPhase);
+        }
+
         if (action.ApplySummary)
         {
             ApplySummary(evt);
@@ -227,7 +278,9 @@ public partial class MainViewModel
 
         if (action.StopTelemetry)
         {
-            StopRunTelemetry();
+            StopRunTelemetry(
+                _completionElapsed ?? _runStopwatch.Elapsed,
+                action.TelemetryPhase ?? _runPhase);
         }
         else if (ShouldUpdateTelemetry(evt.EventName))
         {
@@ -262,6 +315,12 @@ public partial class MainViewModel
                 notificationRequest.Title,
                 notificationRequest.Message,
                 notificationRequest.ReportPath);
+        }
+
+        if (RunTelemetryPhasePolicy.IsTerminal(_runPhase))
+        {
+            FlushPendingFileEvents();
+            RefreshRuntimeLogBatch(force: true);
         }
     }
 
@@ -343,29 +402,6 @@ public partial class MainViewModel
         return string.IsNullOrWhiteSpace(fileName) ? trimmed : fileName;
     }
 
-    private void StartRunTelemetry()
-    {
-        _runStopwatch.Restart();
-        RunTelemetry.Start();
-        OnPropertyChanged(nameof(RunTelemetryVisibility));
-    }
-
-    private void StopRunTelemetry()
-    {
-        UpdateRunTelemetry();
-        _runStopwatch.Stop();
-    }
-
-    private void UpdateRunTelemetry()
-    {
-        RunTelemetry.Update(
-            _runStopwatch.Elapsed,
-            IsRunning,
-            ProcessedFiles,
-            TotalFiles,
-            ProgressPercent);
-    }
-
     private void ArmCancelConfirmation()
     {
         if (!IsRunning)
@@ -421,7 +457,7 @@ public partial class MainViewModel
     private void ResetRunState()
     {
         ClearCancelConfirmation();
-        _runStopwatch.Reset();
+        ResetRunTelemetrySession();
         SelectedReport = null;
         ApplyRunSummarySnapshot(_runState.ResetSummary);
         ProgressPercent = 0;
@@ -569,6 +605,7 @@ public partial class MainViewModel
         OnPropertyChanged(nameof(WorkbenchStatusText));
         OnPropertyChanged(nameof(WorkbenchProgressText));
         OnPropertyChanged(nameof(WorkbenchProgressPercent));
+        OnPropertyChanged(nameof(WorkbenchProgressCountText));
         OnPropertyChanged(nameof(WorkbenchProcessedSummary));
         OnPropertyChanged(nameof(WorkbenchAnomalyFiles));
         OnPropertyChanged(nameof(WorkbenchAnomalyRecords));

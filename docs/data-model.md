@@ -579,4 +579,4 @@ DetectionRowRulePipeline.Evaluate → rowTypes
 | 失败 | `error` 或退出码非 0/未处理异常 | 状态“检测失败”，错误日志与通知，任务栏错误。 |
 | 取消 | 二次确认后 `CancellationToken` | 状态“检测已取消”，任务栏暂停，不再发完成通知。 |
 
-`RunStateService` 生成运行汇总与报告摘要，`RunTelemetryService` 维护耗时、剩余时间、当前文件与处理速率，`ReportHistoryService` 在 `report_written` 或汇总时更新最近报告，`RunEventService` 映射运行事件与 UI 动作。
+`RunStateService` 生成运行汇总与报告摘要，`RunTelemetryService` 维护耗时、当前文件、处理速率与运行阶段，`ReportHistoryService` 在 `report_written` 或汇总时更新最近报告，`RunEventService` 映射运行事件与 UI 动作。
