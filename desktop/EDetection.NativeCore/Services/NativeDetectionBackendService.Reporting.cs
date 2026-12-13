@@ -62,9 +62,9 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
                 cancellationToken.ThrowIfCancellationRequested();
                 AddZipEntry(archive, "xl/worksheets/sheet1.xml", BuildWorksheetXml(BuildOverviewRows(summary, generatedAt), cancellationToken));
                 AddZipEntry(archive, "xl/worksheets/sheet2.xml", BuildDetailWorksheetXml(reportDetails, cancellationToken));
-                AddZipEntry(archive, "xl/worksheets/sheet3.xml", BuildWorksheetXml(BuildDeviceRows(reportDetails, cancellationToken), cancellationToken));
-                AddZipEntry(archive, "xl/worksheets/sheet4.xml", BuildWorksheetXml(BuildIssueRows(reportDetails, cancellationToken), cancellationToken));
-                AddZipEntry(archive, "xl/worksheets/sheet5.xml", BuildWorksheetXml(BuildSensorRows(sensorRows, cancellationToken), cancellationToken));
+                AddZipEntry(archive, "xl/worksheets/sheet3.xml", BuildWorksheetXml(BuildDeviceRows(reportDetails, cancellationToken), cancellationToken, autoFilter: true));
+                AddZipEntry(archive, "xl/worksheets/sheet4.xml", BuildWorksheetXml(BuildIssueRows(reportDetails, cancellationToken), cancellationToken, autoFilter: true));
+                AddZipEntry(archive, "xl/worksheets/sheet5.xml", BuildWorksheetXml(BuildSensorRows(sensorRows, cancellationToken), cancellationToken, autoFilter: true));
                 AddZipEntry(archive, "xl/worksheets/sheet6.xml", BuildWorksheetXml(BuildConfigRows(config, summary, generatedAt), cancellationToken));
                 cancellationToken.ThrowIfCancellationRequested();
             }
@@ -251,10 +251,11 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
         </styleSheet>
         """;
 
-    private static string BuildWorksheetXml(
+    internal static string BuildWorksheetXml(
         IEnumerable<IReadOnlyList<object?>> rows,
         CancellationToken cancellationToken,
-        Func<int, int, object?, int?>? styleSelector = null)
+        Func<int, int, object?, int?>? styleSelector = null,
+        bool autoFilter = false)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var materializedRows = rows.ToList();
@@ -288,7 +289,10 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
         }
 
         builder.AppendLine("</sheetData>");
-        if (maxColumns > 1 && maxRows > 1)
+        // Only contiguous data tables get an auto filter.  The overview and
+        // configuration sheets contain spacer rows and section headings, so a
+        // whole-sheet filter would expose those as fake columns/rows.
+        if (autoFilter && maxColumns > 1 && maxRows > 1)
         {
             builder.AppendLine(CultureInfo.InvariantCulture, $"<autoFilter ref=\"A1:{ColumnName(maxColumns)}{maxRows}\"/>");
         }
@@ -322,7 +326,8 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
                 }
 
                 return SeverityStyleIndex(detail.Severity);
-            });
+            },
+            autoFilter: true);
     }
 
     private static void AppendColumns(
@@ -370,7 +375,11 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
                 builder.Append(CultureInfo.InvariantCulture, $"<c r=\"{cellReference}\"{styleAttribute}><v>{Convert.ToString(value, CultureInfo.InvariantCulture)}</v></c>");
                 break;
             default:
-                builder.Append(CultureInfo.InvariantCulture, $"<c r=\"{cellReference}\"{styleAttribute} t=\"inlineStr\"><is><t>{EscapeXml(EscapeExcelFormulaText(value.ToString() ?? ""))}</t></is></c>");
+                // Every text cell is inlineStr, so Excel never evaluates "=",
+                // "+", "-" or "@" content as a formula.  The visible apostrophe
+                // previously added to those strings corrupted the published
+                // value; XML escaping is the only transformation needed.
+                builder.Append(CultureInfo.InvariantCulture, $"<c r=\"{cellReference}\"{styleAttribute} t=\"inlineStr\"><is><t>{EscapeXml(value.ToString() ?? "")}</t></is></c>");
                 break;
         }
     }
@@ -438,23 +447,6 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
         return builder.ToString();
     }
 
-    private static string EscapeExcelFormulaText(string value)
-    {
-        if (string.IsNullOrEmpty(value))
-        {
-            return value;
-        }
-
-        var stripped = value.TrimStart(' ');
-        return value[0] is '\t' or '\r' or '\n'
-               || stripped.StartsWith("=", StringComparison.Ordinal)
-               || stripped.StartsWith("+", StringComparison.Ordinal)
-               || stripped.StartsWith("-", StringComparison.Ordinal)
-               || stripped.StartsWith("@", StringComparison.Ordinal)
-            ? $"'{value}"
-            : value;
-    }
-
     private static int SeverityStyleIndex(string? severity) =>
         severity switch
         {
@@ -514,7 +506,7 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
         return false;
     }
 
-    private static IReadOnlyList<IReadOnlyList<object?>> BuildOverviewRows(
+    internal static IReadOnlyList<IReadOnlyList<object?>> BuildOverviewRows(
         DetectionBackendEvent summary,
         string generatedAt)
     {
@@ -536,10 +528,38 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
 
         foreach (var device in summary.HighRiskDevices ?? [])
         {
-            rows.Add(new object?[] { $"{device.Building} / {device.Transformer} ({device.DevicePath})", device.AnomalyRecords });
+            rows.Add(new object?[] { FormatHighRiskDevice(device), device.AnomalyRecords });
         }
 
         return rows;
+    }
+
+    private static string FormatHighRiskDevice(ReportDeviceSummary device)
+    {
+        var location = NormalizeReportLocation(device.BusinessLocation);
+        if (string.IsNullOrWhiteSpace(device.BusinessLocation))
+        {
+            location = NormalizeReportLocation(device.Building);
+        }
+
+        var display = LocationDisplayFormatter.FormatDevice(device.Transformer);
+        var text = location.Length == 0 ? display : $"{location} / {display}";
+        var path = NormalizeReportLocation(device.DevicePath);
+        if (location.Length > 0
+            && path.Length > 0
+            && !string.Equals(path, location, StringComparison.Ordinal)
+            && !string.Equals(path, display, StringComparison.Ordinal))
+        {
+            text = $"{text} ({path})";
+        }
+
+        return text;
+    }
+
+    private static string NormalizeReportLocation(string? value)
+    {
+        var text = (value ?? "").Trim();
+        return string.Equals(text, RootLocation, StringComparison.Ordinal) ? "" : text;
     }
 
     private static IReadOnlyList<IReadOnlyList<object?>> BuildDetailRows(
@@ -578,7 +598,7 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
         return rows;
     }
 
-    private static IReadOnlyList<IReadOnlyList<object?>> BuildDeviceRows(
+    internal static IReadOnlyList<IReadOnlyList<object?>> BuildDeviceRows(
         IReadOnlyList<ReportDetailPreview> details,
         CancellationToken cancellationToken)
     {

@@ -311,23 +311,12 @@ public sealed partial class DetailRangeComposer
             string.Join("；", group.Details.Select(static detail => detail.IssueText)),
             string.Join("；", group.Details.Select(static detail => detail.IssueDetail)));
 
-    private static string ResolveDeviceKey(ReportDetailPreview detail)
-    {
-        var directory = LocationDisplayFormatter.FormatBusinessLocation(
+    private static string ResolveDeviceKey(ReportDetailPreview detail) =>
+        DeviceIdentity.Resolve(
             detail.SourceFile,
             detail.RelativePath,
             detail.Building,
             detail.Transformer);
-        directory = NormalizeIdentityToken(directory);
-        var raw = (detail.Transformer ?? "").Trim();
-        if (raw.Length == 0)
-        {
-            raw = Path.GetFileNameWithoutExtension(detail.RelativePath ?? detail.SourceFile ?? "");
-        }
-
-        var device = NormalizeIdentityToken(raw);
-        return device.Length == 0 ? directory : $"{directory}\u001e{device}";
-    }
 
     private static bool IsUsableValue(string? value) =>
         !string.IsNullOrWhiteSpace(value) && value != "-";
@@ -342,14 +331,6 @@ public sealed partial class DetailRangeComposer
 
         var text = (detail.IssueDetail ?? "").Trim();
         return Regex.Replace(text, @"-?\d+(?:\.\d+)?", "", RegexOptions.CultureInvariant).Trim();
-    }
-
-    private static string NormalizeIdentityToken(string? value)
-    {
-        var text = (value ?? "").Trim();
-        return string.IsNullOrWhiteSpace(text)
-            ? ""
-            : text.ToUpperInvariant();
     }
 
     private static string NormalizeDateText(string? value)
@@ -383,22 +364,8 @@ public sealed partial class DetailRangeComposer
             return null;
         }
 
-        string[] formats =
-        [
-            "yyyy-MM-dd",
-            "yyyyMMdd",
-            "yyyy_MM_dd",
-            "yyyy/M/d",
-            "yyyy.MM.dd",
-            "yyyy年M月d日",
-        ];
-        return DateTime.TryParseExact(
-                text,
-                formats,
-                CultureInfo.InvariantCulture,
-                DateTimeStyles.None,
-                out var parsed)
-            || DateTime.TryParse(text, CultureInfo.CurrentCulture, DateTimeStyles.None, out parsed)
+        return ReportDateText.TryParse(text, out var parsed)
+               || DateTime.TryParse(text, CultureInfo.CurrentCulture, DateTimeStyles.None, out parsed)
                 ? parsed.Date
                 : null;
     }

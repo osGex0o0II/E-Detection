@@ -33,12 +33,13 @@ public sealed class ReportDeviceSummary
     {
         get
         {
+            // The native backend and the published workbook keep "根目录" as a
+            // real Building cell value.  It is not a business location, so the
+            // workbench title must not print "根目录 - 1TM4".
             var location = (BusinessLocation ?? "").Trim();
-            if (location.Length == 0
-                && !string.IsNullOrWhiteSpace(Building)
-                && !string.Equals(Building, "根目录", StringComparison.Ordinal))
+            if (string.Equals(location, "根目录", StringComparison.Ordinal))
             {
-                location = Building.Trim();
+                location = "";
             }
 
             var device = EDetection.NativeCore.Services.LocationDisplayFormatter.FormatDevice(Transformer);

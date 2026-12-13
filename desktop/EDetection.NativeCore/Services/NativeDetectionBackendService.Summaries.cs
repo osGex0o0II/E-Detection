@@ -148,30 +148,8 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
         ?? TryExtractLastDate(inputRoot)
         ?? UnknownDate;
 
-    private static string? TryExtractLastDate(string text)
-    {
-        var matches = DatePattern().Matches(text);
-        for (var index = matches.Count - 1; index >= 0; index--)
-        {
-            var candidate = matches[index].Value;
-            foreach (var format in DateFormats)
-            {
-                if (DateTime.TryParseExact(
-                        candidate,
-                        format,
-                        CultureInfo.InvariantCulture,
-                        DateTimeStyles.None,
-                        out var parsed))
-                {
-                    return parsed.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-                }
-            }
-        }
-
-        return null;
-    }
-
-    private static readonly string[] DateFormats = ["yyyyMMdd", "yyyy-MM-dd", "yyyy_MM_dd"];
+    private static string? TryExtractLastDate(string text) =>
+        ReportDateText.TryExtractLastDate(text);
 
     private static NativeLocation ExtractLocation(string path, string inputRoot)
     {
@@ -189,18 +167,15 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
     [GeneratedRegex("(\\d+TM[a-zA-Z]*\\d*|充电桩)", RegexOptions.CultureInvariant)]
     private static partial Regex TransformerRegex();
 
-    [GeneratedRegex("(?<!\\d)(\\d{4}[_\\-]?\\d{2}[_\\-]?\\d{2}|\\d{8})(?!\\d)", RegexOptions.CultureInvariant)]
-    private static partial Regex DatePattern();
-
-    private static IReadOnlyList<ReportDeviceSummary> BuildDeviceSummaries(
+    internal static IReadOnlyList<ReportDeviceSummary> BuildDeviceSummaries(
         IReadOnlyList<ReportDetailPreview> details,
         CancellationToken cancellationToken) =>
         BuildDeviceGroups(details, cancellationToken)
             .Select(static group => group.Summary)
             .ToList();
 
-    // One device identity is the business location plus the raw device id.
-    // The workbench device list and the report's 设备汇总 both read this
+    // One device identity is the stable DeviceIdentity key, not the display
+    // text.  The workbench device list and the report's 设备汇总 both read this
     // grouping, so the device count, the summary rows and the first/last
     // anomaly times can never drift apart.
     private static IReadOnlyList<NativeDeviceGroup> BuildDeviceGroups(
@@ -208,12 +183,11 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
         CancellationToken cancellationToken)
     {
         return details
-            .GroupBy(
-                static detail => new
-                {
-                    BusinessLocation = DetailBusinessLocation(detail),
-                    Transformer = string.IsNullOrWhiteSpace(detail.Transformer) ? "未知" : detail.Transformer,
-                })
+            .GroupBy(static detail => DeviceIdentity.Resolve(
+                detail.SourceFile,
+                detail.RelativePath,
+                detail.Building,
+                detail.Transformer))
             .Select(group =>
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -232,13 +206,17 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
                         ? "中"
                         : "低";
                 var groupDetails = group.ToList();
+                var representative = groupDetails[0];
+                var businessLocation = DetailBusinessLocation(representative);
                 return new NativeDeviceGroup(
                     new ReportDeviceSummary
                     {
-                        Building = group.Key.BusinessLocation,
-                        DevicePath = DetailDevicePath(groupDetails[0]),
-                        BusinessLocation = group.Key.BusinessLocation,
-                        Transformer = group.Key.Transformer,
+                        Building = businessLocation,
+                        DevicePath = DetailDevicePath(representative),
+                        BusinessLocation = businessLocation,
+                        Transformer = string.IsNullOrWhiteSpace(representative.Transformer)
+                            ? "未知"
+                            : representative.Transformer,
                         AnomalyRecords = groupDetails.Count,
                         MainIssueTypes = string.Join("；", issueTypes),
                         HighestSeverity = highestSeverity,
@@ -301,7 +279,10 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
         var selected = earliest
             ? parsed.MinBy(static item => (item.Timestamp, item.Index))
             : parsed.MaxBy(static item => (item.Timestamp, -item.Index));
-        return selected.Detail.TimeText;
+        // Normalize the selected instant instead of echoing the source date
+        // spelling.  "2026/7/12" and "2026-07-12" describe the same day, and a
+        // report cell should not mix separators.
+        return selected.Timestamp.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
     }
 
     private static bool TryParseDetailTimestamp(
@@ -309,12 +290,7 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
         out DateTime timestamp)
     {
         timestamp = default;
-        if (!DateTime.TryParseExact(
-                detail.Date?.Trim(),
-                ["yyyy-MM-dd", "yyyyMMdd", "yyyy_MM_dd"],
-                CultureInfo.InvariantCulture,
-                DateTimeStyles.None,
-                out var date)
+        if (!ReportDateText.TryParse(detail.Date, out var date)
             || !TimeDisplayFormatter.TryParse(detail.Time, out var time))
         {
             return false;
