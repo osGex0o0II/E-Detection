@@ -497,10 +497,19 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
             return true;
         }
 
-        if (issueText.Contains("冻结", StringComparison.Ordinal)
-            || issueText.Contains("恒定", StringComparison.Ordinal))
+        if (issueText.Contains("冻结", StringComparison.Ordinal))
         {
             return true;
+        }
+
+        if (issueText.Contains("恒定", StringComparison.Ordinal))
+        {
+            // The detector records the exact columns that were flat.  Fall back
+            // to the default line-voltage scope for historical previews that
+            // predate that field.
+            return detail.ConstantColumns.Count > 0
+                ? detail.ConstantColumns.Contains(column, StringComparer.Ordinal)
+                : column is "Uab" or "Ubc" or "Uca";
         }
 
         return false;
@@ -719,6 +728,7 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
             new object?[] { "detail_output", config.DetailOutputEnabled.ToString(CultureInfo.InvariantCulture) },
             new object?[] { "FREEZE_COUNT_THRESHOLD", config.FreezeCountThreshold },
             new object?[] { "FREEZE_STD_THRESHOLD", config.FreezeStdThreshold },
+            new object?[] { "FREEZE_CONSTANT_SCOPE", config.FreezeConstantScope },
             Array.Empty<object?>(),
             new object?[] { "运行信息", "值" },
             new object?[] { "input_dir", LocationDisplayFormatter.FormatRoot(summary.InputDirectory) },

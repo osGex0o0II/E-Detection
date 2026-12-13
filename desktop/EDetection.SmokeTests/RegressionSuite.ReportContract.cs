@@ -199,7 +199,8 @@ internal static partial class RegressionSuite
                 .ToArray();
             TestSupport.True(
                 configValues.Contains("V_MIN_THRESHOLD", StringComparer.Ordinal)
-                && configValues.Contains("FREEZE_STD_THRESHOLD", StringComparer.Ordinal),
+                && configValues.Contains("FREEZE_STD_THRESHOLD", StringComparer.Ordinal)
+                && configValues.Contains("FREEZE_CONSTANT_SCOPE", StringComparer.Ordinal),
                 "Sheet 6 must keep the threshold configuration keys.");
             TestSupport.True(
                 configValues.Contains("input_dir", StringComparer.Ordinal)
