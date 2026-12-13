@@ -554,9 +554,7 @@ public sealed class DetectionConfigService
         CurrentActiveMinThreshold = ClampFinite(settings.CurrentActiveMinThreshold, 0.001, 100000, 1),
         FreezeCountThreshold = ClampFinite(Math.Round(settings.FreezeCountThreshold), 1, 1000, 3),
         FreezeStdThreshold = ClampFinite(settings.FreezeStdThreshold, 0, 1, 0.01),
-        FreezeConstantScope = settings.FreezeConstantScope is >= 0 and <= 3
-            ? settings.FreezeConstantScope
-            : 1,
+        FreezeConstantScope = Math.Clamp(settings.FreezeConstantScope, 0, 3),
         VoltageImbalanceThreshold = ClampFinite(settings.VoltageImbalanceThreshold, 0.001, 1, 0.02),
         CurrentOverloadEnabled = settings.CurrentOverloadEnabled,
         CurrentUnbalanceEnabled = settings.CurrentUnbalanceEnabled,

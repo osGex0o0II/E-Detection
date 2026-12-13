@@ -45,6 +45,14 @@ public sealed class ReportDetailPreview
     [JsonIgnore]
     public Dictionary<string, double> ReportValues { get; set; } = [];
 
+    /// <summary>
+    /// Actual line-voltage/auxiliary columns that triggered 数据恒定 on this
+    /// row.  The report highlighter can map the configured scope without
+    /// re-deriving which measurements were flat.
+    /// </summary>
+    [JsonIgnore]
+    public IReadOnlyList<string> ConstantColumns { get; set; } = [];
+
     [JsonIgnore]
     public string LocationText =>
         EDetection.NativeCore.Services.LocationDisplayFormatter.FormatBusinessDevice(

@@ -89,6 +89,13 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
                 group.Key,
                 group.Select(static column => column.Index).ToList()))
             .ToList();
+        var lineVoltageColumnGroups = columns
+            .Where(static column => IsLineVoltageColumn(column.Name, column.Raw))
+            .GroupBy(static column => column.Name, StringComparer.Ordinal)
+            .Select(static group => new NativeColumnGroup(
+                group.Key,
+                group.Select(static column => column.Index).ToList()))
+            .ToList();
         var currentColumnGroups = columns
             .Where(static column => IsCurrentColumn(column.Name))
             .GroupBy(static column => column.Name, StringComparer.Ordinal)
@@ -200,6 +207,7 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
                 reactivePowerColumnGroups
                     .Concat(powerFactorColumnGroups)
                     .ToList());
+            var rowLineVoltageValues = BuildRowNumericValues(cells, lineVoltageColumnGroups);
             var rowTypes = DetectionRowRulePipeline.Default
                 .Evaluate(
                     new DetectionRowContext(
@@ -219,26 +227,30 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
                 rowPowerFactorValues,
                 rowTemperatureValues,
                 BuildRowNumericValues(cells, reactivePowerColumnGroups));
-            rowAnalyses.Add(new NativeRowAnalysis(rowTime, rowTypes, rowFreezeCoreValues, rowFreezeAuxValues, reportValues));
+            rowAnalyses.Add(new NativeRowAnalysis(rowTime, rowTypes, rowFreezeCoreValues, rowFreezeAuxValues, rowLineVoltageValues, reportValues));
         }
 
         var freezeRows = rowAnalyses
-            .Select(static row => new FreezeDetectionRow(row.FreezeCoreValues, row.FreezeAuxValues))
+            .Select(static row => new FreezeDetectionRow(
+                row.FreezeCoreValues,
+                row.FreezeAuxValues,
+                row.FreezeLineVoltageValues))
             .ToList();
-        var freezeRowTypes = FreezeRowDetector.Detect(freezeRows, ruleOptions, cancellationToken);
+        var freezeResults = FreezeRowDetector.DetectDetailed(freezeRows, ruleOptions, cancellationToken);
         for (var rowIndex = 0; rowIndex < rowAnalyses.Count; rowIndex++)
         {
             cancellationToken.ThrowIfCancellationRequested();
             var rowTypes = rowAnalyses[rowIndex]
                 .AnomalyTypes
-                .Concat(freezeRowTypes[rowIndex])
+                .Concat(freezeResults[rowIndex].Labels)
                 .ToList();
             // 数据冻结 alone stays a column-level signal and does not become a
-            // detail row.  数据恒定 is the user-visible result of the voltage
-            // scope, so a row that only reports it must still reach the report.
+            // detail row.  A pure voltage 数据恒定 row is the user-visible
+            // result of the new default scope, so it must reach the report.
+            // Pure auxiliary constants keep the historical skip behaviour.
             if (rowTypes.Count == 0
                 || (rowTypes.All(IsFreezeOnlyType)
-                    && !rowTypes.Contains("数据恒定", StringComparer.Ordinal)))
+                    && !freezeResults[rowIndex].VoltageConstant))
             {
                 continue;
             }
@@ -252,7 +264,7 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
             if (!config.DetailOutputEnabled)
             {
                 var compactType = BuildCompactIssueType(reportableRowTypes);
-                detailPreview.Add(BuildDetailPreview(
+                var preview = BuildDetailPreview(
                     fileName,
                     relativePath,
                     location,
@@ -262,7 +274,13 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
                     BuildCompactIssueValue(reportableRowTypes, rowAnalyses[rowIndex]),
                     rowAnalyses[rowIndex].Time,
                     rowAnalyses[rowIndex].ReportValues,
-                    reportDate));
+                    reportDate);
+                if (compactType.Contains("数据恒定", StringComparison.Ordinal))
+                {
+                    preview.ConstantColumns = freezeResults[rowIndex].ConstantColumns;
+                }
+
+                detailPreview.Add(preview);
                 anomalyRows++;
                 continue;
             }
@@ -272,7 +290,7 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
             foreach (var type in detailTypes)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                detailPreview.Add(BuildDetailPreview(
+                var preview = BuildDetailPreview(
                     fileName,
                     relativePath,
                     location,
@@ -282,7 +300,13 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
                     BuildIssueValue(type, rowAnalyses[rowIndex], config),
                     rowAnalyses[rowIndex].Time,
                     rowAnalyses[rowIndex].ReportValues,
-                    reportDate));
+                    reportDate);
+                if (type.Contains("数据恒定", StringComparison.Ordinal))
+                {
+                    preview.ConstantColumns = freezeResults[rowIndex].ConstantColumns;
+                }
+
+                detailPreview.Add(preview);
             }
 
             anomalyRows++;

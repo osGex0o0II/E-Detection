@@ -1053,6 +1053,31 @@ public sealed class SettingsSourceContractTests
     }
 
     [Fact]
+    public void FreezeConstantScopeSelectorUsesTheLockedRuleEditorAndSearchIndex()
+    {
+        var rules = ReadSource("desktop/EDetection.Desktop/Views/Settings/DetectionRulesSettingsSection.xaml");
+        var search = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.Search.cs");
+
+        Assert.Contains("x:Name=\"FreezeConstantScopeCard\"", rules);
+        Assert.Contains("Header=\"数据恒定检测范围\"", rules);
+        Assert.Contains(
+            "SelectedIndex=\"{Binding SelectedFreezeConstantScopeIndex, Mode=TwoWay}\"",
+            rules);
+        Assert.Contains("IsEnabled=\"{Binding CanEditRunConfiguration}\"", rules);
+        Assert.Contains("AutomationProperties.Name=\"数据恒定检测范围\"", rules);
+        Assert.Contains(
+            "AutomationProperties.AutomationId=\"FreezeConstantScopeComboBox\"",
+            rules);
+        foreach (var option in new[] { "关闭", "仅线电压", "仅无功与功率因数", "全部" })
+        {
+            Assert.Contains($"<ComboBoxItem Content=\"{option}\" />", rules);
+        }
+
+        Assert.Contains("new(\"数据恒定检测范围\", \"检测\"", search);
+        Assert.Contains("TargetName: \"FreezeConstantScopeCard\"", search);
+    }
+
+    [Fact]
     public void LoginAutoStartUsesOneToggleAndFeedbackOnFailure()
     {
         var settings = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.xaml");

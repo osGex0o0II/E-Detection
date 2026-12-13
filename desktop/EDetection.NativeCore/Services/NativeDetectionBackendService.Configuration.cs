@@ -62,7 +62,7 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
                 GetBool(root, "detail_output", config.DetailOutputEnabled),
                 GetPositiveInt(root, "FREEZE_COUNT_THRESHOLD", config.FreezeCountThreshold),
                 GetFiniteDouble(root, "FREEZE_STD_THRESHOLD", config.FreezeStdThreshold),
-                GetRangedInt(root, "FREEZE_CONSTANT_SCOPE", config.FreezeConstantScope, 0, 3));
+                GetClampedInt(root, "FREEZE_CONSTANT_SCOPE", config.FreezeConstantScope, 0, 3));
             if (loaded.VoltageMinThreshold > loaded.VoltageMaxThreshold)
             {
                 return NativeConfigLoadResult.Error(

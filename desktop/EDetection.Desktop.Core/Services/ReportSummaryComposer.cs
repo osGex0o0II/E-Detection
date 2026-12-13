@@ -154,15 +154,10 @@ public sealed class ReportSummaryComposer
             var sensorFaultDetails = details.Where(IsSensorFaultIssue).ToList();
             var temperatureDetails = details.Where(detail => IsTemperatureIssue(detail) && !IsSensorFaultIssue(detail)).ToList();
             var currentDetails = details.Where(IsCurrentIssue).ToList();
-            var constantDetails = details
-                .Where(IsConstantIssue)
-                .Where(detail => !IsOfflineIssue(detail)
-                                 && !IsVoltageOrPtIssue(detail)
-                                 && !IsCtIssue(detail)
-                                 && !IsSensorFaultIssue(detail)
-                                 && !IsTemperatureIssue(detail)
-                                 && !IsCurrentIssue(detail))
-                .ToList();
+            // A row can carry both a voltage type and 数据恒定/数据冻结; it
+            // belongs to the constant section as well.  Classification uses
+            // IssueType only, never RecommendedAction.
+            var constantDetails = details.Where(IsConstantIssue).ToList();
             var parts = new List<string>();
 
             if (HasIssueEvidence(offlineDetails, IsOfflineIssueText))
@@ -219,15 +214,9 @@ public sealed class ReportSummaryComposer
             var sensorFaultDetails = details.Where(IsSensorFaultIssue).ToList();
             var temperatureDetails = details.Where(detail => IsTemperatureIssue(detail) && !IsSensorFaultIssue(detail)).ToList();
             var currentDetails = details.Where(IsCurrentIssue).ToList();
-            var constantDetails = details
-                .Where(IsConstantIssue)
-                .Where(detail => !IsOfflineIssue(detail)
-                                 && !IsVoltageOrPtIssue(detail)
-                                 && !IsCtIssue(detail)
-                                 && !IsSensorFaultIssue(detail)
-                                 && !IsTemperatureIssue(detail)
-                                 && !IsCurrentIssue(detail))
-                .ToList();
+            // Keep mixed voltage+constant rows in both paragraphs; the
+            // distinct set below prevents duplicate device text.
+            var constantDetails = details.Where(IsConstantIssue).ToList();
             var describedDetails = offlineDetails
                 .Concat(voltageDetails)
                 .Concat(ctDetails)
@@ -474,7 +463,7 @@ public sealed class ReportSummaryComposer
             IsCurrentIssueText(BuildIssueSearchText(detail));
 
         private static bool IsConstantIssue(ReportDetailPreview detail) =>
-            IsConstantIssueText(BuildIssueSearchText(detail));
+            IsConstantIssueText(detail.IssueType ?? "");
 
         private static bool IsOfflineIssueText(string text) =>
             ContainsAny(text, "设备离线", "通信中断", "通讯中断", "-1.0", "-1");
@@ -501,7 +490,7 @@ public sealed class ReportSummaryComposer
             ContainsAny(text, "数据恒定", "数据冻结", "恒定不变");
 
         private static string BuildIssueSearchText(ReportDetailPreview detail) =>
-            string.Join(" ", detail.IssueType, detail.IssueDetail, detail.IssueValue, detail.RecommendedAction);
+            string.Join(" ", detail.IssueType, detail.IssueDetail, detail.IssueValue);
 
         private static bool ContainsAny(string text, params string[] needles) =>
             needles.Any(needle => text.Contains(needle, StringComparison.CurrentCultureIgnoreCase));

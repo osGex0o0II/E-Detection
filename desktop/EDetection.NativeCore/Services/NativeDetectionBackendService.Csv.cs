@@ -160,8 +160,10 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
         value is (>= 'A' and <= 'Z') or (>= 'a' and <= 'z') or (>= '0' and <= '9');
 
     // Matches <token> only where it is not glued to another latin letter or
-    // digit, so "Ua" matches "Ua" and "Ua电压" but never "Uab"; and a bare "A"
-    // is never treated as a phase marker on its own.
+    // digit, so "Uab" matches "Uab" and "Uab电压" but never "Ua"; and a bare
+    // "A" is never treated as a phase marker on its own.  Bare Ua/Ub/Uc are
+    // phase voltages (220 V), not the Uab/Ubc/Uca line voltages this tool
+    // measures, so they are deliberately not aliases.
     private static bool ContainsLatinToken(string value, string token)
     {
         var start = 0;
@@ -190,7 +192,6 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
     {
         var normalized = StripUnitAnnotation(header);
         if (ContainsLatinToken(normalized, "Uab")
-            || ContainsLatinToken(normalized, "Ua")
             || normalized.Contains("A相电压", StringComparison.Ordinal)
             || normalized.Contains("电压A相", StringComparison.Ordinal))
         {
@@ -198,7 +199,6 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
         }
 
         if (ContainsLatinToken(normalized, "Ubc")
-            || ContainsLatinToken(normalized, "Ub")
             || normalized.Contains("B相电压", StringComparison.Ordinal)
             || normalized.Contains("电压B相", StringComparison.Ordinal))
         {
@@ -206,7 +206,6 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
         }
 
         if (ContainsLatinToken(normalized, "Uca")
-            || ContainsLatinToken(normalized, "Uc")
             || normalized.Contains("C相电压", StringComparison.Ordinal)
             || normalized.Contains("电压C相", StringComparison.Ordinal))
         {
@@ -280,6 +279,14 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
 
     private static bool IsVoltageColumn(string normalizedHeader) =>
         normalizedHeader is "Uab" or "Ubc" or "Uca";
+
+    // 数据恒定 scope 1/3 is defined on line-to-line voltages only.  Legacy
+    // aliases such as Ua / Ub / Uc or A相电压 may denote 220 V phase voltage;
+    // accepting them as 380 V line voltage would both misclassify the
+    // measurement and produce false constant/freeze results.
+    private static bool IsLineVoltageColumn(string normalizedHeader, string rawHeader) =>
+        normalizedHeader is "Uab" or "Ubc" or "Uca"
+        && ContainsLatinToken(StripUnitAnnotation(rawHeader), normalizedHeader);
 
     private static bool IsCurrentColumn(string normalizedHeader) =>
         normalizedHeader is "Ia" or "Ib" or "Ic";
@@ -470,35 +477,26 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
     }
 
     // Unlike GetPositiveInt, 0 is a meaningful value (the freeze-constant
-    // detector is disabled), while anything outside the documented 0-3 range
-    // falls back to the default so both config parsers agree on invalid input.
-    private static int GetRangedInt(JsonElement root, string key, int fallback, int min, int max)
+    // detector is disabled).  Values outside 0-3 are clamped on load, matching
+    // the desktop parser; strict import validation rejects them instead.
+    private static int GetClampedInt(JsonElement root, string key, int fallback, int min, int max)
     {
         if (!root.TryGetProperty(key, out var value))
         {
             return fallback;
         }
 
-        try
+        var parsed = value.ValueKind switch
         {
-            var parsed = value.ValueKind switch
-            {
-                JsonValueKind.Number when value.TryGetInt32(out var number) => number,
-                JsonValueKind.String when int.TryParse(
-                    value.GetString(),
-                    NumberStyles.Integer,
-                    CultureInfo.InvariantCulture,
-                    out var stringValue) => stringValue,
-                _ => fallback,
-            };
-            return parsed >= min && parsed <= max ? parsed : fallback;
-        }
-        catch (Exception ex) when (ex is FormatException
-                                   or InvalidOperationException
-                                   or OverflowException)
-        {
-            return fallback;
-        }
+            JsonValueKind.Number when value.TryGetInt32(out var number) => number,
+            JsonValueKind.String when int.TryParse(
+                value.GetString(),
+                NumberStyles.Integer,
+                CultureInfo.InvariantCulture,
+                out var stringValue) => stringValue,
+            _ => fallback,
+        };
+        return Math.Clamp(parsed, min, max);
     }
 
 }

@@ -74,9 +74,9 @@ new EnumerationOptions
 
 | 归一化列 | 识别来源（示例） |
 | --- | --- |
-| `Uab` | `Uab`、`Ua`、`A相电压`、`电压A相` |
-| `Ubc` | `Ubc`、`Ub`、`B相电压`、`电压B相` |
-| `Uca` | `Uca`、`Uc`、`C相电压`、`电压C相` |
+| `Uab` | `Uab`、`A相电压`、`电压A相` |
+| `Ubc` | `Ubc`、`B相电压`、`电压B相` |
+| `Uca` | `Uca`、`C相电压`、`电压C相` |
 | `Ia` | `Ia`、`A相电流`、`电流A相` |
 | `Ib` | `Ib`、`B相电流`、`电流B相` |
 | `Ic` | `Ic`、`C相电流`、`电流C相` |
@@ -92,6 +92,7 @@ new EnumerationOptions
 - 环境温度、油温、柜温不映射为绕组温度；只有明确带相别的温度列参与温度规则。
 - 规则列包括 `Uab/Ubc/Uca`、`Ia/Ib/Ic`、`有功功率`、`无功功率`、`功率因数`、`A/B/C相温度`；其他自由文本列保留原样。
 - 不同表头归一化到同一规则列时按“列名歧义”跳过；相同重复表头允许存在，组内数值取平均。
+- `FREEZE_CONSTANT_SCOPE` 的 1/3 线电压范围不复用 `Ua/Ub/Uc`、`A相电压` 等别名：只有原始表头明确包含 `Uab/Ubc/Uca` 的列才进入严格线电压字典，220V 相电压不会被当成 380V 线电压参与恒定。
 
 ### 无效值
 
@@ -245,8 +246,9 @@ $env:EDETECTION_NATIVE_PARITY_TRACE = "<本地随机密钥>"
 | `IssueValue` | `issue_value` | `string?` | 关联测点值文本。 |
 | `RecommendedAction` | `recommended_action` | `string?` | 建议处置。 |
 | `ReportValues` | —（`JsonIgnore`） | `Dictionary<string,double>` | 报告用测点值，不进入事件 JSON。 |
+| `ConstantColumns` | —（`JsonIgnore`） | `IReadOnlyList<string>` | 该行 `数据恒定` 实际命中的测点列（线电压/无功/功率因数），供报告高亮按 scope 适配。 |
 
-只读属性：`LocationText`（相对子目录 · 设备 rawId，不含原生 `根目录` 或绝对路径）、`TimeText`（日期+时间或来源文件）、`IssueText`（类型·详情）、`ValueText`（空值显示 `-`）；`Matches(query, severity, issueType)` 用于 UI 搜索与筛选，`ToClipboardText()` 生成多行文本。
+只读属性：`LocationText`（相对子目录 · 设备 rawId，不含原生 `根目录` 或绝对路径）、`TimeText`（日期+时间或来源文件）、`IssueText`（去重合并后的类型·详情，原始字段不变）、`ValueText`（空值显示 `-`）；`Matches(query, severity, issueType)` 用于 UI 搜索与筛选，`ToClipboardText()` 生成多行文本。
 
 ### `DetailRangeGroup`
 
@@ -429,6 +431,7 @@ $env:EDETECTION_NATIVE_PARITY_TRACE = "<本地随机密钥>"
 | `TemperatureMaxThreshold` | `T_MAX_THRESHOLD` | `70.0` | -50–200；不得低于下限。 |
 | `FreezeCountThreshold` | `FREEZE_COUNT_THRESHOLD` | `3` | 1–1000；保存时四舍五入为整数。 |
 | `FreezeStdThreshold` | `FREEZE_STD_THRESHOLD` | `0.01` | 0–1。 |
+| `FreezeConstantScope` | `FREEZE_CONSTANT_SCOPE` | `1` | 0–3 整数：0 关闭、1 仅线电压 `Uab/Ubc/Uca`、2 仅无功功率/功率因数、3 全部；缺键回退 1，越界值加载时钳制到 0–3，严格导入拒绝越界/非整数。 |
 | `CurrentOverloadEnabled` | `current_overload` | `true` | 电流过载规则开关。 |
 | `CurrentUnbalanceEnabled` | `current_unbalance` | `false` | 电流不平衡规则开关。 |
 | `PowerFactorEnabled` | `power_factor` | `false` | 功率因数规则开关。 |
@@ -500,6 +503,7 @@ $env:EDETECTION_NATIVE_PARITY_TRACE = "<本地随机密钥>"
 | `DetailOutputEnabled` | `false` | 输出相别/数值详情；关闭时使用通用标签。 |
 | `FreezeCountThreshold` | `3` | 连续平坦点数量。 |
 | `FreezeStdThreshold` | `0.01` | 相邻点差值小于该值视为平坦。 |
+| `FreezeConstantScope` | `1` | 数据恒定检测范围：0 关闭、1 仅线电压 `Uab/Ubc/Uca`、2 仅无功功率/功率因数、3 全部。 |
 
 ### 规则契约与输出字符串
 
@@ -518,29 +522,35 @@ $env:EDETECTION_NATIVE_PARITY_TRACE = "<本地随机密钥>"
 | 功率因数过低 | `PowerFactorEnabled`、电流活跃、功率因数 `< PF_MIN_THRESHOLD` | `功率因数过低` | 同左。 |
 | 温度异常 | 相温度 `< T_MIN_THRESHOLD` 或 `> T_MAX_THRESHOLD` | `A相温度过高` / `A相温度过低`（逐相） | `温度异常`（每个超限相一条）。 |
 | 数据冻结 | 核心列中至少 2 列连续平坦，且不是待机行 | `数据冻结` | 同左。 |
-| 数据恒定 | 无功功率或功率因数列出现连续平坦段 | `数据恒定` | 同左。 |
+| 数据恒定 | `FREEZE_CONSTANT_SCOPE` 为 1/3 时线电压 `Uab/Ubc/Uca` 三列齐全且整窗平坦，或为 2/3 时无功功率/功率因数出现完整平坦段；电压恒定要求电流活跃并抑制待机行，窗口内缺失不报 | `数据恒定` | 同左。 |
 
-“电流活跃”指任一相电流 `>= CurrentActiveMinThreshold`。待机行要求至少一个电流列、所有电流列 `< CurrentActiveMinThreshold`、所有电压列在 `[VoltageMinThreshold, VoltageMaxThreshold]` 内；无电流列不按待机处理。
+“电流活跃”指任一相电流 `>= CurrentActiveMinThreshold`。待机行要求至少一个电流列、所有电流列 `< CurrentActiveMinThreshold`、所有电压列在 `[VoltageMinThreshold, VoltageMaxThreshold]` 内；无电流列不按待机处理。`数据冻结` 与非电压核心列（`Ia/Ib/Ic`/`有功功率`）同时平坦时优先于 `数据恒定`；仅由三条线电压平坦形成的行按下述纯恒定策略输出 `数据恒定`，同一行不会同时出现两种标签。
 
 ### `FreezeDetectionRow` 与 `FreezeRowDetector`
 
 | 成员 | 说明 |
 | --- | --- |
 | `FreezeDetectionRow.CoreValues` | 冻结检测的核心测点：`Uab` / `Ubc` / `Uca` / `Ia` / `Ib` / `Ic` / `有功功率`。 |
-| `FreezeDetectionRow.AuxValues` | 恒定检测的辅助测点：`无功功率` / `功率因数`。 |
-| `FreezeRowDetector.Detect(rows, options, cancellationToken)` | 返回与输入行等长的 `IReadOnlyList<IReadOnlyList<string>>`；每行只包含该行命中的 `数据冻结` / `数据恒定`。 |
+| `FreezeDetectionRow.LineVoltageValues` | 仅用于电压恒定的严格线电压字典；后端只把原始表头明确含 `Uab/Ubc/Uca` 的列放进来，避免把 `Ua/Ub/Uc` 或 `A相电压` 的 220V 相电压当成 380V 线电压。为空时回退 `CoreValues`（供纯检测器测试）。 |
+| `FreezeDetectionRow.AuxValues` | 辅助测点：`无功功率` / `功率因数`；`FREEZE_CONSTANT_SCOPE` 为 2/3 时参与恒定检测。 |
+| `FreezeRowDetector.Detect(rows, options, cancellationToken)` | 返回与输入行等长的逐行标签列表，兼容原有调用方。 |
+| `FreezeRowDetector.DetectDetailed(rows, options, cancellationToken)` | 返回 `FreezeDetectionResult`：`Labels`、`VoltageConstant`、`ConstantColumns`（该行实际命中的测点列），供“纯电压恒定放开上报”和报告高亮复用。 |
+| `FreezeRowDetector.ConstantScopeColumns(scope)` | 返回该范围实际检查的测点列，报告层可直接用它映射“数据恒定”摘要测点。 |
+| `FreezeRowDetector.ConstantScopeMeasurementText(scope)` | 该范围的中文测点描述（`已关闭` / `线电压 Uab/Ubc/Uca` / `无功功率、功率因数` / 全部）。 |
 
-- 先检查辅助列：全零列跳过；否则对连续差 `< FreezeStdThreshold`、长度达到 `FreezeCountThreshold` 的平坦段逐行标记 `数据恒定`。
-- 再检查核心列：至少 2 个核心列同处平坦段，且该行不是待机行，才追加 `数据冻结`。
-- 当前或前一样本缺失时按平坦处理，保持 pandas `fillna(0)` 语义；全零列不触发冻结。
-- `Detect` 在辅助列、核心列、滑窗和输出行检查 `CancellationToken`；空输入返回空列表。
+- 先按 `FREEZE_CONSTANT_SCOPE` 检查恒定：全零列跳过；线电压要求 `Uab/Ubc/Uca` 三列齐全、窗口内每个样本都存在且相邻差 `< FreezeStdThreshold`，任一缺失即不报；辅助列保持原有平坦段语义。同一行多个恒定列只输出一条。
+- 电压恒定额外要求存在电流列且至少一相 `>= CurrentActiveMinThreshold`，并复用待机行抑制；无电流列的旧导出不会被误报为线电压恒定。
+- 再检查核心列：至少 2 个核心列同处平坦段，且该行不是待机行，才追加 `数据冻结`。若同时存在非电压核心列（`Ia/Ib/Ic`/`有功功率`）平坦，冻结优先；若只有三条线电压平坦，则按纯电压恒定输出 `数据恒定`，避免三相电压整齐不变时用户只看到冻结而看不到新范围。
+- `数据冻结` 保留缺失样本按平坦处理的 pandas 语义；全零列不触发冻结。`数据恒定` 的缺失策略更保守，窗口内任一缺失即不报。
+- 纯恒定行策略：仅命中电压 `数据恒定`、没有其他异常时仍生成 `ReportDetailPreview`；仅辅助 `数据恒定` 或仅 `数据冻结` 的纯行沿用历史跳过行为（混合异常行不受影响）。
 
 ### 进入报告输出
 
 ```text
 DetectionRowRulePipeline.Evaluate → rowTypes
   └─ FreezeRowDetector.Detect 追加冻结/恒定
-      ├─ 仅冻结/恒定类型 → 整行跳过，不生成 ReportDetailPreview
+      ├─ 仅数据冻结或仅辅助恒定 → 整行跳过，不生成 ReportDetailPreview
+      ├─ 仅线电压恒定 → 仍生成 ReportDetailPreview（新默认范围可见）
       └─ OrderBy(IssueRuleOrder)
           ├─ detail_output=false：紧凑类型/详情/异常值 → 1 条 ReportDetailPreview
           └─ detail_output=true：按类型展开多条 ReportDetailPreview

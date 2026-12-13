@@ -154,9 +154,9 @@ internal static partial class RegressionSuite
             File.WriteAllText(
                 Path.Combine(root, "constant.csv"),
                 "time,Uab,Ubc,Uca,Ia,Ib,Ic\n"
-                + "0,380,380,381,10,11,12\n"
-                + "1,380,381,380,11,12,13\n"
-                + "2,380,382,382,12,13,14\n",
+                + "0,380,380,380,10,11,12\n"
+                + "1,380,380,380,11,12,13\n"
+                + "2,380,380,380,12,13,14\n",
                 Encoding.UTF8);
 
             var (_, defaultEvents) = await RunBackendAsync(root);
@@ -206,15 +206,33 @@ internal static partial class RegressionSuite
             File.WriteAllText(
                 Path.Combine(root, "constant.csv"),
                 "time,Uab,Ubc,Uca,无功功率\n"
-                + "0,380,380,381,5\n"
-                + "1,380,381,380,5\n"
-                + "2,381,382,382,5\n",
+                + "0,320,380,381,5\n"
+                + "1,320,381,380,5\n"
+                + "2,320,382,382,5\n",
                 Encoding.UTF8);
             var (_, auxiliaryEvents) = await RunBackendAsync(root, auxiliaryOnlyPath);
             TestSupport.True(
                 auxiliaryEvents.Single(e => e.EventName == "file_result")
                     .AnomalyTypes?.Contains("数据恒定", StringComparison.Ordinal) is true,
                 "Scope 2 must keep the old auxiliary 数据恒定 behaviour.");
+
+            // Native load clamps out-of-range values to 0-3.  Scope 4 becomes
+            // 3 (all, including the auxiliary column); scope -1 becomes 0.
+            var clampedHighPath = Path.Combine(root, "scope-4.json");
+            File.WriteAllText(clampedHighPath, "{\"FREEZE_CONSTANT_SCOPE\": 4}", Encoding.UTF8);
+            var (_, clampedHighEvents) = await RunBackendAsync(root, clampedHighPath);
+            TestSupport.True(
+                clampedHighEvents.Single(e => e.EventName == "file_result")
+                    .AnomalyTypes?.Contains("数据恒定", StringComparison.Ordinal) is true,
+                "Native load must clamp scope 4 to 3 instead of falling back to voltage-only.");
+
+            var clampedLowPath = Path.Combine(root, "scope-minus-one.json");
+            File.WriteAllText(clampedLowPath, "{\"FREEZE_CONSTANT_SCOPE\": -1}", Encoding.UTF8);
+            var (_, clampedLowEvents) = await RunBackendAsync(root, clampedLowPath);
+            TestSupport.True(
+                clampedLowEvents.Single(e => e.EventName == "file_result")
+                    .AnomalyTypes?.Contains("数据恒定", StringComparison.Ordinal) is not true,
+                "Native load must clamp scope -1 to 0 (off).");
         }
         finally
         {

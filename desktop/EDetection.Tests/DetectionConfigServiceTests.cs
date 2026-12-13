@@ -203,7 +203,7 @@ public sealed class DetectionConfigServiceTests
     }
 
     [Fact]
-    public void FreezeConstantScope_StringValueIsAcceptedAndInvalidLenientLoadFallsBack()
+    public void FreezeConstantScope_StringValueIsAcceptedAndLenientLoadClamps()
     {
         var directory = CreateDirectory();
         try
@@ -217,10 +217,16 @@ public sealed class DetectionConfigServiceTests
 
             File.WriteAllText(path, "{\"FREEZE_CONSTANT_SCOPE\": 9, \"V_MIN_THRESHOLD\": 355}");
 
-            // Lenient Load matches the native parser: an out-of-range scope
-            // falls back to the default instead of clamping to the maximum.
-            Assert.Equal(1, service.Load(path).FreezeConstantScope);
+            // Lenient Load clamps like the native parser; strict import
+            // validation rejects the same value.
+            Assert.Equal(3, service.Load(path).FreezeConstantScope);
             Assert.False(service.TryLoadValidated(path, out _, out _));
+
+            File.WriteAllText(path, "{\"FREEZE_CONSTANT_SCOPE\": -1, \"V_MIN_THRESHOLD\": 355}");
+            Assert.Equal(0, service.Load(path).FreezeConstantScope);
+
+            File.WriteAllText(path, "{\"FREEZE_CONSTANT_SCOPE\": 2.5, \"V_MIN_THRESHOLD\": 355}");
+            Assert.Equal(1, service.Load(path).FreezeConstantScope);
         }
         finally
         {

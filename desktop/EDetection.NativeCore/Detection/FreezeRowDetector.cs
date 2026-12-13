@@ -7,7 +7,23 @@ namespace EDetection.NativeCore.Detection;
 /// </summary>
 public sealed record FreezeDetectionRow(
     IReadOnlyDictionary<string, double> CoreValues,
-    IReadOnlyDictionary<string, double> AuxValues);
+    IReadOnlyDictionary<string, double> AuxValues,
+    IReadOnlyDictionary<string, double>? LineVoltageValues = null)
+{
+    /// <summary>
+    /// Line-to-line voltages used by the voltage constant scope.  Legacy row
+    /// rules may normalize phase-voltage aliases into Uab/Ubc/Uca, so the
+    /// backend passes an explicit, strict line-voltage dictionary here.
+    /// </summary>
+    public IReadOnlyDictionary<string, double> VoltageValues =>
+        LineVoltageValues ?? CoreValues;
+}
+
+/// <summary>Per-row detector output, including the source of the constant label.</summary>
+public sealed record FreezeDetectionResult(
+    IReadOnlyList<string> Labels,
+    bool VoltageConstant,
+    IReadOnlyList<string> ConstantColumns);
 
 public static class FreezeRowDetector
 {
@@ -23,6 +39,8 @@ public static class FreezeRowDetector
     private static readonly string[] NoConstantColumns = [];
     private static readonly string[] FreezeCoreColumns =
         ["Uab", "Ubc", "Uca", "Ia", "Ib", "Ic", "有功功率"];
+    private static readonly string[] FreezeNonVoltageColumns =
+        ["Ia", "Ib", "Ic", "有功功率"];
 
     /// <summary>
     /// Measurement columns inspected for 数据恒定.  The result is also the
@@ -43,9 +61,9 @@ public static class FreezeRowDetector
         NormalizeConstantScope(scope) switch
         {
             ConstantScopeDisabled => "已关闭",
-            ConstantScopeVoltage => "三相电压",
+            ConstantScopeVoltage => "线电压 Uab/Ubc/Uca",
             ConstantScopeAuxiliary => "无功功率、功率因数",
-            _ => "三相电压、无功功率、功率因数",
+            _ => "线电压 Uab/Ubc/Uca、无功功率、功率因数",
         };
 
     public static bool ConstantScopeIncludesVoltage(int scope) =>
@@ -53,6 +71,10 @@ public static class FreezeRowDetector
 
     public static bool ConstantScopeIncludesAuxiliary(int scope) =>
         NormalizeConstantScope(scope) is ConstantScopeAuxiliary or ConstantScopeAll;
+
+    /// <summary>True when the column belongs to the configured constant scope.</summary>
+    public static bool ConstantScopeIncludesColumn(int scope, string column) =>
+        ConstantScopeColumns(scope).Contains(column, StringComparer.Ordinal);
 
     public static int NormalizeConstantScope(int scope) =>
         scope is >= ConstantScopeDisabled and <= ConstantScopeAll
@@ -62,50 +84,80 @@ public static class FreezeRowDetector
     public static IReadOnlyList<IReadOnlyList<string>> Detect(
         IReadOnlyList<FreezeDetectionRow> rows,
         DetectionRuleOptions options,
+        CancellationToken cancellationToken) =>
+        DetectDetailed(rows, options, cancellationToken)
+            .Select(static result => result.Labels)
+            .ToList();
+
+    /// <summary>
+    /// Detailed variant used by the backend so a pure 数据恒定 row can be
+    /// distinguished from a pure 数据冻结 row without parsing the labels.
+    /// </summary>
+    public static IReadOnlyList<FreezeDetectionResult> DetectDetailed(
+        IReadOnlyList<FreezeDetectionRow> rows,
+        DetectionRuleOptions options,
         CancellationToken cancellationToken)
     {
-        var result = rows
-            .Select(static _ => new List<string>())
+        var results = rows
+            .Select(static _ => new List<FreezeDetectionResult>())
             .ToList();
         if (rows.Count == 0)
         {
-            return result;
+            return results.Select(static _ => new FreezeDetectionResult([], false, [])).ToList();
         }
 
         var scope = NormalizeConstantScope(options.FreezeConstantScope);
 
-        // 数据恒定 is evaluated per column, unlike 数据冻结 which needs at
-        // least two flat core columns.  Missing samples never count towards a
-        // constant window; a flat run must be fully observed.
-        var voltageConstantRows = new bool[rows.Count];
+        // 数据恒定 on voltage requires the full line-voltage trio: every
+        // present Uab/Ubc/Uca column must be flat for a window that has no
+        // missing sample.  A missing line voltage is conservative (no report),
+        // because Ua/Ub/Uc or 220 V phase voltage must never be mistaken for a
+        // 380 V line voltage.
+        var voltageMasks = new Dictionary<string, IReadOnlyList<bool>>(StringComparer.Ordinal);
         if (ConstantScopeIncludesVoltage(scope))
         {
-            CollectConstantRows(
-                rows,
-                VoltageConstantColumns,
-                static row => row.CoreValues,
-                options,
-                voltageConstantRows,
-                cancellationToken);
+            foreach (var column in VoltageConstantColumns)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var values = rows
+                    .Select(row => DetectionMath.GetOptionalValue(row.VoltageValues, column))
+                    .ToList();
+                voltageMasks[column] = IsAllZero(values)
+                    ? new bool[rows.Count]
+                    : DetectConstantRun(
+                        values,
+                        options.FreezeCountThreshold,
+                        options.FreezeStdThreshold,
+                        cancellationToken);
+            }
         }
 
-        var auxiliaryConstantRows = new bool[rows.Count];
+        var auxiliaryMasks = new Dictionary<string, IReadOnlyList<bool>>(StringComparer.Ordinal);
         if (ConstantScopeIncludesAuxiliary(scope))
         {
-            CollectConstantRows(
-                rows,
-                AuxiliaryConstantColumns,
-                static row => row.AuxValues,
-                options,
-                auxiliaryConstantRows,
-                cancellationToken);
+            foreach (var column in AuxiliaryConstantColumns)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var values = rows
+                    .Select(row => DetectionMath.GetOptionalValue(row.AuxValues, column))
+                    .ToList();
+                auxiliaryMasks[column] = IsAllZero(values)
+                    ? new bool[rows.Count]
+                    : DetectConstantRun(
+                        values,
+                        options.FreezeCountThreshold,
+                        options.FreezeStdThreshold,
+                        cancellationToken);
+            }
         }
 
-        var coreMasks = new List<IReadOnlyList<bool>>();
+        var coreMasks = new List<(string Column, IReadOnlyList<bool> Mask)>();
         foreach (var column in FreezeCoreColumns)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var values = rows.Select(row => DetectionMath.GetOptionalValue(row.CoreValues, column)).ToList();
+            var values = rows
+                .Select(row => DetectionMath.GetOptionalValue(row.CoreValues, column))
+                .ToList();
             if (IsAllZero(values))
             {
                 continue;
@@ -114,75 +166,83 @@ public static class FreezeRowDetector
             // Freeze keeps the pandas-derived missing-as-flat semantics: this
             // predicate has shipped as 数据冻结 and must not change with the
             // constant-scope work.
-            coreMasks.Add(DetectFreezeRun(
-                values,
-                options.FreezeCountThreshold,
-                options.FreezeStdThreshold,
-                cancellationToken));
+            coreMasks.Add((
+                column,
+                DetectFreezeRun(
+                    values,
+                    options.FreezeCountThreshold,
+                    options.FreezeStdThreshold,
+                    cancellationToken)));
         }
 
+        var detailed = new List<FreezeDetectionResult>(rows.Count);
         for (var rowIndex = 0; rowIndex < rows.Count; rowIndex++)
         {
             cancellationToken.ThrowIfCancellationRequested();
             var standby = IsStandbyRow(rows[rowIndex], options);
-            var frozen = coreMasks.Count > 0
-                && coreMasks.Count(mask => mask[rowIndex]) >= 2
-                && !standby;
-            if (frozen)
-            {
-                // Freeze wins over constant: a row never carries both labels.
-                result[rowIndex].Add("数据冻结");
-                continue;
-            }
-
-            var constant = (voltageConstantRows[rowIndex] && !standby)
-                || auxiliaryConstantRows[rowIndex];
-            if (constant)
-            {
-                result[rowIndex].Add("数据恒定");
-            }
-        }
-
-        return result;
-    }
-
-    private static void CollectConstantRows(
-        IReadOnlyList<FreezeDetectionRow> rows,
-        IReadOnlyList<string> columns,
-        Func<FreezeDetectionRow, IReadOnlyDictionary<string, double>> valueSelector,
-        DetectionRuleOptions options,
-        bool[] target,
-        CancellationToken cancellationToken)
-    {
-        foreach (var column in columns)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            var values = rows
-                .Select(row => DetectionMath.GetOptionalValue(valueSelector(row), column))
+            var flatCoreColumns = coreMasks
+                .Where(mask => mask.Mask[rowIndex])
+                .Select(static mask => mask.Column)
                 .ToList();
-            if (IsAllZero(values))
+            var frozen = flatCoreColumns.Count >= 2 && !standby;
+            var nonVoltageFreeze = flatCoreColumns.Any(column =>
+                FreezeNonVoltageColumns.Contains(column, StringComparer.Ordinal));
+
+            var voltageConstant = scope != ConstantScopeDisabled
+                && voltageMasks.Count == VoltageConstantColumns.Length
+                && voltageMasks.Values.All(mask => mask[rowIndex])
+                && HasActiveCurrent(rows[rowIndex], options)
+                && !standby
+                // All three voltage columns are part of the freeze predicate.
+                // When only they are flat, the row is a voltage constant; when
+                // a current/active-power column is flat too, freeze wins.
+                && !(frozen && nonVoltageFreeze);
+            var auxiliaryColumns = auxiliaryMasks
+                .Where(mask => mask.Value[rowIndex])
+                .Select(static mask => mask.Key)
+                .ToList();
+
+            var labels = new List<string>();
+            var constantColumns = new List<string>();
+            if (frozen && (nonVoltageFreeze || !voltageConstant))
             {
-                continue;
+                labels.Add("数据冻结");
+            }
+            else if (voltageConstant || auxiliaryColumns.Count > 0)
+            {
+                labels.Add("数据恒定");
+                if (voltageConstant)
+                {
+                    constantColumns.AddRange(VoltageConstantColumns);
+                }
+
+                constantColumns.AddRange(auxiliaryColumns);
             }
 
-            var constant = DetectConstantRun(
-                values,
-                options.FreezeCountThreshold,
-                options.FreezeStdThreshold,
-                cancellationToken);
-            for (var index = 0; index < constant.Count; index++)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                if (constant[index])
-                {
-                    target[index] = true;
-                }
-            }
+            detailed.Add(new FreezeDetectionResult(
+                labels,
+                VoltageConstant: voltageConstant,
+                ConstantColumns: labels.Contains("数据恒定", StringComparer.Ordinal)
+                    ? constantColumns
+                    : []));
         }
+
+        return detailed;
     }
 
     private static bool IsAllZero(IReadOnlyList<double?> values) =>
         values.All(static value => Math.Abs(value ?? 0) < 0.000_001);
+
+    private static bool HasActiveCurrent(FreezeDetectionRow row, DetectionRuleOptions options)
+    {
+        var currentColumns = new[] { "Ia", "Ib", "Ic" }
+            .Where(column => row.CoreValues.ContainsKey(column))
+            .ToList();
+        return currentColumns.Count > 0
+               && currentColumns.Any(column =>
+                   (DetectionMath.GetOptionalValue(row.CoreValues, column) ?? 0)
+                   >= options.CurrentActiveMinThreshold);
+    }
 
     private static IReadOnlyList<bool> DetectConstantRun(
         IReadOnlyList<double?> values,

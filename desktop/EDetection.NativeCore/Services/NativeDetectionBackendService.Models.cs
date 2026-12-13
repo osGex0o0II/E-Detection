@@ -56,6 +56,7 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
         IReadOnlyList<string> AnomalyTypes,
         IReadOnlyDictionary<string, double> FreezeCoreValues,
         IReadOnlyDictionary<string, double> FreezeAuxValues,
+        IReadOnlyDictionary<string, double> FreezeLineVoltageValues,
         IReadOnlyDictionary<string, double> ReportValues);
 
     private sealed record NativeFileAnalysis(
