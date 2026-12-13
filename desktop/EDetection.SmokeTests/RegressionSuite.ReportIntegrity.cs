@@ -44,6 +44,11 @@ internal static partial class RegressionSuite
                 "xl/_rels/workbook.xml.rels",
                 "xl/styles.xml",
                 "xl/worksheets/sheet1.xml",
+                "xl/worksheets/sheet2.xml",
+                "xl/worksheets/sheet3.xml",
+                "xl/worksheets/sheet4.xml",
+                "xl/worksheets/sheet5.xml",
+                "xl/worksheets/sheet6.xml",
             ];
 
             foreach (var entryName in xmlEntries)

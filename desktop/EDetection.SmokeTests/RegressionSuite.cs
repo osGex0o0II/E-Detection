@@ -9,6 +9,7 @@ internal static partial class RegressionSuite
     private static readonly IReadOnlyDictionary<string, Func<Task>> Tests =
         new Dictionary<string, Func<Task>>(StringComparer.OrdinalIgnoreCase)
         {
+            ["all-skipped-files-still-produce-workbook"] = AllSkippedFilesStillProduceWorkbookAsync,
             ["ambient-temperature-is-not-phase-temperature"] = AmbientTemperatureIsNotPhaseTemperatureAsync,
             ["ambiguous-alias-columns-are-skipped"] = AmbiguousAliasColumnsAreSkippedAsync,
             ["blank-key-values"] = BlankKeyValuesAsync,
@@ -25,6 +26,7 @@ internal static partial class RegressionSuite
             ["inverted-voltage-thresholds"] = InvertedVoltageThresholdsAsync,
             ["non-finite-key-values"] = NonFiniteKeyValuesAsync,
             ["report-publication-failure-is-clean"] = ReportPublicationFailureIsCleanAsync,
+            ["report-workbook-contract"] = ReportWorkbookContractAsync,
             ["reparse-child-is-not-followed"] = ReparseChildIsNotFollowedAsync,
             ["semantic-version-precedence"] = SemanticVersionPrecedenceAsync,
         };
