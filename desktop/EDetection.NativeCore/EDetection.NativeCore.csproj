@@ -5,4 +5,11 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
+
+  <ItemGroup>
+    <!-- The headless test project pins the report/device-summary contract
+         directly against the internal builders, without expanding the public
+         backend API. -->
+    <InternalsVisibleTo Include="EDetection.Tests" />
+  </ItemGroup>
 </Project>

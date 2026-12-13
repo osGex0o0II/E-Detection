@@ -146,6 +146,36 @@ public sealed class DetailRangeComposerTests
         Assert.Contains("08:00–10:30 · 3 次", group.TimeAndCountText, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void ChargingPilesAtTheSameLocationDoNotShareADeviceKey()
+    {
+        var details = new[]
+        {
+            Detail("充电桩", "电压过低", "2026-07-12", "8", "1号配电房/20260712_充电桩A.csv"),
+            Detail("充电桩", "电压过低", "2026-07-12", "8", "1号配电房/20260712_充电桩B.csv"),
+        };
+
+        var groups = _composer.Compose(details);
+
+        Assert.Equal(2, groups.Count);
+        Assert.NotEqual(groups[0].DeviceKey, groups[1].DeviceKey);
+    }
+
+    [Fact]
+    public void UnknownDeviceKeepsTheSameKeyAcrossDays()
+    {
+        var details = new[]
+        {
+            Detail("20260712_未知柜", "电压过低", "2026-07-12", "8", "20260712_未知柜.csv"),
+            Detail("20260713_未知柜", "电压过低", "2026-07-13", "8", "20260713_未知柜.csv"),
+        };
+
+        var groups = _composer.Compose(details);
+
+        Assert.Equal(2, groups.Count);
+        Assert.Equal(groups[0].DeviceKey, groups[1].DeviceKey);
+    }
+
     private static List<ReportDetailPreview> BuildHours(
         string device,
         string issue,

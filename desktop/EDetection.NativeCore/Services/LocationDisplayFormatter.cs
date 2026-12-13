@@ -186,7 +186,9 @@ public static partial class LocationDisplayFormatter
     [GeneratedRegex("(\\d+TM[a-zA-Z]*\\d*|充电桩)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex TransformerPattern();
 
-    [GeneratedRegex("^\\d{4}[_\\-]?\\d{2}[_\\-]?\\d{2}[_\\-\\s]*", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(
+        @"^(?:\d{4}(?:[-_/.]\d{1,2}){2}|\d{8}|\d{4}年\d{1,2}月\d{1,2}日)[ _\-.·]*",
+        RegexOptions.CultureInvariant)]
     private static partial Regex LeadingDatePattern();
 
     /// <summary>File name only; relative paths stay relative.</summary>
