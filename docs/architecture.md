@@ -64,8 +64,13 @@ Desktop
 | `Detection/DetectionMath.cs` | 相别映射、中位数、电流活跃判断等辅助。 |
 | `NativeDetectionBackendService.Details.cs` | 异常详情、PT/不平衡/CT 文本、HMAC 对等追踪。 |
 | `NativeDetectionBackendService.Summaries.cs` | 设备汇总、问题类型统计、严重等级、时间顺序、日报日期提取。 |
-| `DailyReportComposer.cs` | 纯设备日聚合：设备显示名、日期、正常/故障结论、异常摘要去重与排序。 |
-| `NativeDetectionBackendService.Reporting.cs` | 单表 `设备日检` OpenXML 工作簿、样式、日期序列、冻结/筛选、XML 校验与原子发布。 |
+| `DailyReportComposer.cs` | 纯设备日聚合：设备 rawId、日期、正常/故障结论、异常摘要去重、E–L 质量/指标/来源与排序。 |
+| `ReportMetricCatalog.cs` | 指标单位/阈值/判定依据/实际值与 `源单位`/`—` 规则。 |
+| `ProfessionalReportComposer.cs` | 从运行上下文、设备日与明细组成摘要、异常明细、设备汇总、运行数据与检测说明。 |
+| `ProfessionalReportContract.cs` | 6 张工作表名称、表头、列数与日期格式契约。 |
+| `ProfessionalExcelReportWriter.cs` | 专业 OpenXML 工作簿：样式、斑马、冻结/筛选、打印、页眉页脚、文档属性与原子发布。 |
+| `ProfessionalReportArchiveValidator.cs` | 数据集契约校验：表名/表头/列数/行数/冻结/筛选/打印/样式/无公式/无外链。 |
+| `NativeDetectionBackendService.Reporting.cs` | 报告文件命名、上下文组装、调用 composer/writer 与返回报告元数据。 |
 | `NativeDetectionBackendService.Models.cs` | 内部配置、列组、位置、行/文件分析记录与 `NativeReportFileRow`。 |
 
 公开类型包括 `DetectionRequest`、`DetectionBackendEvent`、`IDetectionBackendService`、`DetectionExecutionService`、`NativeDetectionBackendService`、`DetectionBackendServiceFactory`、`NativeParityTrace`、`ReportDetailPreview`、`ReportDeviceSummary`、`ReportIssueType`、`ReportSensorOverview`、`NativeReportFileRow`、`DailyReportRow`、`DailyReportComposer`、`DetectionRowContext`、`DetectionRuleOptions`、`IDetectionRowRule`、`DetectionRowRulePipeline`、`FreezeDetectionRow`、`FreezeRowDetector` 与 `SemanticVersionComparer`。配置、列组、行与文件分析、传感器状态等辅助类型保持 `private`；规则可脱离后端服务独立测试，日报聚合器不执行文件 IO。
@@ -242,7 +247,7 @@ MainWindow / RunSetupView
 4. 发出 `run_started`。
 5. 逐文件分析，每个文件发出 `file_result` 与 `file_progress`。
 6. 有可报告内容或已处理文件时构建 `report_summary`（高风险设备 Top 10、问题类型 Top 8、明细预览前 100 条）。
-7. `WriteReport=true` 且至少有一个已处理 CSV（至少一个设备日）时生成单表设备日报，发出 `report_written`；全为跳过文件时不写报告。
+7. `WriteReport=true` 且至少有一个已处理 CSV（至少一个设备日）时生成专业检测报告，发出 `report_written`；全为跳过文件时不写报告。
 8. 发出 `run_completed`（总数、正常/异常文件、异常记录、跳过文件、报告路径、耗时）。
 
 ### 事件契约
@@ -271,36 +276,39 @@ MainWindow / RunSetupView
 ## 报告生成与 OpenXML 工作簿
 
 ```text
-reportFileRows（每个已处理 CSV 的正常/异常状态 + 设备 + 日期）
-reportDetails（全部异常明细）
+reportFileRows（每个已处理 CSV 的原始设备标识、位置、状态、指标）
+reportDetails（全部异常明细，含来源行号与 ReportValues）
+ReportRunContext（扫描/有效处理/正常/异常/跳过、耗时、阈值、规则版本）
   └─ DailyReportComposer
-        ├─ 按设备显示名 + 日期合并（同设备同日多文件合并）
+        ├─ 按稳定设备身份 + 日期合并（同设备同日多文件合并）
         ├─ 结论：任一异常 → 故障，否则正常
         ├─ 摘要：等级｜中文异常类型（测点），去重并保留最高等级
-        └─ 排序：日期升序 → 故障优先 → 高/中/低 → 设备名
-              └─ 单表 writer
-                    ├─ 设备日检（A 设备 / B 日期 / C 结论 / D 异常摘要）
-                    ├─ Excel 日期序列 + numFmt 164
-                    ├─ 冻结 B2、A1:D{last} 自动筛选、固定列宽
-                    └─ ZipArchive 临时文件
-                          ├─ [Content_Types].xml
-                          ├─ _rels/.rels
-                          ├─ xl/workbook.xml
-                          ├─ xl/_rels/workbook.xml.rels
-                          ├─ xl/styles.xml
-                          └─ xl/worksheets/sheet1.xml
-                                └─ ValidateWorkbookArchive（条目、XML、单表、日期格式、冻结/筛选/列宽/四列校验）
-                                      └─ File.Move → 电气异常报告_yyyyMMdd_HHmmss.xlsx
+        ├─ A–D 兼容 + E–L 设备标识/位置/等级/异常数/时间范围/数据质量/指标/来源
+        └─ 排序：日期升序 → 故障优先 → 高/中/低 → 设备标识
+              └─ ProfessionalReportComposer
+                    ├─ 报告摘要（编号/文件/耗时/计数/日期/结论/版本/阈值/声明/签署）
+                    ├─ 异常明细（实际值/阈值/单位/判定依据/源行号）
+                    ├─ 设备汇总（设备日/异常日/记录/优先级/首末时间/建议）
+                    ├─ 运行数据长表（min/avg/max/样本/无效/缺失/超限）
+                    └─ 检测说明（方法、阈值、统计口径、限制）
+                          └─ ProfessionalExcelReportWriter
+                                ├─ 6 个工作表 + 固定表头/列宽/斑马/状态色
+                                ├─ 冻结 D2、自动筛选、打印标题、A4/A3 横向或纵向
+                                ├─ docProps、页眉页脚、无公式/图片/宏/外链
+                                └─ ZipArchive 临时文件
+                                      └─ ProfessionalReportArchiveValidator（数据集契约）
+                                            └─ File.Move → 电气异常报告_yyyyMMdd_HHmmss.xlsx
 ```
 
 - 输出文件名使用本地时间 `yyyyMMdd_HHmmss`；同名时追加 `_1` 到 `_99`，仍冲突则追加 GUID。
 - 工作簿先写入同目录的 `.{reportName}.{guid}.tmp`，校验后 `File.Move` 到最终名；异常时删除临时文件，避免留下半成品 `.xlsx`。
-- 工作簿只有 `设备日检` 一张表，表头深蓝底白字；故障结论红底、正常结论绿底，文字同时写明 `故障`/`正常`。
+- 报告摘要的输入根目录只显示叶名并标注“已脱敏”，不写盘符、UNC、`..` 或完整绝对路径。
 - 日期优先取文件名最后一个合法日期，其次输入根目录日期，否则写文本 `日期未知` 并排在最后；不使用当前时间顶替。
-- 正常文件不再产生旧“传感器状态”空行；报告只包含设备日行。
+- 正常行不会被丢弃：`AnalyzeFile` 末尾从 `rowAnalyses[i].ReportValues` 聚合 min/avg/max/样本/无效/缺失/超限/时间范围，写入设备日行与运行数据长表。
+- 报告状态只使用文字 + 符号和单元格级浅色填充，不使用整行红绿；无法映射真实阈值或单位时写 `—` 或 `源单位`。
 - 单元格以 `inlineStr` 写入；以 `= + - @` 开头的文本加前导单引号，防止 Excel 公式注入；XML 1.0 不允许的控制字符丢弃，合法代理对保留。
-- 零 CSV 或全部跳过时不写报告；只要处理过有效 CSV（包括全部正常），就会生成设备日报。
-- 工作簿列定义、工作表名和逐列含义见 [`data-model.md`](data-model.md#报告工作簿)。
+- 零 CSV 或全部跳过时不写报告；只要处理过有效 CSV（包括全部正常），就会生成专业报告。
+- 工作表列定义、样式与校验契约见 [`data-model.md`](data-model.md#报告工作簿)。
 
 ## 发布与打包模型
 

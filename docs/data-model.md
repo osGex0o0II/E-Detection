@@ -16,12 +16,12 @@ CSV 文件
         ├─ NativeRowAnalysis（行级中间结果）
         ├─ ReportDetailPreview（可报告异常明细）
         │     └─ ReportDeviceSummary / ReportIssueType（设备与问题汇总）
-        ├─ NativeReportFileRow（每个已处理 CSV 的正常/异常状态）
+        ├─ NativeReportFileRow（每个已处理 CSV 的标识/状态/指标）
         │     └─ DailyReportComposer（按设备 + 日期聚合）
         └─ NativeSensorStatusRow（文件级传感器状态）
               └─ ReportSensorOverview（传感器总览）
                     └─ DetectionBackendEvent（事件流）
-                          └─ .xlsx 单张“设备日检”工作表
+                          └─ .xlsx 专业检测报告（6 个工作表）
 ```
 
 ## CSV 输入
@@ -306,19 +306,25 @@ $env:EDETECTION_NATIVE_PARITY_TRACE = "<本地随机密钥>"
 
 ### 设备日报 DTO
 
-`NativeReportFileRow(SourceFile, RelativePath, Building, Transformer, Date, Status)` 记录每个**已处理** CSV：`Status` 为 `normal` 或 `anomaly`。跳过文件（高压、空文件、读取失败、列名歧义等）不进入该序列，因此不会产生日报行。
+`NativeReportFileRow(SourceFile, RelativePath, Building, Transformer, Date, Status, DeviceId, Location, AnomalyCount, AnomalyTypes, DataRowCount, Metrics)` 记录每个**已处理** CSV：`Status` 为 `normal` 或 `anomaly`。跳过文件（高压、空文件、读取失败、列名歧义等）不进入该序列，因此不会产生日报行。`DeviceId` 是报告用的原始设备标识；`Location` 复用 `LocationDisplayFormatter`；`Metrics` 是 `AnalyzeFile` 末尾从 `rowAnalyses[i].ReportValues` 聚合的 `ReportMetricSummary`（min/avg/max/样本/无效/缺失/超限/时间范围/阈值/单位/来源），不重新读取 CSV。
 
-`DailyReportRow(Device, Date, Conclusion, Summary, Severity)` 是写表前的设备日行：
+`DailyReportRow` 保留五参数构造 `(Device, Date, Conclusion, Summary, Severity)`，并新增 init 属性：
 
 | 属性 | 说明 |
 | --- | --- |
-| `Device` | 设备显示名。建筑不为 `根目录` 时为 `建筑·设备`。 |
+| `Device` | A 列设备显示名，优先生成 rawId（如 `1TM4`）；只有显式别名才写 `4号变压器（1TM4）`。 |
 | `Date` | `DateTime?`；真实日期用于 Excel 日期序列，`null` 表示 `日期未知`。 |
 | `Conclusion` | `故障` 或 `正常`。 |
 | `Summary` | 正常为 `—`；故障为 `等级｜异常类型（测点）；...`。 |
 | `Severity` | 该设备日最高等级 `高`、`中`、`低`；正常为空。 |
+| `DeviceId` / `Location` | E/F 列：原始设备标识与业务位置。 |
+| `AnomalyCount` / `AnomalyTimeRange` | H/I 列：异常项数与异常时间范围。 |
+| `DataQuality` | J 列：`正常`、`异常` 或 `数据不完整`。 |
+| `KeyMetrics` / `SourceFiles` | K/L 列：关键指标 min/avg/max 摘要与来源文件。 |
+| `Metrics` / `SourceFilePaths` / `SourceFileNames` | 供设备汇总与运行数据长表使用的聚合输入。 |
+| `FriendlyDevice` / `DeviceKey` | 设备汇总名称与稳定聚合键。 |
 
-`DailyReportComposer.Compose` 是纯聚合器（不做文件 IO）：
+`DailyReportComposer.Compose` 是纯聚合器（不做文件 IO），保留三参数旧重载，并接受可选输入根目录用于位置文本：
 
 - 聚合键为“稳定设备身份 + 日期”，不是显示名：数字变压器保留原始编号（`1TM1` 与 `1TM2` 不同），其他文件使用去掉日期的文件名作为源身份（两个充电桩、两个未知设备不会互相合并）；同一设备同日多个 CSV 仍合并为一行。
 - 只从已处理文件产生行，不做“全设备 × 全日期”的笛卡尔积。
@@ -327,8 +333,8 @@ $env:EDETECTION_NATIVE_PARITY_TRACE = "<本地随机密钥>"
 - 异常摘要按异常类型与测点去重，同名条目保留最高等级；类型排序为
   `设备离线 → 电压接线（PT）→ 电压 → 电流 → 功率极性（CT）→ 有功功率 → 功率因数 → 温度 → 传感器 → 数据冻结/恒定`。
 - 摘要只输出中文类型、相别/测点与等级；不保留数值、单位、阈值、建议、路径、文件名、`CT`、`PT`、`Uab`、`P1/P2/P3` 等工程语义。
-- 排序：日期升序，`日期未知` 最后；同日故障在前、正常在后；故障内高→中→低；同等级按设备名。
-- 设备显示名仍保持用户语言：`1TM`/`1TM1`/`1TM2` → `1号变压器`，`2TM1` → `2号变压器`，`充电桩` 原样保留；无法识别时为 `未命名设备`。显示名可以重复，聚合键保证它们仍是不同的设备日。
+- 排序：日期升序，`日期未知` 最后；同日故障在前、正常在后；故障内高→中→低；同等级按设备标识。
+- 正常且全部指标有效为 `正常`；存在缺失/无效测点为 `数据不完整`；异常设备日为 `异常`。
 
 ## 设置模型
 
@@ -438,25 +444,51 @@ $env:EDETECTION_NATIVE_PARITY_TRACE = "<本地随机密钥>"
 
 ## 报告工作簿
 
-生成器直接写 OpenXML 包（ZIP + XML），不依赖第三方 Excel 库。工作簿只有一张固定工作表 `设备日检`，没有其他 sheet、合并单元格、空行或空列。
+生成器直接写 OpenXML 包（ZIP + XML），不依赖第三方 Excel 库。工作簿固定包含 6 个工作表：`报告摘要`、`设备日检`、`异常明细`、`设备汇总`、`运行数据`、`检测说明`；没有合并单元格、空行、空列或整行红绿状态。
+
+### `报告摘要`
+
+两列表（项目 / 内容），包含：报告编号、报告文件名、生成时间、检测耗时、脱敏输入根目录、扫描/有效处理/正常/异常/跳过文件数、设备总数/设备日数、异常设备数、异常记录数、异常明细条数、日期范围、总体结论、方法/规则版本、阈值摘要、规则开关、声明与限制、编制/审核/批准空栏与报告结束标识。有效处理 = 正常文件 + 异常文件。
 
 ### `设备日检`
 
 | 列 | 表头 | 值 |
 | --- | --- | --- |
-| A | `设备` | `建筑·设备`；根目录省略建筑前缀；如 `1号变压器`、`充电桩`、`未命名设备`。 |
-| B | `日期` | 真正的 Excel 日期序列值，`numFmtId=164`（`yyyy-mm-dd`）；无法识别日期时写文本 `日期未知`。 |
-| C | `结论` | `故障` 或 `正常`；任一异常文件/明细即故障。 |
-| D | `异常摘要` | 正常固定 `—`；故障为 `等级｜异常类型（测点）；...`，只含中文类型与测点，不含数值、单位、阈值、建议或工程术语。 |
+| A | `设备` | rawId 优先，显式别名才写 `4号变压器（1TM4）`。 |
+| B | `日期` | 真实 Excel 日期序列，`numFmtId=164`（`yyyy-mm-dd`）；未知日期写 `日期未知`。 |
+| C | `结论` | `故障` 或 `正常`。 |
+| D | `异常摘要` | 正常固定 `—`；故障为 `等级｜异常类型（测点）；...`。 |
+| E | `设备标识` | 原始设备标识，`1TM1` 与 `1TM2` 可区分。 |
+| F | `业务位置` | `LocationDisplayFormatter` 生成的输入目录叶名/相对子目录/设备位置。 |
+| G | `最高等级` | `▲ 高`、`◆ 中`、`○ 低` 或 `—`。 |
+| H | `异常项数` | 设备日异常项数，正常为 0。 |
+| I | `异常时间范围` | 如 `07:00–23:00`，无时间为 `—`。 |
+| J | `数据质量` | `正常`、`异常` 或 `数据不完整`。 |
+| K | `关键指标` | 各关键测点的 min/avg/max 与单位。 |
+| L | `来源文件` | 合并到该设备日的相对路径。 |
 
-每设备每天一行；同设备同日多个 CSV 合并，跳过文件不产生行，未出现的设备日不做笛卡尔积填充。排序为日期升序（`日期未知` 最后）、同日故障在前、故障内高→中→低、同等级按设备名；日期在每行重复。冻结 `B2`，自动筛选为 `A1:D{last}`，列宽固定 A 28 / B 12 / C 10 / D 70，D 列自动换行；表头深蓝底白字，故障结论红底、正常结论绿底，结论文字同时明确。
+冻结 `D2`（A–C 与首行），自动筛选 `A1:L{last}`，列宽 A 14 / B 12 / C 10 / D 60 / E 12 / F 30 / G 10 / H 9 / I 18 / J 12 / K 46 / L 42，表头 `#262626` 白字、斑马 `#F7F7F7`。
 
-### 发布安全
+### `异常明细`
 
-- 临时文件名为 `.{reportName}.{guid}.tmp`，校验后 `File.Move` 到最终名。
-- 校验 6 个必需 ZIP 条目存在（`[Content_Types].xml`、`_rels/.rels`、`xl/workbook.xml`、`xl/_rels/workbook.xml.rels`、`xl/styles.xml`、`xl/worksheets/sheet1.xml`），且每个 XML 条目可被 `XDocument.Load` 解析。
-- 额外校验：工作簿仅一个 `设备日检` 工作表、日期格式为 `numFmtId=164`、每行 4 列、冻结 `B2`、自动筛选覆盖数据区、无合并单元格、列宽符合契约。
-- 失败时删除临时文件；不会留下最终名半成品。
+前六列与工作台一致：`等级`、`设备`、`时间`、`异常`、`异常值`、`建议`；追加 `设备标识`、`业务位置`、`问题类型`、`详情`、`实际值`、`阈值下限`、`阈值上限`、`单位`、`判定依据`、`来源文件`、`源行号`。异常值/实际值可映射时使用浅黄 `#FFF1CC`；判定依据写出 `超上限`/`超下限`。无法映射真实阈值/单位时写 `—` 或 `源单位`，不编造工程单位。
+
+### `设备汇总`
+
+列：`位置`、`设备标识`、`名称`、`状态`、`设备日数`、`异常/正常日数`、`异常记录数`、`主要异常类型`、`最高等级`、`首末异常时间`、`P1/P2/P3`、`来源`、`建议`。状态使用 `✓ 正常`、`▲ 异常·高`、`◆ 异常·中`、`○ 异常·低`，只给状态单元格着色。
+
+### `运行数据`
+
+长表：`设备`、`日期`、`指标`、`单位`、`最小值`、`平均值`、`最大值`、`样本数`、`无效数`、`缺失数`、`阈值下限`、`阈值上限`、`超限数`、`判定`、`来源文件`，来自设备日行已聚合的指标，不重新读取 CSV。
+
+### 打印、样式与发布安全
+
+- 正文 Microsoft YaHei 11pt；标题 20pt；章节 12pt；注释 9pt；正文 `#1A1A1A`；弱化 `#595959`。
+- 摘要与检测说明 A4 纵向；设备日检 A4 横向；异常明细/设备汇总/运行数据 A3 横向；所有表 `pageSetUpPr fitToPage=1` 且 `fitToWidth=1 fitToHeight=0`。
+- 页眉包含报告编号，页脚包含“第 &P 页 / 共 &N 页”；4 张数据表通过 `_xlnm.Print_Titles` 重复首行。
+- 隐藏网格线；无公式、图片、宏或外链；`docProps/core.xml` 与 `docProps/app.xml` 写入标题、应用与工作表目录。
+- 临时文件名为 `.{reportName}.{guid}.tmp`，校验后 `File.Move` 到最终名；失败删除临时文件。
+- `ProfessionalReportArchiveValidator` 按数据集契约校验：6 张表名/表头/列数/行数、冻结/筛选、打印设置、definedNames、无合并/公式/外链、无空行空列、样式填充、文档属性与报告编号页眉。
 - 文本单元格做 XML 转义；以 `= + - @` 开头的文本加前导单引号；XML 1.0 非法控制字符丢弃，合法代理对保留。
 
 ## 规则管线数据模型
