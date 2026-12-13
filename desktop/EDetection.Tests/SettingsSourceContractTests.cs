@@ -794,7 +794,7 @@ public sealed class SettingsSourceContractTests
     }
 
     [Fact]
-    public void DetectionConfigComparerCoversAllSixteenFieldsAndSpecialDoubles()
+    public void DetectionConfigComparerCoversAllSeventeenFieldsAndSpecialDoubles()
     {
         var baseline = new EDetection.Desktop.Models.DetectionConfigSettings();
         var same = new EDetection.Desktop.Models.DetectionConfigSettings();
@@ -849,6 +849,33 @@ public sealed class SettingsSourceContractTests
         var signedZeroLeft = new EDetection.Desktop.Models.DetectionConfigSettings { ActivePowerMinThreshold = -0.0 };
         var signedZeroRight = new EDetection.Desktop.Models.DetectionConfigSettings { ActivePowerMinThreshold = 0.0 };
         Assert.True(EDetection.Desktop.Models.DetectionConfigSettingsComparer.AreEqual(signedZeroLeft, signedZeroRight));
+
+        var scopeEdited = new EDetection.Desktop.Models.DetectionConfigSettings { FreezeConstantScope = 2 };
+        Assert.False(
+            EDetection.Desktop.Models.DetectionConfigSettingsComparer.AreEqual(baseline, scopeEdited));
+    }
+
+    [Fact]
+    public void FreezeConstantScopeIsWiredThroughTheWholeDetectionConfigChain()
+    {
+        var settingsModel = ReadSource("desktop/EDetection.Desktop.Core/Models/DetectionConfigSettings.cs");
+        var comparer = ReadSource("desktop/EDetection.Desktop.Core/Models/DetectionConfigSettingsComparer.cs");
+        var service = ReadSource("desktop/EDetection.Desktop.Core/Services/DetectionConfigService.cs");
+        var properties = ReadSource("desktop/EDetection.Desktop/ViewModels/MainViewModel.Properties.cs");
+        var persistence = ReadSource("desktop/EDetection.Desktop/ViewModels/MainViewModel.SettingsPersistence.cs");
+        var config = ReadSource("desktop/config.json");
+
+        Assert.Contains("public int FreezeConstantScope { get; set; } = 1;", settingsModel);
+        Assert.Contains("FreezeConstantScope", comparer);
+        Assert.Contains("FREEZE_CONSTANT_SCOPE", service);
+        Assert.Contains("[FreezeConstantScopeKey] = (0, 3)", service);
+        Assert.Contains("数据恒定检测范围", service);
+        Assert.Contains("FreezeConstantScope = config.FreezeConstantScope;", persistence);
+        Assert.Contains("FreezeConstantScope = FreezeConstantScope,", persistence);
+        Assert.Contains("\"FREEZE_CONSTANT_SCOPE\": 1", config);
+        Assert.Contains("public partial int FreezeConstantScope { get; set; } = 1;", properties);
+        Assert.Contains("public int SelectedFreezeConstantScopeIndex", properties);
+        Assert.Contains("partial void OnFreezeConstantScopeChanged(int value)", properties);
     }
 
     [Fact]

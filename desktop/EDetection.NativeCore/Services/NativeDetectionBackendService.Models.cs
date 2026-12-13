@@ -27,7 +27,8 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
         bool PowerFactorEnabled = false,
         bool DetailOutputEnabled = false,
         int FreezeCountThreshold = 3,
-        double FreezeStdThreshold = 0.01);
+        double FreezeStdThreshold = 0.01,
+        int FreezeConstantScope = 1);
 
     private sealed record NativeConfigLoadResult(
         NativeDetectionConfig Config,

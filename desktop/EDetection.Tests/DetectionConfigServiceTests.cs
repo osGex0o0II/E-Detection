@@ -12,6 +12,9 @@ public sealed class DetectionConfigServiceTests
     [InlineData("{\"V_MIN_THRESHOLD\": \"invalid\"}")]
     [InlineData("{\"I_MAX_THRESHOLD\": 100001}")]
     [InlineData("{\"FREEZE_COUNT_THRESHOLD\": 2.5}")]
+    [InlineData("{\"FREEZE_CONSTANT_SCOPE\": 4}")]
+    [InlineData("{\"FREEZE_CONSTANT_SCOPE\": 1.5}")]
+    [InlineData("{\"FREEZE_CONSTANT_SCOPE\": \"two\"}")]
     [InlineData("{\"power_factor\": \"true\"}")]
     [InlineData("{\"V_MIN_THRESHOLD\": 353, \"V_MIN_THRESHOLD\": 354}")]
     [InlineData("{\"V_MIN_THRESHOLD\": 450, \"V_MAX_THRESHOLD\": 430}")]
@@ -163,6 +166,82 @@ public sealed class DetectionConfigServiceTests
 
             Assert.False(service.TryLoadValidated(missing, out _, out _));
             Assert.False(File.Exists(missing));
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void FreezeConstantScope_DefaultsToOneAndRoundTripsEveryAllowedValue()
+    {
+        var directory = CreateDirectory();
+        try
+        {
+            var path = Path.Combine(directory, "settings.json");
+            var service = new DetectionConfigService();
+            File.WriteAllText(path, "{\"V_MIN_THRESHOLD\": 355}");
+
+            Assert.Equal(1, service.Load(path).FreezeConstantScope);
+
+            for (var scope = 0; scope <= 3; scope++)
+            {
+                service.Save(path, new DetectionConfigSettings { FreezeConstantScope = scope });
+                Assert.Equal(scope, service.Load(path).FreezeConstantScope);
+                Assert.Equal(
+                    scope,
+                    JsonDocument.Parse(File.ReadAllText(path))
+                        .RootElement.GetProperty("FREEZE_CONSTANT_SCOPE")
+                        .GetInt32());
+            }
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void FreezeConstantScope_StringValueIsAcceptedAndInvalidLenientLoadFallsBack()
+    {
+        var directory = CreateDirectory();
+        try
+        {
+            var path = Path.Combine(directory, "settings.json");
+            var service = new DetectionConfigService();
+            File.WriteAllText(path, "{\"FREEZE_CONSTANT_SCOPE\": \"2\", \"V_MIN_THRESHOLD\": 355}");
+
+            Assert.True(service.TryLoadValidated(path, out var loaded, out var error), error);
+            Assert.Equal(2, loaded.FreezeConstantScope);
+
+            File.WriteAllText(path, "{\"FREEZE_CONSTANT_SCOPE\": 9, \"V_MIN_THRESHOLD\": 355}");
+
+            // Lenient Load matches the native parser: an out-of-range scope
+            // falls back to the default instead of clamping to the maximum.
+            Assert.Equal(1, service.Load(path).FreezeConstantScope);
+            Assert.False(service.TryLoadValidated(path, out _, out _));
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void FreezeConstantScope_UnknownKeysAreIgnoredDuringValidation()
+    {
+        var directory = CreateDirectory();
+        try
+        {
+            var path = Path.Combine(directory, "settings.json");
+            File.WriteAllText(
+                path,
+                "{\"FREEZE_CONSTANT_SCOPE\": 3, \"a_future_key\": {\"nested\": true}}");
+            var service = new DetectionConfigService();
+
+            Assert.True(service.TryLoadValidated(path, out var loaded, out var error), error);
+            Assert.Equal(3, loaded.FreezeConstantScope);
         }
         finally
         {

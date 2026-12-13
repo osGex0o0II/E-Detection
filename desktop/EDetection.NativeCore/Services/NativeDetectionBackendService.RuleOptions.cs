@@ -21,5 +21,6 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
             PowerFactorEnabled: config.PowerFactorEnabled,
             DetailOutputEnabled: config.DetailOutputEnabled,
             FreezeCountThreshold: config.FreezeCountThreshold,
-            FreezeStdThreshold: config.FreezeStdThreshold);
+            FreezeStdThreshold: config.FreezeStdThreshold,
+            FreezeConstantScope: config.FreezeConstantScope);
 }

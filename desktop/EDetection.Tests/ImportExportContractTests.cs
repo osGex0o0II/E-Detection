@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using EDetection.Desktop.Models;
 using EDetection.Desktop.Services;
 
 namespace EDetection.Tests;
@@ -83,12 +84,42 @@ public sealed class ImportExportContractTests
             Assert.Equal(355, settings.VoltageMinThreshold);
             Assert.True(settings.CurrentOverloadEnabled);
             Assert.True(settings.CurrentUnbalanceEnabled);
+            Assert.Equal(1, settings.FreezeConstantScope);
 
             var appSettings = new EDetection.Desktop.Models.AppSettings
             {
                 ConfigPath = "config.json",
             };
             Assert.Equal("config.json", appSettings.ConfigPath);
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void FreezeConstantScopeRoundTripsThroughTheImportExportFormat()
+    {
+        Assert.Equal(10, SettingsService.CurrentSettingsVersion);
+
+        var service = new DetectionConfigService();
+        var directory = Path.Combine(
+            Path.GetTempPath(),
+            "e-detection-freeze-scope-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        try
+        {
+            var path = Path.Combine(directory, "detection-config.json");
+            service.Save(path, new DetectionConfigSettings { FreezeConstantScope = 3 });
+
+            Assert.True(service.TryLoadValidated(path, out var imported, out var error), error);
+            Assert.Equal(3, imported.FreezeConstantScope);
+            Assert.Equal(
+                3,
+                System.Text.Json.JsonDocument.Parse(File.ReadAllText(path))
+                    .RootElement.GetProperty("FREEZE_CONSTANT_SCOPE")
+                    .GetInt32());
         }
         finally
         {

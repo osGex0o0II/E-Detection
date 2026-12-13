@@ -10,6 +10,7 @@
     "I_MIN_ACTIVE_THRESHOLD": 1.0,
     "FREEZE_COUNT_THRESHOLD": 3,
     "FREEZE_STD_THRESHOLD": 0.01,
+    "FREEZE_CONSTANT_SCOPE": 1,
     "V_IMBALANCE_THRESHOLD": 0.02,
     "current_overload": true,
     "current_unbalance": false,

@@ -234,6 +234,7 @@ public partial class MainViewModel
             CurrentActiveMinThreshold = config.CurrentActiveMinThreshold;
             FreezeCountThreshold = config.FreezeCountThreshold;
             FreezeStdThreshold = config.FreezeStdThreshold;
+            FreezeConstantScope = config.FreezeConstantScope;
             VoltageImbalanceThreshold = config.VoltageImbalanceThreshold;
             CurrentOverloadEnabled = config.CurrentOverloadEnabled;
             CurrentUnbalanceEnabled = config.CurrentUnbalanceEnabled;
@@ -288,6 +289,7 @@ public partial class MainViewModel
         CurrentActiveMinThreshold = CurrentActiveMinThreshold,
         FreezeCountThreshold = FreezeCountThreshold,
         FreezeStdThreshold = FreezeStdThreshold,
+        FreezeConstantScope = FreezeConstantScope,
         VoltageImbalanceThreshold = VoltageImbalanceThreshold,
         CurrentOverloadEnabled = CurrentOverloadEnabled,
         CurrentUnbalanceEnabled = CurrentUnbalanceEnabled,

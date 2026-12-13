@@ -1,7 +1,7 @@
 namespace EDetection.Desktop.Models;
 
 /// <summary>
-/// Compares the 16 persisted detector settings field by field.  The dirty flag
+/// Compares the 17 persisted detector settings field by field.  The dirty flag
 /// must not depend on a JSON round-trip: serialization can normalize numbers
 /// (for example -0 and 0) and would report a phantom edit.
 /// </summary>
@@ -36,6 +36,7 @@ public sealed class DetectionConfigSettingsComparer : IEqualityComparer<Detectio
             && DoubleEquals(left.FreezeCountThreshold, right.FreezeCountThreshold)
             && DoubleEquals(left.FreezeStdThreshold, right.FreezeStdThreshold)
             && DoubleEquals(left.VoltageImbalanceThreshold, right.VoltageImbalanceThreshold)
+            && left.FreezeConstantScope == right.FreezeConstantScope
             && left.CurrentOverloadEnabled == right.CurrentOverloadEnabled
             && left.CurrentUnbalanceEnabled == right.CurrentUnbalanceEnabled
             && left.PowerFactorEnabled == right.PowerFactorEnabled
@@ -50,6 +51,7 @@ public sealed class DetectionConfigSettingsComparer : IEqualityComparer<Detectio
             hash.Add(Normalize(value));
         }
 
+        hash.Add(settings.FreezeConstantScope);
         hash.Add(settings.CurrentOverloadEnabled);
         hash.Add(settings.CurrentUnbalanceEnabled);
         hash.Add(settings.PowerFactorEnabled);

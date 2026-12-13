@@ -469,4 +469,36 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
         return parsed > 0 ? parsed : fallback;
     }
 
+    // Unlike GetPositiveInt, 0 is a meaningful value (the freeze-constant
+    // detector is disabled), while anything outside the documented 0-3 range
+    // falls back to the default so both config parsers agree on invalid input.
+    private static int GetRangedInt(JsonElement root, string key, int fallback, int min, int max)
+    {
+        if (!root.TryGetProperty(key, out var value))
+        {
+            return fallback;
+        }
+
+        try
+        {
+            var parsed = value.ValueKind switch
+            {
+                JsonValueKind.Number when value.TryGetInt32(out var number) => number,
+                JsonValueKind.String when int.TryParse(
+                    value.GetString(),
+                    NumberStyles.Integer,
+                    CultureInfo.InvariantCulture,
+                    out var stringValue) => stringValue,
+                _ => fallback,
+            };
+            return parsed >= min && parsed <= max ? parsed : fallback;
+        }
+        catch (Exception ex) when (ex is FormatException
+                                   or InvalidOperationException
+                                   or OverflowException)
+        {
+            return fallback;
+        }
+    }
+
 }

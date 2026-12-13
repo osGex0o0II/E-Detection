@@ -499,6 +499,19 @@ public partial class MainViewModel
     public partial double FreezeStdThreshold { get; set; } = 0.01;
 
     [ObservableProperty]
+    public partial int FreezeConstantScope { get; set; } = 1;
+
+    /// <summary>
+    /// ComboBox projection of <see cref="FreezeConstantScope"/>.  Keeping one
+    /// stored value avoids the index and the saved integer drifting apart.
+    /// </summary>
+    public int SelectedFreezeConstantScopeIndex
+    {
+        get => FreezeConstantScope;
+        set => FreezeConstantScope = value is >= 0 and <= 3 ? value : 1;
+    }
+
+    [ObservableProperty]
     public partial double VoltageImbalanceThreshold { get; set; } = 0.02;
 
     [ObservableProperty]
@@ -610,6 +623,13 @@ public partial class MainViewModel
     partial void OnCurrentActiveMinThresholdChanged(double value) => NotifyDetectionSettingEdited();
     partial void OnFreezeCountThresholdChanged(double value) => NotifyDetectionSettingEdited();
     partial void OnFreezeStdThresholdChanged(double value) => NotifyDetectionSettingEdited();
+
+    partial void OnFreezeConstantScopeChanged(int value)
+    {
+        OnPropertyChanged(nameof(SelectedFreezeConstantScopeIndex));
+        NotifyDetectionSettingEdited();
+    }
+
     partial void OnVoltageImbalanceThresholdChanged(double value) => NotifyDetectionSettingEdited();
     partial void OnCurrentOverloadEnabledChanged(bool value) => NotifyDetectionSettingEdited();
     partial void OnCurrentUnbalanceEnabledChanged(bool value) => NotifyDetectionSettingEdited();
