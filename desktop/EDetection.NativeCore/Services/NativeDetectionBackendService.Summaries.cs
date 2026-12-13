@@ -11,6 +11,9 @@ namespace EDetection.NativeCore.Services;
 
 public sealed partial class NativeDetectionBackendService : IDetectionBackendService
 {
+    private const string UnknownDate = "日期未知";
+    private const string RootLocation = "根目录";
+
     private static ReportDetailPreview BuildDetailPreview(
         string fileName,
         string relativePath,
@@ -135,15 +138,15 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
         $"传感器故障({fault.Name}:2867.2°C,共{fault.Count}点)";
 
     private static string ExtractDateFromFileName(string fileName) =>
-        TryExtractLastDate(fileName) ?? DailyReportComposer.UnknownDate;
+        TryExtractLastDate(fileName) ?? UnknownDate;
 
-    // The daily report prefers the last valid date in the file name, then the
-    // date carried by the input root directory, and only then "日期未知".
+    // The report prefers the last valid date in the file name, then the date
+    // carried by the input root directory, and only then "日期未知".
     // A file may contain several date-like fragments; the last one wins.
     private static string ExtractReportDate(string fileName, string inputRoot) =>
         TryExtractLastDate(fileName)
         ?? TryExtractLastDate(inputRoot)
-        ?? DailyReportComposer.UnknownDate;
+        ?? UnknownDate;
 
     private static string? TryExtractLastDate(string text)
     {
@@ -191,17 +194,24 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
 
     private static IReadOnlyList<ReportDeviceSummary> BuildDeviceSummaries(
         IReadOnlyList<ReportDetailPreview> details,
+        CancellationToken cancellationToken) =>
+        BuildDeviceGroups(details, cancellationToken)
+            .Select(static group => group.Summary)
+            .ToList();
+
+    // One device identity is the business location plus the raw device id.
+    // The workbench device list and the report's 设备汇总 both read this
+    // grouping, so the device count, the summary rows and the first/last
+    // anomaly times can never drift apart.
+    private static IReadOnlyList<NativeDeviceGroup> BuildDeviceGroups(
+        IReadOnlyList<ReportDetailPreview> details,
         CancellationToken cancellationToken)
     {
         return details
             .GroupBy(
                 static detail => new
                 {
-                    BusinessLocation = LocationDisplayFormatter.FormatBusinessLocation(
-                        detail.SourceFile,
-                        detail.RelativePath,
-                        detail.Building,
-                        detail.Transformer),
+                    BusinessLocation = DetailBusinessLocation(detail),
                     Transformer = string.IsNullOrWhiteSpace(detail.Transformer) ? "未知" : detail.Transformer,
                 })
             .Select(group =>
@@ -221,21 +231,97 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
                     : severities.Contains("中", StringComparer.Ordinal)
                         ? "中"
                         : "低";
-                return new ReportDeviceSummary
-                {
-                    Building = group.Key.BusinessLocation,
-                    DevicePath = group.Key.BusinessLocation,
-                    BusinessLocation = group.Key.BusinessLocation,
-                    Transformer = group.Key.Transformer,
-                    AnomalyRecords = group.Count(),
-                    MainIssueTypes = string.Join("；", issueTypes),
-                    HighestSeverity = highestSeverity,
-                    Priority = PriorityForSeverity(highestSeverity),
-                };
+                var groupDetails = group.ToList();
+                return new NativeDeviceGroup(
+                    new ReportDeviceSummary
+                    {
+                        Building = group.Key.BusinessLocation,
+                        DevicePath = DetailDevicePath(groupDetails[0]),
+                        BusinessLocation = group.Key.BusinessLocation,
+                        Transformer = group.Key.Transformer,
+                        AnomalyRecords = groupDetails.Count,
+                        MainIssueTypes = string.Join("；", issueTypes),
+                        HighestSeverity = highestSeverity,
+                        Priority = PriorityForSeverity(highestSeverity),
+                    },
+                    groupDetails);
             })
-            .OrderBy(static device => PriorityRank(device.Priority))
-            .ThenByDescending(static device => device.AnomalyRecords)
+            .OrderBy(static group => PriorityRank(group.Summary.Priority))
+            .ThenByDescending(static group => group.Summary.AnomalyRecords)
+            .ThenBy(static group => group.Summary.Building, StringComparer.Ordinal)
+            .ThenBy(static group => group.Summary.Transformer, StringComparer.Ordinal)
             .ToList();
+    }
+
+    private static string DetailBusinessLocation(ReportDetailPreview detail)
+    {
+        var location = LocationDisplayFormatter.FormatBusinessLocation(
+            detail.SourceFile,
+            detail.RelativePath,
+            detail.Building,
+            detail.Transformer);
+        return string.IsNullOrWhiteSpace(location) ? RootLocation : location;
+    }
+
+    private static string DetailDevicePath(ReportDetailPreview detail)
+    {
+        var path = LocationDisplayFormatter.FormatRelativeDirectory(
+            detail.RelativePath,
+            detail.Building);
+        return string.IsNullOrWhiteSpace(path) ? RootLocation : path;
+    }
+
+    private static string FirstDetailTime(IReadOnlyList<ReportDetailPreview> details) =>
+        ChronologicalDetailTime(details, earliest: true);
+
+    private static string LastDetailTime(IReadOnlyList<ReportDetailPreview> details) =>
+        ChronologicalDetailTime(details, earliest: false);
+
+    private static string ChronologicalDetailTime(
+        IReadOnlyList<ReportDetailPreview> details,
+        bool earliest)
+    {
+        var parsed = new List<(ReportDetailPreview Detail, DateTime Timestamp, int Index)>();
+        for (var index = 0; index < details.Count; index++)
+        {
+            if (TryParseDetailTimestamp(details[index], out var timestamp))
+            {
+                parsed.Add((details[index], timestamp, index));
+            }
+        }
+
+        if (parsed.Count == 0)
+        {
+            // "日期未知" (or an unreadable clock) is not a timestamp.  The
+            // report leaves the cell empty instead of inventing a date or
+            // presenting a bare hour as a full first/last anomaly time.
+            return "";
+        }
+
+        var selected = earliest
+            ? parsed.MinBy(static item => (item.Timestamp, item.Index))
+            : parsed.MaxBy(static item => (item.Timestamp, -item.Index));
+        return selected.Detail.TimeText;
+    }
+
+    private static bool TryParseDetailTimestamp(
+        ReportDetailPreview detail,
+        out DateTime timestamp)
+    {
+        timestamp = default;
+        if (!DateTime.TryParseExact(
+                detail.Date?.Trim(),
+                ["yyyy-MM-dd", "yyyyMMdd", "yyyy_MM_dd"],
+                CultureInfo.InvariantCulture,
+                DateTimeStyles.None,
+                out var date)
+            || !TimeDisplayFormatter.TryParse(detail.Time, out var time))
+        {
+            return false;
+        }
+
+        timestamp = date.Date + time;
+        return true;
     }
 
     private static List<ReportIssueType> BuildTopIssueTypes(IReadOnlyList<ReportDetailPreview> details)
@@ -264,28 +350,6 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
             .Select(name => new ReportIssueType { Name = name, Count = counts[name] })
             .OrderByDescending(static issue => issue.Count)
             .ToList();
-    }
-
-    private static string DevicePathFromRelativePath(string? relativePath)
-    {
-        var raw = (relativePath ?? "").Trim().Replace('\\', '/');
-        if (string.IsNullOrWhiteSpace(raw)
-            || raw.StartsWith("/", StringComparison.Ordinal)
-            || (raw.Length >= 2 && char.IsLetter(raw[0]) && raw[1] == ':'))
-        {
-            return "根目录";
-        }
-
-        var parts = raw
-            .Split('/', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .Where(static part => part != ".")
-            .ToArray();
-        if (parts.Length <= 1 || parts.Any(static part => part == ".."))
-        {
-            return "根目录";
-        }
-
-        return string.Join('/', parts[..^1]);
     }
 
     private static IEnumerable<string> SplitIssueTypes(string? issueTypes) =>
@@ -318,4 +382,7 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
             _ => 3,
         };
 
+    private sealed record NativeDeviceGroup(
+        ReportDeviceSummary Summary,
+        IReadOnlyList<ReportDetailPreview> Details);
 }

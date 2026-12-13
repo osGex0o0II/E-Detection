@@ -80,7 +80,7 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
         var anomalyFiles = 0;
         var anomalyRecords = 0;
         var sensorStatusRows = new List<NativeSensorStatusRow>();
-        var reportFileRows = new List<NativeReportFileRow>();
+        var skippedStatusRows = new List<NativeSensorStatusRow>();
         var skippedDetails = 0;
         var detailPreview = new List<ReportDetailPreview>();
         IReadOnlyList<ReportDetailPreview> reportDetails = [];
@@ -130,33 +130,26 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
             {
                 skippedFiles++;
                 skippedDetails++;
+                skippedStatusRows.Add(NativeSensorStatusRow.Skipped(fileName, relativePath, location, analysis.Message));
             }
             else if (analysis.Status == "skipped")
             {
                 skippedFiles++;
                 skippedDetails++;
+                skippedStatusRows.Add(NativeSensorStatusRow.Skipped(fileName, relativePath, location, analysis.Message));
+            }
+            else if (analysis.AnomalyCount > 0)
+            {
+                anomalyFiles++;
+                anomalyRecords += analysis.AnomalyCount;
+                AddSensorStatusRow(sensorStatusRows, analysis.SensorStatus);
+                AddDetailPreview(detailPreview, analysis.DetailPreview, relativePath);
             }
             else
             {
-                if (analysis.AnomalyCount > 0)
-                {
-                    anomalyFiles++;
-                    anomalyRecords += analysis.AnomalyCount;
-                }
-                else
-                {
-                    normalFiles++;
-                }
-
+                normalFiles++;
                 AddSensorStatusRow(sensorStatusRows, analysis.SensorStatus);
                 AddDetailPreview(detailPreview, analysis.DetailPreview, relativePath);
-                reportFileRows.Add(new NativeReportFileRow(
-                    fileName,
-                    relativePath,
-                    location.Building,
-                    location.Transformer,
-                    reportDate,
-                    analysis.Status));
             }
 
             progress.Report(new DetectionBackendEvent
@@ -186,8 +179,7 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
 
         if (anomalyRecords > 0
             || sensorStatusRows.Count > 0
-            || skippedDetails > 0
-            || reportFileRows.Count > 0)
+            || skippedDetails > 0)
         {
             var sortedDetailPreview = detailPreview
                 .OrderBy(detail =>
@@ -231,14 +223,17 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
             progress.Report(reportSummary);
         }
 
-        if (request.WriteReport && reportFileRows.Count > 0)
+        if (request.WriteReport && reportSummary is not null)
         {
             try
             {
                 reportPath = WriteNativeExcelReport(
                     outputRoot,
-                    reportFileRows,
+                    generatedAt,
+                    reportSummary,
+                    config,
                     reportDetails,
+                    sensorStatusRows.Concat(skippedStatusRows).ToList(),
                     cancellationToken);
             }
             catch (Exception ex) when (ex is IOException
