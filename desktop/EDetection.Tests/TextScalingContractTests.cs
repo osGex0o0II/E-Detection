@@ -234,20 +234,45 @@ public sealed class TextScalingContractTests
         // 920 DIP at 200% text is 460 effective DIP, below the shared 900
         // threshold, so both page headers must collapse the poem.  The source
         // line is never folded away by height; it stays with the poem.
-        Assert.Contains("width / GetTextScaleFactor() >= CompactShellWidth;", shell);
-        Assert.Contains("ViewModel?.EnablePoetryStatus == true", shell);
-        Assert.Contains("ViewModel.IsRunning != true", shell);
-        Assert.Contains("ShellSettings.SetPoetryStatusVisibility(showPoetry);", shell);
+        Assert.Contains("width / GetTextScaleFactor()", shell);
+        Assert.Contains("CompactShellWidth - PoetryVisibilityHysteresisDip", shell);
+        Assert.Contains("ViewModel is not { EnablePoetryStatus: true } viewModel", shell);
+        Assert.Contains("|| viewModel.IsRunning", shell);
+        Assert.Contains("PoetryPanel.SetPresent(showPoetry, animationsEnabled);", shell);
+        Assert.Contains("ShellSettings.SetPoetryStatusVisibility(showPoetry, animationsEnabled);", shell);
         Assert.Contains("PoetryPanel.ShowSource = true;", shell);
         Assert.DoesNotContain("showSource = !IsCompactHeight", shell);
 
-        Assert.Contains("public void SetPoetryStatusVisibility(bool visible)", responsive);
-        Assert.Contains("SettingsHeaderPoetryPanel.Visibility = visible", responsive);
+        Assert.Contains("public void SetPoetryStatusVisibility(bool visible, bool animationsEnabled)", responsive);
+        Assert.Contains("SettingsHeaderPoetryPanel.SetPresent(visible, animationsEnabled);", responsive);
         Assert.Contains("SettingsHeaderPoetryPanel.ShowSource = true;", responsive);
         Assert.DoesNotContain("SetPoetryStatusVisibility(bool visible, bool showSource)", responsive);
         Assert.DoesNotContain("ApplyHeaderPoetryLayout", responsive);
         Assert.DoesNotContain("SettingsHeaderPoetryRow", settings);
         Assert.DoesNotContain("SettingsHeaderPoetryColumn", settings);
+    }
+
+    [Fact]
+    public void RunTelemetryTwoByTwoKeepsTextWrappedAndTheBarStretched()
+    {
+        var workbench = ReadSource("desktop/EDetection.Desktop/Views/DetectionWorkbenchView.xaml");
+        var behind = ReadSource("desktop/EDetection.Desktop/Views/DetectionWorkbenchView.xaml.cs");
+
+        Assert.Contains("x:Name=\"RunTelemetryPanel\"", workbench);
+        Assert.Contains("RowSpacing=\"14\"", workbench);
+        Assert.Contains("ColumnSpacing=\"8\"", workbench);
+        Assert.Contains("Text=\"{Binding RunTelemetry.ProgressDetailText}\"", workbench);
+        Assert.Contains("TextWrapping=\"WrapWholeWords\"", workbench);
+        Assert.Contains("Text=\"{Binding TelemetryProgressPercentText}\"", workbench);
+        Assert.Contains("AutomationProperties.AutomationId=\"RunTelemetryProgressPercentText\"", workbench);
+        Assert.Contains("AutomationProperties.AutomationId=\"RunTelemetryProgressBar\"", workbench);
+        Assert.DoesNotContain("StatusProgressVisibility", workbench);
+        Assert.DoesNotContain("WorkbenchProgressText", workbench);
+        Assert.Contains("MinHeight=\"20\"", workbench);
+        Assert.Contains("HorizontalAlignment=\"Stretch\"", workbench);
+        Assert.DoesNotContain(" Width=\"160\"", workbench);
+        Assert.DoesNotContain("ApplyTelemetryLayout", behind);
+        Assert.DoesNotContain("SetThreeColumnGrid", behind);
     }
 
     [Fact]

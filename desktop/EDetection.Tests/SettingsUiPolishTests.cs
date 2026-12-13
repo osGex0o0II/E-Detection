@@ -110,12 +110,18 @@ public sealed class SettingsUiPolishTests
     public void WorkbenchTerminalStatesDoNotClaimTheyAreStillWaiting()
     {
         var main = ReadSource("desktop/EDetection.Desktop/ViewModels/MainViewModel.cs");
+        var runCommands = ReadSource("desktop/EDetection.Desktop/ViewModels/MainViewModel.RunCommands.cs");
+        var accessibility = ReadSource("desktop/EDetection.Desktop/ViewModels/MainViewModel.Accessibility.cs");
 
+        // The status band is a single line now; the removed context line was
+        // the only place that said "等待检测任务" after a terminal state.
+        Assert.DoesNotContain("WorkbenchContextText", main);
+        Assert.DoesNotContain("等待检测任务", main);
         Assert.Contains("string.IsNullOrWhiteSpace(CurrentFileText)", main);
         Assert.Contains("? \"准备中\"", main);
-        Assert.Contains("RunStatusText.Cancelled", main);
-        Assert.Contains("RunStatusText.Completed", main);
         Assert.Contains("RunStatusText.NoCsvFiles", main);
+        Assert.Contains("RunStatusText.Cancelled", runCommands);
+        Assert.Contains("RunStatusText.Completed", accessibility);
         Assert.DoesNotContain("\"待开始\"", main);
     }
 

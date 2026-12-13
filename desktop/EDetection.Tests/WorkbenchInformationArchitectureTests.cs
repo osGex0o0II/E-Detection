@@ -45,8 +45,16 @@ public sealed class WorkbenchInformationArchitectureTests
         var accessibility = ReadSource("desktop/EDetection.Desktop/ViewModels/MainViewModel.Accessibility.cs");
         var runEvent = ReadSource("desktop/EDetection.Desktop.Core/Services/RunEventService.cs");
         var policy = ReadSource("desktop/EDetection.Desktop.Core/Services/RunSetupReadinessPolicy.cs");
+        var workbench = ReadSource("desktop/EDetection.Desktop/Views/DetectionWorkbenchView.xaml");
 
-        Assert.Contains("StatusProgressVisibility => IsRunning && !IsRunFinished", main);
+        // The top band is the only run status.  The old header percentage and
+        // its visibility gate are gone; the telemetry gauge owns the number
+        // and shows a dash while the phase has no reliable percentage.
+        Assert.DoesNotContain("StatusProgressVisibility", main + workbench);
+        Assert.DoesNotContain("WorkbenchProgressText", main + workbench);
+        Assert.DoesNotContain("IsRunFinished", main);
+        Assert.Contains("public string TelemetryProgressPercentText =>", main);
+        Assert.Contains("RunTelemetry.IsIndeterminate ? \"—\" : ProgressText;", main);
         Assert.Contains("SelectedReport is null && (IsRunning || ShouldShowCompletionActions)", main);
         Assert.Contains("RunStatusText.NoCsvFiles", main);
         Assert.DoesNotContain("CompletionActionTitleText", accessibility);
