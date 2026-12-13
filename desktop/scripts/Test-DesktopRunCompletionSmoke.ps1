@@ -1,4 +1,4 @@
-[CmdletBinding()]
+﻿[CmdletBinding()]
 param(
     [string]$PackagePath = "",
 
@@ -204,12 +204,10 @@ try {
     $completionBodyElement = Find-AutomationIdElement -RootHandle $mainWindow.Handle -AutomationId "CompletionActionBody"
     $badgeElement = Find-AutomationIdElement -RootHandle $mainWindow.Handle -AutomationId "StatusBandStatusBadge"
 
-    if ($null -eq $completionTitleElement -or $null -eq $completionBodyElement) {
-        throw "The completed run did not expose the completion card title and body."
+    if ($null -ne $completionTitleElement -or $null -ne $completionBodyElement) {
+        throw "The completed run still exposed the duplicate completion summary card."
     }
 
-    $completionTitle = $completionTitleElement.Current.Name
-    $completionBody = $completionBodyElement.Current.Name
     $badgeText = if ($null -ne $badgeElement) { $badgeElement.Current.Name } else { "" }
     if ($badgeText -eq "待开始") {
         throw "WriteReport=false still showed the stale 待开始 badge after completion."
@@ -238,23 +236,26 @@ try {
         }
     }
 
-    foreach ($telemetryId in @("RunTelemetryProgressBar", "RunTelemetryProgressDetailText", "RunTelemetryElapsedText")) {
-        $telemetryElement = Find-AutomationIdElement -RootHandle $mainWindow.Handle -AutomationId $telemetryId
-        if ($null -ne $telemetryElement -and !$telemetryElement.Current.IsOffscreen) {
-            throw "Run details did not collapse after completion ($telemetryId is still visible)."
+    # Completion keeps the telemetry panel visible with final values: progress,
+    # speed and elapsed time are the product differentiator, not a duplicate
+    # anomaly summary that is already shown in the metric cards above.
+    $finalProgress = Find-AutomationIdElement -RootHandle $mainWindow.Handle -AutomationId "RunTelemetryProgressDetailText"
+    $finalElapsed = Find-AutomationIdElement -RootHandle $mainWindow.Handle -AutomationId "RunTelemetryElapsedText"
+    $finalSpeed = Find-AutomationIdElement -RootHandle $mainWindow.Handle -AutomationId "RunTelemetrySpeedText"
+    foreach ($telemetryElement in @($finalProgress, $finalElapsed, $finalSpeed)) {
+        if ($null -eq $telemetryElement -or $telemetryElement.Current.IsOffscreen) {
+            throw "Completion telemetry is not visible; expected progress, speed and elapsed values."
         }
     }
 
-    if ($completionTitle -match "检测完成") {
-        throw "Completion card title repeated the top status: '$completionTitle'."
+    $finalProgressText = $finalProgress.Current.Name
+    if ($finalProgressText -notmatch "100%") {
+        throw "Completion progress was '$finalProgressText'; expected a final 100% value."
     }
 
-    if ($completionTitle -notmatch "^(发现 \d+ 条异常|未发现数值异常|未发现异常)$") {
-        throw "Unexpected completion title: '$completionTitle'."
-    }
-
-    if ($completionBody -notmatch "未生成 Excel 报告") {
-        throw "WriteReport=false completion body did not explain the missing report."
+    if ([string]::IsNullOrWhiteSpace($finalElapsed.Current.Name) -or
+        [string]::IsNullOrWhiteSpace($finalSpeed.Current.Name)) {
+        throw "Completion telemetry left the speed or elapsed value empty."
     }
 
     if ($finalTopStatusText -ne "检测完成") {
@@ -267,15 +268,17 @@ try {
         ProcessId = $process.Id
         MainWindowTitle = $mainWindow.Title
         InputDirectory = $inputDir
-        CompletionTitle = $completionTitle
-        CompletionBody = $completionBody
         FinalTopStatusText = $finalTopStatusText
         StatusBadgeText = $badgeText
         CompletionButtons = $completionButtonNames
+        FinalProgressText = $finalProgressText
+        FinalSpeedText = $finalSpeed.Current.Name
+        FinalElapsedText = $finalElapsed.Current.Name
         SawPreparingFrame = $sawPreparingFrame
         SawCompletingFrame = $sawCompletingFrame
         SawRunningFrame = $sawRunningFrame
-        TelemetryCollapsed = $true
+        TelemetryCollapsed = $false
+        CompletionSummaryRemoved = $true
         CopySummaryAction = $copySummaryAction.Current.Name
         OpenReportAction = $openReportAction.Current.Name
         Dpi = $dpi

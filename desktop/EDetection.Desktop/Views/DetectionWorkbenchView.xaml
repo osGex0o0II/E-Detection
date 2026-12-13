@@ -401,7 +401,8 @@
                             <TextBlock Text="速度"
                                        Style="{StaticResource TableHeaderTextStyle}" />
                             <TextBlock Text="{Binding RunTelemetry.SpeedText}"
-                                       TextTrimming="CharacterEllipsis" />
+                                       TextTrimming="CharacterEllipsis"
+                                       AutomationProperties.AutomationId="RunTelemetrySpeedText" />
                         </StackPanel>
                         <StackPanel x:Name="TelemetryElapsedPanel" Grid.Column="2" Spacing="2">
                             <TextBlock Text="已用"
@@ -436,58 +437,38 @@
                         BorderThickness="0,1,0,0"
                         Padding="0,10,0,0"
                         AutomationProperties.AutomationId="CompletionActionsPanel">
-                    <Grid x:Name="CompletionActionsLayout" ColumnSpacing="12" RowSpacing="10">
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="0" />
-                        </Grid.RowDefinitions>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition x:Name="CompletionTextColumn" Width="*" />
-                            <ColumnDefinition x:Name="CompletionButtonColumn" Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel Spacing="3">
-                            <TextBlock Text="{Binding CompletionActionTitleText}"
-                                       FontWeight="SemiBold"
-                                       AutomationProperties.AutomationId="CompletionActionTitle" />
-                            <TextBlock Text="{Binding CompletionActionBodyText}"
-                                       TextWrapping="WrapWholeWords"
-                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                       AutomationProperties.AutomationId="CompletionActionBody" />
-                        </StackPanel>
-                        <StackPanel x:Name="CompletionButtonPanel"
-                                    Grid.Column="1"
-                                    Orientation="Horizontal"
-                                    Spacing="8"
-                                    VerticalAlignment="Center"
-                                    AutomationProperties.AutomationId="CompletionButtonPanel">
-                            <Button Command="{Binding CopyCompletionSummaryCommand}"
-                                    HorizontalContentAlignment="Stretch"
-                                    AutomationProperties.AutomationId="CopyCompletionSummaryButton"
-                                    AutomationProperties.Name="复制摘要" ToolTipService.ToolTip="复制摘要">
-                                <Grid ColumnSpacing="6">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto" />
-                                        <ColumnDefinition Width="*" />
-                                    </Grid.ColumnDefinitions>
-                                    <FontIcon Glyph="&#xE8C8;" FontSize="14" VerticalAlignment="Center" />
-                                    <TextBlock Grid.Column="1" Text="复制摘要" TextWrapping="WrapWholeWords" VerticalAlignment="Center" />
-                                </Grid>
-                            </Button>
-                            <Button Command="{Binding OpenCurrentReportCommand}"
-                                    HorizontalContentAlignment="Stretch"
-                                    AutomationProperties.AutomationId="OpenCompletionReportButton"
-                                    AutomationProperties.Name="打开报告" ToolTipService.ToolTip="打开报告">
-                                <Grid ColumnSpacing="6">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto" />
-                                        <ColumnDefinition Width="*" />
-                                    </Grid.ColumnDefinitions>
-                                    <FontIcon Glyph="&#xE8A5;" FontSize="14" VerticalAlignment="Center" />
-                                    <TextBlock Grid.Column="1" Text="打开报告" TextWrapping="WrapWholeWords" VerticalAlignment="Center" />
-                                </Grid>
-                            </Button>
-                        </StackPanel>
-                    </Grid>
+                    <StackPanel x:Name="CompletionButtonPanel"
+                                Orientation="Horizontal"
+                                Spacing="8"
+                                HorizontalAlignment="Left"
+                                AutomationProperties.AutomationId="CompletionButtonPanel">
+                        <Button Command="{Binding CopyCompletionSummaryCommand}"
+                                HorizontalContentAlignment="Stretch"
+                                AutomationProperties.AutomationId="CopyCompletionSummaryButton"
+                                AutomationProperties.Name="复制摘要" ToolTipService.ToolTip="复制摘要">
+                            <Grid ColumnSpacing="6">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <FontIcon Glyph="&#xE8C8;" FontSize="14" VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="1" Text="复制摘要" TextWrapping="WrapWholeWords" VerticalAlignment="Center" />
+                            </Grid>
+                        </Button>
+                        <Button Command="{Binding OpenCurrentReportCommand}"
+                                HorizontalContentAlignment="Stretch"
+                                AutomationProperties.AutomationId="OpenCompletionReportButton"
+                                AutomationProperties.Name="打开报告" ToolTipService.ToolTip="打开报告">
+                            <Grid ColumnSpacing="6">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <FontIcon Glyph="&#xE8A5;" FontSize="14" VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="1" Text="打开报告" TextWrapping="WrapWholeWords" VerticalAlignment="Center" />
+                            </Grid>
+                        </Button>
+                    </StackPanel>
                 </Border>
                 <StackPanel x:Name="ReportActionsPanel"
                             Orientation="Horizontal"
@@ -718,22 +699,25 @@
                               RowSpacing="8">
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto" />
-                                <RowDefinition Height="0" />
-                                <RowDefinition Height="0" />
+                                <RowDefinition Height="Auto" />
                             </Grid.RowDefinitions>
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition x:Name="DetailSearchColumn" Width="*" />
-                                <ColumnDefinition x:Name="DetailSeverityColumn" Width="Auto" MinWidth="56" />
-                                <ColumnDefinition x:Name="DetailIssueColumn" Width="Auto" MinWidth="120" />
+                                <ColumnDefinition x:Name="DetailSearchColumn" Width="320" MinWidth="220" MaxWidth="360" />
+                                <ColumnDefinition x:Name="DetailSeverityColumn" Width="Auto" MinWidth="72" MaxWidth="160" />
+                                <ColumnDefinition x:Name="DetailIssueColumn" Width="Auto" MinWidth="120" MaxWidth="260" />
+                                <ColumnDefinition x:Name="DetailClearColumn" Width="Auto" />
+                                <ColumnDefinition x:Name="DetailFilterFillerColumn" Width="*" />
                             </Grid.ColumnDefinitions>
                             <TextBox x:Name="DetailSearchBox"
+                                     MaxWidth="360"
+                                     HorizontalAlignment="Stretch"
                                      Text="{Binding DetailSearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                      PlaceholderText="搜索设备、文件、异常或建议" AutomationProperties.Name="搜索异常明细"
                                      AutomationProperties.AutomationId="DetailSearchBox" />
                             <ComboBox x:Name="SeverityFilter"
                                       Grid.Column="1"
                                       SelectedIndex="{Binding SelectedSeverityFilterIndex, Mode=TwoWay}"
-                                           AutomationProperties.Name="筛选异常等级"
+                                      AutomationProperties.Name="筛选异常等级"
                                       HorizontalAlignment="Stretch">
                                 <ComboBoxItem Content="全部等级" />
                                 <ComboBoxItem Content="高" />
@@ -744,16 +728,16 @@
                                       Grid.Column="2"
                                       ItemsSource="{Binding DetailIssueTypeFilters}"
                                       SelectedIndex="{Binding SelectedIssueTypeFilterIndex, Mode=TwoWay}"
-                                           AutomationProperties.Name="筛选异常类型"
+                                      AutomationProperties.Name="筛选异常类型"
                                       HorizontalAlignment="Stretch" />
-                            <StackPanel x:Name="DetailActionsPanel" Grid.Row="1" Grid.ColumnSpan="3" Orientation="Horizontal" Spacing="8">
-                                <Button x:Name="ClearDetailFiltersButton"
-                                         Command="{Binding ClearDetailFiltersCommand}"
-                                         Style="{StaticResource UtilityIconButtonStyle}"
-                                         AutomationProperties.Name="清除筛选" ToolTipService.ToolTip="清除筛选">
-                                         <FontIcon Glyph="&#xE894;" FontSize="14" />
-                                 </Button>
-                            </StackPanel>
+                            <Button x:Name="ClearDetailFiltersButton"
+                                    Grid.Column="3"
+                                    Command="{Binding ClearDetailFiltersCommand}"
+                                    Style="{StaticResource UtilityIconButtonStyle}"
+                                    HorizontalAlignment="Left"
+                                    AutomationProperties.Name="清除筛选" ToolTipService.ToolTip="清除筛选">
+                                <FontIcon Glyph="&#xE894;" FontSize="14" />
+                            </Button>
                         </Grid>
 
                         <Grid Grid.Row="3"

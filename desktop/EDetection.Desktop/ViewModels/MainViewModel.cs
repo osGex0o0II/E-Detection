@@ -208,7 +208,7 @@ public partial class MainViewModel
         : Visibility.Collapsed;
 
     public Visibility RunTelemetryVisibility =>
-        SelectedReport is null && IsRunning && !IsRunFinished
+        SelectedReport is null && (IsRunning || ShouldShowCompletionActions)
             ? Visibility.Visible
             : Visibility.Collapsed;
 
@@ -333,7 +333,7 @@ public partial class MainViewModel
                 : HasActionableFailure
                     ? "处理建议"
                     : ShouldShowCompletionActions
-                        ? "完成摘要"
+                        ? "运行性能"
                         : "报告操作";
 
     public string WorkbenchContextText => SelectedReport is { } report

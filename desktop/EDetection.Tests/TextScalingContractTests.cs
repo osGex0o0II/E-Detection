@@ -64,9 +64,10 @@ public sealed class TextScalingContractTests
         Assert.Contains("DetailHeaderValueColumn.Width = !showValue", behind);
         Assert.Contains("DetailHeaderValueColumn.MinWidth = !showValue", behind);
         Assert.Contains("ApplyDetailLayout(cardDetail, showValue: ViewModel?.DetailOutputEnabled == true)", behind);
-        Assert.Contains("DetailActionsPanel.Orientation = stackActions", behind);
         Assert.Contains("var stackButtons = effectiveWidth < 520", behind);
         Assert.Contains("ApplyDetailFilterLayout(effectiveWidth < WideFilterWidth, stackButtons)", behind);
+        Assert.Contains("DetailSearchColumn.Width = stacked", behind);
+        Assert.Contains("Place(ClearDetailFiltersButton", behind);
         Assert.Contains("GetTextScaleFactor", behind);
         Assert.Contains("ReportActionsPanel.Orientation = stackButtons", behind);
     }

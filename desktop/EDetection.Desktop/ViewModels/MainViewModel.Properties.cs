@@ -221,8 +221,6 @@ public partial class MainViewModel
     [NotifyPropertyChangedFor(nameof(FailureActionBodyText))]
     [NotifyPropertyChangedFor(nameof(CompletionActionsVisibility))]
     [NotifyPropertyChangedFor(nameof(WorkbenchActivityTitleText))]
-    [NotifyPropertyChangedFor(nameof(CompletionActionTitleText))]
-    [NotifyPropertyChangedFor(nameof(CompletionActionBodyText))]
     [NotifyPropertyChangedFor(nameof(RunSetupReadinessText))]
     [NotifyPropertyChangedFor(nameof(RunSetupReadinessDetailText))]
     [NotifyPropertyChangedFor(nameof(RunSetupReadinessVisibility))]
@@ -233,7 +231,6 @@ public partial class MainViewModel
     [NotifyPropertyChangedFor(nameof(ProcessedSummary))]
     [NotifyPropertyChangedFor(nameof(WorkbenchProcessedSummary))]
     [NotifyPropertyChangedFor(nameof(WorkbenchProgressCountText))]
-    [NotifyPropertyChangedFor(nameof(CompletionActionBodyText))]
     [NotifyPropertyChangedFor(nameof(WorkbenchProgressText))]
     [NotifyPropertyChangedFor(nameof(WorkbenchProgressPercent))]
     [NotifyPropertyChangedFor(nameof(RunTelemetryVisibility))]
@@ -243,27 +240,20 @@ public partial class MainViewModel
     [NotifyPropertyChangedFor(nameof(ProcessedSummary))]
     [NotifyPropertyChangedFor(nameof(WorkbenchProcessedSummary))]
     [NotifyPropertyChangedFor(nameof(WorkbenchProgressCountText))]
-    [NotifyPropertyChangedFor(nameof(CompletionActionBodyText))]
     [NotifyPropertyChangedFor(nameof(RunTelemetryVisibility))]
     [NotifyPropertyChangedFor(nameof(WorkbenchProgressIsIndeterminate))]
     public partial int ProcessedFiles { get; set; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(WorkbenchAnomalyFiles))]
-    [NotifyPropertyChangedFor(nameof(CompletionActionTitleText))]
-    [NotifyPropertyChangedFor(nameof(CompletionActionBodyText))]
     public partial int AnomalyFiles { get; set; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(WorkbenchAnomalyRecords))]
-    [NotifyPropertyChangedFor(nameof(CompletionActionTitleText))]
-    [NotifyPropertyChangedFor(nameof(CompletionActionBodyText))]
     public partial int AnomalyRecords { get; set; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(WorkbenchSkippedFiles))]
-    [NotifyPropertyChangedFor(nameof(CompletionActionTitleText))]
-    [NotifyPropertyChangedFor(nameof(CompletionActionBodyText))]
     public partial int SkippedFiles { get; set; }
 
     [ObservableProperty]
@@ -282,7 +272,6 @@ public partial class MainViewModel
     [NotifyPropertyChangedFor(nameof(WorkbenchContextText))]
     [NotifyPropertyChangedFor(nameof(WorkbenchStatusBadgeText))]
     [NotifyPropertyChangedFor(nameof(WorkbenchStatusBadgeVisibility))]
-    [NotifyPropertyChangedFor(nameof(CompletionActionBodyText))]
     [NotifyPropertyChangedFor(nameof(RunSetupReadinessText))]
     [NotifyPropertyChangedFor(nameof(RunSetupReadinessDetailText))]
     [NotifyPropertyChangedFor(nameof(RunSetupReadinessVisibility))]
@@ -341,22 +330,16 @@ public partial class MainViewModel
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(SensorOverviewText))]
     [NotifyPropertyChangedFor(nameof(WorkbenchSensorOverviewText))]
-    [NotifyPropertyChangedFor(nameof(CompletionActionTitleText))]
-    [NotifyPropertyChangedFor(nameof(CompletionActionBodyText))]
     public partial int SensorOfflineDevices { get; set; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(SensorOverviewText))]
     [NotifyPropertyChangedFor(nameof(WorkbenchSensorOverviewText))]
-    [NotifyPropertyChangedFor(nameof(CompletionActionTitleText))]
-    [NotifyPropertyChangedFor(nameof(CompletionActionBodyText))]
     public partial int SensorFaultRows { get; set; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(SensorOverviewText))]
     [NotifyPropertyChangedFor(nameof(WorkbenchSensorOverviewText))]
-    [NotifyPropertyChangedFor(nameof(CompletionActionTitleText))]
-    [NotifyPropertyChangedFor(nameof(CompletionActionBodyText))]
     public partial int SensorMissingRows { get; set; }
 
     [ObservableProperty]

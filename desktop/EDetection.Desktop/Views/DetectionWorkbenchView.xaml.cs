@@ -385,18 +385,15 @@ public sealed partial class DetectionWorkbenchView : UserControl
     private void ApplyActionLayouts(bool compact, bool stackButtons)
     {
         ApplyTwoColumnActionLayout(
-            CompletionActionsLayout,
-            CompletionButtonPanel,
-            CompletionButtonColumn,
-            compact,
-            stackButtons);
-        ApplyTwoColumnActionLayout(
             FailureActionsLayout,
             FailureButtonPanel,
             FailureButtonColumn,
             compact,
             stackButtons);
         ReportActionsPanel.Orientation = stackButtons
+            ? Orientation.Vertical
+            : Orientation.Horizontal;
+        CompletionButtonPanel.Orientation = stackButtons
             ? Orientation.Vertical
             : Orientation.Horizontal;
     }
@@ -421,31 +418,41 @@ public sealed partial class DetectionWorkbenchView : UserControl
 
     private void ApplyDetailFilterLayout(bool compact, bool stackActions)
     {
-        DetailFilterGrid.RowDefinitions[1].Height = GridLength.Auto;
-        DetailFilterGrid.RowDefinitions[2].Height = compact || stackActions
+        var stacked = compact || stackActions;
+        DetailFilterGrid.RowDefinitions[1].Height = stacked
             ? GridLength.Auto
             : new GridLength(0);
-        DetailSearchColumn.Width = new GridLength(1, GridUnitType.Star);
-        // Content-sized filters keep their full label at normal text scale.
-        // In the narrow form both filters share the row so a long issue name
-        // clips inside its ComboBox instead of widening the pane past it.
-        DetailSeverityColumn.Width = compact
+
+        // Wide: search is a fixed, comfortable field, the two selectors take
+        // only the width their content needs and "清除筛选" sits after them.
+        // The trailing star column absorbs the remaining space instead of
+        // stretching the search box across the whole pane.
+        DetailSearchColumn.Width = stacked
+            ? new GridLength(1, GridUnitType.Star)
+            : new GridLength(320);
+        DetailSearchColumn.MinWidth = stacked ? 0 : 220;
+        DetailSearchColumn.MaxWidth = stacked ? double.PositiveInfinity : 360;
+
+        DetailSeverityColumn.Width = stacked
             ? new GridLength(1, GridUnitType.Star)
             : GridLength.Auto;
-        DetailSeverityColumn.MinWidth = compact ? 0 : 56;
-        DetailIssueColumn.Width = compact
+        DetailSeverityColumn.MinWidth = stacked ? 0 : 72;
+        DetailSeverityColumn.MaxWidth = stacked ? double.PositiveInfinity : 160;
+
+        DetailIssueColumn.Width = stacked
             ? new GridLength(1, GridUnitType.Star)
             : GridLength.Auto;
-        DetailIssueColumn.MinWidth = compact ? 0 : 120;
-        Place(DetailSearchBox, 0, 0, compact ? 3 : 1);
-        Place(SeverityFilter, compact ? 1 : 0, compact ? 0 : 1);
-        Place(IssueTypeFilter, compact ? 1 : 0, compact ? 1 : 2);
-        // At 200% the row cannot hold four separate actions side by side, so
-        // the detail action row stacks instead of growing a horizontal scroll.
-        Place(DetailActionsPanel, stackActions || compact ? 2 : 1, 0, 3);
-        DetailActionsPanel.Orientation = stackActions
-            ? Orientation.Vertical
-            : Orientation.Horizontal;
+        DetailIssueColumn.MinWidth = stacked ? 0 : 120;
+        DetailIssueColumn.MaxWidth = stacked ? double.PositiveInfinity : 260;
+
+        DetailFilterFillerColumn.Width = stacked
+            ? new GridLength(0)
+            : new GridLength(1, GridUnitType.Star);
+
+        Place(DetailSearchBox, 0, 0, stacked ? 3 : 1);
+        Place(SeverityFilter, stacked ? 1 : 0, stacked ? 0 : 1);
+        Place(IssueTypeFilter, stacked ? 1 : 0, stacked ? 1 : 2);
+        Place(ClearDetailFiltersButton, stacked ? 1 : 0, stacked ? 2 : 3);
     }
 
     private void ApplyDetailLayout(bool card, bool showValue)

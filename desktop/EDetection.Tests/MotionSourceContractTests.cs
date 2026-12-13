@@ -104,8 +104,10 @@ public sealed class MotionSourceContractTests
 
         Assert.Contains("AutomationProperties.AutomationId=\"UpdateCheckStatus\"", about);
         Assert.DoesNotContain("AutomationProperties.AutomationId=\"UpdateDownloadStatus\"", settings + about);
-        Assert.Contains("AutomationProperties.AutomationId=\"CompletionActionTitle\"", workbench);
-        Assert.Contains("AutomationProperties.AutomationId=\"CompletionActionBody\"", workbench);
+        Assert.Contains("AutomationProperties.AutomationId=\"RunTelemetryProgressDetailText\"", workbench);
+        Assert.Contains("AutomationProperties.AutomationId=\"RunTelemetryElapsedText\"", workbench);
+        Assert.DoesNotContain("AutomationProperties.AutomationId=\"CompletionActionTitle\"", workbench);
+        Assert.DoesNotContain("AutomationProperties.AutomationId=\"CompletionActionBody\"", workbench);
         Assert.Contains("AutomationProperties.LiveSetting=\"Polite\"", row);
         var progressRingStart = row.IndexOf("<ProgressRing", StringComparison.Ordinal);
         var progressRingEnd = row.IndexOf("/>", progressRingStart, StringComparison.Ordinal);

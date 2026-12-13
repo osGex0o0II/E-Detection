@@ -16,47 +16,6 @@ public partial class MainViewModel
         ? Visibility.Visible
         : Visibility.Collapsed;
 
-    public string CompletionActionTitleText
-    {
-        get
-        {
-            if (AnomalyRecords > 0)
-            {
-                return $"发现 {AnomalyRecords} 条异常";
-            }
-
-            // Zero measurement anomalies is not the same as a clean result:
-            // offline sensors and skipped files are reported as faults by the
-            // toast/log paths, so the headline must not claim "no anomalies".
-            if (HasSensorOrSkipIssues)
-            {
-                return "未发现数值异常";
-            }
-
-            return "未发现异常";
-        }
-    }
-
-    public string CompletionActionBodyText
-    {
-        get
-        {
-            var reportText = string.IsNullOrWhiteSpace(ReportPath)
-                ? "未生成 Excel 报告"
-                : $"报告：{Path.GetFileName(ReportPath)}";
-            var sensorText = HasSensorOrSkipIssues
-                ? $" · 传感器问题 {SensorOfflineDevices + SensorFaultRows + SensorMissingRows} 项"
-                : "";
-            return $"{ProcessedSummary} 个文件 · 异常文件 {AnomalyFiles} · 跳过 {SkippedFiles}{sensorText} · {reportText}";
-        }
-    }
-
-    private bool HasSensorOrSkipIssues =>
-        SensorOfflineDevices > 0
-        || SensorFaultRows > 0
-        || SensorMissingRows > 0
-        || SkippedFiles > 0;
-
     private bool ShouldShowCompletionActions =>
         !IsRunning && SelectedReport is null && StatusText == RunStatusText.Completed;
 

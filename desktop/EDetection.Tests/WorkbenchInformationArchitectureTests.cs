@@ -47,9 +47,10 @@ public sealed class WorkbenchInformationArchitectureTests
         var policy = ReadSource("desktop/EDetection.Desktop.Core/Services/RunSetupReadinessPolicy.cs");
 
         Assert.Contains("StatusProgressVisibility => IsRunning && !IsRunFinished", main);
-        Assert.Contains("SelectedReport is null && IsRunning && !IsRunFinished", main);
+        Assert.Contains("SelectedReport is null && (IsRunning || ShouldShowCompletionActions)", main);
         Assert.Contains("RunStatusText.NoCsvFiles", main);
-        Assert.Contains("return $\"发现 {AnomalyRecords} 条异常\";", accessibility);
+        Assert.DoesNotContain("CompletionActionTitleText", accessibility);
+        Assert.DoesNotContain("CompletionActionBodyText", accessibility);
         Assert.DoesNotContain("检测完成，发现", accessibility);
         Assert.DoesNotContain("返回 RunStatusText.Completed", policy);
         Assert.DoesNotContain("RunStatusText.Completed", policy);
@@ -65,10 +66,13 @@ public sealed class WorkbenchInformationArchitectureTests
         var formatter = ReadSource("desktop/EDetection.NativeCore/Services/LocationDisplayFormatter.cs");
 
         Assert.DoesNotContain("string.Join(\" / \", parts)", detailModel);
+        Assert.Contains("FormatBusinessDevice", detailModel);
         Assert.Contains("LocationDisplayFormatter.FormatDevice(Transformer)", deviceModel);
+        Assert.Contains("BusinessLocation", deviceModel);
         Assert.DoesNotContain("DevicePath}", deviceModel);
         Assert.Contains("TopLevelSuffix", formatter);
         Assert.Contains("FormatRelativeDirectory", formatter);
+        Assert.Contains("FormatBusinessLocation", formatter);
     }
 
     [Fact]
