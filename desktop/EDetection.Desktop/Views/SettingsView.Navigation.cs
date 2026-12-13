@@ -151,7 +151,6 @@ public sealed partial class SettingsView
         var focusName = elementName switch
         {
             "AboutHealthSummary" or "AboutDiagnosticsCard" => "AboutRefreshDiagnosticsButton",
-            "AboutTechnicalInfoSection" => "AboutCopyDiagnosticsButton",
             _ => elementName,
         };
         return FindSearchTarget(focusName) ?? FindSearchTarget(elementName);
@@ -232,6 +231,18 @@ public sealed partial class SettingsView
             && FindName(entry.ExpanderName) is CommunityToolkit.WinUI.Controls.SettingsExpander expander)
         {
             expander.IsExpanded = true;
+        }
+
+        if (entry.ExpandAllForSearch && ViewModel is { } viewModel)
+        {
+            // Push-channel editors live inside a data template.  Search for a
+            // channel-level field must open the row and its 高级设置 expander;
+            // otherwise the focused control would still be collapsed.
+            foreach (var channel in viewModel.PushChannels)
+            {
+                channel.IsExpanded = true;
+                channel.IsAdvancedExpanded = true;
+            }
         }
 
         // Some sections still use a plain Expander instead of the toolkit

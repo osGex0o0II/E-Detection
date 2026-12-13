@@ -241,6 +241,130 @@ public static class PushChannelPolicy
                 ? "ntfy"
                 : "推送渠道";
 
+    private static readonly Regex NameWhitespacePattern = new(
+        @"\s+",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant);
+
+    private static readonly Regex TrailingChannelNumberPattern = new(
+        @"^(?<stem>.*?)(?:\s+(?<number>\d+))?$",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant);
+
+    /// <summary>
+    /// Trims, collapses whitespace and applies the persisted 80-character cap.
+    /// Blank names fall back to the provider label so an editor never writes an
+    /// empty title.
+    /// </summary>
+    public static string NormalizeName(string? name, string fallback = "推送渠道")
+    {
+        var normalized = NameWhitespacePattern.Replace((name ?? "").Trim(), " ");
+        if (normalized.Length == 0)
+        {
+            normalized = NameWhitespacePattern.Replace((fallback ?? "").Trim(), " ");
+        }
+
+        if (normalized.Length == 0)
+        {
+            normalized = "推送渠道";
+        }
+
+        return normalized.Length > MaxNameLength
+            ? normalized[..MaxNameLength].TrimEnd()
+            : normalized;
+    }
+
+    /// <summary>
+    /// Returns a case-insensitive unique display name.  The existing suffix is
+    /// treated as a number and incremented first ("ntfy 2" -> "ntfy 3"), then
+    /// the smallest free number is chosen.  A long stem is truncated so the
+    /// suffix still fits inside <see cref="MaxNameLength"/>.
+    /// </summary>
+    public static string GetUniqueName(
+        string? desired,
+        IEnumerable<string?>? existing,
+        string fallback = "推送渠道")
+    {
+        var normalized = NormalizeName(desired, fallback);
+        var used = new HashSet<string>(
+            (existing ?? []).Select(name => NormalizeName(name, fallback)),
+            StringComparer.OrdinalIgnoreCase);
+        if (!used.Contains(normalized))
+        {
+            return normalized;
+        }
+
+        var match = TrailingChannelNumberPattern.Match(normalized);
+        var stem = (match.Groups["stem"].Value).TrimEnd();
+        if (stem.Length == 0)
+        {
+            stem = NormalizeName(fallback, "推送渠道");
+        }
+
+        var start = 2;
+        if (match.Groups["number"].Success
+            && int.TryParse(
+                match.Groups["number"].Value,
+                System.Globalization.NumberStyles.None,
+                System.Globalization.CultureInfo.InvariantCulture,
+                out var parsed))
+        {
+            start = parsed < int.MaxValue ? parsed + 1 : int.MaxValue;
+        }
+
+        for (var number = Math.Max(2, start); number < int.MaxValue; number++)
+        {
+            var suffix = $" {number.ToString(System.Globalization.CultureInfo.InvariantCulture)}";
+            var room = MaxNameLength - suffix.Length;
+            if (room <= 0)
+            {
+                continue;
+            }
+
+            var candidateStem = stem.Length > room ? stem[..room].TrimEnd() : stem;
+            if (candidateStem.Length == 0)
+            {
+                candidateStem = NormalizeName(fallback, "推送渠道");
+                if (candidateStem.Length > room)
+                {
+                    candidateStem = candidateStem[..room].TrimEnd();
+                }
+            }
+
+            var candidate = candidateStem + suffix;
+            if (!used.Contains(candidate))
+            {
+                return candidate;
+            }
+        }
+
+        return normalized;
+    }
+
+    /// <summary>
+    /// Applies friendly unique names to an already-sanitized list while
+    /// preserving ids and credential slots.  Returns whether any name changed.
+    /// </summary>
+    public static bool EnsureUniqueNames(IEnumerable<PushChannelSettings>? channels)
+    {
+        var changed = false;
+        var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var channel in channels ?? [])
+        {
+            var unique = GetUniqueName(
+                channel.Name,
+                used,
+                GetDefaultName(channel.Provider));
+            if (!string.Equals(channel.Name, unique, StringComparison.Ordinal))
+            {
+                channel.Name = unique;
+                changed = true;
+            }
+
+            used.Add(unique);
+        }
+
+        return changed;
+    }
+
     /// <summary>
     /// Drops structurally invalid entries, caps the list, disables unknown
     /// providers instead of deleting them and keeps every value the dispatcher
@@ -293,16 +417,7 @@ public static class PushChannelPolicy
                 continue;
             }
 
-            var name = (channel.Name ?? "").Trim();
-            if (name.Length == 0)
-            {
-                name = GetDefaultName(normalizedProvider);
-            }
-
-            if (name.Length > MaxNameLength)
-            {
-                name = name[..MaxNameLength];
-            }
+            var name = NormalizeName(channel.Name, GetDefaultName(normalizedProvider));
 
             var serverUrl = (channel.ServerUrl ?? "").Trim();
             if (serverUrl.Length > MaxServerUrlLength)
@@ -342,6 +457,11 @@ public static class PushChannelPolicy
             }
 
             result.Add(sanitized);
+        }
+
+        if (EnsureUniqueNames(result))
+        {
+            changed = true;
         }
 
         if (channels is not null)

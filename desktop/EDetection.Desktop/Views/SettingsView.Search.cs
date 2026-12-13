@@ -206,19 +206,23 @@ public sealed partial class SettingsView
         new("服务预设", "智能助手", "预设 openai deepseek ollama 智谱 glm 自定义 服务", "LlmSection", TargetName: "LlmPresetRow", ExpanderName: "LlmConnectionExpander"),
         new("智能助手服务地址", "智能助手", "llm endpoint 服务地址 地址 基础路径 https", "LlmSection", TargetName: "LlmEndpointRow", ExpanderName: "LlmConnectionExpander"),
         new("智能助手模型", "智能助手", "llm 模型 model 名称", "LlmSection", TargetName: "LlmModelRow", ExpanderName: "LlmConnectionExpander"),
-        new("访问密钥", "智能助手", "llm api key 凭据 密钥 凭据管理器", "LlmSection", TargetName: "LlmApiKeyRow", ExpanderName: "LlmConnectionExpander"),
+        new("访问密钥", "智能助手", "llm api key 凭据 密钥 本应用 存储", "LlmSection", TargetName: "LlmApiKeyRow", ExpanderName: "LlmConnectionExpander"),
         new("数据去向", "智能助手", "发送 服务 host 本机 ollama 数据 去向", "LlmSection", TargetName: "LlmDestinationHint", ExpanderName: "LlmConnectionExpander"),
         new("消息推送", "通知", "推送 通知 ntfy bark 渠道 主题 topic token 优先级 分组 测试 策略", "NotificationsSection", TargetName: "PushChannelsSection"),
         new("推送渠道", "通知", "推送 渠道 添加 删除 排序 ntfy bark", "NotificationsSection", TargetName: "PushChannelList"),
+        new("推送渠道名称", "通知", "推送 渠道 名称 重命名 唯一 同名", "NotificationsSection", TargetName: "PushChannelList", ExpandAllForSearch: true),
+        new("高级设置", "通知", "推送 渠道 高级 设置 优先级 分组", "NotificationsSection", TargetName: "PushChannelList", ExpandAllForSearch: true),
         new("添加推送渠道", "通知", "添加 新建 推送 渠道 ntfy bark", "NotificationsSection", TargetName: "AddPushChannelToolbarButton"),
         new("推送策略", "通知", "推送 策略 全部 首个成功 首个失败 顺序 停止", "NotificationsSection", TargetName: "PushPolicyRow"),
         new("ntfy 推送", "通知", "ntfy 推送 渠道 服务地址 主题 topic 优先级 密钥", "NotificationsSection", TargetName: "PushChannelList"),
+        new("ntfy 优先级", "通知", "ntfy 优先级 推送 渠道 低 默认 高 紧急", "NotificationsSection", TargetName: "PushChannelList", ExpandAllForSearch: true),
         new("Bark 推送", "通知", "bark 推送 渠道 服务地址 分组 group 设备密钥", "NotificationsSection", TargetName: "PushChannelList"),
-        new("关于", "关于", "版本 软件信息 诊断 电脑配置 构建信息 仓库地址", "AboutSection", TargetName: "AboutSection"),
+        new("Bark 分组", "通知", "bark 分组 group 推送 渠道", "NotificationsSection", TargetName: "PushChannelList", ExpandAllForSearch: true),
+        new("关于", "关于", "版本 软件信息 诊断 电脑配置 构建信息 项目地址", "AboutSection", TargetName: "AboutSection"),
         new("电脑配置", "关于", "电脑 配置 系统 处理器 内存 设备 诊断", "AboutSection", TargetName: "AboutSection"),
         new("构建信息", "关于", "构建 版本 运行时 架构 提交 commit", "AboutSection", TargetName: "AboutTechnicalInfoSection"),
-        new("技术信息", "关于", "技术 构建 版本 运行时 架构 提交 commit", "AboutSection", TargetName: "AboutTechnicalInfoSection"),
-        new("仓库地址", "关于", "仓库 github 项目 地址 链接", "AboutSection", TargetName: "AboutRepositoryLink"),
+        new("技术信息", "关于", "技术 构建 版本 运行时 架构 提交 commit", "AboutSection", TargetName: "AboutCheckForUpdatesButton"),
+        new("项目地址", "关于", "项目 地址 仓库 github 链接 repository", "AboutSection", TargetName: "AboutRepositoryLink"),
         new("检查更新", "关于", "更新 检查 立即 check release 版本", "AboutSection", TargetName: "AboutCheckForUpdatesButton"),
         new("连接检测", "关于", "连接 检测 网络 github 诗词 服务 连通性", "AboutSection", TargetName: "AboutConnectivityCheckButton"),
         new("操作系统", "关于", "操作系统 Windows 版本 内部版本 UBR 系统", "AboutSection", TargetName: "AboutOsText"),
@@ -239,7 +243,8 @@ public sealed partial class SettingsView
         string SectionName,
         bool ExpandMoreThresholds = false,
         string? TargetName = null,
-        string? ExpanderName = null)
+        string? ExpanderName = null,
+        bool ExpandAllForSearch = false)
     {
         public bool Matches(string query) =>
             !string.IsNullOrWhiteSpace(query)

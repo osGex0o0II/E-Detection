@@ -19,8 +19,6 @@
 
     <StackPanel x:Name="PushChannelsSectionRoot" Spacing="8">
         <TextBlock Text="外部消息推送" Style="{StaticResource SectionTitleTextStyle}" />
-        <TextBlock Text="可添加多个 ntfy 或 Bark 渠道；每个渠道独立保存地址、主题/分组和密钥。"
-                   Style="{StaticResource PushChannelMetaTextStyle}" />
 
         <controls:SettingsCard x:Name="PushPolicyRow"
                                Header="推送策略">
@@ -33,9 +31,6 @@
                 <ComboBoxItem Content="首个失败后停止" />
             </ComboBox>
         </controls:SettingsCard>
-        <TextBlock Text="{Binding PushPolicyDescription}"
-                   Style="{StaticResource PushChannelMetaTextStyle}"
-                   AutomationProperties.AutomationId="PushPolicyDescription" />
 
         <Border x:Name="PushChannelsEmptyState"
                 Style="{StaticResource PushChannelCardStyle}"
@@ -43,8 +38,6 @@
             <StackPanel Spacing="8">
                 <TextBlock Text="尚未添加推送渠道"
                            Style="{StaticResource SettingsRowTitleTextStyle}" />
-                <TextBlock Text="添加 ntfy 或 Bark 渠道后，检测完成或失败时可按上面的策略发送外部消息。"
-                           Style="{StaticResource PushChannelMetaTextStyle}" />
                 <Button x:Name="AddPushChannelButton"
                         HorizontalAlignment="Left"
                         IsEnabled="{Binding CanAddPushChannel}"
@@ -132,8 +125,7 @@
                                                    Style="{StaticResource PushChannelMetaTextStyle}" />
                                         <TextBlock Text="{Binding DuplicateHintText}"
                                                    Visibility="{Binding DuplicateHintVisibility}"
-                                                   Style="{StaticResource PushChannelMetaTextStyle}"
-                                                   Foreground="{ThemeResource SystemFillColorCautionBrush}" />
+                                                   Style="{StaticResource PushChannelMetaTextStyle}" />
                                     </StackPanel>
 
                                     <StackPanel x:Name="PushChannelActionsPanel"
@@ -201,28 +193,35 @@
                                                  AutomationProperties.HelpText="只允许字母、数字、下划线和短横线。"
                                                  PlaceholderText="主题名" />
                                     </StackPanel>
-                                    <StackPanel Visibility="{Binding NtfyVisibility}" Spacing="3">
-                                        <TextBlock Text="优先级" Style="{StaticResource PushChannelFieldLabelStyle}" />
-                                        <ComboBox SelectedIndex="{Binding PriorityIndex, Mode=TwoWay}"
-                                                  HorizontalAlignment="Left"
-                                                  MinWidth="120"
-                                                  AutomationProperties.Name="ntfy 优先级">
-                                            <ComboBoxItem Content="最低" />
-                                            <ComboBoxItem Content="低" />
-                                            <ComboBoxItem Content="默认" />
-                                            <ComboBoxItem Content="高" />
-                                            <ComboBoxItem Content="紧急" />
-                                        </ComboBox>
-                                    </StackPanel>
-
-                                    <StackPanel Visibility="{Binding BarkVisibility}" Spacing="3">
-                                        <TextBlock Text="Bark 分组" Style="{StaticResource PushChannelFieldLabelStyle}" />
-                                        <TextBox Text="{Binding Group, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
-                                                 MaxLength="128"
-                                                 HorizontalAlignment="Stretch"
-                                                 AutomationProperties.Name="Bark 分组"
-                                                 PlaceholderText="E-Detection" />
-                                    </StackPanel>
+                                    <Expander x:Name="PushChannelAdvancedExpander"
+                                              Header="高级设置"
+                                              IsExpanded="{Binding IsAdvancedExpanded, Mode=TwoWay}"
+                                              HorizontalAlignment="Stretch"
+                                              HorizontalContentAlignment="Stretch"
+                                              AutomationProperties.Name="高级设置">
+                                        <StackPanel Spacing="10">
+                                            <StackPanel Visibility="{Binding NtfyVisibility}" Spacing="3">
+                                                <TextBlock Text="优先级" Style="{StaticResource PushChannelFieldLabelStyle}" />
+                                                <ComboBox SelectedIndex="{Binding PriorityIndex, Mode=TwoWay}"
+                                                          HorizontalAlignment="Stretch"
+                                                          AutomationProperties.Name="ntfy 优先级">
+                                                    <ComboBoxItem Content="最低" />
+                                                    <ComboBoxItem Content="低" />
+                                                    <ComboBoxItem Content="默认" />
+                                                    <ComboBoxItem Content="高" />
+                                                    <ComboBoxItem Content="紧急" />
+                                                </ComboBox>
+                                            </StackPanel>
+                                            <StackPanel Visibility="{Binding BarkVisibility}" Spacing="3">
+                                                <TextBlock Text="Bark 分组" Style="{StaticResource PushChannelFieldLabelStyle}" />
+                                                <TextBox Text="{Binding Group, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                                                         MaxLength="128"
+                                                         HorizontalAlignment="Stretch"
+                                                         AutomationProperties.Name="Bark 分组"
+                                                         PlaceholderText="E-Detection" />
+                                            </StackPanel>
+                                        </StackPanel>
+                                    </Expander>
 
                                     <StackPanel Spacing="3">
                                         <TextBlock Text="{Binding SecretLabel}" Style="{StaticResource PushChannelFieldLabelStyle}" />

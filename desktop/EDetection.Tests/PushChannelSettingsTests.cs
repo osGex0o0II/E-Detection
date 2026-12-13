@@ -247,6 +247,83 @@ public sealed class PushChannelSettingsTests
     }
 
     [Fact]
+    public void UniqueNamesCollapseWhitespaceAndUseTheSmallestFreeSuffix()
+    {
+        Assert.Equal("ntfy 4", PushChannelPolicy.GetUniqueName(
+            "  ntfy   2  ",
+            ["ntfy 2", "ntfy 3"]));
+        Assert.Equal("ntfy 3", PushChannelPolicy.GetUniqueName("ntfy", ["ntfy", "ntfy 2"]));
+        Assert.Equal("NTFY 2", PushChannelPolicy.GetUniqueName("NTFY", ["ntfy"]));
+        Assert.Equal("ntfy 3", PushChannelPolicy.GetUniqueName("ntfy 1", ["ntfy 1", "ntfy 2"]));
+        Assert.Equal("推送渠道", PushChannelPolicy.GetUniqueName("   ", []));
+        Assert.Equal("推送渠道 2", PushChannelPolicy.GetUniqueName("", ["推送渠道"]));
+        Assert.Equal("Bark", PushChannelPolicy.GetUniqueName(
+            "",
+            [],
+            PushChannelPolicy.GetDefaultName(PushChannelProviders.Bark)));
+    }
+
+    [Fact]
+    public void UniqueNamesTruncateTheStemSoTheSuffixStillFits()
+    {
+        var existing = new[] { new string('a', PushChannelPolicy.MaxNameLength) };
+        var unique = PushChannelPolicy.GetUniqueName(existing[0], existing);
+
+        Assert.True(unique.Length <= PushChannelPolicy.MaxNameLength);
+        Assert.EndsWith(" 2", unique, StringComparison.Ordinal);
+        Assert.NotEqual(existing[0], unique);
+    }
+
+    [Fact]
+    public void SanitizeEnsuresUniqueNamesWithoutChangingIdsOrCredentialSlots()
+    {
+        var channels = PushChannelPolicy.Sanitize(
+            [
+                Channel("first", PushChannelProviders.Ntfy, "https://ntfy.test", "same", 2, ""),
+                Channel("second", PushChannelProviders.Ntfy, "https://ntfy.test", "same", 2, ""),
+            ],
+            out var changed);
+
+        // Both names are "first" and "second", so this list is already unique;
+        // force the interesting case with a hand-edited duplicate name.
+        channels[1].Name = channels[0].Name;
+        Assert.True(PushChannelPolicy.EnsureUniqueNames(channels));
+        Assert.NotEqual(channels[0].Name, channels[1].Name);
+        Assert.Equal("first", channels[0].Id);
+        Assert.Equal("second", channels[1].Id);
+        Assert.All(channels, channel =>
+            Assert.Equal((int)PushCredentialSlot.Primary, channel.CredentialSlot));
+
+        var sanitized = PushChannelPolicy.Sanitize(
+            [
+                new PushChannelSettings
+                {
+                    Id = "a",
+                    Provider = PushChannelProviders.Ntfy,
+                    Name = "Same",
+                    ServerUrl = "https://ntfy.test",
+                    Topic = "one",
+                },
+                new PushChannelSettings
+                {
+                    Id = "b",
+                    Provider = PushChannelProviders.Bark,
+                    Name = "same",
+                    ServerUrl = "https://api.day.app",
+                    Group = "E-Detection",
+                },
+            ],
+            out var sanitizeChanged);
+
+        Assert.True(sanitizeChanged);
+        Assert.Equal(2, sanitized.Select(channel => channel.Name)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Count());
+        Assert.Equal("a", sanitized[0].Id);
+        Assert.Equal("b", sanitized[1].Id);
+    }
+
+    [Fact]
     public void SettingsVersionStaysAtTenAndOldMembersStillDeserialize()
     {
         var settings = JsonSerializer.Deserialize<AppSettings>(

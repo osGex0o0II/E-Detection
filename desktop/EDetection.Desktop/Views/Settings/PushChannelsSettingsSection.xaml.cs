@@ -217,7 +217,7 @@ public sealed partial class PushChannelsSettingsSection : UserControl
                     XamlRoot,
                     this,
                     "删除推送渠道？",
-                    $"将删除“{item.DisplayName}”，并从 Windows 凭据管理器清除其密钥。",
+                    $"将删除“{item.DisplayName}”，并从本应用存储中清除其密钥。",
                     "删除渠道"))
             {
                 viewModel.RemovePushChannel(item);
@@ -247,9 +247,50 @@ public sealed partial class PushChannelsSettingsSection : UserControl
 
     private async void SendTest_Click(object sender, RoutedEventArgs e)
     {
-        if (GetItem(sender) is { } item && ViewModel is { } viewModel)
+        if (GetItem(sender) is not { } item || ViewModel is not { } viewModel)
         {
-            await viewModel.SendTestPushChannelAsync(item);
+            return;
+        }
+
+        if (item.TryGetAdvancedValidationError(out var fieldName, out var message))
+        {
+            // The advanced values are the only inputs hidden by the expander.
+            // Open and focus the offending field before reporting the error so
+            // the user does not hunt through a collapsed section.
+            item.IsAdvancedExpanded = true;
+            item.TestStatus.Fail(message);
+            DispatcherQueue.TryEnqueue(() =>
+            {
+                DispatcherQueue.TryEnqueue(() => FocusAdvancedField(item, fieldName));
+            });
+            return;
+        }
+
+        await viewModel.SendTestPushChannelAsync(item);
+    }
+
+    private void FocusAdvancedField(PushChannelItemViewModel item, string fieldName)
+    {
+        var row = FindDescendants<Border>(PushChannelList).FirstOrDefault(border =>
+            string.Equals(
+                Microsoft.UI.Xaml.Automation.AutomationProperties.GetAutomationId(border),
+                item.RowAutomationId,
+                StringComparison.Ordinal));
+        if (row is null)
+        {
+            return;
+        }
+
+        foreach (var control in FindDescendants<Control>(row))
+        {
+            if (string.Equals(
+                    Microsoft.UI.Xaml.Automation.AutomationProperties.GetName(control),
+                    fieldName,
+                    StringComparison.Ordinal)
+                && control.Focus(FocusState.Programmatic))
+            {
+                return;
+            }
         }
     }
 

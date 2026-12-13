@@ -20,14 +20,14 @@ public partial class MainViewModel
         nameof(PushChannelItemViewModel.Group),
     ];
 
+    private bool _normalizingPushChannelName;
+
     public ObservableCollection<PushChannelItemViewModel> PushChannels { get; } = [];
 
     [ObservableProperty]
     public partial int PushPolicyIndex { get; set; }
 
     public string PushPolicy => PushChannelPolicy.FromPolicyIndex(PushPolicyIndex);
-
-    public string PushPolicyDescription => PushChannelPolicy.DescribePolicy(PushPolicyIndex);
 
     public Visibility PushChannelsEmptyVisibility => PushChannels.Count == 0
         ? Visibility.Visible
@@ -76,11 +76,15 @@ public partial class MainViewModel
             return;
         }
 
+        var fallbackName = PushChannelPolicy.GetDefaultName(normalizedProvider);
         var settings = new PushChannelSettings
         {
             Id = Guid.NewGuid().ToString("N"),
             Provider = normalizedProvider,
-            Name = PushChannelPolicy.GetDefaultName(normalizedProvider),
+            Name = PushChannelPolicy.GetUniqueName(
+                fallbackName,
+                PushChannels.Select(channel => channel.Name),
+                fallbackName),
             Enabled = true,
             ServerUrl = PushChannelPolicy.GetDefaultServerUrl(normalizedProvider),
             Topic = "",
@@ -96,6 +100,7 @@ public partial class MainViewModel
         PushChannels.Add(item);
         NotifyPushChannelsCollectionChanged();
         SavePreferenceSettings();
+        ShowSettingsFeedback($"已添加推送渠道“{item.DisplayName}”。", InfoBarSeverity.Success);
         AddLog("消息推送", $"已添加 {item.ProviderDisplayName} 推送渠道。");
     }
 
@@ -123,7 +128,7 @@ public partial class MainViewModel
             return;
         }
 
-        const string message = "推送渠道已删除，但密钥未能从 Windows 凭据管理器清除；请稍后重试，或在“关于 > 维护与安全”中清除已保存的密钥。";
+        const string message = "推送渠道已删除，但其密钥未能从本应用存储中清除；请稍后重试，或在“关于 > 维护与安全”中清除已保存的密钥。";
         ShowSettingsFeedback(message, InfoBarSeverity.Warning);
         AddLog("消息推送", $"已删除推送渠道 {item.DisplayName}，但相关密钥清除失败。");
     }
@@ -164,7 +169,7 @@ public partial class MainViewModel
             item.RefreshSecret(hasSecret: true);
             RefreshSecureCredentialStatus();
             ShowSettingsFeedback(
-                $"{item.SecretActionText}已保存到 Windows 凭据管理器。",
+                $"{item.SecretActionText}已保存在本应用。",
                 InfoBarSeverity.Success);
         }
         catch (Exception ex)
@@ -218,6 +223,13 @@ public partial class MainViewModel
             return;
         }
 
+        if (item.TryGetAdvancedValidationError(out _, out var advancedError))
+        {
+            item.IsAdvancedExpanded = true;
+            item.TestStatus.Fail(advancedError);
+            return;
+        }
+
         item.TestStatus.Run($"正在发送 {item.ProviderDisplayName} 测试推送…");
         var request = new DesktopNotificationRequest(
             DesktopNotificationKind.Success,
@@ -255,8 +267,38 @@ public partial class MainViewModel
     private void PushChannelItem_PropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (sender is not PushChannelItemViewModel item
-            || string.IsNullOrEmpty(e.PropertyName)
-            || !PersistedPushChannelProperties.Contains(e.PropertyName))
+            || string.IsNullOrEmpty(e.PropertyName))
+        {
+            return;
+        }
+
+        if (string.Equals(e.PropertyName, nameof(PushChannelItemViewModel.Name), StringComparison.Ordinal)
+            && !_normalizingPushChannelName)
+        {
+            // Typing two channels with the same display name must not leave
+            // an ambiguous list.  Correct the edit in place without reentering
+            // this handler; the generated property setter is the only writer.
+            var unique = PushChannelPolicy.GetUniqueName(
+                item.Name,
+                PushChannels
+                    .Where(other => !ReferenceEquals(other, item))
+                    .Select(other => other.Name),
+                PushChannelPolicy.GetDefaultName(item.Provider));
+            if (!string.Equals(item.Name, unique, StringComparison.Ordinal))
+            {
+                _normalizingPushChannelName = true;
+                try
+                {
+                    item.Name = unique;
+                }
+                finally
+                {
+                    _normalizingPushChannelName = false;
+                }
+            }
+        }
+
+        if (!PersistedPushChannelProperties.Contains(e.PropertyName))
         {
             return;
         }
@@ -289,7 +331,7 @@ public partial class MainViewModel
             item.SetDuplicateHint(
                 duplicate is null
                     ? null
-                    : $"与“{duplicate.DisplayName}”配置重复；两个渠道都会分别发送。");
+                    : $"与“{duplicate.DisplayName}”使用相同配置；两个渠道仍会分别发送。");
         }
 
         OnPropertyChanged(nameof(HasEnabledPushChannel));
@@ -360,7 +402,6 @@ public partial class MainViewModel
         }
 
         OnPropertyChanged(nameof(PushPolicy));
-        OnPropertyChanged(nameof(PushPolicyDescription));
         SavePreferenceSettings();
     }
 }

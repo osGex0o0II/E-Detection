@@ -24,8 +24,9 @@ public partial class PushChannelItemViewModel : ObservableObject
         PriorityIndex = Math.Clamp(settings.PriorityIndex, 0, 4);
         Group = settings.Group;
         HasSecret = hasSecret;
-        SecretStatusText = hasSecret ? "已保存到 Windows 凭据管理器" : "尚未保存";
+        SecretStatusText = hasSecret ? "已保存在本应用" : "尚未保存";
         IsExpanded = false;
+        IsAdvancedExpanded = false;
     }
 
     public string Id { get; }
@@ -63,6 +64,11 @@ public partial class PushChannelItemViewModel : ObservableObject
 
     [ObservableProperty]
     public partial bool IsExpanded { get; set; }
+
+    // Per-editor disclosure state.  Deliberately not persisted: a restart
+    // returns every channel editor to its compact first layer.
+    [ObservableProperty]
+    public partial bool IsAdvancedExpanded { get; set; }
 
     [ObservableProperty]
     public partial string PendingSecret { get; set; } = "";
@@ -194,10 +200,37 @@ public partial class PushChannelItemViewModel : ObservableObject
         ? Visibility.Collapsed
         : Visibility.Visible;
 
+    /// <summary>
+    /// Advanced fields are normally constrained by the editors, but a
+    /// hand-edited settings file can still produce an out-of-range priority or
+    /// oversized group.  The section uses this to open and focus 高级设置
+    /// before a test fails with an unrelated network-looking error.
+    /// </summary>
+    public bool TryGetAdvancedValidationError(out string fieldName, out string message)
+    {
+        if (PriorityIndex is < 0 or > 4)
+        {
+            fieldName = "ntfy 优先级";
+            message = "ntfy 优先级无效";
+            return true;
+        }
+
+        if ((Group ?? "").Length > PushChannelPolicy.MaxGroupLength)
+        {
+            fieldName = "Bark 分组";
+            message = $"Bark 分组不能超过 {PushChannelPolicy.MaxGroupLength} 个字符";
+            return true;
+        }
+
+        fieldName = "";
+        message = "";
+        return false;
+    }
+
     public void RefreshSecret(bool hasSecret)
     {
         HasSecret = hasSecret;
-        SecretStatusText = hasSecret ? "已保存到 Windows 凭据管理器" : "尚未保存";
+        SecretStatusText = hasSecret ? "已保存在本应用" : "尚未保存";
         OnPropertyChanged(nameof(ConfigStatusText));
         OnPropertyChanged(nameof(SummaryText));
     }
