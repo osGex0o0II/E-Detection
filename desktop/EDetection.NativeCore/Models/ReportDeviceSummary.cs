@@ -26,8 +26,8 @@ public sealed class ReportDeviceSummary
     public string Priority { get; set; } = "";
 
     [JsonIgnore]
-    public string Title => $"{Building} / {Transformer}";
+    public string Title => EDetection.NativeCore.Services.LocationDisplayFormatter.FormatDevice(Transformer);
 
     [JsonIgnore]
-    public string Subtitle => $"{Priority} · {HighestSeverity} · {AnomalyRecords} 条 · {DevicePath}";
+    public string Subtitle => $"{Priority} · {HighestSeverity} · {AnomalyRecords} 条";
 }

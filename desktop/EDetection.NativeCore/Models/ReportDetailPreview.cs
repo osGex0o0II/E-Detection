@@ -48,10 +48,11 @@ public sealed class ReportDetailPreview
     {
         get
         {
-            var parts = new[] { Building, Transformer }
-                .Where(value => !string.IsNullOrWhiteSpace(value));
-            var location = string.Join(" / ", parts);
-            return string.IsNullOrWhiteSpace(location) ? SourceFile ?? "" : location;
+            var device = EDetection.NativeCore.Services.LocationDisplayFormatter.FormatDevice(Transformer);
+            var directory = EDetection.NativeCore.Services.LocationDisplayFormatter.FormatRelativeDirectory(
+                RelativePath,
+                Building);
+            return string.IsNullOrWhiteSpace(directory) ? device : $"{directory} · {device}";
         }
     }
 

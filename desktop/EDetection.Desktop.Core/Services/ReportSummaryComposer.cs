@@ -356,8 +356,11 @@ public sealed class ReportSummaryComposer
             var deviceGroups = details
                 .Select(static detail => new
                 {
-                    Building = string.IsNullOrWhiteSpace(detail.Building) ? "未知区域" : detail.Building.Trim(),
-                    Transformer = string.IsNullOrWhiteSpace(detail.Transformer) ? "未知设备" : detail.Transformer.Trim(),
+                    Building = LocationDisplayFormatter.FormatRelativeDirectory(
+                        detail.RelativePath,
+                        detail.Building,
+                        maxSegments: 1),
+                    Transformer = LocationDisplayFormatter.FormatDevice(detail.Transformer),
                 })
                 .Distinct()
                 .GroupBy(static item => item.Building, static item => item.Transformer)
@@ -381,7 +384,10 @@ public sealed class ReportSummaryComposer
                         .Take(6)
                         .ToList();
                     var suffix = group.Distinct(StringComparer.CurrentCulture).Count() > transformers.Count ? "等" : "";
-                    return $"{group.Key}（{string.Join("、", transformers)}{suffix}）";
+                    var devices = $"{string.Join("、", transformers)}{suffix}";
+                    return string.IsNullOrWhiteSpace(group.Key)
+                        ? $"{devices} "
+                        : $"{group.Key}（{devices}）";
                 })
                 .ToList();
             var moreText = deviceGroups.Count > groupTexts.Count ? "等" : "";

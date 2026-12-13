@@ -246,7 +246,24 @@ $env:EDETECTION_NATIVE_PARITY_TRACE = "<本地随机密钥>"
 | `RecommendedAction` | `recommended_action` | `string?` | 建议处置。 |
 | `ReportValues` | —（`JsonIgnore`） | `Dictionary<string,double>` | 报告用测点值，不进入事件 JSON。 |
 
-只读属性：`LocationText`（建筑/变压器或来源文件）、`TimeText`（日期+时间或来源文件）、`IssueText`（类型·详情）、`ValueText`（空值显示 `-`）；`Matches(query, severity, issueType)` 用于 UI 搜索与筛选，`ToClipboardText()` 生成多行文本。
+只读属性：`LocationText`（相对子目录 · 设备 rawId，不含原生 `根目录` 或绝对路径）、`TimeText`（日期+时间或来源文件）、`IssueText`（类型·详情）、`ValueText`（空值显示 `-`）；`Matches(query, severity, issueType)` 用于 UI 搜索与筛选，`ToClipboardText()` 生成多行文本。
+
+### `DetailRangeGroup`
+
+工作台按“设备身份 + 问题族/相别 + 日期”聚合的区间组，不修改原始明细。
+
+| 属性 | 说明 |
+| --- | --- |
+| `DeviceKey` / `IssueKey` | 合并键；不同设备或问题不合并。 |
+| `Device` / `LocationText` | 设备 rawId 与“输入目录叶名（顶层/相对子目录） · 设备 rawId”。 |
+| `DateText` / `Start` / `End` / `ClockRangeText` | 日期与区间，如 `2026-11-16`、`08:00–13:00`。 |
+| `TimeRangeText` / `TimeAndCountText` | `日期 · 区间` 与 `日期 · 区间 · N 次`。 |
+| `OccurrenceCount` / `MaxSeverity` | 组内条数与最高等级。 |
+| `ValueText` / `RecommendedAction` | 代表性异常值与建议。 |
+| `SourceFiles` / `SourceFileText` | 去重来源文件名（显示最多 3 个，其余“等 N 个文件”）。 |
+| `Details` / `FirstRowIndex` | 原始明细引用与原始顺序。 |
+
+同一设备/问题/日期内，连续小时或同小时多条合并；下一段与当前段间隔 ≥ 2 小时切组；未知日期或未知时间不合并。
 
 ### `ReportDeviceSummary`
 
@@ -260,7 +277,7 @@ $env:EDETECTION_NATIVE_PARITY_TRACE = "<本地随机密钥>"
 | `HighestSeverity` | `highest_severity` | `高`、`中`、`低`。 |
 | `Priority` | `priority` | `P1`（高）、`P2`（中）、`P3`（低）。 |
 
-设备按 `P1 → P2 → P3` 排序，同优先级按异常数降序。`Title` 为 `建筑 / 变压器`，`Subtitle` 为 `优先级 · 最高等级 · 条数 · 设备路径`。
+设备按 `P1 → P2 → P3` 排序，同优先级按异常数降序。`Title` 为设备 rawId（如 `1TM4`），`Subtitle` 为 `优先级 · 最高等级 · 条数`；不再显示原生 `根目录` 或完整路径。
 
 ### `ReportIssueType`
 

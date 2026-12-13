@@ -79,6 +79,45 @@ public sealed class ReportSummaryComposerTests
     }
 
     [Fact]
+    public void BuildCompletionSummaryText_RootBuildingUsesTheRawDeviceId()
+    {
+        var text = _composer.BuildCompletionSummaryText(new ReportSummaryContext
+        {
+            InputDirectory = @"D:\data\2026-11-16",
+            DetailPreview =
+            [
+                new ReportDetailPreview
+                {
+                    Building = "根目录",
+                    Transformer = "1TM4",
+                    IssueType = "设备离线",
+                    IssueDetail = "通信中断",
+                    IssueValue = "-1.0",
+                },
+            ],
+            HighRiskDevices =
+            [
+                new ReportDeviceSummary
+                {
+                    Building = "根目录",
+                    Transformer = "1TM4",
+                    MainIssueTypes = "设备离线",
+                },
+            ],
+            TopIssueTypes = [new ReportIssueType { Name = "设备离线", Count = 1 }],
+            TotalFiles = 1,
+            ProcessedSummary = "1",
+            AnomalyFiles = 1,
+            AnomalyRecords = 1,
+            ReportDeviceCount = 1,
+            RunElapsedText = "5秒",
+        });
+
+        Assert.Contains("1TM4 共 1 台设备", text);
+        Assert.DoesNotContain("根目录", text);
+    }
+
+    [Fact]
     public void BuildCompletionSummaryText_NoAnomaliesWithSensorStatus_ReportsSensorCounts()
     {
         var text = _composer.BuildCompletionSummaryText(new ReportSummaryContext
