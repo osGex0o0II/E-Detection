@@ -164,9 +164,12 @@ public sealed class PoetryCacheServiceTests
     }
 
     [Fact]
-    public void FallbackCatalog_RotatesByTheLastShownTextAndIsMarkedFallback()
+    public void FallbackCatalog_ProvidesTenDistinctLinesAndNeverRepeatsTheLastOne()
     {
-        Assert.Equal(4, PoetryFallbackCatalog.Poems.Count);
+        Assert.Equal(10, PoetryFallbackCatalog.Poems.Count);
+        Assert.Equal(
+            PoetryFallbackCatalog.Poems.Count,
+            PoetryFallbackCatalog.Poems.Select(poem => poem.Text).Distinct(StringComparer.Ordinal).Count());
         Assert.All(PoetryFallbackCatalog.Poems, poem => Assert.True(poem.IsFallback));
         // Every fallback names a dynasty, the author and the source so a
         // failed network fetch still shows the full attribution.
@@ -176,14 +179,19 @@ public sealed class PoetryCacheServiceTests
                 poem.Source.Split(" · ").Length >= 3,
                 $"Fallback source is missing dynasty/author/source: '{poem.Source}'."));
 
-        var first = PoetryFallbackCatalog.Next(null);
-        var second = PoetryFallbackCatalog.Next(first.Text);
-        var wrapped = PoetryFallbackCatalog.Next(PoetryFallbackCatalog.Poems[^1].Text);
+        var anyFallback = PoetryFallbackCatalog.Next(null);
+        Assert.Contains(PoetryFallbackCatalog.Poems, poem => poem.Text == anyFallback.Text);
+        foreach (var poem in PoetryFallbackCatalog.Poems)
+        {
+            var next = PoetryFallbackCatalog.Next(poem.Text);
+            Assert.NotEqual(poem.Text, next.Text);
+            Assert.Contains(PoetryFallbackCatalog.Poems, candidate => candidate.Text == next.Text);
+        }
 
-        Assert.Equal(PoetryFallbackCatalog.Poems[0], first);
-        Assert.Equal(PoetryFallbackCatalog.Poems[1], second);
-        Assert.Equal(PoetryFallbackCatalog.Poems[0], wrapped);
-        Assert.Equal(first, PoetryFallbackCatalog.Next("a line that is not in the catalog"));
+        // A network line outside the built-in catalog must still produce a
+        // usable fallback; the old implementation always returned the first.
+        var unknownFallback = PoetryFallbackCatalog.Next("a line that is not in the catalog");
+        Assert.Contains(PoetryFallbackCatalog.Poems, poem => poem.Text == unknownFallback.Text);
     }
 
     [Fact]

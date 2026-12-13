@@ -268,20 +268,22 @@ public sealed partial class MainViewModel
     /// <summary>
     /// Runs from the view-model constructor, after settings are available and
     /// before the first frame.  A cached poem replaces the built-in headline
-    /// immediately; an empty or unreadable cache keeps the default instead of
-    /// flashing a fallback in front of the user.
+    /// immediately; an empty cache rotates the built-in catalog so a first-run
+    /// or offline install does not show the same fallback every time.
     /// </summary>
     private void ApplyInitialPoetryFromCache()
     {
         var cached = _poetryCache.Load(BuildPoetryCacheKey());
         if (cached.Count == 0)
         {
+            ApplyNextQueuedPoetry(allowFallback: true);
             return;
         }
 
         var entry = _poetryCache.TakeNext();
         if (entry is null)
         {
+            ApplyNextQueuedPoetry(allowFallback: true);
             return;
         }
 
