@@ -188,14 +188,12 @@ public partial class MainViewModel
     [NotifyPropertyChangedFor(nameof(IsIdle))]
     [NotifyPropertyChangedFor(nameof(CanEditRunConfiguration))]
     [NotifyPropertyChangedFor(nameof(CancelCommandVisibility))]
-    [NotifyPropertyChangedFor(nameof(StatusProgressVisibility))]
     [NotifyPropertyChangedFor(nameof(RunTelemetryVisibility))]
     [NotifyPropertyChangedFor(nameof(CompletionActionsVisibility))]
     [NotifyPropertyChangedFor(nameof(FailureActionsVisibility))]
     [NotifyPropertyChangedFor(nameof(WorkbenchActivityVisibility))]
     [NotifyPropertyChangedFor(nameof(WorkbenchActivityTitleText))]
     [NotifyPropertyChangedFor(nameof(ReportActionsVisibility))]
-    [NotifyPropertyChangedFor(nameof(WorkbenchContextText))]
     [NotifyPropertyChangedFor(nameof(WorkbenchStatusBadgeText))]
     [NotifyPropertyChangedFor(nameof(WorkbenchStatusBadgeVisibility))]
     [NotifyPropertyChangedFor(nameof(RunSetupReadinessText))]
@@ -230,8 +228,6 @@ public partial class MainViewModel
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ProcessedSummary))]
     [NotifyPropertyChangedFor(nameof(WorkbenchProcessedSummary))]
-    [NotifyPropertyChangedFor(nameof(WorkbenchProgressCountText))]
-    [NotifyPropertyChangedFor(nameof(WorkbenchProgressText))]
     [NotifyPropertyChangedFor(nameof(WorkbenchProgressPercent))]
     [NotifyPropertyChangedFor(nameof(RunTelemetryVisibility))]
     public partial int TotalFiles { get; set; }
@@ -239,9 +235,7 @@ public partial class MainViewModel
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ProcessedSummary))]
     [NotifyPropertyChangedFor(nameof(WorkbenchProcessedSummary))]
-    [NotifyPropertyChangedFor(nameof(WorkbenchProgressCountText))]
     [NotifyPropertyChangedFor(nameof(RunTelemetryVisibility))]
-    [NotifyPropertyChangedFor(nameof(WorkbenchProgressIsIndeterminate))]
     public partial int ProcessedFiles { get; set; }
 
     [ObservableProperty]
@@ -258,7 +252,7 @@ public partial class MainViewModel
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ProgressText))]
-    [NotifyPropertyChangedFor(nameof(WorkbenchProgressText))]
+    [NotifyPropertyChangedFor(nameof(TelemetryProgressPercentText))]
     [NotifyPropertyChangedFor(nameof(WorkbenchProgressPercent))]
     public partial double ProgressPercent { get; set; }
 
@@ -269,7 +263,6 @@ public partial class MainViewModel
     [NotifyPropertyChangedFor(nameof(ReportActionsVisibility))]
     [NotifyPropertyChangedFor(nameof(WorkbenchActivityVisibility))]
     [NotifyPropertyChangedFor(nameof(WorkbenchActivityTitleText))]
-    [NotifyPropertyChangedFor(nameof(WorkbenchContextText))]
     [NotifyPropertyChangedFor(nameof(WorkbenchStatusBadgeText))]
     [NotifyPropertyChangedFor(nameof(WorkbenchStatusBadgeVisibility))]
     [NotifyPropertyChangedFor(nameof(RunSetupReadinessText))]
@@ -281,7 +274,6 @@ public partial class MainViewModel
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsShowingReportSnapshot))]
     [NotifyPropertyChangedFor(nameof(WorkbenchStatusText))]
-    [NotifyPropertyChangedFor(nameof(WorkbenchProgressText))]
     [NotifyPropertyChangedFor(nameof(WorkbenchProgressPercent))]
     [NotifyPropertyChangedFor(nameof(WorkbenchProcessedSummary))]
     [NotifyPropertyChangedFor(nameof(WorkbenchAnomalyFiles))]
@@ -294,7 +286,6 @@ public partial class MainViewModel
     [NotifyPropertyChangedFor(nameof(WorkbenchActivityVisibility))]
     [NotifyPropertyChangedFor(nameof(WorkbenchActivityTitleText))]
     [NotifyPropertyChangedFor(nameof(WorkbenchReportButtonText))]
-    [NotifyPropertyChangedFor(nameof(WorkbenchContextText))]
     [NotifyPropertyChangedFor(nameof(WorkbenchStatusBadgeText))]
     [NotifyPropertyChangedFor(nameof(WorkbenchStatusBadgeVisibility))]
     [NotifyPropertyChangedFor(nameof(WorkbenchReportDeviceCount))]
@@ -513,10 +504,6 @@ public partial class MainViewModel
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(DetailValueColumnVisibility))]
     public partial bool DetailOutputEnabled { get; set; }
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(WorkbenchContextText))]
-    public partial string ActiveRunSummaryText { get; set; } = "";
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CancelConfirmationVisibility))]

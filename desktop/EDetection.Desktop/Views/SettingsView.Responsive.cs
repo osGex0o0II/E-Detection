@@ -124,18 +124,18 @@ public sealed partial class SettingsView
     /// The shell owns the shared poem decision so the workbench status band and
     /// the Settings header can never disagree.  Both surfaces use the same
     /// effective-width threshold and running-state gate; the author, dynasty
-    /// and source line stay visible at every window height.
+    /// and source line stay visible at every window height.  The control fades
+    /// itself out before collapsing, so a hidden poem never snaps away while
+    /// the page behind it is still being read.
     /// </summary>
-    public void SetPoetryStatusVisibility(bool visible)
+    public void SetPoetryStatusVisibility(bool visible, bool animationsEnabled)
     {
-        SettingsHeaderPoetryPanel.Visibility = visible
-            ? Visibility.Visible
-            : Visibility.Collapsed;
         SettingsHeaderPoetryPanel.ShowSource = true;
+        SettingsHeaderPoetryPanel.SetPresent(visible, animationsEnabled);
     }
 
     public bool IsPoetryStatusVisible =>
-        SettingsHeaderPoetryPanel.Visibility == Visibility.Visible;
+        SettingsHeaderPoetryPanel.IsPresented;
 
     /// <summary>
     /// Routes the settings-driven cross-fade to the Settings header through

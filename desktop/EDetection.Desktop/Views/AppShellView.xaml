@@ -127,79 +127,36 @@
                 BorderThickness="0,1,0,1"
                 Padding="24,8">
             <Grid x:Name="StatusLayout"
-                  ColumnSpacing="18"
-                  RowSpacing="8">
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="Auto" />
-                </Grid.RowDefinitions>
+                  ColumnSpacing="18">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition x:Name="StatusTextColumn" Width="*" />
                     <ColumnDefinition x:Name="StatusPoetryColumn" Width="Auto" />
-                    <ColumnDefinition x:Name="StatusProgressColumn" Width="220" />
+                    <ColumnDefinition x:Name="StatusBalanceColumn" Width="0" />
                 </Grid.ColumnDefinitions>
 
-                <StackPanel x:Name="StatusTextPanel"
-                            Grid.Column="0"
-                            Spacing="2"
-                            VerticalAlignment="Center">
-                    <Grid ColumnSpacing="12">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <TextBlock Text="{Binding WorkbenchStatusText}"
-                                   FontWeight="SemiBold"
-                                   TextTrimming="CharacterEllipsis"
-                                   ToolTipService.ToolTip="{Binding WorkbenchStatusText}"
-                                   AutomationProperties.AutomationId="StatusBandStatusText"
-                                   AutomationProperties.LiveSetting="Polite" />
-                        <TextBlock Grid.Column="1"
-                                   Text="{Binding WorkbenchStatusBadgeText}"
-                                   Visibility="{Binding WorkbenchStatusBadgeVisibility}"
-                                   MaxWidth="320"
-                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                   TextTrimming="CharacterEllipsis"
-                                   AutomationProperties.AutomationId="StatusBandStatusBadge"
-                                   ToolTipService.ToolTip="{Binding WorkbenchStatusBadgeText}" />
-                    </Grid>
-                    <TextBlock Text="{Binding WorkbenchContextText}"
-                               FontSize="12"
+                <Grid x:Name="StatusTextPanel"
+                      Grid.Column="0"
+                      ColumnSpacing="12"
+                      VerticalAlignment="Center">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="{Binding WorkbenchStatusText}"
+                               FontWeight="SemiBold"
+                               TextTrimming="CharacterEllipsis"
+                               ToolTipService.ToolTip="{Binding WorkbenchStatusText}"
+                               AutomationProperties.AutomationId="StatusBandStatusText"
+                               AutomationProperties.LiveSetting="Polite" />
+                    <TextBlock Grid.Column="1"
+                               Text="{Binding WorkbenchStatusBadgeText}"
+                               Visibility="{Binding WorkbenchStatusBadgeVisibility}"
+                               MaxWidth="320"
                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                TextTrimming="CharacterEllipsis"
-                               ToolTipService.ToolTip="{Binding WorkbenchContextText}" />
-                </StackPanel>
-
-                <StackPanel x:Name="ProgressPanel"
-                            Grid.Column="2"
-                            Visibility="{Binding StatusProgressVisibility}"
-                            Spacing="5"
-                            VerticalAlignment="Center">
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <TextBlock Text="{Binding WorkbenchProgressCountText}"
-                                   FontSize="12"
-                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                   AutomationProperties.LiveSetting="Off" />
-                        <TextBlock Grid.Column="1"
-                                   Text="{Binding WorkbenchProgressText}"
-                                   FontSize="12"
-                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                   AutomationProperties.LiveSetting="Off" />
-                    </Grid>
-                    <ProgressBar Minimum="0"
-                                 Maximum="100"
-                                 Value="{Binding WorkbenchProgressPercent}"
-                                 IsIndeterminate="{Binding WorkbenchProgressIsIndeterminate}"
-                                 ShowError="{Binding RunTelemetry.ShowError}"
-                                 ShowPaused="{Binding RunTelemetry.ShowPaused}"
-                                 AutomationProperties.Name="检测进度"
-                                 AutomationProperties.AutomationId="StatusBandProgressBar"
-                                 AutomationProperties.LiveSetting="Off" />
-                </StackPanel>
+                               AutomationProperties.AutomationId="StatusBandStatusBadge"
+                               ToolTipService.ToolTip="{Binding WorkbenchStatusBadgeText}" />
+                </Grid>
 
                 <!--
                     The workbench and Settings header both render this shared

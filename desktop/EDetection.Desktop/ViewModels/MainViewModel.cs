@@ -197,16 +197,6 @@ public partial class MainViewModel
         ? Visibility.Visible
         : Visibility.Collapsed;
 
-    private bool IsRunFinished =>
-        _runPhase is RunTelemetryPhase.Completed
-            or RunTelemetryPhase.Failed
-            or RunTelemetryPhase.Cancelled
-            or RunTelemetryPhase.Empty;
-
-    public Visibility StatusProgressVisibility => IsRunning && !IsRunFinished
-        ? Visibility.Visible
-        : Visibility.Collapsed;
-
     public Visibility RunTelemetryVisibility =>
         SelectedReport is null && (IsRunning || ShouldShowCompletionActions)
             ? Visibility.Visible
@@ -270,27 +260,16 @@ public partial class MainViewModel
         ? report.FileName
         : StatusText;
 
-    public string WorkbenchProgressText => SelectedReport is { TotalFiles: > 0 }
-        ? "历史"
-        : TotalFiles > 0
-            ? ProgressText
-            : "";
-
-    public string WorkbenchProgressCountText => TotalFiles > 0
-        ? $"{ProcessedFiles}/{TotalFiles}"
-        : ProcessedFiles > 0
-            ? ProcessedFiles.ToString()
-            : "";
-
     public double WorkbenchProgressPercent => SelectedReport is { TotalFiles: > 0 }
         ? 100
         : ProgressPercent;
 
     // The telemetry strip owns "is this run in a phase without a reliable
     // percentage?".  Before the first event, an empty input, and the
-    // preparing walk all report indeterminate instead of a fake 0%.
-    public bool WorkbenchProgressIsIndeterminate =>
-        SelectedReport is null && RunTelemetry.IsIndeterminate;
+    // preparing walk all report indeterminate; the gauge then shows a dash
+    // instead of a fake 0%.  Completion keeps the real final percentage.
+    public string TelemetryProgressPercentText =>
+        SelectedReport is null && RunTelemetry.IsIndeterminate ? "—" : ProgressText;
 
     public string WorkbenchProcessedSummary => SelectedReport is { } report
         ? (report.TotalFiles > 0 ? $"{report.ProcessedFiles}/{report.TotalFiles}" : "-")
@@ -335,22 +314,6 @@ public partial class MainViewModel
                     : ShouldShowCompletionActions
                         ? "运行性能"
                         : "报告操作";
-
-    public string WorkbenchContextText => SelectedReport is { } report
-        ? $"{report.SourceText} · {report.RunMetaText}"
-        : IsRunning && !string.IsNullOrWhiteSpace(ActiveRunSummaryText)
-            ? ActiveRunSummaryText
-            : !string.IsNullOrWhiteSpace(ReportPath)
-                ? $"最新运行结果 · {Path.GetFileName(ReportPath)}"
-                : StatusText == RunStatusText.NoCsvFiles
-                    ? "请更换包含 CSV 文件的输入目录"
-                    : StatusText is RunStatusText.Failed or RunStatusText.Blocked
-                        ? "检查原因后重新开始检测"
-                        : StatusText == RunStatusText.Cancelled
-                            ? "可重新开始检测"
-                            : StatusText == RunStatusText.Completed
-                                ? "最新运行结果 · 未生成报告"
-                                : "等待检测任务";
 
     public string WorkbenchStatusBadgeText => SelectedReport is not null
         ? "历史报告"

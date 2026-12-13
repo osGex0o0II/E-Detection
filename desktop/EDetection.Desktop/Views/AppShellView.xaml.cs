@@ -28,9 +28,10 @@ public sealed partial class AppShellView : UserControl
     private bool _isSettingsPageVisible;
     private bool _applyingTitleBarInset;
     private bool _textScaleEventSubscribed;
-    private const double StackedStatusWidth = 1008;
+    private bool? _lastShowPoetry;
     private const double CompactShellWidth = 900;
     private const double ComfortableShellWidth = 1100;
+    private const double PoetryVisibilityHysteresisDip = 20;
     private const double CompactHeightThreshold = 620;
     private const double CompactContentHeightThreshold = 560;
     private const double FallbackTitleBarHeight = 48;
@@ -40,7 +41,6 @@ public sealed partial class AppShellView : UserControl
     private const double SetupColumnRatio = 0.31;
     private const double MinSetupColumnWidth = 300;
     private const double MaxSetupColumnWidth = 340;
-    private const double StatusPanelEntranceOffset = 6;
 
     public AppShellView()
     {
@@ -66,7 +66,6 @@ public sealed partial class AppShellView : UserControl
             });
         _motionSettings.AnimationsEnabledChanged += MotionSettings_AnimationsEnabledChanged;
         SubscribeTextScaleChanges();
-        ApplyStatusPanelTransitions();
         ConfigureKeyboardShortcuts();
         Loaded += AppShellView_Loaded;
         Unloaded += AppShellView_Unloaded;
@@ -79,36 +78,6 @@ public sealed partial class AppShellView : UserControl
         AppTitleBar.SizeChanged += (_, _) => QueueTitleBarInsetCorrection();
         AppTitleBar.LayoutUpdated += (_, _) => ApplyTitleBarInsetCorrection();
         ShellSettings.BackRequested += (_, _) => ShowWorkbench();
-    }
-
-    /// <summary>
-    /// Progress and poetry enter the status band independently while a run
-    /// starts.  A short native entrance keeps that change from snapping in;
-    /// removed transitions when the system asks for reduced motion.
-    /// </summary>
-    private void ApplyStatusPanelTransitions()
-    {
-        var animationsEnabled = _motionSettings.AnimationsEnabled;
-        SetEntranceTransition(ProgressPanel, animationsEnabled, StatusPanelEntranceOffset);
-        // The shared poem control owns the same entrance and cross-fade used
-        // by the Settings header, keeping both surfaces in sync.
-        PoetryPanel.ApplyEntranceTransition(animationsEnabled, StatusPanelEntranceOffset);
-    }
-
-    private static void SetEntranceTransition(UIElement element, bool enabled, double verticalOffset)
-    {
-        element.Transitions ??= new Microsoft.UI.Xaml.Media.Animation.TransitionCollection();
-        element.Transitions.Clear();
-        if (!enabled)
-        {
-            return;
-        }
-
-        element.Transitions.Add(new Microsoft.UI.Xaml.Media.Animation.EntranceThemeTransition
-        {
-            FromVerticalOffset = verticalOffset,
-            IsStaggeringEnabled = false,
-        });
     }
 
     private DispatcherQueueTimer CreateExitTimer(TimeSpan duration, Action onTick)
@@ -486,7 +455,6 @@ public sealed partial class AppShellView : UserControl
 
     private void MotionSettings_AnimationsEnabledChanged(object? sender, EventArgs e)
     {
-        ApplyStatusPanelTransitions();
         // A pointer-over state set before the preference changed must not stay
         // frozen mid-animation when reduced motion turns on.
         AnimatedIcon.SetState(SettingsAnimatedIcon, "Normal");
@@ -535,7 +503,7 @@ public sealed partial class AppShellView : UserControl
         var animationsEnabled = _motionSettings.AnimationsEnabled
             && (_isSettingsPageVisible
                 ? ShellSettings.IsPoetryStatusVisible
-                : PoetryPanel.Visibility == Visibility.Visible);
+                : PoetryPanel.IsPresented);
         if (!viewModel.IsPoetryPanelEffectivelyVisible || !animationsEnabled)
         {
             CancelPoetryFade();
@@ -611,29 +579,69 @@ public sealed partial class AppShellView : UserControl
 
     /// <summary>
     /// Both page headers share one poem decision: enabled, idle and enough
-    /// unscaled width for the status/progress content to keep its room.  The
-    /// Settings page must not derive a different threshold from its narrower
-    /// scroll viewport, or 920 DIP would show the poem on one page only.
+    /// unscaled width for the status content to keep its room.  The Settings
+    /// page must not derive a different threshold from its narrower scroll
+    /// viewport, or 920 DIP would show the poem on one page only.  Once the
+    /// poem is on screen it is kept until the effective width falls 20 DIP
+    /// below the entry threshold, so a drag around 900 DIP cannot make it
+    /// flicker.  The compact width layout has no poem column at all, so that
+    /// layout still wins at raw widths below 900 DIP.
     /// </summary>
-    private bool ShouldShowPoetry(double width) =>
-        ViewModel?.EnablePoetryStatus == true
-        && ViewModel.IsRunning != true
-        && width / GetTextScaleFactor() >= CompactShellWidth;
+    private bool ShouldShowPoetry(double width)
+    {
+        if (ViewModel is not { EnablePoetryStatus: true } viewModel
+            || viewModel.IsRunning
+            || width < CompactShellWidth)
+        {
+            return false;
+        }
+
+        var effectiveWidth = width / GetTextScaleFactor();
+        var threshold = _lastShowPoetry == true
+            ? CompactShellWidth - PoetryVisibilityHysteresisDip
+            : CompactShellWidth;
+        return effectiveWidth >= threshold;
+    }
 
     private void ApplyPoetryStatusVisibility(double width)
     {
+        // The shell can run a layout pass before the window has a size (or
+        // while a page hand-off temporarily reports zero).  A zero width is
+        // not a user decision to hide the poem; wait for the real size change
+        // so the cached presentation state cannot latch onto a transient.
+        if (width <= 0)
+        {
+            return;
+        }
+
         var showPoetry = ShouldShowPoetry(width);
-        // A zero-width column alone still leaves the poem's text in the
-        // automation tree.  Collapse the panel itself whenever the strip is
-        // folded so Narrator does not enumerate content the user cannot see.
-        PoetryPanel.Visibility = showPoetry
-            ? Visibility.Visible
-            : Visibility.Collapsed;
+        // The view model needs the same surface decision so a poem that is
+        // folded away (running, completion hand-off, compact or narrow) can
+        // never apply a pending line behind the visible surface.  This flag
+        // is presentation-only: it must not rotate the queue.
+        ViewModel?.SetPoetrySurfaceVisible(showPoetry);
+        if (!showPoetry && _lastShowPoetry != false)
+        {
+            // Stop a settings cross-fade before the fold starts; SetPresent
+            // then owns the 90 ms fade-out.  The hide state is cached below,
+            // so later layout passes cannot collapse that fade early.
+            CancelPoetryFade();
+        }
+
+        if (_lastShowPoetry == showPoetry)
+        {
+            return;
+        }
+
+        _lastShowPoetry = showPoetry;
         // The author, dynasty and source stay visible at every height.
         PoetryPanel.ShowSource = true;
-        // The Settings header uses the same control and the same decision, so
-        // the two surfaces always show or hide together.
-        ShellSettings.SetPoetryStatusVisibility(showPoetry);
+        // The shared control fades itself out before collapsing and fades
+        // back in after becoming visible; the Settings header uses the same
+        // control and decision, so the two surfaces always move together.
+        var animationsEnabled = _motionSettings.AnimationsEnabled;
+        PoetryPanel.SetPresent(showPoetry, animationsEnabled);
+        ShellSettings.SetPoetryStatusVisibility(showPoetry, animationsEnabled);
     }
 
     private void ApplyResponsiveLayout(double width, double height)
@@ -652,31 +660,11 @@ public sealed partial class AppShellView : UserControl
         QueueTitleBarInsetCorrection();
         var compact = width < CompactShellWidth;
         var reduced = width < ComfortableShellWidth;
-        var showProgress = ViewModel?.IsRunning == true;
-        var stackedStatus = compact && width < StackedStatusWidth;
         var showPoetry = ShouldShowPoetry(width);
-        // Keep the compact status band to one row.  At the 580 DIP minimum the
-        // extra progress row pushed both workbench scroll viewers below the
-        // fold.
-        // Only an actually visible progress panel may span all columns; when
-        // idle the status text must stay in its own column or it renders
-        // underneath the poem and its source.
-        var stackProgress = showProgress && stackedStatus && !compactHeight;
         var layoutModeChanged = _lastCompactLayout != compact;
         _lastCompactLayout = compact;
 
-        StatusLayout.RowDefinitions[0].Height = stackProgress
-            ? GridLength.Auto
-            : new GridLength(1, GridUnitType.Star);
-        StatusLayout.RowDefinitions[1].Height = stackProgress
-            ? GridLength.Auto
-            : new GridLength(0);
-        StatusLayout.ColumnSpacing = compactHeight ? 8 : stackedStatus ? 0 : compact ? 12 : 18;
-        // A collapsed second row must not reserve row spacing; the poem is
-        // centered in the full band height so it matches the Settings header.
-        StatusLayout.RowSpacing = stackProgress
-            ? compactHeight ? 4 : stackedStatus ? 6 : 8
-            : 0;
+        StatusLayout.ColumnSpacing = compactHeight ? 8 : compact ? 12 : 18;
         StatusBand.Padding = compactHeight
             ? new Thickness(12, 4, 12, 4)
             : compact
@@ -693,22 +681,13 @@ public sealed partial class AppShellView : UserControl
         if (compact)
         {
             StatusTextColumn.Width = new GridLength(1, GridUnitType.Star);
+            // The compact band has no poem column; its balance column is not
+            // needed either, so the status text owns the full width.
             StatusPoetryColumn.Width = new GridLength(0);
-            StatusProgressColumn.Width = showProgress
-                ? compactHeight
-                    ? new GridLength(168)
-                    : new GridLength(1, GridUnitType.Star)
-                : new GridLength(0);
+            StatusBalanceColumn.Width = new GridLength(0);
 
-            Grid.SetRow(StatusTextPanel, 0);
             Grid.SetColumn(StatusTextPanel, 0);
-            Grid.SetColumnSpan(StatusTextPanel, stackProgress ? 3 : 1);
-            Grid.SetRow(ProgressPanel, stackProgress ? 1 : 0);
-            Grid.SetColumn(ProgressPanel, stackProgress ? 0 : 2);
-            Grid.SetColumnSpan(ProgressPanel, stackProgress ? 3 : 1);
-            Grid.SetRow(PoetryPanel, 0);
             Grid.SetColumn(PoetryPanel, 1);
-            Grid.SetColumnSpan(PoetryPanel, 1);
 
             SetupColumn.Width = new GridLength(1, GridUnitType.Star);
             WorkbenchColumn.Width = new GridLength(1, GridUnitType.Star);
@@ -740,21 +719,14 @@ public sealed partial class AppShellView : UserControl
         StatusPoetryColumn.Width = showPoetry
             ? GridLength.Auto
             : new GridLength(0);
-        StatusProgressColumn.Width = showProgress
-            ? reduced
-                ? new GridLength(188)
-                : new GridLength(220)
-            : showPoetry
-                ? new GridLength(1, GridUnitType.Star)
-                : new GridLength(0);
+        // The empty balance column mirrors the status text column, so the
+        // poem's Auto column stays exactly in the window center while the
+        // status text can use the left half.
+        StatusBalanceColumn.Width = showPoetry
+            ? new GridLength(1, GridUnitType.Star)
+            : new GridLength(0);
 
-        Grid.SetRow(StatusTextPanel, 0);
         Grid.SetColumn(StatusTextPanel, 0);
-        Grid.SetColumnSpan(StatusTextPanel, 1);
-        Grid.SetRow(ProgressPanel, 0);
-        Grid.SetColumn(ProgressPanel, 2);
-        Grid.SetColumnSpan(ProgressPanel, 1);
-        Grid.SetRow(PoetryPanel, 0);
         Grid.SetColumn(PoetryPanel, 1);
         Grid.SetColumnSpan(PoetryPanel, 1);
 
