@@ -192,7 +192,7 @@ public sealed class RunEventService
             : new()
             {
                 ProgressPercent = 100,
-                CurrentFileText = RunStatusText.Completed,
+                CurrentFileText = "",
                 StatusText = RunStatusText.Completed,
                 StopTelemetry = true,
                 TaskbarKind = TaskbarProgressKind.Normal,

@@ -91,6 +91,7 @@ public sealed class RunEventServiceTests
         Assert.True(action.StopTelemetry);
         Assert.Equal(100, action.ProgressPercent);
         Assert.Equal(100, action.TaskbarPercent);
+        Assert.Equal("", action.CurrentFileText);
     }
 
     [Fact]
