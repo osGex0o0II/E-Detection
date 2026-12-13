@@ -513,13 +513,31 @@ try {
     # evidence while both GitHub actions are on screen.
     $aboutRepositoryLink = Get-AutomationElementById $mainWindow.Handle "AboutRepositoryLink" $WaitSeconds
     $aboutUpdateButton = Get-AutomationElementById $mainWindow.Handle "AboutCheckForUpdatesButton" $WaitSeconds
+    # The top card now also carries technical information; at 200% text the
+    # equal project actions stack and may span more than one viewport.  Read
+    # their layout positions first, then prove each action is reachable and
+    # fully rendered by scrolling to it.
+    $aboutVersionBounds = $aboutVersion.Current.BoundingRectangle
+    $aboutRepositoryBounds = $aboutRepositoryLink.Current.BoundingRectangle
+    try {
+        $aboutRepositoryLink.GetCurrentPattern(
+            [System.Windows.Automation.ScrollItemPattern]::Pattern).ScrollIntoView()
+    }
+    catch {
+    }
+    Start-Sleep -Milliseconds 400
     $aboutRepositoryVisible = Test-ElementOnScreen $aboutRepositoryLink $clientScreenRect
+    try {
+        $aboutUpdateButton.GetCurrentPattern(
+            [System.Windows.Automation.ScrollItemPattern]::Pattern).ScrollIntoView()
+    }
+    catch {
+    }
+    Start-Sleep -Milliseconds 400
     $aboutUpdateVisible = Test-ElementOnScreen $aboutUpdateButton $clientScreenRect
     if (!$aboutRepositoryVisible -or !$aboutUpdateVisible) {
         throw "Text-scale smoke: the About project actions are clipped at ${TextScalePercent}% text (repository=$aboutRepositoryVisible, update=$aboutUpdateVisible)."
     }
-    $aboutVersionBounds = $aboutVersion.Current.BoundingRectangle
-    $aboutRepositoryBounds = $aboutRepositoryLink.Current.BoundingRectangle
     if ($aboutRepositoryBounds.Y -lt ($aboutVersionBounds.Y + $aboutVersionBounds.Height - 2)) {
         throw "Text-scale smoke: the About project block did not move below the identity block at ${TextScalePercent}% text."
     }

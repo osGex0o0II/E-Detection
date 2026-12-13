@@ -4,6 +4,8 @@ using Microsoft.UI.Xaml.Controls;
 
 namespace EDetection.Desktop.Views.Settings;
 
+
+
 public sealed partial class AboutSettingsSection : UserControl
 {
     private bool? _singleColumn;
@@ -77,47 +79,105 @@ public sealed partial class AboutSettingsSection : UserControl
         ApplyProjectPanel(singleColumn);
     }
 
+    private async void OpenProjectAddress_Click(object sender, RoutedEventArgs e)
+    {
+        // The view model constant is the single source; the literal fallback
+        // keeps the action usable if the About data failed to load.
+        var url = AboutViewModel.RepositoryUrl;
+        if (string.IsNullOrWhiteSpace(url))
+        {
+            url = "https://github.com/osGex0o0II/E-Detection";
+        }
+
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri))
+        {
+            return;
+        }
+
+        try
+        {
+            await Windows.System.Launcher.LaunchUriAsync(uri);
+        }
+        catch (Exception ex)
+        {
+            (DataContext as MainViewModel)?.AddRuntimeLog(
+                "关于",
+                $"打开项目地址失败: {ex.Message}");
+        }
+    }
+
     private void ApplyTopGrid(bool singleColumn)
     {
-        var requiredRows = singleColumn ? 2 : 1;
+        var requiredRows = 3;
         while (AboutTopGrid.RowDefinitions.Count < requiredRows)
         {
             AboutTopGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         }
 
-        AboutTopGrid.RowDefinitions[1].Height = singleColumn
+        // Wide: identity | technical, then the project row beneath both.
+        // Single: identity, technical and project each get their own row.
+        AboutTopGrid.RowDefinitions[0].Height = GridLength.Auto;
+        AboutTopGrid.RowDefinitions[1].Height = GridLength.Auto;
+        AboutTopGrid.RowDefinitions[2].Height = singleColumn
             ? GridLength.Auto
             : new GridLength(0);
         AboutTopGrid.ColumnSpacing = singleColumn ? 0 : 24;
+        // Row 2 is zero-height on a wide pane; RowSpacing would still leave the
+        // gap after the project row, so apply the separation as a margin only
+        // in the wide layout.
         AboutTopGrid.RowSpacing = singleColumn ? 14 : 0;
+        AboutProjectPanel.Margin = singleColumn
+            ? new Thickness(0)
+            : new Thickness(0, 14, 0, 0);
         AboutTopGrid.ColumnDefinitions[0].Width = new GridLength(1, GridUnitType.Star);
         AboutTopGrid.ColumnDefinitions[1].Width = singleColumn
             ? new GridLength(0)
-            : GridLength.Auto;
+            : new GridLength(1, GridUnitType.Star);
 
         Grid.SetRow(AboutIdentityPanel, 0);
         Grid.SetColumn(AboutIdentityPanel, 0);
         Grid.SetColumnSpan(AboutIdentityPanel, singleColumn ? 2 : 1);
-        Grid.SetRow(AboutProjectPanel, singleColumn ? 1 : 0);
-        Grid.SetColumn(AboutProjectPanel, singleColumn ? 0 : 1);
-        Grid.SetColumnSpan(AboutProjectPanel, singleColumn ? 2 : 1);
+        Grid.SetRow(AboutTechnicalInfoSection, singleColumn ? 1 : 0);
+        Grid.SetColumn(AboutTechnicalInfoSection, singleColumn ? 0 : 1);
+        Grid.SetColumnSpan(AboutTechnicalInfoSection, singleColumn ? 2 : 1);
+        Grid.SetRow(AboutProjectPanel, singleColumn ? 2 : 1);
+        Grid.SetColumn(AboutProjectPanel, 0);
+        Grid.SetColumnSpan(AboutProjectPanel, 2);
     }
 
     private void ApplyProjectPanel(bool singleColumn)
     {
-        AboutProjectPanel.HorizontalAlignment = singleColumn
-            ? HorizontalAlignment.Stretch
-            : HorizontalAlignment.Right;
+        // Both actions are peers: the same row on a wide pane, two full-width
+        // rows when the effective width drops below 720.
+        AboutProjectPanel.HorizontalAlignment = HorizontalAlignment.Stretch;
         AboutProjectPanel.Spacing = singleColumn ? 6 : 8;
+        AboutProjectActions.ColumnSpacing = 8;
+        AboutProjectActions.RowSpacing = singleColumn ? 6 : 0;
+        AboutProjectActions.ColumnDefinitions[0].Width = new GridLength(1, GridUnitType.Star);
+        AboutProjectActions.ColumnDefinitions[1].Width = singleColumn
+            ? new GridLength(0)
+            : new GridLength(1, GridUnitType.Star);
 
-        // The repository link and update action are always stacked: the
-        // project card is a compact identifier, not a second toolbar.
-        AboutProjectActions.Orientation = Orientation.Vertical;
-        AboutProjectActions.HorizontalAlignment = singleColumn
-            ? HorizontalAlignment.Stretch
-            : HorizontalAlignment.Right;
-        AboutProjectActions.Spacing = singleColumn ? 6 : 8;
-        AboutRepositoryLink.HorizontalAlignment = HorizontalAlignment.Left;
+        var requiredRows = singleColumn ? 2 : 1;
+        while (AboutProjectActions.RowDefinitions.Count < requiredRows)
+        {
+            AboutProjectActions.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        }
+
+        for (var row = 0; row < AboutProjectActions.RowDefinitions.Count; row++)
+        {
+            AboutProjectActions.RowDefinitions[row].Height = row < requiredRows
+                ? GridLength.Auto
+                : new GridLength(0);
+        }
+
+        Grid.SetRow(AboutRepositoryLink, 0);
+        Grid.SetColumn(AboutRepositoryLink, 0);
+        Grid.SetColumnSpan(AboutRepositoryLink, singleColumn ? 2 : 1);
+        Grid.SetRow(AboutCheckForUpdatesButton, singleColumn ? 1 : 0);
+        Grid.SetColumn(AboutCheckForUpdatesButton, singleColumn ? 0 : 1);
+        Grid.SetColumnSpan(AboutCheckForUpdatesButton, singleColumn ? 2 : 1);
+        AboutRepositoryLink.HorizontalAlignment = HorizontalAlignment.Stretch;
         AboutCheckForUpdatesButton.HorizontalAlignment = HorizontalAlignment.Stretch;
     }
 

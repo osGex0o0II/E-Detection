@@ -50,12 +50,13 @@ public sealed class AboutSettingsSourceTests
             Assert.Contains($"AutomationProperties.AutomationId=\"{id}\"", xaml);
         }
 
-        Assert.Contains("https://github.com/osGex0o0II/E-Detection", xaml);
+        Assert.DoesNotContain("NavigateUri=\"https://github.com/osGex0o0II/E-Detection\"", xaml);
+        Assert.Contains("Click=\"OpenProjectAddress_Click\"", xaml);
         Assert.Contains("x:Name=\"AboutTopGrid\"", xaml);
         Assert.Contains("x:Name=\"AboutIdentityPanel\"", xaml);
         Assert.Contains("x:Name=\"AboutProjectPanel\"", xaml);
         Assert.Contains("x:Name=\"AboutRepositoryLink\"", xaml);
-        Assert.Contains("AutomationProperties.Name=\"打开项目仓库\"", xaml);
+        Assert.Contains("AutomationProperties.Name=\"打开项目地址\"", xaml);
         Assert.Contains("x:Name=\"AboutCheckForUpdatesButton\"", xaml);
         Assert.Contains("AutomationProperties.AutomationId=\"UpdateCheckStatus\"", xaml);
 
@@ -70,12 +71,15 @@ public sealed class AboutSettingsSourceTests
             xaml.IndexOf("<Viewbox", StringComparison.Ordinal),
             240));
 
-        // Project actions are stacked in both layouts; the button stretches
-        // while the repository link stays left aligned.
+        // Project actions are two equal peers: side by side on a wide pane and
+        // full-width rows when stacked.  Both use the same style.
         Assert.Contains("x:Name=\"AboutProjectActions\"", xaml);
-        Assert.Contains("Orientation=\"Vertical\"", xaml);
+        Assert.Contains("x:Key=\"AboutActionButtonStyle\"", xaml);
+        Assert.Contains("Style=\"{StaticResource AboutActionButtonStyle}\"", xaml);
+        Assert.DoesNotContain("Orientation=\"Vertical\"", xaml);
         Assert.Contains("AutomationProperties.Name=\"检查更新\"", xaml);
         Assert.Contains("Text=\"检查更新\"", xaml);
+        Assert.Contains("Text=\"项目地址\"", xaml);
         Assert.Contains("完成后只打开所在文件夹，不会自动运行安装器", xaml);
         Assert.DoesNotContain("检查并下载更新", xaml);
 
@@ -224,8 +228,10 @@ public sealed class AboutSettingsSourceTests
         Assert.DoesNotContain("GetSnapshot(", codeBehind);
         Assert.Contains("ApplyTopGrid(singleColumn);", codeBehind);
         Assert.Contains("ApplyProjectPanel(singleColumn);", codeBehind);
-        Assert.Contains("Grid.SetRow(AboutProjectPanel, singleColumn ? 1 : 0);", codeBehind);
-        Assert.Contains("AboutProjectActions.Orientation = Orientation.Vertical;", codeBehind);
+        Assert.Contains("Grid.SetRow(AboutTechnicalInfoSection, singleColumn ? 1 : 0);", codeBehind);
+        Assert.Contains("Grid.SetRow(AboutProjectPanel, singleColumn ? 2 : 1);", codeBehind);
+        Assert.Contains("AboutProjectActions.ColumnDefinitions[1].Width", codeBehind);
+        Assert.DoesNotContain("Orientation.Vertical", codeBehind);
         Assert.Contains("ApplyGridColumns(", codeBehind);
         Assert.Contains("AboutHealthGrid,", codeBehind);
         Assert.DoesNotContain("ApplyLinksGrid", codeBehind);
@@ -316,6 +322,8 @@ public sealed class AboutSettingsSourceTests
             "");
         // A one-pixel divider is layout chrome, not a fixed-size text row.
         content = Regex.Replace(content, @"\bHeight=""1""", "");
+        // The wide About grid deliberately parks its unused third row at zero.
+        content = Regex.Replace(content, @"<RowDefinition Height=""0""\s*/>", "");
 
         Assert.DoesNotMatch(@"\bWidth=""\d+""", content);
         Assert.DoesNotMatch(@"\bHeight=""\d+""", content);
