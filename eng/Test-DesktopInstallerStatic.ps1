@@ -110,13 +110,18 @@ Assert-MatchesRegex `
 
 Assert-MatchesRegex `
     $content `
-    "function\s+IsUnsafeInstallDirectory[\s\S]*?UnsafeInstallRootOverride[\s\S]*?autopf[\s\S]*?commonpf[\s\S]*?commonpf32" `
-    "Unsafe install directory guard must include smoke override and Program Files locations."
+    "function\s+IsUnsafeInstallDirectory[\s\S]*?UnsafeInstallRootOverride[\s\S]*?commonpf[\s\S]*?commonpf32" `
+    "Unsafe install directory guard must include smoke override and machine Program Files locations."
 
 Assert-MatchesRegex `
     $content `
-    "function\s+IsUnsafeInstallDirectory[\s\S]*?DriveRoot[\s\S]*?USERPROFILE[\s\S]*?userdesktop[\s\S]*?UnsafeInstallRootOverride[\s\S]*?autopf[\s\S]*?commonpf[\s\S]*?commonpf32" `
-    "Unsafe install directory guard must reject drive roots, user roots, desktop, smoke override, and Program Files locations."
+    "function\s+IsUnsafeInstallDirectory[\s\S]*?DriveRoot[\s\S]*?USERPROFILE[\s\S]*?userdesktop[\s\S]*?UnsafeInstallRootOverride[\s\S]*?commonpf[\s\S]*?commonpf32" `
+    "Unsafe install directory guard must reject drive roots, user roots, desktop, smoke override, and machine Program Files locations."
+
+Assert-DoesNotMatch `
+    $content `
+    "ExpandConstant\('\{autopf\}'\)" `
+    "The default per-user directory under {localappdata}\Programs must not be rejected as an unsafe Program Files location."
 
 Assert-MatchesRegex `
     $content `

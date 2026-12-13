@@ -130,7 +130,6 @@ begin
     (('{#UnsafeInstallRootOverride}' <> '') and
       (IsSamePath(ExpandedDir, '{#UnsafeInstallRootOverride}') or
        IsPathInside(ExpandedDir, '{#UnsafeInstallRootOverride}'))) or
-    IsPathInside(ExpandedDir, ExpandConstant('{autopf}')) or
     IsPathInside(ExpandedDir, ExpandConstant('{commonpf}')) or
     IsPathInside(ExpandedDir, ExpandConstant('{commonpf32}'));
 end;
