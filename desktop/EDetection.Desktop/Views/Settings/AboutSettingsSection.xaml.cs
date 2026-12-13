@@ -1,19 +1,27 @@
+using EDetection.Desktop.Infrastructure;
 using EDetection.Desktop.ViewModels;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 
 namespace EDetection.Desktop.Views.Settings;
 
-
-
 public sealed partial class AboutSettingsSection : UserControl
 {
+    private readonly MotionSettings _motionSettings = new();
     private bool? _singleColumn;
 
     public AboutSettingsSection()
     {
         InitializeComponent();
+        ApplyMotionPreference();
+        _motionSettings.AnimationsEnabledChanged += MotionSettings_AnimationsEnabledChanged;
     }
+
+    private void MotionSettings_AnimationsEnabledChanged(object? sender, EventArgs e) =>
+        DispatcherQueue.TryEnqueue(ApplyMotionPreference);
+
+    private void ApplyMotionPreference() =>
+        AboutLoadingRing.IsActive = _motionSettings.AnimationsEnabled;
 
     /// <summary>
     /// Called when the About category is shown.  The category panel is cached,

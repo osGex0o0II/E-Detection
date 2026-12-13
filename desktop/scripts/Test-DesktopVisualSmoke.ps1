@@ -724,6 +724,21 @@ try {
         }
     }
 
+    # An empty input directory intentionally disables Start and shows the
+    # "请选择输入目录" readiness copy; the empty-state smoke below still checks
+    # that the button stays on screen.
+    $startNeedsInput = $false
+    if (!$startEnabled) {
+        $startNeedsInputCondition = New-Object System.Windows.Automation.PropertyCondition(
+            [System.Windows.Automation.AutomationElement]::NameProperty,
+            "请选择输入目录")
+        $startRoot = [System.Windows.Automation.AutomationElement]::FromHandle($handle)
+        $startNeedsInput = $null -ne $startRoot.FindFirst(
+            [System.Windows.Automation.TreeScope]::Descendants,
+            $startNeedsInputCondition)
+    }
+    $startUsable = $startVisible -and ($startClickable -or (!$startEnabled -and $startNeedsInput))
+
     $settingsVisible = Test-ElementOnScreen $settingsElement $clientScreenRect
     $settingsBounds = Get-ElementBounds $settingsElement
     if ($settingsBounds.ControlType -ne "ControlType.Button") {
@@ -1157,7 +1172,7 @@ try {
         -and ($logoTextCount -ge 1) `
         -and $accessibleNamesOk `
         -and $startVisible `
-        -and $startClickable `
+        -and $startUsable `
         -and $metricVisible `
         -and $workbenchPaneVisible `
         -and $columnsLayoutMatches `
@@ -1331,8 +1346,8 @@ try {
         throw "Visual smoke failed: screenshot appears blank or undersized. See $screenshotPath"
     }
 
-    if (!$startVisible -or !$startClickable) {
-        throw "Visual smoke failed: the primary Start button is not initially visible and clickable at $([Math]::Round($actualClientWidthDip, 1))x$([Math]::Round($actualClientHeightDip, 1)) DIP (visible=$startVisible, enabled=$startEnabled, clickable=$startClickable). See $screenshotPath"
+    if (!$startUsable) {
+        throw "Visual smoke failed: the primary Start button is not initially usable at $([Math]::Round($actualClientWidthDip, 1))x$([Math]::Round($actualClientHeightDip, 1)) DIP (visible=$startVisible, enabled=$startEnabled, clickable=$startClickable, needsInput=$startNeedsInput). See $screenshotPath"
     }
 
     if (!$workbenchPaneVisible -or !$metricVisible) {

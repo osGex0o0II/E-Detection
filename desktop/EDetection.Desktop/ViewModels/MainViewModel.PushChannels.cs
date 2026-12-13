@@ -39,6 +39,16 @@ public partial class MainViewModel
 
     public bool CanAddPushChannel => PushChannels.Count < PushChannelPolicy.MaxChannels;
 
+    public string AddPushChannelToolTip => CanAddPushChannel
+        ? "添加推送渠道"
+        : $"已达 {PushChannelPolicy.MaxChannels} 个上限";
+
+    public Visibility PushChannelLimitVisibility => CanAddPushChannel
+        ? Visibility.Collapsed
+        : Visibility.Visible;
+
+    public string PushChannelLimitText => $"已达 {PushChannelPolicy.MaxChannels} 个上限";
+
     public bool HasEnabledPushChannel => PushChannels.Any(
         static channel => channel.Enabled && channel.IsSupportedProvider);
 
@@ -59,21 +69,21 @@ public partial class MainViewModel
         NotifyPushChannelsCollectionChanged();
     }
 
-    public void AddPushChannel(string provider)
+    public PushChannelItemViewModel? AddPushChannel(string provider)
     {
         if (PushChannels.Count >= PushChannelPolicy.MaxChannels)
         {
             ShowSettingsFeedback(
                 $"最多可添加 {PushChannelPolicy.MaxChannels} 个推送渠道。",
                 InfoBarSeverity.Warning);
-            return;
+            return null;
         }
 
         var normalizedProvider = PushChannelProviders.Normalize(provider);
         if (!PushChannelProviders.IsSupported(normalizedProvider))
         {
             ShowSettingsFeedback("请选择 ntfy 或 Bark 推送渠道。", InfoBarSeverity.Warning);
-            return;
+            return null;
         }
 
         var fallbackName = PushChannelPolicy.GetDefaultName(normalizedProvider);
@@ -102,6 +112,7 @@ public partial class MainViewModel
         SavePreferenceSettings();
         ShowSettingsFeedback($"已添加推送渠道“{item.DisplayName}”。", InfoBarSeverity.Success);
         AddLog("消息推送", $"已添加 {item.ProviderDisplayName} 推送渠道。");
+        return item;
     }
 
     public void RemovePushChannel(PushChannelItemViewModel item)
@@ -313,6 +324,9 @@ public partial class MainViewModel
         OnPropertyChanged(nameof(PushChannelsEmptyVisibility));
         OnPropertyChanged(nameof(PushChannelsListVisibility));
         OnPropertyChanged(nameof(CanAddPushChannel));
+        OnPropertyChanged(nameof(AddPushChannelToolTip));
+        OnPropertyChanged(nameof(PushChannelLimitVisibility));
+        OnPropertyChanged(nameof(PushChannelLimitText));
         OnPropertyChanged(nameof(HasEnabledPushChannel));
         OnPropertyChanged(nameof(HasPushChannelSecrets));
         RefreshPushChannelIndicators();

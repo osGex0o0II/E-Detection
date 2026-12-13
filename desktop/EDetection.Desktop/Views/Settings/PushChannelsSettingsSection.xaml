@@ -41,6 +41,7 @@
                 <Button x:Name="AddPushChannelButton"
                         HorizontalAlignment="Left"
                         IsEnabled="{Binding CanAddPushChannel}"
+                        ToolTipService.ToolTip="{Binding AddPushChannelToolTip}"
                         AutomationProperties.Name="添加推送渠道"
                         AutomationProperties.AutomationId="AddPushChannelButton">
                     <Button.Flyout>
@@ -69,6 +70,7 @@
             <Button x:Name="AddPushChannelToolbarButton"
                     HorizontalAlignment="Left"
                     IsEnabled="{Binding CanAddPushChannel}"
+                    ToolTipService.ToolTip="{Binding AddPushChannelToolTip}"
                     AutomationProperties.Name="添加推送渠道"
                     AutomationProperties.AutomationId="AddPushChannelToolbarButton">
                 <Button.Flyout>
@@ -86,6 +88,11 @@
                     <TextBlock Text="添加推送渠道" TextWrapping="WrapWholeWords" />
                 </StackPanel>
             </Button>
+            <TextBlock Text="{Binding PushChannelLimitText}"
+                       Visibility="{Binding PushChannelLimitVisibility}"
+                       Style="{StaticResource PushChannelFieldLabelStyle}"
+                       AutomationProperties.AutomationId="PushChannelLimitHint"
+                       AutomationProperties.LiveSetting="Polite" />
 
             <ItemsControl x:Name="PushChannelList"
                           ItemsSource="{Binding PushChannels}"

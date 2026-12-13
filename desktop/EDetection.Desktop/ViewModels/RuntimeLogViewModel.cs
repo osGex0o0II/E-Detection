@@ -41,6 +41,10 @@ public sealed partial class RuntimeLogViewModel(
         ? $"{FilteredLogItems.Count}/{LogItems.Count} 条记录"
         : "暂无记录";
 
+    public Visibility EmptyVisibility => LogItems.Count == 0
+        ? Visibility.Visible
+        : Visibility.Collapsed;
+
     // Clearing is destructive and must not stay clickable on an empty log.
     public bool HasLogs => LogItems.Count > 0;
 
@@ -126,6 +130,7 @@ public sealed partial class RuntimeLogViewModel(
     private void NotifyStatusChanged()
     {
         OnPropertyChanged(nameof(StatusText));
+        OnPropertyChanged(nameof(EmptyVisibility));
         OnPropertyChanged(nameof(HasLogs));
     }
 }

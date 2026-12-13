@@ -1176,7 +1176,7 @@ public sealed class SettingsSourceContractTests
         Assert.Contains(
             "state.StatusText == RunStatusText.Completed",
             ReadSource("desktop/EDetection.Desktop.Core/Services/RunSetupReadinessPolicy.cs"));
-        Assert.Contains("return \"\";", ReadSource("desktop/EDetection.Desktop.Core/Services/RunSetupReadinessPolicy.cs"));
+        Assert.Contains("请选择输入目录", ReadSource("desktop/EDetection.Desktop.Core/Services/RunSetupReadinessPolicy.cs"));
         // Visibility now depends on the dirty flag, so the flag must notify it.
         Assert.Contains(
             "[NotifyPropertyChangedFor(nameof(RunSetupReadinessVisibility))]\n    [NotifyCanExecuteChangedFor(nameof(StartCommand))]\n    public partial bool IsDetectionConfigDirty",

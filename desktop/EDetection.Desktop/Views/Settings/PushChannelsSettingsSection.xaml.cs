@@ -175,10 +175,45 @@ public sealed partial class PushChannelsSettingsSection : UserControl
     }
 
     private void AddNtfyChannel_Click(object sender, RoutedEventArgs e) =>
-        ViewModel?.AddPushChannel(PushChannelProviders.Ntfy);
+        AddChannel(PushChannelProviders.Ntfy);
 
     private void AddBarkChannel_Click(object sender, RoutedEventArgs e) =>
-        ViewModel?.AddPushChannel(PushChannelProviders.Bark);
+        AddChannel(PushChannelProviders.Bark);
+
+    private void AddChannel(string provider)
+    {
+        if (ViewModel?.AddPushChannel(provider) is not { } item)
+        {
+            return;
+        }
+
+        // The new row is materialized by the data template on the next layout
+        // pass.  Wait two dispatcher turns, then bring it into view and focus
+        // its name field so the user can type immediately.
+        DispatcherQueue.TryEnqueue(() =>
+            DispatcherQueue.TryEnqueue(() => FocusChannelName(item)));
+    }
+
+    private void FocusChannelName(PushChannelItemViewModel item)
+    {
+        var row = FindDescendants<Border>(PushChannelList).FirstOrDefault(border =>
+            string.Equals(
+                Microsoft.UI.Xaml.Automation.AutomationProperties.GetAutomationId(border),
+                item.RowAutomationId,
+                StringComparison.Ordinal));
+        if (row is null)
+        {
+            return;
+        }
+
+        row.StartBringIntoView();
+        var nameBox = FindDescendants<TextBox>(row).FirstOrDefault(box =>
+            string.Equals(
+                Microsoft.UI.Xaml.Automation.AutomationProperties.GetName(box),
+                "渠道名称",
+                StringComparison.Ordinal));
+        nameBox?.Focus(FocusState.Programmatic);
+    }
 
     private void ToggleEditor_Click(object sender, RoutedEventArgs e)
     {

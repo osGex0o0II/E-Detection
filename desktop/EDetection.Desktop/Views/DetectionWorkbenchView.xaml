@@ -1057,8 +1057,8 @@
                                 <FontIcon Glyph="&#xE894;" FontSize="14" />
                             </Button>
                         </Grid>
-                        <ListView Grid.Row="2"
-                                  ItemsSource="{Binding RuntimeLogs.FilteredLogItems}"
+                        <Grid Grid.Row="2">
+                        <ListView ItemsSource="{Binding RuntimeLogs.FilteredLogItems}"
                                   SelectionMode="None"
                                   ItemContainerStyle="{StaticResource DenseListViewItemStyle}"
                                   ScrollViewer.HorizontalScrollBarVisibility="Disabled"
@@ -1089,6 +1089,22 @@
                                 </DataTemplate>
                             </ListView.ItemTemplate>
                         </ListView>
+                        <StackPanel HorizontalAlignment="Center"
+                                    VerticalAlignment="Center"
+                                    Spacing="4"
+                                    Visibility="{Binding RuntimeLogs.EmptyVisibility}"
+                                    AutomationProperties.AutomationId="RuntimeLogEmptyState">
+                            <TextBlock Text="暂无运行记录"
+                                       HorizontalAlignment="Center"
+                                       TextWrapping="Wrap"
+                                       AutomationProperties.Name="暂无运行记录" />
+                            <TextBlock Text="完成检测后显示日志"
+                                       HorizontalAlignment="Center"
+                                       TextWrapping="Wrap"
+                                       FontSize="12"
+                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        </StackPanel>
+                        </Grid>
                     </Grid>
                 </TabViewItem>
 

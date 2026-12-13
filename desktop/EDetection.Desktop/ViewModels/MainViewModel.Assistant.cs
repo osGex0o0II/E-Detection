@@ -23,6 +23,7 @@ public partial class MainViewModel
     [NotifyPropertyChangedFor(nameof(IsCurrentLlmPresetKeyless))]
     [NotifyPropertyChangedFor(nameof(IsLlmApiKeyInputEnabled))]
     [NotifyPropertyChangedFor(nameof(LlmApiKeyHintVisibility))]
+    [NotifyPropertyChangedFor(nameof(LlmApiKeyStatusVisibility))]
     [NotifyPropertyChangedFor(nameof(LlmRestorePresetVisibility))]
     [NotifyPropertyChangedFor(nameof(LlmRestorePresetName))]
     public partial int SelectedLlmPresetIndex { get; set; } = LlmPresetCatalog.CustomPresetIndex;
@@ -48,6 +49,11 @@ public partial class MainViewModel
 
     public Visibility LlmApiKeyHintVisibility =>
         IsCurrentLlmPresetKeyless ? Visibility.Visible : Visibility.Collapsed;
+
+    // A keyless preset already explains that no credential is needed, so the
+    // separate "尚未保存" state line would contradict it.  Keep only the hint.
+    public Visibility LlmApiKeyStatusVisibility =>
+        IsCurrentLlmPresetKeyless ? Visibility.Collapsed : Visibility.Visible;
 
     public string CurrentLlmCredentialSlot => LlmPresetCatalog.ResolveSlot(LlmEndpoint);
 
@@ -257,6 +263,7 @@ public partial class MainViewModel
         OnPropertyChanged(nameof(IsCurrentLlmPresetKeyless));
         OnPropertyChanged(nameof(IsLlmApiKeyInputEnabled));
         OnPropertyChanged(nameof(LlmApiKeyHintVisibility));
+        OnPropertyChanged(nameof(LlmApiKeyStatusVisibility));
         OnPropertyChanged(nameof(LlmDestinationHintText));
         OnPropertyChanged(nameof(LlmDestinationHintVisibility));
         OnPropertyChanged(nameof(CanRestoreLlmPresetDefaults));

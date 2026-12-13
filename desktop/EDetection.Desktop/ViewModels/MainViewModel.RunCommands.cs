@@ -21,6 +21,7 @@ public partial class MainViewModel
 {
     private bool CanStart() =>
         !IsRunning
+        && IsLocalInputReady()
         && !string.IsNullOrWhiteSpace(_activeDetectionConfigPath);
 
     [RelayCommand(CanExecute = nameof(CanStart))]

@@ -10,6 +10,7 @@ public sealed partial class SettingsView
     private const double CompactSectionTitleFontSize = 14;
     private readonly Windows.UI.ViewManagement.UISettings _uiSettings = new();
     private bool? _compactHeight;
+    private bool _desktopNotificationStacked;
 
     /// <summary>
     /// The shell owns the compact-height decision because it also sizes the
@@ -84,11 +85,18 @@ public sealed partial class SettingsView
         // width so the two threshold columns and the desktop-notification
         // actions become one column before their labels start clipping; About
         // uses a narrower breakpoint so it stays two-column at 100% text.
-        var effectiveWidth = contentWidth / textScaleFactor;
-        ApplyDesktopNotificationContentAlignment();
+        // Padding on the content stack is inside the scroll viewport but outside
+        // the usable form width.  Subtract it before comparing against the
+        // unscaled breakpoints so the 920 DIP minimum window does not keep a
+        // barely-too-wide notification row.
+        var horizontalPadding =
+            SettingsContentStack.Padding.Left + SettingsContentStack.Padding.Right;
+        var effectiveWidth = Math.Max(0, contentWidth - horizontalPadding) / textScaleFactor;
+        _desktopNotificationStacked = effectiveWidth < NotificationCompactBreakpoint;
         ApplyDesktopNotificationLayout(
             DesktopNotificationActionGrid,
-            effectiveWidth < NotificationCompactBreakpoint);
+            _desktopNotificationStacked);
+        ApplyDesktopNotificationContentAlignment();
 
         if (ReferenceEquals(SettingsCategoryHost.Content, AboutCategoryPanel))
         {
@@ -219,6 +227,9 @@ public sealed partial class SettingsView
     private void DesktopNotificationCard_Loaded(object sender, RoutedEventArgs e) =>
         ApplyDesktopNotificationContentAlignment();
 
+    private void DesktopNotificationCard_SizeChanged(object sender, SizeChangedEventArgs e) =>
+        ApplyDesktopNotificationContentAlignment();
+
     /// <summary>
     /// SettingsCard's Left visual state collapses Header/Description and pins
     /// PART_ContentPresenter to Left, which made the four-column grid shrink to
@@ -238,6 +249,15 @@ public sealed partial class SettingsView
 
         presenter.HorizontalAlignment = HorizontalAlignment.Stretch;
         presenter.HorizontalContentAlignment = HorizontalAlignment.Stretch;
+
+        // In the stacked form the Grid fills the card naturally.  Pinning it to
+        // a measured width would keep the old wide content width after the row
+        // wrapped vertically.
+        if (_desktopNotificationStacked)
+        {
+            DesktopNotificationActionGrid.ClearValue(FrameworkElement.WidthProperty);
+            return;
+        }
 
         // The Left visual state still measures its content at DesiredSize even
         // after the presenter is stretched.  Matching the card's inner width

@@ -61,12 +61,13 @@ public partial class MainViewModel
         !IsRunning && SelectedReport is null && StatusText == RunStatusText.Completed;
 
     // Only a bounded window of detail rows is transferred to the UI (the
-    // backend keeps the first 100).  Showing "100/600 条预览" reads like a
-    // filter result rather than a truncation, so call the limit out explicitly.
+    // backend keeps the first 100).  Say both what the filter matched and why
+    // the list stops at 100; a plain "100/600 条预览" looked like a filter
+    // result rather than a transfer limit.
     private static string BuildPreviewStatusText(int visibleCount, int totalCount) =>
         totalCount > DetailPreviewTransferLimit
-            ? $"显示前 {visibleCount} 条 · 共 {totalCount} 条"
-            : $"{visibleCount}/{totalCount} 条预览";
+            ? $"筛选后 {visibleCount} 条 · 明细预览上限 {DetailPreviewTransferLimit}"
+            : $"筛选后 {visibleCount} 条 · 共 {totalCount} 条";
 
     public string DetailSortStatusText => SelectedDetailSortKey switch
     {

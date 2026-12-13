@@ -127,7 +127,7 @@ public sealed partial class SettingsView
             }
         }
 
-        if (root is Control rootControl && TryFocus(rootControl))
+        if (root is UIElement rootElement && TryFocus(rootElement))
         {
             return;
         }
@@ -138,10 +138,11 @@ public sealed partial class SettingsView
     private DependencyObject? FindFocusTarget(string elementName) =>
         FindSearchTarget(elementName);
 
-    private static bool TryFocus(Control control) =>
-        control.IsEnabled
-        && control.Visibility == Visibility.Visible
-        && control.Focus(FocusState.Programmatic);
+    private static bool TryFocus(UIElement element) =>
+        element.IsTabStop
+        && element.Visibility == Visibility.Visible
+        && (element is not Control control || control.IsEnabled)
+        && element.Focus(FocusState.Programmatic);
 
     private void NavigateToElementByName(string elementName)
     {
@@ -258,6 +259,16 @@ public sealed partial class SettingsView
     private void SettingsExpander_Expanding(Expander sender, ExpanderExpandingEventArgs args)
     {
         QueueResponsiveLayoutRefresh(sender);
+    }
+
+    private void SettingsExpander_Expanded(object? sender, EventArgs args)
+    {
+        // Toolkit SettingsExpander exposes Expanded rather than the platform
+        // Expander's Expanding; reuse the same deferred responsive pass.
+        if (sender is FrameworkElement element)
+        {
+            QueueResponsiveLayoutRefresh(element);
+        }
     }
 
     /// <summary>

@@ -25,6 +25,7 @@ public partial class PushChannelItemViewModel : ObservableObject
         Group = settings.Group;
         HasSecret = hasSecret;
         SecretStatusText = hasSecret ? "已保存在本应用" : "尚未保存";
+        TestStatus.Reset("尚未测试推送");
         IsExpanded = false;
     }
 

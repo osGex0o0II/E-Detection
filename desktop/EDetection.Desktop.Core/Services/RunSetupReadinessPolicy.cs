@@ -19,7 +19,8 @@ public static class RunSetupReadinessPolicy
         || !state.HasActiveConfig
         || RunStatusText.IsFailure(state.StatusText)
         || state.StatusText == RunStatusText.Completed
-        || !string.IsNullOrWhiteSpace(state.ReportPath);
+        || !string.IsNullOrWhiteSpace(state.ReportPath)
+        || !state.IsLocalInputReady;
 
     public static string ResolveText(RunSetupReadinessState state)
     {
@@ -63,7 +64,7 @@ public static class RunSetupReadinessPolicy
 
         if (!state.IsLocalInputReady)
         {
-            return "";
+            return "请选择输入目录";
         }
 
         return state.IsConfigReady ? "准备开始检测" : "确认检测设置";

@@ -31,7 +31,8 @@
                     HorizontalAlignment="Stretch"
                     Visibility="{Binding About.LoadingVisibility}"
                     AutomationProperties.AutomationId="AboutLoadingPanel">
-            <ProgressRing Width="24"
+            <ProgressRing x:Name="AboutLoadingRing"
+                          Width="24"
                           Height="24"
                           IsActive="True"
                           HorizontalAlignment="Left"
@@ -105,6 +106,9 @@
                                 <TextBlock Text="安装方式" Style="{StaticResource TableHeaderTextStyle}" />
                                 <TextBlock Text="{Binding About.InstallMode}"
                                            TextWrapping="WrapWholeWords"
+                                           IsTabStop="True"
+                                           TabIndex="-1"
+                                           AutomationProperties.Name="安装方式"
                                            AutomationProperties.AutomationId="AboutInstallModeText" />
                             </StackPanel>
                         </Grid>
@@ -119,7 +123,10 @@
                     <StackPanel x:Name="AboutTechnicalInfoSection"
                                 Grid.Row="0"
                                 Grid.Column="1"
-                                Spacing="10">
+                                Spacing="10"
+                                IsTabStop="True"
+                                TabIndex="-1"
+                                AutomationProperties.Name="技术信息">
                         <TextBlock Text="技术信息" Style="{StaticResource TableHeaderTextStyle}" />
                         <Grid x:Name="AboutTechnicalGrid" ColumnSpacing="16" RowSpacing="10">
                             <Grid.ColumnDefinitions>
@@ -237,6 +244,9 @@
                         <TextBlock Text="操作系统" Style="{StaticResource TableHeaderTextStyle}" />
                         <TextBlock Text="{Binding About.OsName}"
                                    TextWrapping="WrapWholeWords"
+                                   IsTabStop="True"
+                                   TabIndex="-1"
+                                   AutomationProperties.Name="操作系统"
                                    AutomationProperties.AutomationId="AboutOsText" />
                         <TextBlock Text="{Binding About.OsVersionText}" TextWrapping="WrapWholeWords" />
                         <TextBlock Text="{Binding About.OsBuildText}" TextWrapping="WrapWholeWords" />
@@ -245,6 +255,9 @@
                         <TextBlock Text="处理器" Style="{StaticResource TableHeaderTextStyle}" />
                         <TextBlock Text="{Binding About.CpuName}"
                                    TextWrapping="WrapWholeWords"
+                                   IsTabStop="True"
+                                   TabIndex="-1"
+                                   AutomationProperties.Name="处理器"
                                    AutomationProperties.AutomationId="AboutCpuText" />
                         <TextBlock Text="{Binding About.CpuCores}" TextWrapping="WrapWholeWords" />
                     </StackPanel>
@@ -252,6 +265,9 @@
                         <TextBlock Text="内存" Style="{StaticResource TableHeaderTextStyle}" />
                         <TextBlock Text="{Binding About.Memory}"
                                    TextWrapping="WrapWholeWords"
+                                   IsTabStop="True"
+                                   TabIndex="-1"
+                                   AutomationProperties.Name="内存"
                                    AutomationProperties.AutomationId="AboutMemoryText" />
                     </StackPanel>
                     <StackPanel x:Name="AboutArchitectureCell" Grid.Row="1" Grid.Column="1" Spacing="3">

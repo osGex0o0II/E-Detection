@@ -481,7 +481,7 @@
                                     <controls:SettingsCard x:Name="PoetryEnableCard" Header="顶部诗词">
                                         <ToggleSwitch Style="{StaticResource DefaultToggleSwitchStyle}" IsOn="{Binding EnablePoetryStatus, Mode=TwoWay}" AutomationProperties.Name="顶部诗词" />
                                     </controls:SettingsCard>
-                                    <controls:SettingsExpander x:Name="PoetryOptionsExpander" Header="诗词显示选项（可选）" IsEnabled="{Binding EnablePoetryStatus, Mode=OneWay}">
+                                    <controls:SettingsExpander x:Name="PoetryOptionsExpander" Header="诗词显示选项（可选）" Expanded="SettingsExpander_Expanded" IsEnabled="{Binding EnablePoetryStatus, Mode=OneWay}">
                                         <controls:SettingsExpander.Items>
                                             <controls:SettingsCard x:Name="PoetryServiceRow" Header="诗词来源">
                                                 <TextBox Text="{Binding PoetryServiceUrl, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" PlaceholderText="https://poetry.palemoky.com/" AutomationProperties.Name="顶部诗词来源" />
@@ -515,7 +515,7 @@
                                     <controls:SettingsCard x:Name="LlmAssistantCard" Header="启用智能助手">
                                         <ToggleSwitch IsOn="{Binding EnableLlmAssistant, Mode=TwoWay}" AutomationProperties.Name="启用智能助手" />
                                     </controls:SettingsCard>
-                                    <controls:SettingsExpander x:Name="LlmConnectionExpander" Header="连接设置（启用后生效）">
+                                    <controls:SettingsExpander x:Name="LlmConnectionExpander" Header="连接设置（启用后生效）" Expanded="SettingsExpander_Expanded">
                                         <controls:SettingsExpander.Items>
                                             <controls:SettingsCard x:Name="LlmPresetRow" Header="服务预设" Description="选择预设只填入服务地址和模型；启用开关和已保存的密钥不会改变。">
                                                 <StackPanel MaxWidth="420" HorizontalAlignment="Right" Spacing="4">
@@ -566,6 +566,7 @@
                                                     <TextBlock Text="{Binding LlmApiKeyStatusText}"
                                                                FontSize="12"
                                                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                                               Visibility="{Binding LlmApiKeyStatusVisibility}"
                                                                AutomationProperties.AutomationId="LlmApiKeyStatusText"
                                                                AutomationProperties.Name="{Binding LlmApiKeyStatusText}"
                                                                AutomationProperties.LiveSetting="Polite" />
@@ -605,7 +606,8 @@
                                                        Header="桌面通知"
                                                        ContentAlignment="Left"
                                                        HorizontalContentAlignment="Stretch"
-                                                       Loaded="DesktopNotificationCard_Loaded">
+                                                       Loaded="DesktopNotificationCard_Loaded"
+                                                       SizeChanged="DesktopNotificationCard_SizeChanged">
                                     <Grid x:Name="DesktopNotificationActionGrid"
                                           HorizontalAlignment="Stretch"
                                           ColumnSpacing="12"

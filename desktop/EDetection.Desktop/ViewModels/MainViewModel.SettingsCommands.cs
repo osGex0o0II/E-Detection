@@ -28,11 +28,9 @@ public partial class MainViewModel
     // Auto-save is the only detection-settings save path.  The status row is
     // path-free and only describes the two real states the user can act on.
     public string DetectionConfigStatusText =>
-        IsRunning
-            ? "检测运行中：检测阈值与检测规则暂时锁定。"
-            : IsDetectionConfigDirty
-                ? "检测设置修改将在停止输入后自动保存。"
-                : "检测设置已自动保存。";
+        !IsRunning && IsDetectionConfigDirty
+            ? "检测设置修改将在停止输入后自动保存。"
+            : "检测设置已自动保存。";
 
     public event EventHandler? ImportDetectionConfigRequested;
 

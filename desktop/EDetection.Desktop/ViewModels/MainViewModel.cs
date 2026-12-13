@@ -151,6 +151,8 @@ public partial class MainViewModel
         RunTelemetry.PropertyChanged += RunTelemetry_PropertyChanged;
         RuntimeLogs.PropertyChanged += RuntimeLogs_PropertyChanged;
         RefreshLocalDiagnostics();
+        LlmConnectionStatus.Reset("尚未测试连接");
+        UpdateCheckStatus.Reset("尚未检查更新");
         InitializeDetectionAutoSave();
 
         _settingsLoaded = true;
@@ -336,15 +338,22 @@ public partial class MainViewModel
             ? ActiveRunSummaryText
             : !string.IsNullOrWhiteSpace(ReportPath)
                 ? $"最新运行结果 · {Path.GetFileName(ReportPath)}"
-                : "等待检测任务";
+                : StatusText is RunStatusText.Failed
+                    or RunStatusText.Blocked
+                    or RunStatusText.Cancelled
+                    or RunStatusText.Completed
+                    ? StatusText
+                    : "等待检测任务";
 
     public string WorkbenchStatusBadgeText => SelectedReport is not null
         ? "历史报告"
         : IsRunning
-            ? CurrentFileText
-                : !string.IsNullOrWhiteSpace(ReportPath)
-                    ? "报告已生成"
-                    : "待开始";
+            ? string.IsNullOrWhiteSpace(CurrentFileText)
+                ? "准备中"
+                : CurrentFileText
+            : !string.IsNullOrWhiteSpace(ReportPath)
+                ? "报告已生成"
+                : "待开始";
 
     public Visibility WorkbenchStatusBadgeVisibility =>
         SelectedReport is not null
@@ -405,7 +414,7 @@ public partial class MainViewModel
 
             if (!IsLocalInputReady())
             {
-                return "";
+                return "请选择输入目录后开始检测。";
             }
 
             if (!IsConfigReady())

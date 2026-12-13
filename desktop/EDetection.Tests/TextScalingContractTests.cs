@@ -202,10 +202,14 @@ public sealed class TextScalingContractTests
         var xaml = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.xaml");
         var settingsView = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.xaml.cs");
 
-        Assert.Contains("var effectiveWidth = contentWidth / textScaleFactor;", responsive);
+        Assert.Contains("SettingsContentStack.Padding.Left + SettingsContentStack.Padding.Right", responsive);
+        Assert.Contains(
+            "var effectiveWidth = Math.Max(0, contentWidth - horizontalPadding) / textScaleFactor;",
+            responsive);
         Assert.Contains("ApplyDesktopNotificationLayout(", responsive);
         Assert.Contains("DesktopNotificationActionGrid,", responsive);
-        Assert.Contains("effectiveWidth < NotificationCompactBreakpoint);", responsive);
+        Assert.Contains("_desktopNotificationStacked = effectiveWidth < NotificationCompactBreakpoint;", responsive);
+        Assert.Contains("DesktopNotificationCard_SizeChanged", responsive);
         Assert.Contains("var stackThresholds = effectiveWidth < StackedThresholdBreakpoint;", responsive);
         Assert.Contains("AboutSection.SetSingleColumn(effectiveWidth < AboutCompactBreakpoint)", responsive);
         Assert.Contains("private const double NotificationCompactBreakpoint = 600;", settingsView);

@@ -57,6 +57,15 @@ public sealed class RunSetupReadinessPolicyTests
     }
 
     [Fact]
+    public void MissingInputDirectoryIsVisibleAndAskedFor()
+    {
+        var state = State(localInputReady: false);
+
+        Assert.True(RunSetupReadinessPolicy.ShouldShow(state));
+        Assert.Equal("请选择输入目录", RunSetupReadinessPolicy.ResolveText(state));
+    }
+
+    [Fact]
     public void FailureAndBlockedStatesStayVisibleAndExplainThemselves()
     {
         var failed = State(status: RunStatusText.Failed);

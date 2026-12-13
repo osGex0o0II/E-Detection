@@ -34,6 +34,9 @@ internal static class PickerFailureFeedback
         var message = $"{action}: {exception.Message}";
         viewModel.SettingsFeedbackText = message;
         viewModel.SettingsFeedbackSeverity = InfoBarSeverity.Warning;
+        // Restart the auto-dismiss timer for this new warning instead of
+        // letting an older message's timer close it early.
+        viewModel.SettingsFeedbackVersion++;
         viewModel.IsSettingsFeedbackOpen = true;
         viewModel.AddRuntimeLog("文件选择提醒", message);
     }

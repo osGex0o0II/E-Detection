@@ -11,6 +11,7 @@ public static class UpdatePromptPolicy
         bool isClosed,
         bool isHiddenToTray,
         bool appWindowVisible,
+        bool isMinimized,
         bool hasXamlRoot) =>
-        !isClosed && !isHiddenToTray && appWindowVisible && hasXamlRoot;
+        !isClosed && !isHiddenToTray && appWindowVisible && !isMinimized && hasXamlRoot;
 }

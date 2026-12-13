@@ -82,7 +82,11 @@ public sealed partial class MainWindow : Window, IDisposable
             _runningIconPath);
         _windowMessageMonitor = new WindowMessageMonitor(this);
         _windowMessageMonitor.WindowMessageReceived += OnWindowMessageReceived;
-        _trayIcon.ShowRequested += (_, _) => ShowFromTray();
+        _trayIcon.ShowRequested += (_, _) =>
+        {
+            ShowFromTray();
+            Shell.ShowWorkbench();
+        };
         _trayIcon.ExitRequested += (_, _) => ExitFromTray();
         _trayIcon.StartRequested += (_, _) =>
         {
@@ -445,6 +449,7 @@ public sealed partial class MainWindow : Window, IDisposable
                 _isClosed,
                 _isHiddenToTray,
                 appWindowVisible: false,
+                isMinimized: false,
                 hasXamlRoot: false);
         }
 
@@ -452,13 +457,18 @@ public sealed partial class MainWindow : Window, IDisposable
             isClosed: false,
             isHiddenToTray: false,
             AppWindow.IsVisible,
+            IsWindowMinimized(),
             Shell.XamlRoot is not null);
     }
 
     private void HandleDesktopNotificationActivation(DesktopNotificationActivation activation)
     {
         ShowFromTray();
-        if (ViewModel.ShowCurrentRunCommand.CanExecute(null))
+        if (activation.Action == DesktopNotificationActivation.OpenWorkbenchAction)
+        {
+            Shell.ShowWorkbench();
+        }
+        else if (ViewModel.ShowCurrentRunCommand.CanExecute(null))
         {
             ViewModel.ShowCurrentRunCommand.Execute(null);
         }
