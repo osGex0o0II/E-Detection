@@ -26,6 +26,7 @@ internal static partial class RegressionSuite
             ["inverted-voltage-thresholds"] = InvertedVoltageThresholdsAsync,
             ["non-finite-key-values"] = NonFiniteKeyValuesAsync,
             ["report-publication-failure-is-clean"] = ReportPublicationFailureIsCleanAsync,
+            ["report-identity-and-formula-text"] = ReportIdentityAndFormulaTextAsync,
             ["report-workbook-contract"] = ReportWorkbookContractAsync,
             ["reparse-child-is-not-followed"] = ReparseChildIsNotFollowedAsync,
             ["semantic-version-precedence"] = SemanticVersionPrecedenceAsync,

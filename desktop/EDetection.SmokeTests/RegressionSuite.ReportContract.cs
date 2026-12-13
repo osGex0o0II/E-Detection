@@ -84,6 +84,13 @@ internal static partial class RegressionSuite
                 overviewValues.Any(value => value.Contains("1TM", StringComparison.Ordinal)),
                 "The high-risk device row must carry the device identity.");
             TestSupport.Equal(
+                "1TM",
+                ReadWorksheetCell(overview, "A13"),
+                "A root device must not repeat 根目录 or its device path in the overview.");
+            TestSupport.True(
+                !overview.Descendants(spreadsheet + "autoFilter").Any(),
+                "The overview must not auto-filter its spacer row and section heading.");
+            TestSupport.Equal(
                 Path.GetFileName(Path.TrimEndingDirectorySeparator(root)),
                 ReadWorksheetCell(overview, "B2"),
                 "The overview input directory must be the leaf name, not an absolute path.");
@@ -151,6 +158,10 @@ internal static partial class RegressionSuite
             TestSupport.True(
                 issues.Descendants(spreadsheet + "c").Any(cell => cell.Value == "变压器"),
                 "Sheet 4 must count transformers.");
+            TestSupport.True(
+                ((string?)issues.Descendants(spreadsheet + "autoFilter").Single().Attribute("ref"))
+                ?.StartsWith("A1:C", StringComparison.Ordinal) == true,
+                "Sheet 4 auto filter must cover only its three data columns.");
 
             var sensors = LoadArchiveXml(archive, "xl/worksheets/sheet5.xml");
             string[] sensorHeaders =
@@ -197,6 +208,9 @@ internal static partial class RegressionSuite
             TestSupport.True(
                 configValues.All(value => !value.Contains(":\\", StringComparison.Ordinal)),
                 "The configuration sheet must not publish a drive-qualified path.");
+            TestSupport.True(
+                !config.Descendants(spreadsheet + "autoFilter").Any(),
+                "The configuration sheet must not auto-filter its spacer row and section heading.");
 
             foreach (var entryName in Enumerable.Range(1, 6).Select(index => $"sheet{index}.xml"))
             {
