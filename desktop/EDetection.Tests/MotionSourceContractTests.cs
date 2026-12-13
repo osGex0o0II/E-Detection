@@ -450,7 +450,7 @@ public sealed class MotionSourceContractTests
         }
 
         Assert.Contains("x:Name=\"SettingsContentStack\"", settingsXaml);
-        Assert.Contains("MaxWidth=\"720\"", settingsXaml);
+        Assert.Contains("MaxWidth=\"560\"", settingsXaml);
         Assert.Contains("MaxWidth=\"420\"", settingsXaml);
     }
 

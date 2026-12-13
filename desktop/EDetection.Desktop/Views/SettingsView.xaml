@@ -20,6 +20,7 @@
             <Grid x:Name="SettingsHeaderLayout" ColumnSpacing="16">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
@@ -44,6 +45,31 @@
                                                 HorizontalAlignment="Center"
                                                 Visibility="Collapsed"
                                                 AutomationProperties.AutomationId="SettingsHeaderPoetry" />
+                <!--
+                    Transient page feedback lives inside the header band so it
+                    can never cover the navigation rail, title or poem.  It
+                    occupies its own Auto row and disappears on a timer; a
+                    closed InfoBar therefore costs no extra height.
+                -->
+                <InfoBar x:Name="SettingsFeedbackBar"
+                         Grid.Row="1"
+                         Grid.ColumnSpan="3"
+                         IsOpen="{Binding IsSettingsFeedbackOpen, Mode=TwoWay}"
+                         Message="{Binding SettingsFeedbackText}"
+                         Severity="{Binding SettingsFeedbackSeverity}"
+                         IsIconVisible="True"
+                         IsClosable="True"
+                         MaxWidth="560"
+                         Margin="0,4,0,0"
+                         HorizontalAlignment="Right"
+                         VerticalAlignment="Center"
+                         Visibility="Collapsed"
+                         PointerEntered="SettingsFeedbackBar_PointerEntered"
+                         PointerExited="SettingsFeedbackBar_PointerExited"
+                         GotFocus="SettingsFeedbackBar_GotFocus"
+                         LostFocus="SettingsFeedbackBar_LostFocus"
+                         AutomationProperties.AutomationId="SettingsFeedbackBar"
+                         AutomationProperties.LiveSetting="Polite" />
             </Grid>
         </Border>
         <!--
@@ -557,7 +583,7 @@
                                                             <ColumnDefinition Width="Auto" />
                                                         </Grid.ColumnDefinitions>
                                                         <PasswordBox IsEnabled="{Binding IsLlmApiKeyInputEnabled}" Password="{Binding PendingLlmApiKey, Mode=TwoWay}" PlaceholderText="输入访问密钥" AutomationProperties.Name="智能助手访问密钥" />
-                                                        <Button Grid.Column="1" Command="{Binding SaveLlmApiKeyCommand}" Style="{StaticResource UtilityIconButtonStyle}" AutomationProperties.Name="保存智能助手访问密钥" ToolTipService.ToolTip="保存到 Windows 凭据管理器">
+                                                        <Button Grid.Column="1" Command="{Binding SaveLlmApiKeyCommand}" Style="{StaticResource UtilityIconButtonStyle}" AutomationProperties.Name="保存智能助手访问密钥" ToolTipService.ToolTip="保存到本应用">
                                                             <FontIcon Glyph="&#xE74E;" FontSize="14" />
                                                         </Button>
                                                         <Button Grid.Column="2" Command="{Binding ClearLlmApiKeyCommand}" Style="{StaticResource UtilityIconButtonStyle}" AutomationProperties.Name="清除智能助手访问密钥" ToolTipService.ToolTip="清除当前服务已保存的密钥">
@@ -602,46 +628,57 @@
                                 <StackPanel x:Name="NotificationsCategoryPanel" Spacing="16">
                             <StackPanel x:Name="NotificationsSection" Spacing="8">
                                 <TextBlock Text="桌面通知" Style="{StaticResource SectionTitleTextStyle}" />
-                                <StackPanel Spacing="4">
-                                    <controls:SettingsCard x:Name="DesktopNotificationCard" Header="桌面通知">
-                                        <ToggleSwitch IsOn="{Binding EnableDesktopNotifications, Mode=TwoWay}" AutomationProperties.Name="桌面通知" />
-                                    </controls:SettingsCard>
-                                    <controls:SettingsCard Header="桌面通知测试">
-                                        <Grid x:Name="DesktopNotificationActionGrid"
-                                              MaxWidth="420"
-                                              HorizontalAlignment="Stretch"
-                                              ColumnSpacing="8"
-                                              RowSpacing="8">
-                                            <Grid.RowDefinitions>
-                                                <RowDefinition Height="Auto" />
-                                                <RowDefinition Height="Auto" />
-                                            </Grid.RowDefinitions>
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="*" />
-                                                <ColumnDefinition Width="*" />
-                                            </Grid.ColumnDefinitions>
-                                            <Button Command="{Binding TestDesktopNotificationCommand}" HorizontalAlignment="Stretch" AutomationProperties.Name="测试桌面通知">
-                                                <StackPanel Orientation="Horizontal" Spacing="8">
-                                                    <FontIcon Glyph="&#xE7E7;" FontSize="14" />
-                                                    <TextBlock Text="测试通知" />
-                                                </StackPanel>
-                                            </Button>
-                                            <Button Grid.Column="1" Command="{Binding OpenSystemNotificationSettingsCommand}" HorizontalAlignment="Stretch" AutomationProperties.Name="打开 Windows 通知设置">
-                                                <StackPanel Orientation="Horizontal" Spacing="8">
-                                                    <FontIcon Glyph="&#xE713;" FontSize="14" />
-                                                    <TextBlock Text="系统设置" />
-                                                </StackPanel>
-                                            </Button>
-                                            <localControls:InlineStatusRow Grid.Row="1"
-                                                                           Grid.ColumnSpan="2"
-                                                                           IsBusy="{Binding DesktopNotificationTestStatus.IsBusy}"
-                                                                           Text="{Binding DesktopNotificationTestStatus.Text}"
-                                                                           Status="{Binding DesktopNotificationTestStatus.State}"
-                                                                           AutomationProperties.AutomationId="DesktopNotificationTestStatus"
-                                                                           AutomationProperties.Name="桌面通知测试状态" />
-                                        </Grid>
-                                    </controls:SettingsCard>
-                                </StackPanel>
+                                <controls:SettingsCard x:Name="DesktopNotificationCard"
+                                                       Header="桌面通知"
+                                                       ContentAlignment="Left"
+                                                       HorizontalContentAlignment="Stretch"
+                                                       Loaded="DesktopNotificationCard_Loaded">
+                                    <Grid x:Name="DesktopNotificationActionGrid"
+                                          HorizontalAlignment="Stretch"
+                                          ColumnSpacing="12"
+                                          RowSpacing="8">
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                        </Grid.RowDefinitions>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <ToggleSwitch Grid.Column="0"
+                                                      IsOn="{Binding EnableDesktopNotifications, Mode=TwoWay}"
+                                                      VerticalAlignment="Center"
+                                                      AutomationProperties.Name="桌面通知" />
+                                        <Button Grid.Column="1"
+                                                Command="{Binding TestDesktopNotificationCommand}"
+                                                HorizontalAlignment="Stretch"
+                                                AutomationProperties.Name="测试桌面通知">
+                                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                                <FontIcon Glyph="&#xE7E7;" FontSize="14" />
+                                                <TextBlock Text="测试通知" />
+                                            </StackPanel>
+                                        </Button>
+                                        <Button Grid.Column="2"
+                                                Command="{Binding OpenSystemNotificationSettingsCommand}"
+                                                HorizontalAlignment="Stretch"
+                                                AutomationProperties.Name="打开 Windows 通知设置">
+                                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                                <FontIcon Glyph="&#xE713;" FontSize="14" />
+                                                <TextBlock Text="系统设置" />
+                                            </StackPanel>
+                                        </Button>
+                                        <localControls:InlineStatusRow x:Name="DesktopNotificationStatusRow"
+                                                                       Grid.Column="3"
+                                                                       CollapseWhenIdle="True"
+                                                                       IsBusy="{Binding DesktopNotificationTestStatus.IsBusy}"
+                                                                       Text="{Binding DesktopNotificationTestStatus.Text}"
+                                                                       Status="{Binding DesktopNotificationTestStatus.State}"
+                                                                       AutomationProperties.AutomationId="DesktopNotificationTestStatus"
+                                                                       AutomationProperties.Name="桌面通知测试状态" />
+                                    </Grid>
+                                </controls:SettingsCard>
                                 <settings:PushChannelsSettingsSection x:Name="PushChannelsSection" />
                             </StackPanel>
                                 </StackPanel>
@@ -665,12 +702,12 @@
                                             </controls:SettingsCard>
                                             <controls:SettingsCard x:Name="ClearSavedSecretsCard"
                                                                    Header="清除已保存的密钥"
-                                                                   Description="从 Windows 凭据管理器删除智能助手与全部推送渠道密钥；不会修改其他设置。">
+                                                                   Description="从本应用存储删除智能助手与全部推送渠道密钥；不会修改其他设置。">
                                                 <Button Click="ClearSavedSecrets_Click"
                                                         IsEnabled="{Binding HasAnySavedSecret}"
                                                         HorizontalAlignment="Stretch"
                                                         AutomationProperties.Name="清除已保存的密钥"
-                                                        ToolTipService.ToolTip="从 Windows 凭据管理器删除全部已保存密钥">
+                                                        ToolTipService.ToolTip="从本应用存储删除全部已保存密钥">
                                                     <StackPanel Orientation="Horizontal" Spacing="8">
                                                         <FontIcon Glyph="&#xE894;" FontSize="14" IsTextScaleFactorEnabled="False" />
                                                         <TextBlock Text="清除已保存的密钥" TextWrapping="WrapWholeWords" />
@@ -685,26 +722,5 @@
                     </ScrollViewer>
             </NavigationView.Content>
         </NavigationView>
-        <!--
-            Page-level feedback floats over the top of the content instead of
-            owning a third grid row.  Opening an InfoBar therefore never
-            shrinks the settings viewport or moves the title/poem header away
-            from the pointer; the message stays visible and a closed InfoBar
-            costs no layout height.
-        -->
-        <InfoBar x:Name="SettingsFeedbackBar"
-                 Grid.Row="1"
-                 Canvas.ZIndex="1"
-                 IsOpen="{Binding IsSettingsFeedbackOpen, Mode=TwoWay}"
-                 Message="{Binding SettingsFeedbackText}"
-                 Severity="{Binding SettingsFeedbackSeverity}"
-                 IsIconVisible="True"
-                 IsClosable="True"
-                 MaxWidth="720"
-                 Margin="24,8,24,0"
-                 HorizontalAlignment="Left"
-                 VerticalAlignment="Top"
-                 AutomationProperties.AutomationId="SettingsFeedbackBar"
-                 AutomationProperties.LiveSetting="Polite" />
     </Grid>
 </UserControl>

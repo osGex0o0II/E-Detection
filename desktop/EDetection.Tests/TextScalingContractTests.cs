@@ -202,7 +202,9 @@ public sealed class TextScalingContractTests
         var xaml = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.xaml");
 
         Assert.Contains("var effectiveWidth = contentWidth / textScaleFactor;", responsive);
-        Assert.Contains("var stackActions = effectiveWidth < StackedActionBreakpoint;", responsive);
+        Assert.Contains("ApplyDesktopNotificationLayout(", responsive);
+        Assert.Contains("DesktopNotificationActionGrid,", responsive);
+        Assert.Contains("effectiveWidth < CompactContentBreakpoint);", responsive);
         Assert.Contains("var stackThresholds = effectiveWidth < StackedThresholdBreakpoint;", responsive);
         Assert.Contains("AboutSection.SetSingleColumn(effectiveWidth < CompactContentBreakpoint)", responsive);
         // The header poem no longer reflows from the settings viewport.  Its
@@ -284,20 +286,54 @@ public sealed class TextScalingContractTests
     }
 
     [Fact]
-    public void SettingsFeedbackFloatsAboveContentWithoutOwnLayoutRow()
+    public void SettingsFeedbackLivesInTheHeaderBandAndNeverCoversNavigation()
     {
         var xaml = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.xaml");
         var feedback = Regex.Match(
             xaml,
             @"<InfoBar x:Name=""SettingsFeedbackBar""[\s\S]*?/>").Value;
+        var header = Regex.Match(
+            xaml,
+            @"<Border x:Name=""SettingsHeaderBand""[\s\S]*?</Grid>\s*</Border>").Value;
 
         Assert.NotEmpty(feedback);
+        Assert.NotEmpty(header);
+        Assert.Contains(feedback, header, StringComparison.Ordinal);
         Assert.Contains("Grid.Row=\"1\"", feedback);
-        Assert.Contains("VerticalAlignment=\"Top\"", feedback);
+        Assert.Contains("Grid.ColumnSpan=\"3\"", feedback);
+        Assert.Contains("HorizontalAlignment=\"Right\"", feedback);
+        Assert.Contains("MaxWidth=\"560\"", feedback);
+        Assert.DoesNotContain("Canvas.ZIndex", feedback);
         Assert.DoesNotContain("Grid.Row=\"2\"", feedback);
-        Assert.True(
-            xaml.IndexOf("<RowDefinition Height=\"*\" />", StringComparison.Ordinal)
-            < xaml.IndexOf("x:Name=\"SettingsFeedbackBar\"", StringComparison.Ordinal));
+
+        // The navigation lives in the second root row; the feedback must not be
+        // a sibling that can overlay its rail.
+        var navigationIndex = xaml.IndexOf("x:Name=\"SettingsNavigation\"", StringComparison.Ordinal);
+        var feedbackIndex = xaml.IndexOf("x:Name=\"SettingsFeedbackBar\"", StringComparison.Ordinal);
+        Assert.True(feedbackIndex < navigationIndex);
+    }
+
+    [Fact]
+    public void SettingsFeedbackTimerUsesSeverityDurationsAndPausesOnInteraction()
+    {
+        var feedback = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.Feedback.cs");
+        var properties = ReadSource("desktop/EDetection.Desktop/ViewModels/MainViewModel.Properties.cs");
+        var persistence = ReadSource("desktop/EDetection.Desktop/ViewModels/MainViewModel.SettingsPersistence.cs");
+
+        Assert.Contains("TimeSpan.FromSeconds(8)", feedback);
+        Assert.Contains("TimeSpan.FromSeconds(12)", feedback);
+        Assert.Contains("DispatcherQueue.CreateTimer()", feedback);
+        Assert.Contains("SettingsFeedbackVersion", feedback);
+        Assert.Contains("PointerEntered=\"SettingsFeedbackBar_PointerEntered\"", ReadSource(
+            "desktop/EDetection.Desktop/Views/SettingsView.xaml"));
+        Assert.Contains("LostFocus=\"SettingsFeedbackBar_LostFocus\"", ReadSource(
+            "desktop/EDetection.Desktop/Views/SettingsView.xaml"));
+        Assert.Contains("ResumeSettingsFeedbackTimer();", ReadSource(
+            "desktop/EDetection.Desktop/Views/SettingsView.xaml.cs"));
+        Assert.Contains("DisposeSettingsFeedback();", ReadSource(
+            "desktop/EDetection.Desktop/Views/SettingsView.xaml.cs"));
+        Assert.Contains("public partial int SettingsFeedbackVersion", properties);
+        Assert.Contains("SettingsFeedbackVersion++;", persistence);
     }
 
     [Fact]

@@ -482,6 +482,11 @@ public partial class MainViewModel
     [ObservableProperty]
     public partial InfoBarSeverity SettingsFeedbackSeverity { get; set; } = InfoBarSeverity.Informational;
 
+    // Monotonic token the view observes to restart the auto-dismiss timer even
+    // when the same message is raised twice in a row.
+    [ObservableProperty]
+    public partial int SettingsFeedbackVersion { get; set; }
+
     // Picker failures on the run-setup pane cannot use the settings page's
     // transient feedback, which is not visible on that page, so they get their
     // own surface.

@@ -13,7 +13,6 @@ public sealed partial class SettingsView : UserControl
 {
     private const double SettingsContentMaxWidth = 900;
     private const double CompactContentBreakpoint = 720;
-    private const double StackedActionBreakpoint = CompactContentBreakpoint;
     private const double StackedThresholdBreakpoint = 640;
     private static readonly TimeSpan PageEnterDuration = TimeSpan.FromMilliseconds(250);
     private static readonly TimeSpan PageExitDuration = TimeSpan.FromMilliseconds(167);
@@ -34,6 +33,7 @@ public sealed partial class SettingsView : UserControl
         _settingsSearchTimer.Interval = TimeSpan.FromMilliseconds(SettingsSearchDebounceMilliseconds);
         _settingsSearchTimer.IsRepeating = false;
         _settingsSearchTimer.Tick += SettingsSearchTimer_Tick;
+        InitializeSettingsFeedback();
         _motionSettings.AnimationsEnabledChanged += MotionSettings_AnimationsEnabledChanged;
         SubscribeTextScaleChanges();
         _suppressCategoryScroll = true;
@@ -84,6 +84,7 @@ public sealed partial class SettingsView : UserControl
             // applied at 200% text.
             UpdateResponsiveLayout();
             NavigateToSectionByName(targetSection);
+            ResumeSettingsFeedbackTimer();
         });
     }
 
@@ -137,6 +138,7 @@ public sealed partial class SettingsView : UserControl
     /// </summary>
     public void DisposeMotionSettings()
     {
+        DisposeSettingsFeedback();
         _settingsSearchTimer.Stop();
         _settingsSearchTimer.Tick -= SettingsSearchTimer_Tick;
         SettingsHeaderPoetryPanel.CancelCrossFade();

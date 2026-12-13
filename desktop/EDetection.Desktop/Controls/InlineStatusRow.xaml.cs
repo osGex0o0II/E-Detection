@@ -28,6 +28,17 @@ public sealed partial class InlineStatusRow : UserControl
         typeof(InlineStatusRow),
         new PropertyMetadata(InlineOperationState.Idle, OnVisualStateChanged));
 
+    /// <summary>
+    /// Opt-in for status rows that should occupy no layout space until an
+    /// operation starts or reports a result.  The default keeps every other
+    /// status row visible so existing forms do not jump.
+    /// </summary>
+    public static readonly DependencyProperty CollapseWhenIdleProperty = DependencyProperty.Register(
+        nameof(CollapseWhenIdle),
+        typeof(bool),
+        typeof(InlineStatusRow),
+        new PropertyMetadata(false, OnVisualStateChanged));
+
     public InlineStatusRow()
     {
         InitializeComponent();
@@ -50,6 +61,12 @@ public sealed partial class InlineStatusRow : UserControl
     {
         get => (InlineOperationState)GetValue(StatusProperty);
         set => SetValue(StatusProperty, value);
+    }
+
+    public bool CollapseWhenIdle
+    {
+        get => (bool)GetValue(CollapseWhenIdleProperty);
+        set => SetValue(CollapseWhenIdleProperty, value);
     }
 
     private static void OnVisualStateChanged(DependencyObject sender, DependencyPropertyChangedEventArgs args) =>
@@ -75,5 +92,15 @@ public sealed partial class InlineStatusRow : UserControl
         };
 
         StatusText.Text = Text;
+
+        if (CollapseWhenIdle)
+        {
+            // Busy and terminal states keep the row in the layout; only a
+            // fresh idle row disappears, so a completed result never blinks
+            // out from under the user.
+            Visibility = !IsBusy && Status == InlineOperationState.Idle
+                ? Visibility.Collapsed
+                : Visibility.Visible;
+        }
     }
 }

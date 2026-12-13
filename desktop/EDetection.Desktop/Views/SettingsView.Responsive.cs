@@ -36,9 +36,7 @@ public sealed partial class SettingsView
         SettingsContentStack.Padding = compact
             ? new Thickness(0, 0, 12, 24)
             : new Thickness(0, 0, 16, 24);
-        SettingsFeedbackBar.Margin = compact
-            ? new Thickness(12, 8, 12, 0)
-            : new Thickness(24, 8, 24, 0);
+        SettingsFeedbackBar.MaxWidth = compact ? 360 : 560;
         ApplySectionTitleFontSize(compact);
         ApplySettingsCardPadding(compact);
         PushChannelsSection.SetCompactHeight(compact);
@@ -82,14 +80,13 @@ public sealed partial class SettingsView
 
         // 200% text halves the effective content width even though the window
         // still reports ~700 DIP.  Stacking uses unscaled width so the two
-        // threshold columns and paired action buttons become one column before
-        // their labels start clipping.
+        // threshold columns and the desktop-notification actions become one
+        // column before their labels start clipping.
         var effectiveWidth = contentWidth / textScaleFactor;
-        var stackActions = effectiveWidth < StackedActionBreakpoint;
-        foreach (var grid in GetResponsiveActionGrids())
-        {
-            ApplyActionGridLayout(grid, stackActions);
-        }
+        ApplyDesktopNotificationContentAlignment();
+        ApplyDesktopNotificationLayout(
+            DesktopNotificationActionGrid,
+            effectiveWidth < CompactContentBreakpoint);
 
         if (ReferenceEquals(SettingsCategoryHost.Content, AboutCategoryPanel))
         {
@@ -217,52 +214,98 @@ public sealed partial class SettingsView
         }
     }
 
-    private Grid[] GetResponsiveActionGrids() =>
-    [
-        DesktopNotificationActionGrid,
-    ];
+    private void DesktopNotificationCard_Loaded(object sender, RoutedEventArgs e) =>
+        ApplyDesktopNotificationContentAlignment();
 
-    private static void ApplyActionGridLayout(Grid grid, bool stack)
+    /// <summary>
+    /// SettingsCard's Left visual state collapses Header/Description and pins
+    /// PART_ContentPresenter to Left, which made the four-column grid shrink to
+    /// its desired width and left the status column floating mid-card.  Keep
+    /// the headerless Left look but stretch that presenter so the shared Grid
+    /// can honour its Auto/Auto/Auto/* columns.
+    /// </summary>
+    private void ApplyDesktopNotificationContentAlignment()
     {
-        grid.RowDefinitions.Clear();
-        if (grid.ColumnDefinitions.Count < 2 || grid.Children.Count < 2)
+        var presenter = FindDescendants<ContentPresenter>(DesktopNotificationCard)
+            .FirstOrDefault(element =>
+                ReferenceEquals(element.Content, DesktopNotificationActionGrid));
+        if (presenter is null)
         {
             return;
         }
 
-        grid.ColumnSpacing = stack ? 0 : 8;
+        presenter.HorizontalAlignment = HorizontalAlignment.Stretch;
+        presenter.HorizontalContentAlignment = HorizontalAlignment.Stretch;
+
+        // The Left visual state still measures its content at DesiredSize even
+        // after the presenter is stretched.  Matching the card's inner width
+        // lets the shared Grid keep its Auto/Auto/Auto/* columns in one row
+        // while preserving the headerless Left appearance requested by design.
+        var horizontalPadding =
+            DesktopNotificationCard.Padding.Left + DesktopNotificationCard.Padding.Right;
+        var horizontalBorder =
+            DesktopNotificationCard.BorderThickness.Left + DesktopNotificationCard.BorderThickness.Right;
+        var contentWidth = DesktopNotificationCard.ActualWidth - horizontalPadding - horizontalBorder;
+        if (contentWidth > 0)
+        {
+            DesktopNotificationActionGrid.Width = contentWidth;
+        }
+        else
+        {
+            DesktopNotificationActionGrid.ClearValue(FrameworkElement.WidthProperty);
+        }
+    }
+
+    /// <summary>
+    /// The desktop-notification card keeps one dense row on a wide pane:
+    /// switch, test action, system-settings action and inline result.  Under
+    /// 720 DIP effective width every item gets its own row so the Chinese
+    /// labels and a 200% text scale never clip or force horizontal scrolling.
+    /// </summary>
+    private static void ApplyDesktopNotificationLayout(Grid grid, bool stack)
+    {
+        if (grid.ColumnDefinitions.Count < 4)
+        {
+            return;
+        }
+
+        grid.ColumnSpacing = stack ? 0 : 12;
         grid.RowSpacing = stack ? 8 : 0;
-        grid.ColumnDefinitions[0].Width = new GridLength(1, GridUnitType.Star);
-        grid.ColumnDefinitions[1].Width = stack
-            ? new GridLength(0)
-            : new GridLength(1, GridUnitType.Star);
+        for (var column = 0; column < grid.ColumnDefinitions.Count; column++)
+        {
+            grid.ColumnDefinitions[column].Width = stack
+                ? column == 0
+                    ? new GridLength(1, GridUnitType.Star)
+                    : new GridLength(0)
+                : column < 3
+                    ? GridLength.Auto
+                    : new GridLength(1, GridUnitType.Star);
+        }
 
         var children = grid.Children.OfType<FrameworkElement>().ToArray();
         for (var index = 0; index < children.Length; index++)
         {
             var child = children[index];
-            if (index < 2)
+            Grid.SetColumn(child, stack ? 0 : index);
+            Grid.SetRow(child, stack ? index : 0);
+            Grid.SetColumnSpan(child, 1);
+            if (child is Button)
             {
-                Grid.SetColumn(child, stack ? 0 : index);
-                Grid.SetRow(child, stack ? index : 0);
-                Grid.SetColumnSpan(child, 1);
-                continue;
+                child.HorizontalAlignment = HorizontalAlignment.Stretch;
             }
-
-            // The update card places a status row under each command; those
-            // extra children must keep their own rows below the two buttons
-            // instead of collapsing into the button row when the grid is
-            // rebuilt for a narrow pane.
-            var extraIndex = index - 2;
-            Grid.SetColumn(child, 0);
-            Grid.SetRow(child, (stack ? 2 : 1) + extraIndex);
-            Grid.SetColumnSpan(child, 2);
         }
 
-        var requiredRows = stack ? children.Length : 1 + Math.Max(0, children.Length - 2);
-        for (var row = 0; row < requiredRows; row++)
+        var requiredRows = stack ? Math.Max(1, children.Length) : 1;
+        while (grid.RowDefinitions.Count < requiredRows)
         {
             grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        }
+
+        for (var row = 0; row < grid.RowDefinitions.Count; row++)
+        {
+            grid.RowDefinitions[row].Height = row < requiredRows
+                ? GridLength.Auto
+                : new GridLength(0);
         }
     }
 

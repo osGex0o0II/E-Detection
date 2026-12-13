@@ -301,6 +301,7 @@ public partial class MainViewModel
     {
         SettingsFeedbackText = message;
         SettingsFeedbackSeverity = severity;
+        SettingsFeedbackVersion++;
         IsSettingsFeedbackOpen = true;
     }
 
@@ -308,6 +309,7 @@ public partial class MainViewModel
     {
         if (!string.IsNullOrWhiteSpace(SettingsFeedbackText))
         {
+            SettingsFeedbackVersion++;
             IsSettingsFeedbackOpen = true;
         }
     }
