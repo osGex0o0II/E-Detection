@@ -334,84 +334,74 @@
                 Style="{StaticResource MetricCardStyle}"
                 Visibility="{Binding WorkbenchActivityVisibility}">
             <StackPanel Spacing="10">
-                <Grid ColumnSpacing="12">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-                    <TextBlock Text="{Binding WorkbenchActivityTitleText}"
-                               Style="{StaticResource SectionTitleTextStyle}"
-                               TextTrimming="CharacterEllipsis"
-                               AutomationProperties.LiveSetting="Off" />
-                    <TextBlock Grid.Column="1"
-                               Text="{Binding WorkbenchProgressText}"
-                               Visibility="{Binding StatusProgressVisibility}"
-                               Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                               AutomationProperties.LiveSetting="Off" />
-                </Grid>
+                <TextBlock Text="{Binding WorkbenchActivityTitleText}"
+                           Style="{StaticResource SectionTitleTextStyle}"
+                           TextTrimming="CharacterEllipsis"
+                           AutomationProperties.LiveSetting="Off" />
                 <Grid x:Name="RunTelemetryPanel"
                       Visibility="{Binding RunTelemetryVisibility}"
-                      RowSpacing="8">
+                      ColumnSpacing="8"
+                      RowSpacing="14">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <TextBlock Text="{Binding RunTelemetry.CurrentFileText}"
-                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition x:Name="TelemetryColumn0" Width="*" />
+                        <ColumnDefinition x:Name="TelemetryColumn1" Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel x:Name="TelemetryProgressPanel"
+                                Grid.Row="0"
+                                Grid.Column="0"
+                                Spacing="2">
+                        <TextBlock Text="进度"
+                                   Style="{StaticResource TableHeaderTextStyle}" />
+                        <TextBlock Text="{Binding RunTelemetry.ProgressDetailText}"
+                                   TextWrapping="WrapWholeWords"
+                                   AutomationProperties.AutomationId="RunTelemetryProgressDetailText"
+                                   AutomationProperties.LiveSetting="Off" />
+                    </StackPanel>
+                    <StackPanel x:Name="TelemetrySpeedPanel"
+                                Grid.Row="0"
+                                Grid.Column="1"
+                                Spacing="2">
+                        <TextBlock Text="速度"
+                                   Style="{StaticResource TableHeaderTextStyle}" />
+                        <TextBlock Text="{Binding RunTelemetry.SpeedText}"
                                    TextTrimming="CharacterEllipsis"
-                                   AutomationProperties.AutomationId="RunTelemetryCurrentFileText"
-                                   ToolTipService.ToolTip="{Binding RunTelemetry.CurrentFileText}" />
-                        <ProgressBar Grid.Column="1"
-                                     Width="160"
-                                     Minimum="0"
+                                   AutomationProperties.AutomationId="RunTelemetrySpeedText"
+                                   AutomationProperties.LiveSetting="Off" />
+                    </StackPanel>
+                    <StackPanel x:Name="TelemetryElapsedPanel"
+                                Grid.Row="1"
+                                Grid.Column="0"
+                                Spacing="2">
+                        <TextBlock Text="已用"
+                                   Style="{StaticResource TableHeaderTextStyle}" />
+                        <TextBlock Text="{Binding RunTelemetry.ElapsedText}"
+                                   TextTrimming="CharacterEllipsis"
+                                   AutomationProperties.AutomationId="RunTelemetryElapsedText"
+                                   AutomationProperties.LiveSetting="Off" />
+                    </StackPanel>
+                    <StackPanel x:Name="TelemetryProgressGaugePanel"
+                                Grid.Row="1"
+                                Grid.Column="1"
+                                Spacing="4">
+                        <TextBlock Text="{Binding TelemetryProgressPercentText}"
+                                   AutomationProperties.AutomationId="RunTelemetryProgressPercentText"
+                                   AutomationProperties.LiveSetting="Off" />
+                        <ProgressBar Minimum="0"
                                      Maximum="100"
+                                     MinHeight="20"
                                      IsIndeterminate="{Binding RunTelemetry.IsIndeterminate}"
                                      ShowError="{Binding RunTelemetry.ShowError}"
                                      ShowPaused="{Binding RunTelemetry.ShowPaused}"
                                      Value="{Binding WorkbenchProgressPercent}"
+                                     HorizontalAlignment="Stretch"
                                      AutomationProperties.Name="检测进度"
-                                     AutomationProperties.AutomationId="RunTelemetryProgressBar" />
-                    </Grid>
-                    <Grid x:Name="RunTelemetryStatsGrid"
-                          Grid.Row="1"
-                          ColumnSpacing="14"
-                          RowSpacing="8">
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="0" />
-                        </Grid.RowDefinitions>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition x:Name="TelemetryColumn0" Width="1.4*" />
-                            <ColumnDefinition x:Name="TelemetryColumn1" Width="*" />
-                            <ColumnDefinition x:Name="TelemetryColumn2" Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel x:Name="TelemetryProgressPanel" Spacing="2">
-                            <TextBlock Text="进度"
-                                       Style="{StaticResource TableHeaderTextStyle}" />
-                            <TextBlock Text="{Binding RunTelemetry.ProgressDetailText}"
-                                       TextTrimming="CharacterEllipsis"
-                                       AutomationProperties.AutomationId="RunTelemetryProgressDetailText" />
-                        </StackPanel>
-                        <StackPanel x:Name="TelemetrySpeedPanel" Grid.Column="1" Spacing="2">
-                            <TextBlock Text="速度"
-                                       Style="{StaticResource TableHeaderTextStyle}" />
-                            <TextBlock Text="{Binding RunTelemetry.SpeedText}"
-                                       TextTrimming="CharacterEllipsis"
-                                       AutomationProperties.AutomationId="RunTelemetrySpeedText" />
-                        </StackPanel>
-                        <StackPanel x:Name="TelemetryElapsedPanel" Grid.Column="2" Spacing="2">
-                            <TextBlock Text="已用"
-                                       Style="{StaticResource TableHeaderTextStyle}" />
-                            <TextBlock Text="{Binding RunTelemetry.ElapsedText}"
-                                       TextTrimming="CharacterEllipsis"
-                                       AutomationProperties.AutomationId="RunTelemetryElapsedText" />
-                        </StackPanel>
-                    </Grid>
+                                     AutomationProperties.AutomationId="RunTelemetryProgressBar"
+                                     AutomationProperties.LiveSetting="Off" />
+                    </StackPanel>
                 </Grid>
                 <TextBlock Text="{Binding WorkbenchReportPathText}"
                            Visibility="{Binding ReportActionsVisibility}"

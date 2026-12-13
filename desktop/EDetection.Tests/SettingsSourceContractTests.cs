@@ -705,7 +705,29 @@ public sealed class SettingsSourceContractTests
         Assert.Contains("FontSize=\"12\"", control);
         Assert.Contains("Foreground=\"{ThemeResource TextFillColorSecondaryBrush}\"", control);
         Assert.Contains("FadeOutDuration = TimeSpan.FromMilliseconds(90)", controlCode);
-        Assert.Contains("FadeInDuration = TimeSpan.FromMilliseconds(110)", controlCode);
+        Assert.Contains("FadeInDuration = TimeSpan.FromMilliseconds(90)", controlCode);
+        Assert.Contains("public bool IsPresented => _isPresented;", controlCode);
+        Assert.Contains("public void SetPresent(bool present, bool animationsEnabled)", controlCode);
+        Assert.Contains("Visibility = present ? Visibility.Visible : Visibility.Collapsed;", controlCode);
+        Assert.DoesNotContain("EntranceThemeTransition", controlCode);
+        Assert.DoesNotContain("ApplyEntranceTransition", controlCode);
+
+        // Every delayed finish checks that the surface is still loaded,
+        // visible and from the same presentation generation.  A hide, page
+        // switch or unload must not be overwritten by a stale timer.
+        var setPresent = controlCode[
+            controlCode.IndexOf("public void SetPresent", StringComparison.Ordinal)..controlCode.IndexOf("public void CrossFade", StringComparison.Ordinal)];
+        Assert.Contains("IsLoaded", setPresent);
+        Assert.Contains("Visibility == Visibility.Visible", setPresent);
+        Assert.Contains("generation == _presentationGeneration", setPresent);
+        Assert.Contains("generation != _presentationGeneration", setPresent);
+
+        var crossFade = controlCode[
+            controlCode.IndexOf("public void CrossFade", StringComparison.Ordinal)..controlCode.IndexOf("public void CancelCrossFade", StringComparison.Ordinal)];
+        Assert.Contains("IsLoaded", crossFade);
+        Assert.Contains("Visibility != Visibility.Visible", crossFade);
+        Assert.Contains("generation != _presentationGeneration", crossFade);
+        Assert.Contains("!_isPresented", crossFade);
         Assert.Contains("AutomationProperties.LiveSetting=\"Off\"", control);
         Assert.Contains("AutomationProperties.AutomationId=\"PoetryStatusText\"", control);
         Assert.Contains("AutomationProperties.AutomationId=\"PoetryStatusSourceText\"", control);
@@ -747,7 +769,7 @@ public sealed class SettingsSourceContractTests
         Assert.DoesNotContain("SettingsHeaderPoetryColumn", settings);
         Assert.DoesNotContain("ApplyHeaderPoetryLayout", responsive);
         Assert.DoesNotContain("CompactHorizontalChromeDelta", responsive);
-        Assert.Contains("SetPoetryStatusVisibility(bool visible)", responsive);
+        Assert.Contains("public void SetPoetryStatusVisibility(bool visible, bool animationsEnabled)", responsive);
     }
 
     [Fact]

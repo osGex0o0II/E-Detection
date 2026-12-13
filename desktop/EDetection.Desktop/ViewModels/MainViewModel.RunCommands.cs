@@ -71,7 +71,6 @@ public partial class MainViewModel
             ConfigPath = configPath,
             WriteReport = WriteReport,
         };
-        ActiveRunSummaryText = BuildActiveRunSummaryText(request);
         StartRunTelemetry();
         IsRunning = true;
         _desktopNotificationSent = false;
@@ -224,7 +223,6 @@ public partial class MainViewModel
         {
             SetRunPhase(telemetryPhase);
             OnPropertyChanged(nameof(RunTelemetryVisibility));
-            OnPropertyChanged(nameof(StatusProgressVisibility));
         }
 
         if (action.ApplySummary)
@@ -375,15 +373,6 @@ public partial class MainViewModel
         ReportPath = snapshot.ReportPath;
     }
 
-    private static string BuildActiveRunSummaryText(DetectionRequest request)
-    {
-        var input = FormatPathLeaf(request.InputDirectory, "未选择数据");
-        var output = string.IsNullOrWhiteSpace(request.OutputDirectory)
-            ? "输入目录"
-            : FormatPathLeaf(request.OutputDirectory, "报告目录");
-        return $"本次运行 · 数据 {input} · 报告 {output}";
-    }
-
     private static string FormatPathLeaf(string? path, string fallback)
     {
         if (string.IsNullOrWhiteSpace(path))
@@ -472,7 +461,6 @@ public partial class MainViewModel
             DetailSortDescending = false;
             DetailIssueTypeFilters.Clear();
             DetailIssueTypeFilters.Add("全部类型");
-            ActiveRunSummaryText = "";
             RunTelemetry.Reset();
             _detailGroups = [];
         }
@@ -586,9 +574,7 @@ public partial class MainViewModel
     {
         OnPropertyChanged(nameof(IsShowingReportSnapshot));
         OnPropertyChanged(nameof(WorkbenchStatusText));
-        OnPropertyChanged(nameof(WorkbenchProgressText));
         OnPropertyChanged(nameof(WorkbenchProgressPercent));
-        OnPropertyChanged(nameof(WorkbenchProgressCountText));
         OnPropertyChanged(nameof(WorkbenchProcessedSummary));
         OnPropertyChanged(nameof(WorkbenchAnomalyFiles));
         OnPropertyChanged(nameof(WorkbenchAnomalyRecords));
@@ -597,7 +583,6 @@ public partial class MainViewModel
         OnPropertyChanged(nameof(WorkbenchReportPathText));
         OnPropertyChanged(nameof(WorkbenchReportPathToolTip));
         OnPropertyChanged(nameof(WorkbenchReportButtonText));
-        OnPropertyChanged(nameof(WorkbenchContextText));
         OnPropertyChanged(nameof(WorkbenchReportDeviceCount));
         OnPropertyChanged(nameof(WorkbenchHighRiskDevices));
         OnPropertyChanged(nameof(WorkbenchTopIssueTypes));

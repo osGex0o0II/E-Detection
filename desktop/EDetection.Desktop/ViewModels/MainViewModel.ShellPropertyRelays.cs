@@ -82,7 +82,7 @@ public partial class MainViewModel
                 OnPropertyChanged(nameof(RunElapsedText));
                 break;
             case nameof(RunTelemetryViewModel.IsIndeterminate):
-                OnPropertyChanged(nameof(WorkbenchProgressIsIndeterminate));
+                OnPropertyChanged(nameof(TelemetryProgressPercentText));
                 break;
         }
     }

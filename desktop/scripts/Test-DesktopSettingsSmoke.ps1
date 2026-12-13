@@ -250,17 +250,30 @@ if ($poetryControl -notmatch 'Text="{Binding PoetryStatusText}"' -or
     $poetryControl -notmatch 'AutomationProperties\.AutomationId="PoetryStatusText"' -or
     $poetryControl -notmatch 'AutomationProperties\.AutomationId="PoetryStatusSourceText"' -or
     $poetryControl -notmatch 'AutomationProperties\.LiveSetting="Off"' -or
-    $poetryControlCode -notmatch 'FromMilliseconds\(90\)' -or
-    $poetryControlCode -notmatch 'FromMilliseconds\(110\)') {
-    throw "Settings smoke: the shared poetry control must keep the workbench typography, source line, live setting and 90/110 ms fade."
+    $poetryControlCode -notmatch 'FadeOutDuration = TimeSpan\.FromMilliseconds\(90\)' -or
+    $poetryControlCode -notmatch 'FadeInDuration = TimeSpan\.FromMilliseconds\(90\)' -or
+    $poetryControlCode -notmatch 'public void SetPresent\(bool present, bool animationsEnabled\)') {
+    throw "Settings smoke: the shared poetry control must keep the workbench typography, source line, live setting and 90 ms fade."
+}
+
+# The top band no longer carries a second progress surface or the run
+# context line; its third column is only a poem-centering counterweight.
+if ($shellXaml -match 'StatusBandProgressBar|StatusBandProgressText|WorkbenchContextText|StatusProgressColumn|WorkbenchProgressText|StatusProgressVisibility|x:Name="ProgressPanel"') {
+    throw "Settings smoke: the top status band still carries the removed progress panel or context line."
+}
+if ($shellXaml -notmatch 'x:Name="StatusBalanceColumn"') {
+    throw "Settings smoke: the status band is missing the poem-centering balance column."
 }
 if ($shellCode -match 'SetPoetryPanelVisibility' -or
     $shellCode -match 'ApplyPendingPoetryStatusWhileHidden') {
     throw "Settings smoke: page switches must not report a hidden poetry period or advance the queue."
 }
 if ($shellCode -notmatch 'ShouldShowPoetry' -or
-    $shellCode -notmatch 'ShellSettings\.SetPoetryStatusVisibility\(showPoetry\);' -or
+    $shellCode -notmatch 'PoetryVisibilityHysteresisDip' -or
+    $shellCode -notmatch 'ViewModel\?\.SetPoetrySurfaceVisible\(showPoetry\);' -or
+    $shellCode -notmatch 'ShellSettings\.SetPoetryStatusVisibility\(showPoetry, animationsEnabled\);' -or
     $shellCode -notmatch 'PoetryPanel\.ShowSource = true;' -or
+    $shellCode -notmatch 'PoetryPanel\.SetPresent\(showPoetry, animationsEnabled\);' -or
     $shellCode -notmatch 'ShellSettings\.CrossFadePoetry' -or
     $shellCode -notmatch 'ShellSettings\.IsPoetryStatusVisible') {
     throw "Settings smoke: the shell must own the shared poem visibility and settings cross-fade."
@@ -596,7 +609,8 @@ if (([regex]::Matches($settingsXaml, 'x:Name="DesktopNotificationCard"')).Count 
 if ($settingsResponsive -match 'StartupActionGrid|UpdateActionGrid') {
     throw "Settings smoke: responsive grids must not reference removed action grids."
 }
-if ($settingsResponsive -notmatch 'SetPoetryStatusVisibility\(bool visible\)' -or
+if ($settingsResponsive -notmatch 'SetPoetryStatusVisibility\(bool visible, bool animationsEnabled\)' -or
+    $settingsResponsive -notmatch 'SettingsHeaderPoetryPanel\.SetPresent\(visible, animationsEnabled\)' -or
     $settingsResponsive -notmatch 'SettingsHeaderPoetryPanel\.ShowSource = true' -or
     $settingsResponsive -notmatch 'AboutSection.SetSingleColumn\(effectiveWidth < AboutCompactBreakpoint\)' -or
     $settingsResponsive -notmatch 'effectiveWidth < NotificationCompactBreakpoint' -or

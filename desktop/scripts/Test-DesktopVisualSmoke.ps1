@@ -958,7 +958,25 @@ try {
     $reportHistoryFilterBounds = Get-ElementBounds $reportHistoryFilterElement
     $reportHistorySearchVisible = Test-ElementOnScreen $reportHistorySearchElement $clientScreenRect
     $reportHistoryFilterVisible = Test-ElementOnScreen $reportHistoryFilterElement $clientScreenRect
+    # The clear action sits in the card header above the search field.  At the
+    # 580 DIP minimum the report history card is taller than the viewport, so
+    # bringing the search field to the top edge can leave the header just
+    # outside it.  Walk the workbench scrollbar until the header is reachable
+    # instead of requiring every card control to fit one screen at once.
     $reportHistoryClearVisible = Test-ElementOnScreen $clearHistoryElement $clientScreenRect
+    if (!$reportHistoryClearVisible) {
+        $historyScrollState = Get-AutomationScrollState $workbenchScrollElement
+        if ($historyScrollState -ne $null -and $historyScrollState.VerticallyScrollable) {
+            foreach ($historyScrollPercent in @(95, 90, 85, 80, 75, 70, 60, 50, 40, 30, 20, 10, 0)) {
+                [void](Set-AutomationScrollPercent $workbenchScrollElement $historyScrollPercent)
+                Start-Sleep -Milliseconds 100
+                if (Test-ElementOnScreen $clearHistoryElement $clientScreenRect) {
+                    $reportHistoryClearVisible = $true
+                    break
+                }
+            }
+        }
+    }
     $reportHistoryFilterLayout = if (
         [Math]::Abs($reportHistorySearchBounds.Y - $reportHistoryFilterBounds.Y) -le (12 * $scale)) {
         "one-row"

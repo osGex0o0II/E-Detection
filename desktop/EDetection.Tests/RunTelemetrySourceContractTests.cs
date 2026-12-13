@@ -28,35 +28,72 @@ public sealed class RunTelemetrySourceContractTests
     }
 
     [Fact]
-    public void WorkbenchTelemetryUsesThreeColumnsAndCollapsesElapsedBelowItsSiblings()
+    public void WorkbenchTelemetryUsesAStableTwoByTwoGrid()
     {
         var xaml = ReadSource("desktop/EDetection.Desktop/Views/DetectionWorkbenchView.xaml");
         var behind = ReadSource("desktop/EDetection.Desktop/Views/DetectionWorkbenchView.xaml.cs");
 
-        Assert.DoesNotContain("TelemetryColumn3", xaml);
-        Assert.DoesNotContain("TelemetryRemainingPanel", xaml);
-        Assert.DoesNotContain("x:Name=\"TelemetryColumn3\"", behind);
-        Assert.Contains("x:Name=\"TelemetryColumn2\"", xaml);
+        // Progress, speed and elapsed used to share a row that collapsed the
+        // third value into a second row on narrow panes.  The final
+        // performance card now keeps one stable 2x2 frame and never reflows.
+        Assert.DoesNotContain("TelemetryColumn2", xaml);
+        Assert.DoesNotContain("RunTelemetryStatsGrid", xaml);
+        Assert.DoesNotContain("RunTelemetryCurrentFileText", xaml);
+        Assert.DoesNotContain("SetThreeColumnGrid", behind);
+        Assert.DoesNotContain("ApplyTelemetryLayout", behind);
+        Assert.Contains("x:Name=\"RunTelemetryPanel\"", xaml);
+        Assert.Contains("RowSpacing=\"14\"", xaml);
+        Assert.Contains("ColumnSpacing=\"8\"", xaml);
+        Assert.Contains("x:Name=\"TelemetryColumn0\" Width=\"*\"", xaml);
+        Assert.Contains("x:Name=\"TelemetryColumn1\" Width=\"*\"", xaml);
+        Assert.Contains("x:Name=\"TelemetryProgressPanel\"", xaml);
+        Assert.Contains("x:Name=\"TelemetrySpeedPanel\"", xaml);
         Assert.Contains("x:Name=\"TelemetryElapsedPanel\"", xaml);
-        Assert.Contains("SetThreeColumnGrid(RunTelemetryStatsGrid", behind);
-        Assert.Contains("Place(TelemetryElapsedPanel, compact ? 1 : 0, compact ? 0 : 2, compact ? 2 : 1)", behind);
+        Assert.Contains("x:Name=\"TelemetryProgressGaugePanel\"", xaml);
+        Assert.Contains("TextWrapping=\"WrapWholeWords\"", xaml);
+        Assert.Contains("AutomationProperties.AutomationId=\"RunTelemetryProgressPercentText\"", xaml);
+        Assert.Contains("Text=\"{Binding TelemetryProgressPercentText}\"", xaml);
         Assert.Contains("AutomationProperties.AutomationId=\"RunTelemetryProgressBar\"", xaml);
+        Assert.Contains("MinHeight=\"20\"", xaml);
+        Assert.Contains("HorizontalAlignment=\"Stretch\"", xaml);
+        Assert.DoesNotContain(" Width=\"160\"", xaml);
+        Assert.DoesNotContain("StatusProgressVisibility", xaml);
         Assert.Contains("ShowError=\"{Binding RunTelemetry.ShowError}\"", xaml);
         Assert.Contains("ShowPaused=\"{Binding RunTelemetry.ShowPaused}\"", xaml);
+
+        var viewModel = ReadSource("desktop/EDetection.Desktop/ViewModels/MainViewModel.cs");
+        Assert.Contains("public string TelemetryProgressPercentText =>", viewModel);
+        Assert.Contains("RunTelemetry.IsIndeterminate ? \"—\" : ProgressText;", viewModel);
     }
 
     [Fact]
-    public void TopProgressBandUsesTheCountTextAndDoesNotRenderZeroOfZero()
+    public void TopStatusBandNoLongerDuplicatesProgressOrTheRunContextLine()
     {
         var shell = ReadSource("desktop/EDetection.Desktop/Views/AppShellView.xaml");
+        var shellCode = ReadSource("desktop/EDetection.Desktop/Views/AppShellView.xaml.cs");
         var viewModel = ReadSource("desktop/EDetection.Desktop/ViewModels/MainViewModel.cs");
+        var properties = ReadSource("desktop/EDetection.Desktop/ViewModels/MainViewModel.Properties.cs");
+        var runCommands = ReadSource("desktop/EDetection.Desktop/ViewModels/MainViewModel.RunCommands.cs");
 
-        Assert.Contains("Text=\"{Binding WorkbenchProgressCountText}\"", shell);
-        Assert.Contains("ShowError=\"{Binding RunTelemetry.ShowError}\"", shell);
-        Assert.Contains("ShowPaused=\"{Binding RunTelemetry.ShowPaused}\"", shell);
-        Assert.Contains("public string WorkbenchProgressCountText", viewModel);
-        Assert.Contains("TotalFiles > 0", viewModel);
-        Assert.Contains("ProcessedFiles > 0", viewModel);
+        Assert.DoesNotContain("StatusBandProgressBar", shell);
+        Assert.DoesNotContain("StatusBandProgressText", shell);
+        Assert.DoesNotContain("WorkbenchProgressCountText", shell + viewModel + properties);
+        Assert.DoesNotContain("WorkbenchContextText", shell + viewModel + properties + runCommands);
+        Assert.DoesNotContain("ActiveRunSummaryText", viewModel + properties + runCommands);
+        Assert.DoesNotContain("BuildActiveRunSummaryText", runCommands);
+        Assert.DoesNotContain("StatusProgressVisibility", shell + viewModel + properties + runCommands);
+        Assert.DoesNotContain("WorkbenchProgressText", shell + viewModel + properties + runCommands);
+        Assert.DoesNotContain("IsRunFinished", viewModel);
+        Assert.DoesNotContain("x:Name=\"ProgressPanel\"", shell);
+        Assert.DoesNotContain("Grid.SetColumn(ProgressPanel", shellCode);
+        Assert.DoesNotContain("stackProgress", shellCode);
+        Assert.DoesNotContain("StatusLayout.RowDefinitions", shellCode);
+        Assert.Contains("x:Name=\"StatusBalanceColumn\"", shell);
+        Assert.Contains("x:Name=\"StatusBalanceColumn\" Width=\"0\"", shell);
+        Assert.Contains("StatusBalanceColumn.Width = new GridLength(0);", shellCode);
+        Assert.Contains("StatusBalanceColumn.Width = showPoetry", shellCode);
+        Assert.Contains("StatusPoetryColumn.Width = new GridLength(0);", shellCode);
+        Assert.Contains("Grid.SetColumn(PoetryPanel, 1);", shellCode);
     }
 
     [Fact]
@@ -86,6 +123,7 @@ public sealed class RunTelemetrySourceContractTests
 
         Assert.DoesNotContain("remainingLabel", smoke);
         Assert.DoesNotContain("RemainingLabel", smoke);
+        Assert.DoesNotContain("RunTelemetryCurrentFileText", smoke);
         Assert.Contains("SawPreparingFrame", smoke);
         Assert.Contains("SawCompletingFrame", smoke);
         Assert.Contains("SawRunningFrame", smoke);
@@ -93,6 +131,20 @@ public sealed class RunTelemetrySourceContractTests
         Assert.Contains("TelemetryCollapsed", smoke);
         Assert.Contains("CompletionButtons", smoke);
         Assert.Contains("CopyCompletionSummaryButton", smoke);
+
+        // The completed frame must keep the 2x2 telemetry readable and must
+        // prove the top band no longer duplicates progress or the run context.
+        Assert.Contains("RunTelemetryProgressPercentText", smoke);
+        Assert.Contains("FinalProgressPercentText", smoke);
+        Assert.Contains("\"100%\"", smoke);
+        Assert.Contains("StatusBandProgressBar", smoke);
+        Assert.Contains("StatusBandProgressText", smoke);
+        Assert.Contains("最新运行结果 · 未生成报告", smoke);
+        Assert.Contains("Telemetry 2x2", smoke);
+        Assert.Contains("TopBandConvergenceChecked", smoke);
+        Assert.Contains("RunningProgressVisible", smoke);
+        Assert.Contains("RunningStatusTextWidthDip", smoke);
+        Assert.Contains("the folded poem column still consumes space", smoke);
     }
 
     private static string ReadSource(string relativePath)

@@ -272,8 +272,10 @@ public sealed class MotionSourceContractTests
         Assert.Contains("TranslationTransition = new Vector3Transition", workbenchView);
         Assert.Contains("TabContentTranslationDistance = 8", workbenchView);
 
-        Assert.Contains("SetEntranceTransition(ProgressPanel", shell);
-        Assert.Contains("PoetryPanel.ApplyEntranceTransition", shell);
+        Assert.Contains("SetEntranceTransition(RunTelemetryPanel", workbenchView);
+        Assert.DoesNotContain("ApplyEntranceTransition", shell);
+        Assert.DoesNotContain("StatusPanelEntranceOffset", shell);
+        Assert.Contains("PoetryPanel.SetPresent", shell);
 
         var combined = settingsView + settingsNavigation + workbenchView + workbenchXaml + shell;
         foreach (var forbidden in new[]
@@ -373,20 +375,56 @@ public sealed class MotionSourceContractTests
     {
         var shell = ReadSource("desktop/EDetection.Desktop/Views/AppShellView.xaml.cs");
         var shellXaml = ReadSource("desktop/EDetection.Desktop/Views/AppShellView.xaml");
+        var poetryViewModel = ReadSource("desktop/EDetection.Desktop/ViewModels/MainViewModel.Poetry.cs");
 
         Assert.Contains("private readonly UISettings _uiSettings = new();", shell);
-        Assert.Contains("width / GetTextScaleFactor() >= CompactShellWidth;", shell);
-        Assert.Contains("ViewModel?.EnablePoetryStatus == true", shell);
-        Assert.Contains("ViewModel.IsRunning != true", shell);
+        Assert.Contains("width / GetTextScaleFactor()", shell);
+        Assert.Contains("CompactShellWidth - PoetryVisibilityHysteresisDip", shell);
+        Assert.Contains("ViewModel is not { EnablePoetryStatus: true } viewModel", shell);
+        Assert.Contains("|| viewModel.IsRunning", shell);
         Assert.Contains("var showPoetry = ShouldShowPoetry(width);", shell);
-        Assert.Contains("PoetryPanel.Visibility = showPoetry", shell);
-        Assert.Contains("ShellSettings.SetPoetryStatusVisibility(showPoetry);", shell);
+        Assert.Contains("if (_lastShowPoetry == showPoetry)", shell);
+        Assert.Contains("ViewModel?.SetPoetrySurfaceVisible(showPoetry);", shell);
+        Assert.Contains("PoetryPanel.SetPresent(showPoetry, animationsEnabled);", shell);
+        Assert.Contains("ShellSettings.SetPoetryStatusVisibility(showPoetry, animationsEnabled);", shell);
         Assert.Contains("Visibility=\"Collapsed\"", shellXaml);
         Assert.DoesNotContain("Visibility=\"{Binding PoetryStatusVisibility}\"", shellXaml);
         Assert.Contains("StatusPoetryColumn.Width = showPoetry", shell);
+        Assert.Contains("StatusBalanceColumn.Width = showPoetry", shell);
         Assert.Contains("Grid.SetColumn(PoetryPanel, 1);", shell);
-        Assert.Contains("Grid.SetColumn(ProgressPanel, 2);", shell);
+        Assert.DoesNotContain("StatusProgressColumn", shellXaml + shell);
+        Assert.DoesNotContain("Grid.SetColumn(ProgressPanel, 2);", shell);
         Assert.DoesNotContain("StatusPoetryColumn.Width = new GridLength(1.4, GridUnitType.Star);", shell);
+
+        // Surface-visible is presentation only and must never advance the
+        // poem queue; the tray/window flag stays the sole rotating signal.
+        Assert.Contains("internal void SetPoetrySurfaceVisible(bool visible)", poetryViewModel);
+        Assert.Contains("_isPoetrySurfaceVisible", poetryViewModel);
+        Assert.Contains("&& _isPoetrySurfaceVisible", poetryViewModel);
+        Assert.Contains("internal bool ApplyPendingPoetryStatusForCrossFade() =>", poetryViewModel);
+        Assert.Contains("IsPoetryPanelEffectivelyVisible", poetryViewModel);
+        Assert.Contains("&& ApplyNextQueuedPoetry(allowFallback: false);", poetryViewModel);
+    }
+
+    [Fact]
+    public void StatusBandBalanceColumnOnlyConsumesSpaceWhileThePoemIsShown()
+    {
+        var shell = ReadSource("desktop/EDetection.Desktop/Views/AppShellView.xaml.cs");
+
+        // Compact width: both the poem and its counterweight are zero.
+        Assert.Contains("StatusPoetryColumn.Width = new GridLength(0);", shell);
+        Assert.Contains("StatusBalanceColumn.Width = new GridLength(0);", shell);
+
+        // Wide/idle: the auto poem column is centered by an equal star column.
+        Assert.Contains("StatusBalanceColumn.Width = showPoetry", shell);
+        Assert.Contains("? new GridLength(1, GridUnitType.Star)", shell);
+
+        // Hidden states (running, completion hand-off, disabled or narrow
+        // width) are all folded before the column decision, so the status
+        // text keeps at least 60% of a 920 DIP / 200% window.
+        Assert.Contains("|| viewModel.IsRunning", shell);
+        Assert.Contains("|| width < CompactShellWidth", shell);
+        Assert.Contains("if (ViewModel is not { EnablePoetryStatus: true } viewModel", shell);
     }
 
     [Fact]
@@ -435,12 +473,13 @@ public sealed class MotionSourceContractTests
         Assert.Contains("DetailTable.MaxHeight = compact ? 280 : 420", workbench);
         Assert.Contains("HorizontalScrollBarVisibility=\"Disabled\"", settingsXaml);
 
-        // The status band loses its unused third row and keeps the source
-        // line beside the poem at every height.  The status text may span all
-        // columns only while the progress panel is shown; otherwise it would
-        // be arranged underneath the poem.
+        // The status band is a single row; the poem's auto column is balanced
+        // by an empty star column so it stays at the window center, and the
+        // compact layout keeps both non-text columns at zero.
         Assert.DoesNotContain("StatusLayout.RowDefinitions[2]", shell);
-        Assert.Contains("var stackProgress = showProgress && stackedStatus && !compactHeight;", shell);
+        Assert.DoesNotContain("StatusLayout.RowDefinitions", shell);
+        Assert.Contains("StatusPoetryColumn.Width = new GridLength(0);", shell);
+        Assert.Contains("StatusBalanceColumn.Width = new GridLength(0);", shell);
         Assert.Contains("PoetryPanel.ShowSource = true;", shell);
         Assert.Contains("SettingsHeaderPoetryPanel.ShowSource = true;", settingsResponsive);
 
@@ -460,7 +499,8 @@ public sealed class MotionSourceContractTests
         Assert.DoesNotContain("GetHeaderEffectiveWidth", settingsResponsive);
         Assert.DoesNotContain("CompactHorizontalChromeDelta", settingsResponsive);
         Assert.DoesNotContain("SettingsHeaderPoetryRow", settingsXaml);
-        Assert.Contains("public void SetPoetryStatusVisibility(bool visible)", settingsResponsive);
+        Assert.Contains("public void SetPoetryStatusVisibility(bool visible, bool animationsEnabled)", settingsResponsive);
+        Assert.Contains("SettingsHeaderPoetryPanel.SetPresent(visible, animationsEnabled);", settingsResponsive);
 
         // Fixed content widths cannot squeeze the primary controls.
         foreach (var fixedWidth in new[] { " Width=\"520\"", " Width=\"420\"", " Width=\"320\"" })

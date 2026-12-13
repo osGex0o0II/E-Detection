@@ -12,12 +12,31 @@ public sealed partial class MainViewModel
     private int _poetryRequestInFlight;
     private int _poetryRequestQueued;
     private bool _isPoetryPanelVisible = true;
+    private bool _isPoetrySurfaceVisible = true;
     private bool _poetryConsumedWhileHidden;
     private bool _poetryStartupSettled;
     private bool _isPoetryRefreshShutdown;
 
+    // A poem that the status band folded away (running, compact/narrow width,
+    // or a tray-hidden window) must not advance its queue behind the user's
+    // back.  The shell reports window-hidden periods separately through
+    // SetPoetryPanelVisibility, which is allowed to rotate the queue while it
+    // is off-screen; the surface flag is presentation-only.
     public bool IsPoetryPanelEffectivelyVisible =>
-        _isPoetryPanelVisible && EnablePoetryStatus;
+        _isPoetryPanelVisible
+        && _isPoetrySurfaceVisible
+        && EnablePoetryStatus
+        && !IsRunning;
+
+    /// <summary>
+    /// Reports whether the shell currently presents the poem surface.
+    /// Running, completion hand-off, compact/narrow layouts and the folded
+    /// status band all clear it.  Unlike
+    /// <see cref="SetPoetryPanelVisibility"/> this only records presentation:
+    /// it must never rotate or consume the poem queue.
+    /// </summary>
+    internal void SetPoetrySurfaceVisible(bool visible) =>
+        _isPoetrySurfaceVisible = visible;
 
     /// <summary>
     /// Raised when a settings-driven fetch (language or service URL) finished
@@ -76,7 +95,8 @@ public sealed partial class MainViewModel
     }
 
     internal bool ApplyPendingPoetryStatusForCrossFade() =>
-        ApplyNextQueuedPoetry(allowFallback: false);
+        IsPoetryPanelEffectivelyVisible
+        && ApplyNextQueuedPoetry(allowFallback: false);
 
     /// <summary>
     /// Tops the off-screen queue up to <see cref="PoetryCacheService.PrefetchTarget"/>

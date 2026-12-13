@@ -63,7 +63,7 @@ public sealed class RunTelemetryServiceTests
     }
 
     [Fact]
-    public void CompletingShowsCountsAndOneHundredPercentBeforeCompletion()
+    public void CompletingShowsCountsAndLeavesThePercentageToTheGauge()
     {
         var snapshot = Build(
             RunTelemetryPhase.Completing,
@@ -73,7 +73,8 @@ public sealed class RunTelemetryServiceTests
             progressPercent: 92);
 
         Assert.Equal("2秒", snapshot.ElapsedText);
-        Assert.Equal("已处理 10/10 · 100%", snapshot.ProgressDetailText);
+        Assert.Equal("已处理 10/10", snapshot.ProgressDetailText);
+        Assert.DoesNotContain("100%", snapshot.ProgressDetailText);
         Assert.DoesNotContain("检测完成", snapshot.ProgressDetailText);
     }
 
@@ -88,7 +89,8 @@ public sealed class RunTelemetryServiceTests
             progressPercent: 100);
 
         Assert.Equal("3秒", snapshot.ElapsedText);
-        Assert.Equal("已处理 10/10 · 100%", snapshot.ProgressDetailText);
+        Assert.Equal("已处理 10/10", snapshot.ProgressDetailText);
+        Assert.DoesNotContain("100%", snapshot.ProgressDetailText);
         Assert.DoesNotContain("检测完成", snapshot.ProgressDetailText);
         Assert.False(snapshot.IsIndeterminate);
     }

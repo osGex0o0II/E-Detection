@@ -40,7 +40,6 @@ public sealed partial class MainViewModel
         EnsureRunTelemetryTimer();
         _runTelemetryTimer?.Start();
         OnPropertyChanged(nameof(RunTelemetryVisibility));
-        OnPropertyChanged(nameof(StatusProgressVisibility));
     }
 
     private void StopRunTelemetry() =>
@@ -61,7 +60,6 @@ public sealed partial class MainViewModel
             _runPhase);
         RefreshRuntimeLogBatch(force: true);
         OnPropertyChanged(nameof(RunTelemetryVisibility));
-        OnPropertyChanged(nameof(StatusProgressVisibility));
         OnPropertyChanged(nameof(WorkbenchStatusBadgeText));
     }
 

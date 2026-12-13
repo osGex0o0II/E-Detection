@@ -357,7 +357,6 @@ public sealed partial class DetectionWorkbenchView : UserControl
         var stackButtons = effectiveWidth < 520;
         var cardDetail = effectiveWidth < WideDetailWidth;
         ApplyMetricState(effectiveWidth >= WideMetricsWidth);
-        ApplyTelemetryLayout(effectiveWidth < WideTelemetryWidth);
         ApplyActionLayouts(effectiveWidth < WideTelemetryWidth, stackButtons);
         ApplyRiskLayout(effectiveWidth < WideRiskWidth);
         ApplyDetailFilterLayout(effectiveWidth < WideFilterWidth, stackButtons);
@@ -371,15 +370,6 @@ public sealed partial class DetectionWorkbenchView : UserControl
     {
         WideMetricsTrigger.IsActive = wide;
         CompactMetricsTrigger.IsActive = !wide;
-    }
-
-    private void ApplyTelemetryLayout(bool compact)
-    {
-        SetThreeColumnGrid(RunTelemetryStatsGrid, compact, TelemetryColumn0, TelemetryColumn1, TelemetryColumn2);
-        TelemetryColumn0.Width = compact ? new GridLength(1, GridUnitType.Star) : new GridLength(1.4, GridUnitType.Star);
-        Place(TelemetryProgressPanel, 0, 0);
-        Place(TelemetrySpeedPanel, 0, 1);
-        Place(TelemetryElapsedPanel, compact ? 1 : 0, compact ? 0 : 2, compact ? 2 : 1);
     }
 
     private void ApplyActionLayouts(bool compact, bool stackButtons)
@@ -567,19 +557,6 @@ public sealed partial class DetectionWorkbenchView : UserControl
         Place(OpenSelectedReportButton, 0, 0, 2);
         Place(ReuseSelectedReportButton, 0, 0, stackActions ? 2 : 1);
         Place(RemoveSelectedReportButton, stackActions ? 1 : 0, stackActions ? 0 : 1, stackActions ? 2 : 1);
-    }
-
-    private static void SetThreeColumnGrid(
-        Grid grid,
-        bool compact,
-        ColumnDefinition first,
-        ColumnDefinition second,
-        ColumnDefinition third)
-    {
-        grid.RowDefinitions[1].Height = compact ? GridLength.Auto : new GridLength(0);
-        first.Width = new GridLength(1, GridUnitType.Star);
-        second.Width = new GridLength(1, GridUnitType.Star);
-        third.Width = compact ? new GridLength(0) : new GridLength(1, GridUnitType.Star);
     }
 
     private static void ApplyTwoColumnActionLayout(

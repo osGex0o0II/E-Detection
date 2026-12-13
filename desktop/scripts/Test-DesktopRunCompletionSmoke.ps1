@@ -110,7 +110,19 @@ public static class DesktopRunCompletionSmokeNative
     public static extern bool MoveWindow(IntPtr hWnd, int x, int y, int width, int height, bool repaint);
 
     [DllImport("user32.dll")]
+    public static extern bool GetClientRect(IntPtr hWnd, out RECT rect);
+
+    [DllImport("user32.dll")]
     public static extern uint GetDpiForWindow(IntPtr hWnd);
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct RECT
+    {
+        public int Left;
+        public int Top;
+        public int Right;
+        public int Bottom;
+    }
 }
 "@
 
@@ -151,6 +163,10 @@ try {
     [DesktopRunCompletionSmokeNative]::SetForegroundWindow($mainWindow.Handle) | Out-Null
     Start-Sleep -Milliseconds 500
 
+    $clientRect = New-Object DesktopRunCompletionSmokeNative+RECT
+    [DesktopRunCompletionSmokeNative]::GetClientRect($mainWindow.Handle, [ref]$clientRect) | Out-Null
+    $clientWidthDip = ($clientRect.Right - $clientRect.Left) / $scale
+
     $startAction = Invoke-AutomationElement $mainWindow.Handle "开始检测" 2
     if ($startAction -eq $null) {
         # There is no F5 accelerator; sending one only produced a misleading
@@ -162,26 +178,62 @@ try {
     $sawCompletingFrame = $false
     $sawRunningFrame = $false
     $sawCompletedFrame = $false
+    $runningProgressVisible = $false
+    $runningStatusTextWidthDip = 0.0
+    $topBandConvergenceChecked = $false
     $frameDeadline = (Get-Date).AddSeconds($WaitSeconds)
     while ((Get-Date) -lt $frameDeadline) {
         $progressBar = Find-AutomationIdElement -RootHandle $mainWindow.Handle -AutomationId "RunTelemetryProgressBar"
         $progressDetail = Find-AutomationIdElement -RootHandle $mainWindow.Handle -AutomationId "RunTelemetryProgressDetailText"
-        $currentFile = Find-AutomationIdElement -RootHandle $mainWindow.Handle -AutomationId "RunTelemetryCurrentFileText"
         $topStatus = Find-AutomationIdElement -RootHandle $mainWindow.Handle -AutomationId "StatusBandStatusText"
 
         $progressDetailText = if ($null -ne $progressDetail) { $progressDetail.Current.Name } else { "" }
-        $currentFileText = if ($null -ne $currentFile) { $currentFile.Current.Name } else { "" }
         $topStatusText = if ($null -ne $topStatus) { $topStatus.Current.Name } else { "" }
 
         if ($null -ne $progressBar -and !$progressBar.Current.IsOffscreen) {
             $sawRunningFrame = $true
+            # The 2x2 card progress must stay on-screen at 920x580 / 200%
+            # text while the run is active, not only in the final frame.
+            $runningProgressVisible = $null -ne $progressDetail `
+                -and !$progressDetail.Current.IsOffscreen
         }
 
-        if ($progressDetailText -match "准备中" -or $currentFileText -match "准备中") {
+        if ($sawRunningFrame -and !$topBandConvergenceChecked) {
+            $topBandConvergenceChecked = $true
+            foreach ($removedTopElementId in @("StatusBandProgressBar", "StatusBandProgressText")) {
+                if ($null -ne (Find-AutomationIdElement -RootHandle $mainWindow.Handle -AutomationId $removedTopElementId)) {
+                    throw "The running top status band still exposes the removed '$removedTopElementId' element."
+                }
+            }
+
+            $runningContextCondition = New-Object System.Windows.Automation.PropertyCondition(
+                [System.Windows.Automation.AutomationElement]::NameProperty,
+                "本次运行 · 数据 input · 报告 输入目录")
+            $runningContextElement = [System.Windows.Automation.AutomationElement]::FromHandle($mainWindow.Handle).FindFirst(
+                [System.Windows.Automation.TreeScope]::Descendants,
+                $runningContextCondition)
+            if ($null -ne $runningContextElement) {
+                throw "The running top status band still exposes the removed run context line."
+            }
+
+            # With the poem folded for the run, the balance column must be 0
+            # and the status text must keep the majority of the width at
+            # 920 DIP / 200% text (the layout smoke requires >= 60%).
+            if ($null -eq $topStatus) {
+                throw "The running top status text is missing."
+            }
+
+            $runningStatusTextWidthDip = $topStatus.Current.BoundingRectangle.Width / $scale
+            if ($runningStatusTextWidthDip -lt ($clientWidthDip * 0.6)) {
+                throw "The running status text is only $([Math]::Round($runningStatusTextWidthDip, 1)) DIP wide at a $([Math]::Round($clientWidthDip, 1)) DIP client width; the folded poem column still consumes space."
+            }
+        }
+
+        if ($progressDetailText -match "准备中") {
             $sawPreparingFrame = $true
         }
 
-        if ($progressDetailText -match "汇总中" -or $topStatusText -match "正在完成" -or $currentFileText -match "正在完成") {
+        if ($progressDetailText -match "汇总中" -or $topStatusText -match "正在完成") {
             $sawCompletingFrame = $true
         }
 
@@ -195,6 +247,10 @@ try {
 
     if (!$sawCompletedFrame) {
         throw "The run never reached the completed top-status copy."
+    }
+
+    if (!$sawRunningFrame -or !$runningProgressVisible) {
+        throw "The running 2x2 telemetry progress was not on-screen (running=$sawRunningFrame, progress=$runningProgressVisible)."
     }
 
     Start-Sleep -Milliseconds 300
@@ -242,20 +298,77 @@ try {
     $finalProgress = Find-AutomationIdElement -RootHandle $mainWindow.Handle -AutomationId "RunTelemetryProgressDetailText"
     $finalElapsed = Find-AutomationIdElement -RootHandle $mainWindow.Handle -AutomationId "RunTelemetryElapsedText"
     $finalSpeed = Find-AutomationIdElement -RootHandle $mainWindow.Handle -AutomationId "RunTelemetrySpeedText"
-    foreach ($telemetryElement in @($finalProgress, $finalElapsed, $finalSpeed)) {
+    $finalPercent = Find-AutomationIdElement -RootHandle $mainWindow.Handle -AutomationId "RunTelemetryProgressPercentText"
+    $finalProgressBar = Find-AutomationIdElement -RootHandle $mainWindow.Handle -AutomationId "RunTelemetryProgressBar"
+    foreach ($telemetryElement in @($finalProgress, $finalElapsed, $finalSpeed, $finalPercent, $finalProgressBar)) {
         if ($null -eq $telemetryElement -or $telemetryElement.Current.IsOffscreen) {
-            throw "Completion telemetry is not visible; expected progress, speed and elapsed values."
+            throw "Completion telemetry is not visible; expected progress, speed, elapsed, percent and progress bar values."
         }
     }
 
     $finalProgressText = $finalProgress.Current.Name
-    if ($finalProgressText -notmatch "100%") {
-        throw "Completion progress was '$finalProgressText'; expected a final 100% value."
+    if ($finalProgressText -notmatch "^已处理 \d+/\d+$") {
+        throw "Completion progress was '$finalProgressText'; expected the processed count without a duplicated percentage."
+    }
+
+    if ($finalPercent.Current.Name -ne "100%") {
+        throw "Completion percentage was '$($finalPercent.Current.Name)'; expected the gauge to own the 100% value."
     }
 
     if ([string]::IsNullOrWhiteSpace($finalElapsed.Current.Name) -or
         [string]::IsNullOrWhiteSpace($finalSpeed.Current.Name)) {
         throw "Completion telemetry left the speed or elapsed value empty."
+    }
+
+    # The top status band no longer carries a second progress bar, a second
+    # percentage, or the per-run context line.
+    foreach ($removedTopElementId in @("StatusBandProgressBar", "StatusBandProgressText")) {
+        if ($null -ne (Find-AutomationIdElement -RootHandle $mainWindow.Handle -AutomationId $removedTopElementId)) {
+            throw "The top status band still exposes the removed '$removedTopElementId' element."
+        }
+    }
+
+    $removedContextCondition = New-Object System.Windows.Automation.PropertyCondition(
+        [System.Windows.Automation.AutomationElement]::NameProperty,
+        "最新运行结果 · 未生成报告")
+    $removedContextElement = [System.Windows.Automation.AutomationElement]::FromHandle($mainWindow.Handle).FindFirst(
+        [System.Windows.Automation.TreeScope]::Descendants,
+        $removedContextCondition)
+    if ($null -ne $removedContextElement) {
+        throw "The top status band still exposes the removed run context line."
+    }
+
+    # The 2x2 telemetry frame: progress/speed share the first row, elapsed and
+    # the gauge sit in the second, and the bar stretches inside its cell.
+    $progressBounds = $finalProgress.Current.BoundingRectangle
+    $speedBounds = $finalSpeed.Current.BoundingRectangle
+    $elapsedBounds = $finalElapsed.Current.BoundingRectangle
+    $percentBounds = $finalPercent.Current.BoundingRectangle
+    $barBounds = $finalProgressBar.Current.BoundingRectangle
+    $rowTolerance = 4 * $scale
+    if ([Math]::Abs($progressBounds.Top - $speedBounds.Top) -gt $rowTolerance) {
+        throw "Telemetry 2x2: progress and speed are not on the same row."
+    }
+    if ($speedBounds.Left -le $progressBounds.Left) {
+        throw "Telemetry 2x2: speed did not move to the right column."
+    }
+    if ($elapsedBounds.Top -le $progressBounds.Top) {
+        throw "Telemetry 2x2: elapsed did not move to the second row."
+    }
+    if ([Math]::Abs($elapsedBounds.Left - $progressBounds.Left) -gt $rowTolerance) {
+        throw "Telemetry 2x2: elapsed is not left-aligned with progress."
+    }
+    if ($percentBounds.Left -le $elapsedBounds.Left) {
+        throw "Telemetry 2x2: the percentage did not stay in the gauge column."
+    }
+    if ($barBounds.Top -lt ($percentBounds.Bottom - 1)) {
+        throw "Telemetry 2x2: the progress bar is not below the percentage."
+    }
+    if ([Math]::Abs($barBounds.Left - $percentBounds.Left) -gt $rowTolerance) {
+        throw "Telemetry 2x2: the progress bar is not left-aligned with the percentage."
+    }
+    if ($barBounds.Width -lt (60 * $scale)) {
+        throw "Telemetry 2x2: the progress bar did not stretch across its cell ($([Math]::Round($barBounds.Width / $scale, 1)) DIP)."
     }
 
     if ($finalTopStatusText -ne "检测完成") {
@@ -272,11 +385,18 @@ try {
         StatusBadgeText = $badgeText
         CompletionButtons = $completionButtonNames
         FinalProgressText = $finalProgressText
+        FinalProgressPercentText = $finalPercent.Current.Name
         FinalSpeedText = $finalSpeed.Current.Name
         FinalElapsedText = $finalElapsed.Current.Name
+        TelemetryProgressBarWidthDip = [Math]::Round($barBounds.Width / $scale, 1)
+        TelemetryRowTolerance = $rowTolerance
+        TopBandConvergenceChecked = $topBandConvergenceChecked
         SawPreparingFrame = $sawPreparingFrame
         SawCompletingFrame = $sawCompletingFrame
         SawRunningFrame = $sawRunningFrame
+        RunningProgressVisible = $runningProgressVisible
+        RunningStatusTextWidthDip = [Math]::Round($runningStatusTextWidthDip, 1)
+        ClientWidthDip = [Math]::Round($clientWidthDip, 1)
         TelemetryCollapsed = $false
         CompletionSummaryRemoved = $true
         CopySummaryAction = $copySummaryAction.Current.Name

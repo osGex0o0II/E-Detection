@@ -79,10 +79,10 @@ public sealed class RunTelemetryService
                 totalFiles,
                 progressPercent),
             RunTelemetryPhase.Completing => totalFiles > 0
-                ? $"已处理 {processedFiles}/{totalFiles} · 100%"
+                ? $"已处理 {processedFiles}/{totalFiles}"
                 : "汇总中",
             RunTelemetryPhase.Completed => totalFiles > 0
-                ? $"已处理 {processedFiles}/{totalFiles} · 100%"
+                ? $"已处理 {processedFiles}/{totalFiles}"
                 : "已处理 0 个文件",
             RunTelemetryPhase.Empty => "没有可处理的 CSV 文件",
             RunTelemetryPhase.Failed => totalFiles > 0
