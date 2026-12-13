@@ -130,9 +130,9 @@ WinUI 3 壳只负责界面与系统集成：
 
 - `App.xaml.cs`：单实例注册、Host 构建、启动参数与窗口创建。
 - `MainWindow.xaml.cs`：窗口放置、最小尺寸（920×580 DIP）与 DPI 换算、标题栏、托盘、任务栏图标、桌面通知与会话结束。
-- `Views/AppShellView.xaml`：标题栏、状态带、工作台/设置页切换与紧凑高度布局。
+- `Views/AppShellView.xaml`：标题栏、单行状态带（状态文本/徽标 + 居中的诗词列与空白配重列）、工作台/设置页切换与紧凑高度布局。
 - `Views/RunSetupView.xaml`：输入、输出、运行开关、就绪提示与诊断入口；报告历史已移到工作台标签。
-- `Views/DetectionWorkbenchView.xaml`：指标卡、风险设备、异常类型、异常明细、运行记录与报告历史。
+- `Views/DetectionWorkbenchView.xaml`：指标卡、风险设备、异常类型、异常明细、运行记录与报告历史；运行中/完成后的“运行详情/运行性能”卡使用固定 2×2 遥测网格（进度、速度、已用、百分比+进度条）。
 - `Views/SettingsView.xaml` 及其 partial 文件：设置分区、搜索、导航与动作；分类导航使用原生 `NavigationView`（`PaneDisplayMode="Left"`、`OpenPaneLength=216`，始终展开），搜索框固定在 pane header；主菜单顺序为常规、检测、通知、报告与数据、智能助手，“关于”固定在 `FooterMenuItems` 左下角。返回按钮位于标题栏原设置齿轮槽位（46×32，与齿轮互斥），设置页头只有标题与右侧诗词块；检测设置采用 450 ms 防抖（最大 2 s）自动保存，页级反馈 InfoBar 覆盖在内容顶部，不占布局行；设置行统一使用 `SettingsCard`；分类内容由 `ContentControl` 在 6 个缓存面板之间切换。
 - `Views/Settings/DetectionRulesSettingsSection.xaml`：独立检测规则设置分区；可由设置页搜索与分类导航定位。
 - 设置卡片与展开区使用 `CommunityToolkit.WinUI.Controls.SettingsControls`（`SettingsCard` / `SettingsExpander`）；`UpdateResponsiveLayout` 负责内容宽度、阈值网格换行（按 `contentWidth / TextScaleFactor` 的未缩放有效宽度判断 640 DIP），并在首次进入“关于”时触发懒加载、占位骨架与系统/硬件双列到单列切换。页头诗词不再按设置视口宽度重排，而由 shell 与工作台共用同一有效宽度、运行状态和高度折叠规则。
@@ -144,7 +144,7 @@ WinUI 3 壳只负责界面与系统集成：
 ### 窗口与响应式布局
 
 - 默认窗口 1120×720 DIP（14:9），最小 920×580 DIP（约 1.59:1，接近默认窗口比例，避免最小窗口显得过宽扁）（`WindowPlacementPolicy` / `MainViewModel.DefaultWindow*` / `MinWindow*`）。`WindowPlacementVersion=2` 保存 `AppWindow.Position` 的物理像素、DIP 尺寸与保存时显示器 DPI（`WindowPlacementDpi`）；恢复时用保存的物理点通过 `DisplayArea.GetFromPoint` 找到目标显示器，按目标显示器 DPI 把 DIP 尺寸换算成物理像素（`GetDpiForMonitor` 估计，移动后以 `GetDpiForWindow` 复核），再 clamp 到其工作区，找不到或完全越界才回主屏居中。版本 0（旧物理像素，自定义尺寸保持物理含义）和 1（旧 DIP，位置按启动 DPI 兼容换算）只读兼容，恢复后立即写回版本 2；旧的 1240×760 默认尺寸迁移到 1120×720 并居中。工作区上限仍为 92%，`MaxRestoredDimension` 与 `MaxWorkAreaRatio` 不变。
-- `AppShellView.IsCompactHeight` 在高度低于 620 DIP，或扣除标题栏后内容高度低于 560 DIP 时进入紧凑高度：状态带收为单行，诗词与来源行仍完整保留；宽度同时低于 900 DIP 时，工作台上下两行按 0.45/0.55 分配且各自滚动。`SettingsView.SetCompactHeight` 同步收紧页头、导航与卡片；两页页头使用同一最小高度、内边距和居中 420 DIP 诗词块，检测动作不再占用固定页头。
+- `AppShellView.IsCompactHeight` 在高度低于 620 DIP，或扣除标题栏后内容高度低于 560 DIP 时进入紧凑高度：状态带固定为单行并收紧内边距，诗词与来源行仍完整保留；宽度同时低于 900 DIP 时收起诗词/配重列，工作台上下两行按 0.45/0.55 分配且各自滚动。`SettingsView.SetCompactHeight` 同步收紧页头、导航与卡片；两页页头使用同一最小高度、内边距和居中 420 DIP 诗词块，检测动作不再占用固定页头。
 - 设置内容栈的宽度取 `Math.Min(SettingsScroll.ViewportWidth, 900)` 并保持 `MinWidth=0`、`HorizontalAlignment=Stretch`，内部表单使用 `MaxWidth=520/420`；窄窗口只换行或收缩，不裁切页头动作，也不产生横向滚动。断点使用扣除内容栈左右 Padding 后的未缩放有效宽度。紧凑布局的滚动复位在首次布局后排队一次，并在 250 ms 后再校正一次，避免二次测量把内容滚出视口。桌面通知卡监听自身 `SizeChanged` 并重算内容对齐；进入堆叠后清除内容宽度，避免保留旧的横向尺寸。
 - 200% 文本缩放按未缩放 DIP 判断换行：`InlineStatusRow` 使用 `MinHeight` 和 `WrapWholeWords`，长按钮内容改为带 `*` 文本列的 `Grid` 并换行；工作台明细操作行只保留“清除筛选”，在有效宽度低于 520 DIP 时纵向堆叠。明细列表按区间组显示“时间范围 · 次数 · 最严重等级 · 异常值”；未缩放有效宽度低于 720 DIP 时使用分区卡片行，等级、设备、异常与建议列使用 `Auto` + `MinWidth`，异常值列在 `detail_output=false` 时整列折叠并切换为无值模板。纯图标按钮保留 32 DIP 点击区。关于页与设置页在 920×580 下只纵向滚动。
 - 检测运行中，阈值编辑器、检测规则开关与导入/导出按钮绑定 `CanEditRunConfiguration` 禁用，自动保存计时器停止；页面顶部运行横幅只提示“检测运行中，阈值与规则暂不可编辑”。
@@ -169,7 +169,10 @@ WinUI 3 壳只负责界面与系统集成：
 ### 诗词状态
 
 - 顶部诗词是可选的装饰功能。启动后延迟约 2 秒预取；首次激活不重复预取，此后每次窗口激活或停用都尝试一次。失败、成功或节流都不会显示错误、刷新按钮或“已刷新”提示。
-- `PoetryRefreshPolicy` 维护 `Applied` 与 `Pending`：面板可见时新诗句只进入 pending，窗口真正隐藏（最小化、托盘）或托盘恢复前才应用；打开/关闭设置页不改变面板可见状态，也不推进队列。设置页/服务地址/语言/体裁驱动的变更在当前可见表面（工作台或设置页头）通过一次 90/110 ms 交叉淡入淡出替换（减少动画时立即替换）。
+- `PoetryRefreshPolicy` 维护 `Applied` 与 `Pending`：面板可见时新诗句只进入 pending，窗口真正隐藏（最小化、托盘）或托盘恢复前才应用；打开/关闭设置页不改变面板可见状态，也不推进队列。设置页/服务地址/语言/体裁驱动的变更在当前可见表面（工作台或设置页头）通过一次 90/90 ms 交叉淡入淡出替换（减少动画时立即替换）。
+- `PoetryStatusView` 以 `IsPresented` 表示请求的显示状态，`SetPresent(bool, bool)` 先取消交叉淡化：显示时先 Visible + Opacity 0 再淡入，隐藏时淡出 90 ms 后才 Collapsed 并复原 Opacity；减少动画时直接设置 Visibility/Opacity。shell 的“运行中/宽度不足”和设置页头共用该方法，旧 `EntranceThemeTransition` 已删除。`SetPresent`/`CrossFade` 的延迟回调都会复核 `IsLoaded`、`Visibility` 与展示代际，页面切换、折叠或卸载不会被旧计时器覆盖。
+- shell 通过 `SetPoetrySurfaceVisible` 把“表面是否显示”同步给视图模型，仅记录运行中/完成交接/compact/窄宽度等展示状态，不推进队列；托盘/窗口隐藏仍由 `SetPoetryPanelVisibility` 负责并在真正隐藏时才准备下一首。`IsPoetryPanelEffectivelyVisible` 同时要求窗口未隐藏、表面可见、已启用且未运行，隐藏期间不发起交叉淡化，`ApplyPendingPoetryStatusForCrossFade` 也会拒绝应用待更新诗句。
+- 共享阈值按未缩放有效宽度 900 DIP 显示、880 DIP 隐藏（20 DIP 回差），避免窗口拖动在阈值附近反复折叠；文本缩放烟测仍按 `effectiveWidth >= 900` 断言。状态带第三列是 `*` 空白配重，诗词列保持 `Auto`，因此窗口中心位置不随状态文本长度变化。
 - 成功请求后 15 分钟内不再请求。403、429 与 5xx 按 5/15/60 分钟退避，其他传输或配置失败统一退避 5 分钟，成功后退避与失败计数清零。失败不覆盖已有诗句，只有空面板才显示回退句。
 - `SelectedPoetryGenre` 为空表示随机；非空值必须匹配 `PoetryGenreCatalog` 的 13 个内置体裁，未知值在加载时清空。“唐诗”展开为 7 个具体唐诗类型，作为多个 `type` 查询参数发送；服务端新增但未收录的体裁仍回落到随机，扩展需更新目录。
 - 请求先访问 `/api/poems/random`，仅当响应为 404 时改用 `/api/v1/poems/random`；某个 base URL 的 v1 成功后，该 URL 后续直接使用 v1，403/429/5xx 不触发第二次请求。
@@ -260,6 +263,8 @@ MainWindow / RunSetupView
 `RunEventService` 把事件映射为 `RunEventAction`：更新计数、百分比、当前文件、状态文本、任务栏进度、日志、通知、摘要与最近报告。`stderr` 分支仅用于 UI 兼容，原生后端当前不发出该事件。
 
 ## 线程、取消与进度
+
+- 运行中的“运行详情”和完成后的“运行性能”共用一个固定 2×2 遥测网格：进度、速度、已用各占一格，第四格为百分比文本加拉伸进度条；不确定阶段显示占位 `—`，完成/正在完成时进度值只显示“已处理 N/N”，100% 只由第四格承担。顶部状态带不再重复进度条、百分比或运行上下文行，工作台卡片标题也不再带第二个百分比。
 
 - `DetectionExecutionService.RunAsync` 用 `Task.Run` 把 CPU 密集的同步检测移出 UI 线程；`NativeDetectionBackendService.RunDetectionAsync` 先 `Task.Yield()`，主体仍为同步循环。
 - `Progress<DetectionBackendEvent>` 在 UI 线程创建，捕获 WinUI 同步上下文；`HandleBackendEvent` 在 UI 线程更新 `ObservableCollection`、属性与任务栏，工作线程不直接改动 UI 集合。
