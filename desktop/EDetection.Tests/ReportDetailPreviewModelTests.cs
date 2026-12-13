@@ -116,4 +116,121 @@ public sealed class ReportDetailPreviewModelTests
         Assert.StartsWith("最新 · ", latest.StatusText, StringComparison.Ordinal);
         Assert.DoesNotContain("最新", older.StatusText, StringComparison.Ordinal);
     }
+
+    [Theory]
+    [InlineData(
+        "数据恒定; CT极性异常",
+        "数据恒定 | CT极性异常",
+        "数据恒定 · CT极性异常")]
+    [InlineData(
+        "电压异常; 相电压不平衡",
+        "电压异常: 电压异常, 电压异常 | 相电压不平衡",
+        "电压异常 · 相电压不平衡")]
+    [InlineData(
+        "电压异常; 相电压不平衡; 数据恒定",
+        "电压异常: 电压异常, 电压异常 | 相电压不平衡 | 数据恒定",
+        "电压异常 · 相电压不平衡 · 数据恒定")]
+    public void IssueText_MergesTheThreeScreenshotSegmentsWithoutRepeating(
+        string type,
+        string detail,
+        string expected)
+    {
+        var row = new ReportDetailPreview { IssueType = type, IssueDetail = detail };
+
+        Assert.Equal(expected, row.IssueText);
+        Assert.DoesNotContain(" · 电压异常 · 电压异常", row.IssueText, StringComparison.Ordinal);
+        Assert.DoesNotContain(" · CT极性异常 · CT极性异常", row.IssueText, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("电压异常", "电压异常: 电压异常, 电压异常", "电压异常")]
+    [InlineData("电压异常", "电压异常：电压异常，电压异常", "电压异常")]
+    [InlineData("数据恒定", "数据恒定: 数据恒定、数据恒定", "数据恒定")]
+    public void IssueText_DropsItemsThatOnlyRepeatTheirLabel(
+        string type,
+        string detail,
+        string expected)
+    {
+        var row = new ReportDetailPreview { IssueType = type, IssueDetail = detail };
+
+        Assert.Equal(expected, row.IssueText);
+    }
+
+    [Theory]
+    [InlineData("电流过大", "电流过大: A相 1200.0A", "电流过大: A相 1200.0A")]
+    [InlineData("电压过低", "电压过低: A320.0V", "电压过低: A320.0V")]
+    [InlineData("A相电压过低", "电压过低: A320.0V", "A相电压过低: 320.0V")]
+    [InlineData("电压过低(A/B相)", "电压过低: A320.0V, B360.0V", "电压过低(A/B相): A320.0V, B360.0V")]
+    [InlineData(
+        "A相电压过低; B相电压过低",
+        "电压过低: A320.0V, B360.0V",
+        "A相电压过低: 320.0V · B相电压过低: 360.0V")]
+    public void IssueText_KeepsPhaseValuesAndMeasurementPoints(
+        string type,
+        string detail,
+        string expected)
+    {
+        var row = new ReportDetailPreview { IssueType = type, IssueDetail = detail };
+
+        Assert.Equal(expected, row.IssueText);
+    }
+
+    [Theory]
+    [InlineData("ＣＴ极性异常", "ct极性异常：ＣＴ极性异常", "CT极性异常")]
+    [InlineData("CT极性异常", "CT极性异常", "CT极性异常")]
+    [InlineData("电压异常", "电压异常: 电压异常", "电压异常")]
+    public void IssueText_MatchesFullWidthAndCaseInsensitiveSegments(
+        string type,
+        string detail,
+        string expected)
+    {
+        var row = new ReportDetailPreview { IssueType = type, IssueDetail = detail };
+
+        Assert.Equal(expected, row.IssueText);
+    }
+
+    [Fact]
+    public void IssueText_MergesPerPhasePtItemsWithoutLosingTheirDeviations()
+    {
+        var row = new ReportDetailPreview
+        {
+            IssueType = "A相电压疑似PT接线异常; B相电压疑似PT接线异常",
+            IssueDetail = "电压疑似PT接线异常: A偏差35.0%, B偏差32.0% | 电压过低: A320.0V",
+        };
+
+        Assert.Equal(
+            "A相电压疑似PT接线异常: 偏差35.0% · B相电压疑似PT接线异常: 偏差32.0% · 电压过低: A320.0V",
+            row.IssueText);
+    }
+
+    [Fact]
+    public void IssueText_KeepsConstantAndFreezeAsSeparateLabels()
+    {
+        var row = new ReportDetailPreview
+        {
+            IssueType = "数据恒定; 数据冻结",
+            IssueDetail = "数据恒定 | 数据冻结",
+        };
+
+        Assert.Equal("数据恒定 · 数据冻结", row.IssueText);
+    }
+
+    [Theory]
+    [InlineData(
+        "电压异常; 相电压不平衡; 数据恒定; +2类",
+        "电压异常 | 相电压不平衡 | 数据恒定 | 电流过大 | CT极性异常",
+        "电压异常 · 相电压不平衡 · 数据恒定 · 电流过大 · CT极性异常")]
+    [InlineData(
+        "电压异常; 相电压不平衡; 数据恒定; +2类",
+        "电压异常 | 相电压不平衡 | 数据恒定",
+        "电压异常 · 相电压不平衡 · 数据恒定 · +2类")]
+    public void IssueText_DropsThePlusCountOnlyWhenDetailListsEveryFamily(
+        string type,
+        string detail,
+        string expected)
+    {
+        var row = new ReportDetailPreview { IssueType = type, IssueDetail = detail };
+
+        Assert.Equal(expected, row.IssueText);
+    }
 }
