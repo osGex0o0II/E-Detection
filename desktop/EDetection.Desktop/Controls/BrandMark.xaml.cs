@@ -4,9 +4,14 @@ using Microsoft.UI.Xaml.Controls;
 namespace EDetection.Desktop.Controls;
 
 /// <summary>
-/// Shared 256-based application mark.  The title bar and About page set only
+/// Shared small-size application mark.  The title bar and About page set only
 /// <see cref="Size"/> and <see cref="ShowDot"/>; the waveform path and dot
 /// coordinates stay in one XAML file so the two surfaces cannot drift.
+/// <para>
+/// The XAML is a 28-unit optical master, not a scaled copy of the canonical
+/// 256-unit icon.  The icon/SVG assets remain canonical for packaging; this
+/// control only keeps the in-app mark sharp at 28/48 DIP and 200% scaling.
+/// </para>
 /// <para>
 /// The mark is decorative.  Callers that need a name should provide one on
 /// their surrounding text; this control stays in the raw automation view.
@@ -61,6 +66,11 @@ public sealed partial class BrandMark : UserControl
         }
 
         var clamped = double.IsFinite(size) && size > 0 ? size : 28.0;
+        // Set the control and the viewbox together.  Leaving the UserControl
+        // on its default stretch size let the title-bar row measure a
+        // fractional width and resample the 28-unit artwork at 200%.
+        Width = clamped;
+        Height = clamped;
         BrandMarkViewbox.Width = clamped;
         BrandMarkViewbox.Height = clamped;
     }

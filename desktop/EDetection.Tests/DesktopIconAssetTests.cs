@@ -67,16 +67,26 @@ public sealed class DesktopIconAssetTests
         var titleBar = ReadSource("desktop/EDetection.Desktop/Views/AppShellView.xaml");
         var about = ReadSource("desktop/EDetection.Desktop/Views/Settings/AboutSettingsSection.xaml");
 
-        var expectedPath = "28,150,70,150,98,74,132,198,160,106,176,150,228,150";
-        Assert.Equal(expectedPath, NormalizePath(canonical));
-        Assert.Equal(expectedPath, NormalizePath(docsLogo));
-        Assert.Equal(expectedPath, NormalizePath(brandMark));
+        var expectedCanonicalPath = "28,150,70,150,98,74,132,198,160,106,176,150,228,150";
+        Assert.Equal(expectedCanonicalPath, NormalizePath(canonical));
+        Assert.Equal(expectedCanonicalPath, NormalizePath(docsLogo));
 
-        // 256-based dot: circle cx=218 cy=88 r=13 in the SVG, Ellipse at
-        // (205, 75) size 26 in the shared control.
+        // The in-app control is an optical 28-unit master, not the 256-unit
+        // canonical geometry: at title-bar size the old scaled stroke blurred.
+        Assert.Equal("2,15,7,15,10,6,14,21,18,10,20,15,26,15", NormalizePath(brandMark));
+        Assert.Contains("Canvas Width=\"28\" Height=\"28\"", brandMark);
+        Assert.Contains("StrokeThickness=\"2\"", brandMark);
+        Assert.Contains("StrokeStartLineCap=\"Round\"", brandMark);
+        Assert.Contains("StrokeEndLineCap=\"Round\"", brandMark);
+        Assert.Contains("StrokeLineJoin=\"Round\"", brandMark);
+
+        // Canonical 256-based dot: circle cx=218 cy=88 r=13 in both assets.
         Assert.Equal("218,88,13", NormalizeSvgDot(canonical));
         Assert.Equal("218,88,13", NormalizeSvgDot(docsLogo));
-        Assert.Equal("218,88,13", NormalizeBrandMarkDot(brandMark));
+        Assert.Contains("Canvas.Left=\"23\"", brandMark);
+        Assert.Contains("Canvas.Top=\"7\"", brandMark);
+        Assert.Contains("Width=\"3\"", brandMark);
+        Assert.Contains("Height=\"3\"", brandMark);
 
         Assert.Contains("nameof(Size)", brandMarkCode, StringComparison.Ordinal);
         Assert.Contains("nameof(ShowDot)", brandMarkCode, StringComparison.Ordinal);

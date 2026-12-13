@@ -6,28 +6,32 @@
     AutomationProperties.AccessibilityView="Raw">
 
     <!--
-        The single in-app copy of the 256 x 256 application mark.  The geometry
-        matches Assets/Icons/app-icon.svg exactly; the title bar and About page
-        only choose a display size.  Stroke and dot colours come from the theme
-        dictionaries in Styles/Common.xaml so the mark follows light, dark and
-        high-contrast system colours instead of a fixed brand hex value.
+        Optical master for the small UI sizes (28 DIP title bar and 48 DIP
+        About).  The canonical 256 x 256 application artwork stays in
+        Assets/Icons/app-icon.svg and docs/images/e-detection-logo.svg; scaling
+        its 18 DIP stroke down to 28 DIP produced a soft, inconsistent mark at
+        200% text/DPI.  This 28-unit geometry is drawn at its native size with
+        a 2 DIP stroke, round caps and the same two theme brushes, so edges stay
+        crisp and the waveform/dot proportions match the icon at a glance.
     -->
     <Viewbox x:Name="BrandMarkViewbox"
+             Width="28"
+             Height="28"
              Stretch="Uniform"
              AutomationProperties.AccessibilityView="Raw">
-        <Canvas Width="256" Height="256">
-            <Path Data="M28 150 L70 150 L98 74 L132 198 L160 106 L176 150 L228 150"
+        <Canvas Width="28" Height="28">
+            <Path Data="M2 15 L7 15 L10 6 L14 21 L18 10 L20 15 L26 15"
                   Fill="Transparent"
                   Stroke="{ThemeResource BrandMarkStrokeBrush}"
-                  StrokeThickness="18"
+                  StrokeThickness="2"
                   StrokeStartLineCap="Round"
                   StrokeEndLineCap="Round"
                   StrokeLineJoin="Round" />
             <Ellipse x:Name="BrandMarkDot"
-                     Canvas.Left="205"
-                     Canvas.Top="75"
-                     Width="26"
-                     Height="26"
+                     Canvas.Left="23"
+                     Canvas.Top="7"
+                     Width="3"
+                     Height="3"
                      Fill="{ThemeResource BrandMarkDotBrush}" />
         </Canvas>
     </Viewbox>
