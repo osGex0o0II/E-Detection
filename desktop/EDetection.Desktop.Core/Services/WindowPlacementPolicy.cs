@@ -30,9 +30,9 @@ public static class WindowPlacementPolicy
 
     public const int DefaultHeightDip = 720;
 
-    public const int MinWidthDip = 960;
+    public const int MinWidthDip = 920;
 
-    public const int MinHeightDip = 520;
+    public const int MinHeightDip = 580;
 
     public const double MaxWorkAreaRatio = 0.92;
 
@@ -235,7 +235,7 @@ public static class WindowPlacementPolicy
     /// the saved physical point.  A placement that is entirely outside that
     /// display, or has no saved position, is centered on the primary work
     /// area instead.  The visible-size rules stay in physical pixels: 92% of
-    /// the work area and the 960x520 DIP minimum supplied by the shell.
+    /// the work area and the 920x580 DIP minimum supplied by the shell.
     /// </summary>
     public static PixelRect FitToWorkArea(
         RestoredPlacement placement,

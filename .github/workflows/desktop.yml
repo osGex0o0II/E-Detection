@@ -245,10 +245,15 @@ jobs:
         shell: pwsh
         run: ./artifacts/desktop/win-x64/publish/Test-DesktopSingleInstanceSmoke.ps1 -PackagePath ./artifacts/desktop/win-x64/publish -OutputDirectory ./artifacts/desktop/single-instance-smoke
 
-      - name: Settings page smoke (960x520)
+      - name: Settings page smoke (920x580)
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_desktop_ui_smoke == true }}
         shell: pwsh
-        run: ./artifacts/desktop/win-x64/publish/Test-DesktopSettingsSmoke.ps1 -PackagePath ./artifacts/desktop/win-x64/publish -OutputDirectory ./artifacts/desktop/settings-smoke-960x520 -Width 960 -Height 520
+        run: ./artifacts/desktop/win-x64/publish/Test-DesktopSettingsSmoke.ps1 -PackagePath ./artifacts/desktop/win-x64/publish -OutputDirectory ./artifacts/desktop/settings-smoke-920x580 -Width 920 -Height 580
+
+      - name: Settings page smoke (1120x720)
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_desktop_ui_smoke == true }}
+        shell: pwsh
+        run: ./artifacts/desktop/win-x64/publish/Test-DesktopSettingsSmoke.ps1 -PackagePath ./artifacts/desktop/win-x64/publish -OutputDirectory ./artifacts/desktop/settings-smoke-1120x720 -Width 1120 -Height 720
 
       - name: Settings page smoke (960x700)
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_desktop_ui_smoke == true }}
@@ -258,12 +263,12 @@ jobs:
       - name: Settings page 200% text smoke
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_desktop_ui_smoke == true }}
         shell: pwsh
-        run: ./artifacts/desktop/win-x64/publish/Test-DesktopSettingsTextScaleSmoke.ps1 -PackagePath ./artifacts/desktop/win-x64/publish -OutputDirectory ./artifacts/desktop/settings-textscale-smoke -Width 960 -Height 520 -TextScalePercent 200
+        run: ./artifacts/desktop/win-x64/publish/Test-DesktopSettingsTextScaleSmoke.ps1 -PackagePath ./artifacts/desktop/win-x64/publish -OutputDirectory ./artifacts/desktop/settings-textscale-smoke -Width 920 -Height 580 -TextScalePercent 200
 
-      - name: Visual smoke (960x520)
+      - name: Visual smoke (920x580)
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_desktop_ui_smoke == true }}
         shell: pwsh
-        run: ./artifacts/desktop/win-x64/publish/Test-DesktopVisualSmoke.ps1 -PackagePath ./artifacts/desktop/win-x64/publish -OutputDirectory ./artifacts/desktop/visual-smoke-960x520 -Width 960 -Height 520
+        run: ./artifacts/desktop/win-x64/publish/Test-DesktopVisualSmoke.ps1 -PackagePath ./artifacts/desktop/win-x64/publish -OutputDirectory ./artifacts/desktop/visual-smoke-920x580 -Width 920 -Height 580
 
       - name: Visual smoke (960x700)
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_desktop_ui_smoke == true }}
@@ -278,27 +283,27 @@ jobs:
       - name: Visual smoke
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_desktop_ui_smoke == true }}
         shell: pwsh
-        run: ./artifacts/desktop/win-x64/publish/Test-DesktopVisualSmoke.ps1 -PackagePath ./artifacts/desktop/win-x64/publish -OutputDirectory ./artifacts/desktop/visual-smoke
+        run: ./artifacts/desktop/win-x64/publish/Test-DesktopVisualSmoke.ps1 -PackagePath ./artifacts/desktop/win-x64/publish -OutputDirectory ./artifacts/desktop/visual-smoke -Width 1120 -Height 720
 
-      - name: Layout text-scale smoke (960x520, 200%)
+      - name: Layout text-scale smoke (920x580, 200%)
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_desktop_ui_smoke == true }}
         shell: pwsh
-        run: ./eng/Test-DesktopLayoutTextScaleSmoke.ps1 -AppPath ./artifacts/desktop/win-x64/publish/EDetection.exe -OutputDirectory ./artifacts/desktop/layout-textscale-smoke-960x520 -Width 960 -Height 520 -TextScalePercent 200
+        run: ./eng/Test-DesktopLayoutTextScaleSmoke.ps1 -AppPath ./artifacts/desktop/win-x64/publish/EDetection.exe -OutputDirectory ./artifacts/desktop/layout-textscale-smoke-920x580 -Width 920 -Height 580 -TextScalePercent 200
 
       - name: Layout text-scale smoke (960x700, 200%)
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_desktop_ui_smoke == true }}
         shell: pwsh
         run: ./eng/Test-DesktopLayoutTextScaleSmoke.ps1 -AppPath ./artifacts/desktop/win-x64/publish/EDetection.exe -OutputDirectory ./artifacts/desktop/layout-textscale-smoke-960x700 -Width 960 -Height 700 -TextScalePercent 200
 
-      - name: Layout text-scale smoke (960x520, 200%, high contrast)
+      - name: Layout text-scale smoke (920x580, 200%, high contrast)
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_desktop_ui_smoke == true }}
         shell: pwsh
-        run: ./eng/Test-DesktopLayoutTextScaleSmoke.ps1 -AppPath ./artifacts/desktop/win-x64/publish/EDetection.exe -OutputDirectory ./artifacts/desktop/layout-textscale-smoke-highcontrast -Width 960 -Height 520 -TextScalePercent 200 -HighContrast
+        run: ./eng/Test-DesktopLayoutTextScaleSmoke.ps1 -AppPath ./artifacts/desktop/win-x64/publish/EDetection.exe -OutputDirectory ./artifacts/desktop/layout-textscale-smoke-highcontrast -Width 920 -Height 580 -TextScalePercent 200 -HighContrast
 
-      - name: Layout text-scale smoke (960x520, 200%, reduced motion)
+      - name: Layout text-scale smoke (920x580, 200%, reduced motion)
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_desktop_ui_smoke == true }}
         shell: pwsh
-        run: ./eng/Test-DesktopLayoutTextScaleSmoke.ps1 -AppPath ./artifacts/desktop/win-x64/publish/EDetection.exe -OutputDirectory ./artifacts/desktop/layout-textscale-smoke-reducedmotion -Width 960 -Height 520 -TextScalePercent 200 -ReducedMotion
+        run: ./eng/Test-DesktopLayoutTextScaleSmoke.ps1 -AppPath ./artifacts/desktop/win-x64/publish/EDetection.exe -OutputDirectory ./artifacts/desktop/layout-textscale-smoke-reducedmotion -Width 920 -Height 580 -TextScalePercent 200 -ReducedMotion
 
       - name: Package health after UI smoke
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_desktop_ui_smoke == true }}
@@ -313,14 +318,15 @@ jobs:
           path: |
             artifacts/desktop/single-instance-smoke/**
             artifacts/desktop/settings-smoke/**
-            artifacts/desktop/settings-smoke-960x520/**
+            artifacts/desktop/settings-smoke-920x580/**
+            artifacts/desktop/settings-smoke-1120x720/**
             artifacts/desktop/settings-smoke-960x700/**
             artifacts/desktop/settings-textscale-smoke/**
             artifacts/desktop/visual-smoke/**
-            artifacts/desktop/visual-smoke-960x520/**
+            artifacts/desktop/visual-smoke-920x580/**
             artifacts/desktop/visual-smoke-960x700/**
             artifacts/desktop/visual-smoke-1080x700/**
-            artifacts/desktop/layout-textscale-smoke-960x520/**
+            artifacts/desktop/layout-textscale-smoke-920x580/**
             artifacts/desktop/layout-textscale-smoke-960x700/**
             artifacts/desktop/layout-textscale-smoke-highcontrast/**
             artifacts/desktop/layout-textscale-smoke-reducedmotion/**

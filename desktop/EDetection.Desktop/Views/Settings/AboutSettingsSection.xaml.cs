@@ -32,7 +32,10 @@ public sealed partial class AboutSettingsSection : UserControl
     /// At 200% text the two-column grids would squeeze values into a few
     /// characters.  Collapse them into one column based on the unscaled
     /// effective content width; the project block also moves below the
-    /// identity block instead of competing for the same row.
+    /// identity block instead of competing for the same row.  The breakpoint
+    /// is deliberately below the normal 920 DIP content width so the About
+    /// card keeps its two-column identity/technical layout at the minimum
+    /// window size.
     /// </summary>
     public void SetSingleColumn(bool singleColumn)
     {
@@ -148,7 +151,8 @@ public sealed partial class AboutSettingsSection : UserControl
     private void ApplyProjectPanel(bool singleColumn)
     {
         // Both actions are peers: the same row on a wide pane, two full-width
-        // rows when the effective width drops below 720.
+        // rows when the effective width drops below the About compact
+        // breakpoint.
         AboutProjectPanel.HorizontalAlignment = HorizontalAlignment.Stretch;
         AboutProjectPanel.Spacing = singleColumn ? 6 : 8;
         AboutProjectActions.ColumnSpacing = 8;

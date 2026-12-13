@@ -60,7 +60,7 @@ public sealed class SettingsRedesignContractTests
         Assert.Contains("AutomationProperties.Name=\"桌面通知\"", card);
 
         Assert.Contains("ApplyDesktopNotificationLayout(", responsive);
-        Assert.Contains("effectiveWidth < CompactContentBreakpoint", responsive);
+        Assert.Contains("effectiveWidth < NotificationCompactBreakpoint", responsive);
         Assert.Contains("Grid.SetRow(child, stack ? index : 0);", responsive);
         Assert.DoesNotContain("ApplyActionGridLayout", responsive);
 

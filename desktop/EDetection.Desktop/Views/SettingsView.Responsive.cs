@@ -79,18 +79,19 @@ public sealed partial class SettingsView
         SettingsContentStack.MinWidth = 0;
 
         // 200% text halves the effective content width even though the window
-        // still reports ~700 DIP.  Stacking uses unscaled width so the two
-        // threshold columns and the desktop-notification actions become one
-        // column before their labels start clipping.
+        // still reports ~650 DIP at the minimum size.  Stacking uses unscaled
+        // width so the two threshold columns and the desktop-notification
+        // actions become one column before their labels start clipping; About
+        // uses a narrower breakpoint so it stays two-column at 100% text.
         var effectiveWidth = contentWidth / textScaleFactor;
         ApplyDesktopNotificationContentAlignment();
         ApplyDesktopNotificationLayout(
             DesktopNotificationActionGrid,
-            effectiveWidth < CompactContentBreakpoint);
+            effectiveWidth < NotificationCompactBreakpoint);
 
         if (ReferenceEquals(SettingsCategoryHost.Content, AboutCategoryPanel))
         {
-            AboutSection.SetSingleColumn(effectiveWidth < CompactContentBreakpoint);
+            AboutSection.SetSingleColumn(effectiveWidth < AboutCompactBreakpoint);
         }
 
         var stackThresholds = effectiveWidth < StackedThresholdBreakpoint;
@@ -258,9 +259,10 @@ public sealed partial class SettingsView
 
     /// <summary>
     /// The desktop-notification card keeps one dense row on a wide pane:
-    /// switch, test action, system-settings action and inline result.  Under
-    /// 720 DIP effective width every item gets its own row so the Chinese
-    /// labels and a 200% text scale never clip or force horizontal scrolling.
+    /// switch, test action, system-settings action and inline result.  The
+    /// notification breakpoint is deliberately narrower than the About
+    /// breakpoint so a 920/960 DIP window still shows the four-column row and
+    /// only a 200% text scale stacks it.
     /// </summary>
     private static void ApplyDesktopNotificationLayout(Grid grid, bool stack)
     {

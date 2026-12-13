@@ -5,9 +5,9 @@ param(
 
     [string]$OutputDirectory = "",
 
-    [int]$Width = 960,
+    [int]$Width = 920,
 
-    [int]$Height = 520,
+    [int]$Height = 580,
 
     [int]$TextScalePercent = 200,
 
@@ -748,7 +748,32 @@ try {
     $setupColumnWidthMatches = [Math]::Abs(
         $setupColumnWidthDip - $expectedSetupColumnWidthDip) -le 2
     $workbenchPaneWidthDip = $workbenchBounds.Width / $scale
-    $workbenchPaneMatches = $workbenchPaneWidthDip -ge 595 -and $workbenchPaneWidthDip -le 630
+    # WorkbenchLayout padding/spacing shrink with compact height and the
+    # reduced-width layout.  Deriving the expected pane from the actual setup
+    # column keeps the 920x580 minimum and the 960x700/1080x700 checks valid
+    # without hard-coding the old 960 DIP-only range.
+    $layoutPaddingDip = if ($actualClientHeightDip -lt 620) {
+        12
+    }
+    elseif ($actualClientWidthDip -lt 1100) {
+        16
+    }
+    else {
+        24
+    }
+    $layoutColumnSpacingDip = if ($actualClientHeightDip -lt 620) {
+        12
+    }
+    elseif ($actualClientWidthDip -lt 1100) {
+        16
+    }
+    else {
+        20
+    }
+    $expectedWorkbenchPaneWidthDip = $actualClientWidthDip -
+        (2 * $layoutPaddingDip) - $layoutColumnSpacingDip - $expectedSetupColumnWidthDip
+    $workbenchPaneMatches = [Math]::Abs(
+        $workbenchPaneWidthDip - $expectedWorkbenchPaneWidthDip) -le 8
 
     $setupScrollState = Get-AutomationScrollState $setupScroll
     $workbenchScrollState = Get-AutomationScrollState $workbenchScroll
@@ -1009,6 +1034,7 @@ try {
         ExpectedSetupColumnWidthDip = [Math]::Round($expectedSetupColumnWidthDip, 1)
         SetupColumnWidthMatches = $setupColumnWidthMatches
         WorkbenchPaneWidthDip = [Math]::Round($workbenchPaneWidthDip, 1)
+        ExpectedWorkbenchPaneWidthDip = [Math]::Round($expectedWorkbenchPaneWidthDip, 1)
         WorkbenchPaneMatches = $workbenchPaneMatches
         SetupNoHorizontalScroll = $setupNoHorizontalScroll
         WorkbenchNoHorizontalScroll = $workbenchNoHorizontalScroll

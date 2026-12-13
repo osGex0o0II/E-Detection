@@ -4,8 +4,8 @@ namespace EDetection.Tests;
 
 public sealed class WindowPlacementPolicyTests
 {
-    private const int MinWidth = 960;
-    private const int MinHeight = 520;
+    private const int MinWidth = 920;
+    private const int MinHeight = 580;
 
     private static readonly WindowPlacementPolicy.WorkArea Primary =
         new(Left: 0, Top: 0, Width: 1920, Height: 1040);
@@ -33,8 +33,12 @@ public sealed class WindowPlacementPolicyTests
         Assert.Equal(1, WindowPlacementPolicy.LegacyDipVersion);
         Assert.Equal(1120, WindowPlacementPolicy.DefaultWidthDip);
         Assert.Equal(720, WindowPlacementPolicy.DefaultHeightDip);
-        Assert.Equal(960, WindowPlacementPolicy.MinWidthDip);
-        Assert.Equal(520, WindowPlacementPolicy.MinHeightDip);
+        Assert.Equal(920, WindowPlacementPolicy.MinWidthDip);
+        Assert.Equal(580, WindowPlacementPolicy.MinHeightDip);
+        Assert.InRange(
+            (double)WindowPlacementPolicy.MinWidthDip / WindowPlacementPolicy.MinHeightDip,
+            1.55,
+            1.65);
         Assert.Equal(
             WindowPlacementPolicy.DefaultWidthDip * 9,
             WindowPlacementPolicy.DefaultHeightDip * 14);

@@ -6,9 +6,9 @@ param(
 
     [string]$OutputDirectory = "",
 
-    [int]$Width = 960,
+    [int]$Width = 920,
 
-    [int]$Height = 520,
+    [int]$Height = 580,
 
     [int]$TextScalePercent = 200,
 

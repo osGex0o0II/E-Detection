@@ -1,3 +1,4 @@
+using System.Numerics;
 using EDetection.Desktop.Infrastructure;
 using EDetection.Desktop.Services;
 using EDetection.Desktop.ViewModels;
@@ -12,10 +13,13 @@ namespace EDetection.Desktop.Views;
 public sealed partial class SettingsView : UserControl
 {
     private const double SettingsContentMaxWidth = 900;
-    private const double CompactContentBreakpoint = 720;
+    private const double NotificationCompactBreakpoint = 600;
+    private const double AboutCompactBreakpoint = 560;
     private const double StackedThresholdBreakpoint = 640;
     private static readonly TimeSpan PageEnterDuration = TimeSpan.FromMilliseconds(250);
     private static readonly TimeSpan PageExitDuration = TimeSpan.FromMilliseconds(167);
+    private const double PageBodyEnterTranslationDistance = 10;
+    private const double PageBodyExitTranslationDistance = 6;
 
     private bool _suppressCategoryScroll;
     private string _lastCategorySectionName = "WindowSection";
@@ -96,11 +100,16 @@ public sealed partial class SettingsView : UserControl
             return;
         }
 
-        // Opacity only: a horizontal slide moved the shared poem header by 24
-        // DIP while the page was entering, even though its final position
-        // matched the workbench.  The poem must stay put through the switch.
-        SettingsRoot.OpacityTransition = new ScalarTransition { Duration = PageEnterDuration };
+        // The shared title/poem header must never move between the workbench
+        // and Settings.  Only the body (navigation + scroll content) enters
+        // from below; the root cross-fades so the header and body both settle
+        // in 250 ms without a blank frame.
+        SettingsRoot.OpacityTransition = null;
+        SettingsPageBody.TranslationTransition = null;
         SettingsRoot.Opacity = 0;
+        SettingsPageBody.Translation = new Vector3(0, (float)PageBodyEnterTranslationDistance, 0);
+        SettingsRoot.OpacityTransition = new ScalarTransition { Duration = PageEnterDuration };
+        SettingsPageBody.TranslationTransition = new Vector3Transition { Duration = PageEnterDuration };
     }
 
     public void PlayEntranceAnimation(bool animationsEnabled)
@@ -112,6 +121,7 @@ public sealed partial class SettingsView : UserControl
         }
 
         SettingsRoot.Opacity = 1;
+        SettingsPageBody.Translation = Vector3.Zero;
     }
 
     public void PlayExitAnimation(bool animationsEnabled)
@@ -123,13 +133,17 @@ public sealed partial class SettingsView : UserControl
         }
 
         SettingsRoot.OpacityTransition = new ScalarTransition { Duration = PageExitDuration };
+        SettingsPageBody.TranslationTransition = new Vector3Transition { Duration = PageExitDuration };
         SettingsRoot.Opacity = 0;
+        SettingsPageBody.Translation = new Vector3(0, -(float)PageBodyExitTranslationDistance, 0);
     }
 
     public void ResetVisualState()
     {
         SettingsRoot.OpacityTransition = null;
         SettingsRoot.Opacity = 1;
+        SettingsPageBody.TranslationTransition = null;
+        SettingsPageBody.Translation = Vector3.Zero;
     }
 
     /// <summary>

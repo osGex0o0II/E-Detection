@@ -39,25 +39,35 @@ public sealed class MotionSourceContractTests
     }
 
     [Fact]
-    public void PageTransitions_UseCompositorPropertyTransitions()
+    public void PageTransitions_KeepTheSharedHeaderStillAndMoveOnlyTheBody()
     {
         var settings = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.xaml.cs");
+        var settingsXaml = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.xaml");
         var shell = ReadSource("desktop/EDetection.Desktop/Views/AppShellView.xaml.cs");
 
+        // Both pages cross-fade their surfaces over each other, so the switch
+        // never collapses to an empty frame.
         Assert.Contains("OpacityTransition = new ScalarTransition", settings);
         Assert.Contains("Duration = PageEnterDuration", settings);
         Assert.Contains("Duration = PageExitDuration", settings);
         Assert.Contains("OpacityTransition = new ScalarTransition", shell);
-        // The Settings page enters and exits with opacity only.  A horizontal
-        // slide shifted the shared poem header away from the workbench position
-        // for the duration of the transition.
-        Assert.DoesNotContain("TranslationTransition", settings);
-        Assert.DoesNotContain("PageTranslationDistance", settings);
-        Assert.DoesNotContain("Vector3Transition", settings);
-        Assert.DoesNotContain("EnableDependentAnimation", settings);
-        Assert.DoesNotContain("EnableDependentAnimation", shell);
-        Assert.DoesNotContain("Storyboard", settings);
-        Assert.DoesNotContain("Storyboard", shell);
+
+        // The shared title/poem header never translates; only the body gets a
+        // short vertical entrance/exit.  There is no horizontal slide.
+        Assert.Contains("x:Name=\"SettingsPageBody\"", settingsXaml);
+        Assert.Contains("private const double PageBodyEnterTranslationDistance = 10;", settings);
+        Assert.Contains("private const double PageBodyExitTranslationDistance = 6;", settings);
+        Assert.Contains("SettingsPageBody.TranslationTransition = new Vector3Transition", settings);
+        Assert.Contains("SettingsPageBody.Translation = new Vector3(0, (float)PageBodyEnterTranslationDistance, 0);", settings);
+        Assert.Contains("SettingsPageBody.Translation = new Vector3(0, -(float)PageBodyExitTranslationDistance, 0);", settings);
+        Assert.DoesNotContain("SettingsRoot.Translation", settings);
+        Assert.Contains("WorkbenchLayout.TranslationTransition = new Vector3Transition", shell);
+        Assert.Contains("WorkbenchLayout.Translation = new Vector3(0, (float)PageBodyEnterTranslationDistance, 0);", shell);
+        Assert.DoesNotContain("StatusBand.TranslationTransition", shell);
+        Assert.DoesNotContain("Translation.X", settings + shell);
+        Assert.DoesNotContain("PageTranslationDistance", settings + shell);
+        Assert.DoesNotContain("EnableDependentAnimation", settings + shell);
+        Assert.DoesNotContain("Storyboard", settings + shell);
         Assert.DoesNotContain("SettingsRootTransform", settings);
     }
 
@@ -225,7 +235,7 @@ public sealed class MotionSourceContractTests
     }
 
     [Fact]
-    public void SecondaryMotion_UsesThemeTransitionsAndOpacityOnly()
+    public void SecondaryMotion_UsesEntranceTransitionsAndShortFades()
     {
         var settingsView = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.xaml.cs");
         var settingsNavigation = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.Navigation.cs");
@@ -235,10 +245,13 @@ public sealed class MotionSourceContractTests
         var shell = ReadSource("desktop/EDetection.Desktop/Views/AppShellView.xaml.cs");
 
         // Category switching swaps a cached panel into one ContentControl.  The
-        // platform ContentThemeTransition supplies the motion; there is no
-        // hand-rolled opacity fade and no per-section Visibility toggle.
+        // platform EntranceThemeTransition supplies a short vertical entrance;
+        // there is no hand-rolled opacity fade and no per-section Visibility
+        // toggle.
         Assert.Contains("x:Name=\"SettingsCategoryHost\"", settingsXaml);
-        Assert.Equal(1, CountOccurrences(settingsXaml, "<ContentThemeTransition"));
+        Assert.Equal(1, CountOccurrences(settingsXaml, "<EntranceThemeTransition"));
+        Assert.Contains("FromVerticalOffset=\"10\"", settingsXaml);
+        Assert.Contains("IsStaggeringEnabled=\"False\"", settingsXaml);
         Assert.Contains("SettingsCategoryHost.Content = panel", settingsNavigation);
         Assert.Contains("SettingsCategoryHost.ContentTransitions = categoryChanged", settingsNavigation);
         Assert.Contains("&& _motionSettings.AnimationsEnabled", settingsNavigation);
@@ -253,6 +266,8 @@ public sealed class MotionSourceContractTests
         Assert.Contains("WorkbenchTabs_SelectionChanged", workbenchXaml);
         Assert.Contains("WorkbenchTabs_SelectionChanged", workbenchView);
         Assert.Contains("OpacityTransition = new ScalarTransition", workbenchView);
+        Assert.Contains("TranslationTransition = new Vector3Transition", workbenchView);
+        Assert.Contains("TabContentTranslationDistance = 8", workbenchView);
 
         Assert.Contains("SetEntranceTransition(ProgressPanel", shell);
         Assert.Contains("PoetryPanel.ApplyEntranceTransition", shell);
@@ -378,7 +393,7 @@ public sealed class MotionSourceContractTests
         var mainWindow = ReadSource("desktop/EDetection.Desktop/MainWindow.xaml.cs");
 
         // A 1920x1080 display at 200% leaves ~516 DIP of work area, so the
-        // 520 DIP minimum is clamped to the work area.  Fixed row minimums made
+        // 580 DIP minimum is clamped to the work area.  Fixed row minimums made
         // the compact workbench exceed that clamp and put the bottom of both
         // inner scroll viewports outside the window.
         Assert.Contains("WorkbenchLayout.RowDefinitions[0].MinHeight = 0;", shell);
@@ -386,8 +401,8 @@ public sealed class MotionSourceContractTests
         Assert.DoesNotContain("CompactSetupRowMinHeight", shell);
         Assert.DoesNotContain("CompactWorkbenchRowMinHeight", shell);
 
-        // The window manager advertises the 520 DIP minimum, but never larger
-        // than the actual work area, so the window stays creatable.
+        // The window manager advertises the 580 DIP minimum, but never larger
+        // than the available work area floor, so the window stays creatable.
         Assert.Contains("Math.Min(height, Math.Max(520, workArea.Height))", mainWindow);
     }
 
@@ -400,12 +415,13 @@ public sealed class MotionSourceContractTests
         var workbench = ReadSource("desktop/EDetection.Desktop/Views/DetectionWorkbenchView.xaml.cs");
         var viewModel = ReadSource("desktop/EDetection.Desktop/ViewModels/MainViewModel.cs");
 
-        // 960x520 DIP must remain a usable client area; the old 700 DIP
+        // 920x580 DIP must remain a usable client area; the old 700 DIP
         // minimum made the requested minimum reachable only by clamping.
         Assert.Contains(
             "public const int MinWindowHeightDip = WindowPlacementPolicy.MinHeightDip;",
             viewModel);
-        Assert.Contains("MinHeightDip = 520", ReadSource("desktop/EDetection.Desktop.Core/Services/WindowPlacementPolicy.cs"));
+        Assert.Contains("MinWidthDip = 920", ReadSource("desktop/EDetection.Desktop.Core/Services/WindowPlacementPolicy.cs"));
+        Assert.Contains("MinHeightDip = 580", ReadSource("desktop/EDetection.Desktop.Core/Services/WindowPlacementPolicy.cs"));
         Assert.Contains("CompactHeightThreshold = 620", shell);
         Assert.Contains("CompactContentHeightThreshold = 560", shell);
         Assert.Contains("CompactSetupRowWeight = 0.45", shell);

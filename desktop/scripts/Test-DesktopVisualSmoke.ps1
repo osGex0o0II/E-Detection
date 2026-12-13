@@ -458,7 +458,7 @@ function Test-BitmapIsUseful([System.Drawing.Bitmap]$Bitmap) {
     [pscustomobject]@{
         Samples = $samples
         UniqueColors = $unique.Count
-        # 960x520 DIP is 962x521 physical pixels at 100% DPI.  The sanity
+        # 920x580 DIP is the smallest supported client state.  The sanity
         # threshold must stay below that real minimum; it guards against a
         # blank or collapsed capture, not against a legitimate small window.
         IsUseful = $Bitmap.Width -ge 900 -and $Bitmap.Height -ge 500 -and $unique.Count -gt 12
@@ -856,9 +856,10 @@ try {
     $setupColumnWidthMatches = -not $expectedSideBySide -or [Math]::Abs(
         $setupColumnWidthDip - $expectedSetupColumnWidthDip) -le 2
 
-    # At 960 DIP client the right column is 595..630 DIP (624 at 520 height,
-    # 612 at 700 height) and the workbench content keeps at least 590 DIP after
-    # its 20 DIP scrollbar gutter.
+    # At 960 DIP client the right column is about 612 DIP at 700 height and
+    # the workbench content keeps at least 590 DIP after its 20 DIP gutter.
+    # The 920x580 minimum uses compact-height padding and is checked by its
+    # own on-screen/layout assertions below.
     $paneWidthExpected = -not $sizeClamped `
         -and $actualClientWidthDip -ge 930 `
         -and $actualClientWidthDip -le 980

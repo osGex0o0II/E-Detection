@@ -88,17 +88,20 @@ if ($settingsXaml -match '<ComboBoxItem Content="(励志|遗憾|经典)"') {
 if ($shellCode -match 'EnableDependentAnimation' -or $shellCode -match 'Storyboard') {
     throw "Settings smoke: page transitions must not use Storyboard or dependent animations."
 }
-if ($shellCode -notmatch 'OpacityTransition' -or $shellCode -notmatch 'PrepareWorkbenchExitAnimation') {
-    throw "Settings smoke: the settings page must cross-fade while the workbench is still visible."
+if ($shellCode -notmatch 'OpacityTransition' -or $shellCode -notmatch 'PrepareWorkbenchExitAnimation' -or
+    $shellCode -notmatch 'WorkbenchLayout\.TranslationTransition = new Vector3Transition') {
+    throw "Settings smoke: the workbench must cross-fade and drift while the Settings page enters."
 }
 
 # Category switching must keep one persistent section instance per category
-# panel and use the platform ContentThemeTransition, not a hand-rolled fade.
+# panel and use the platform EntranceThemeTransition, not a hand-rolled fade.
 if ($settingsXaml -notmatch 'x:Name="SettingsCategoryHost"') {
     throw "Settings smoke: the category ContentControl host is missing."
 }
-if (([regex]::Matches($settingsXaml, '<ContentThemeTransition')).Count -ne 1) {
-    throw "Settings smoke: expected exactly one ContentThemeTransition on the category host."
+if (([regex]::Matches($settingsXaml, '<EntranceThemeTransition')).Count -ne 1 -or
+    $settingsXaml -notmatch 'FromVerticalOffset="10"' -or
+    $settingsXaml -notmatch 'IsStaggeringEnabled="False"') {
+    throw "Settings smoke: expected one non-staggered vertical EntranceThemeTransition on the category host."
 }
 if ($settingsXaml -notmatch 'x:Name="SettingsCategoryPanelCache"') {
     throw "Settings smoke: the cached category panel host is missing."
@@ -266,8 +269,11 @@ if ($mainWindowCode -notmatch 'ViewModel\.SetPoetryPanelVisibility\(' -or
     $mainWindowCode -match 'Shell\.IsWorkbenchVisible') {
     throw "Settings smoke: only tray/minimize/restore window states may rotate the poetry queue."
 }
-if ($settingsCode -match 'TranslationTransition|PageTranslationDistance') {
-    throw "Settings smoke: the settings page transition must be opacity-only so the poem does not move."
+if ($settingsCode -notmatch 'SettingsPageBody\.TranslationTransition = new Vector3Transition' -or
+    $settingsCode -notmatch 'SettingsRoot\.OpacityTransition = new ScalarTransition' -or
+    $settingsCode -match 'SettingsRoot\.Translation' -or
+    $settingsCode -match 'Translation\.X') {
+    throw "Settings smoke: only the page body may translate vertically; the shared header/poem must stay put."
 }
 foreach ($forbidden in @(
     'SettingsBackButton',
@@ -586,12 +592,24 @@ if ($settingsResponsive -match 'StartupActionGrid|UpdateActionGrid') {
 }
 if ($settingsResponsive -notmatch 'SetPoetryStatusVisibility\(bool visible\)' -or
     $settingsResponsive -notmatch 'SettingsHeaderPoetryPanel\.ShowSource = true' -or
-    $settingsResponsive -notmatch 'AboutSection.SetSingleColumn' -or
+    $settingsResponsive -notmatch 'AboutSection.SetSingleColumn\(effectiveWidth < AboutCompactBreakpoint\)' -or
+    $settingsResponsive -notmatch 'effectiveWidth < NotificationCompactBreakpoint' -or
     $settingsResponsive -notmatch 'PushChannelsSection.SetCompactHeight') {
     throw "Settings smoke: responsive header/About/push-channel rules are missing."
 }
 if ($settingsResponsive -match 'ApplyHeaderPoetryLayout|GetHeaderEffectiveWidth|CompactHorizontalChromeDelta') {
     throw "Settings smoke: the obsolete 720-DIP header poem reflow must not return."
+}
+$settingsViewCode = $settingsCode
+if ($settingsViewCode -notmatch 'SettingsPageBody\.TranslationTransition = new Vector3Transition' -or
+    $settingsViewCode -notmatch 'SettingsRoot\.OpacityTransition = new ScalarTransition' -or
+    $settingsViewCode -notmatch 'PageBodyEnterTranslationDistance = 10' -or
+    $settingsViewCode -notmatch 'AboutCompactBreakpoint = 560' -or
+    $settingsViewCode -notmatch 'NotificationCompactBreakpoint = 600') {
+    throw "Settings smoke: page-body motion or the split About/notification breakpoints are missing."
+}
+if ($settingsViewCode -match 'SettingsRoot\.Translation') {
+    throw "Settings smoke: the shared page header must not translate."
 }
 foreach ($required in @(
     'MenuFlyoutItem Text="添加 ntfy 渠道"',
@@ -1090,9 +1108,9 @@ function Test-BitmapIsUseful([System.Drawing.Bitmap]$Bitmap) {
     [pscustomobject]@{
         Samples = $samples
         UniqueColors = $unique.Count
-        # 960x520 DIP is 962x521 physical pixels at 100% DPI.  The sanity
-        # threshold must stay below that real minimum; it guards against a
-        # blank or collapsed capture, not against a legitimate small window.
+        # 920x580 DIP is the smallest supported state.  The sanity threshold
+        # must stay below that real minimum; it guards against a blank or
+        # collapsed capture, not against a legitimate small window.
         IsUseful = $Bitmap.Width -ge 900 -and $Bitmap.Height -ge 500 -and $unique.Count -gt 12
     }
 }
@@ -3024,6 +3042,19 @@ try {
     # actions such as Apply and must not duplicate the test result.
     Bring-AutomationElementIntoView $mainWindow.Handle "桌面通知" $WaitSeconds | Out-Null
     Start-Sleep -Milliseconds 300
+    if ($actualClientWidthDip -ge 900) {
+        $notificationToggle = Get-AutomationElementByNameAndControlType $mainWindow.Handle "桌面通知" "ControlType.Button" $WaitSeconds
+        $notificationTestButton = Get-AutomationElementByNameAndControlType $mainWindow.Handle "测试桌面通知" "ControlType.Button" $WaitSeconds
+        $notificationSystemButton = Get-AutomationElementByNameAndControlType $mainWindow.Handle "打开 Windows 通知设置" "ControlType.Button" $WaitSeconds
+        $notificationToggleBounds = $notificationToggle.Current.BoundingRectangle
+        $notificationTestBounds = $notificationTestButton.Current.BoundingRectangle
+        $notificationSystemBounds = $notificationSystemButton.Current.BoundingRectangle
+        $notificationRowTolerance = 8 * $scale
+        if ([Math]::Abs($notificationTestBounds.Top - $notificationToggleBounds.Top) -gt $notificationRowTolerance -or
+            [Math]::Abs($notificationSystemBounds.Top - $notificationToggleBounds.Top) -gt $notificationRowTolerance) {
+            throw "Settings smoke: desktop notification actions must stay one row at $([Math]::Round($actualClientWidthDip, 1)) DIP (toggle y=$([Math]::Round($notificationToggleBounds.Top, 1)), test y=$([Math]::Round($notificationTestBounds.Top, 1)), system y=$([Math]::Round($notificationSystemBounds.Top, 1)))."
+        }
+    }
     try {
         $desktopNotificationToggleElement = Get-AutomationElementByNameAndControlType $mainWindow.Handle "桌面通知" "ControlType.CheckBox" 2
         $togglePattern = $desktopNotificationToggleElement.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern)
@@ -3194,6 +3225,13 @@ try {
         $settingsScrollPattern = $null
     }
     $aboutRuntimeElement = Get-AutomationElementById $mainWindow.Handle "AboutRuntimeText" $WaitSeconds
+    if ($actualClientWidthDip -ge 920) {
+        $aboutVersionBounds = $aboutVersionElement.Current.BoundingRectangle
+        $aboutRuntimeBounds = $aboutRuntimeElement.Current.BoundingRectangle
+        if ($aboutRuntimeBounds.Left -le ($aboutVersionBounds.Left + 40)) {
+            throw "Settings smoke: About must keep identity and technical information in two columns at $([Math]::Round($actualClientWidthDip, 1)) DIP (version x=$([Math]::Round($aboutVersionBounds.Left, 1)), runtime x=$([Math]::Round($aboutRuntimeBounds.Left, 1)))."
+        }
+    }
     $aboutTechnicalInfoVisible = Test-ElementOnScreen $aboutRuntimeElement $clientScreenRect
     if (!$aboutTechnicalInfoVisible -and $null -ne $settingsScrollPattern) {
         foreach ($scrollPercent in @(30, 40, 50, 60, 70, 80, 90, 100)) {
@@ -3301,7 +3339,7 @@ try {
     $focusRestoredAfterSearchEscape = $interactiveDesktopUnavailable -or (($focusedAfterSearchEscape -ne $null) -and ($focusedAfterSearchEscape.Current.AutomationId -eq "SettingsTitleBarButton"))
     if (!$focusRestoredAfterSearchEscape) {
         # Focus moves to the gear as the exit transition starts.  A single
-        # immediate read raced that hand-off on a 960x520 window even though
+        # immediate read raced that hand-off on a 920x580 window even though
         # the page had already closed, so poll briefly before failing.
         $focusDeadline = (Get-Date).AddSeconds(2)
         do {

@@ -80,8 +80,8 @@
             provides its own title and back action, so the pane toggle,
             settings item and back button are all hidden.
         -->
-        <NavigationView x:Name="SettingsNavigation"
-                        Grid.Row="1"
+        <Grid x:Name="SettingsPageBody" Grid.Row="1">
+            <NavigationView x:Name="SettingsNavigation"
                         Margin="24,16,24,0"
                         PaneDisplayMode="Left"
                         OpenPaneLength="216"
@@ -186,14 +186,16 @@
                                 one of the cached panels below.  Keeping the same
                                 section instances preserves search targets, expander
                                 state and automation peers across the switch; the
-                                ContentThemeTransition supplies the platform motion.
+                                EntranceThemeTransition supplies an 8-12 DIP vertical
+                                entrance instead of an instant snap.
                             -->
                             <ContentControl x:Name="SettingsCategoryHost"
                                             HorizontalAlignment="Stretch"
                                             HorizontalContentAlignment="Stretch">
                                 <ContentControl.ContentTransitions>
                                     <TransitionCollection>
-                                        <ContentThemeTransition />
+                                        <EntranceThemeTransition FromVerticalOffset="10"
+                                                                 IsStaggeringEnabled="False" />
                                     </TransitionCollection>
                                 </ContentControl.ContentTransitions>
                             </ContentControl>
@@ -722,5 +724,6 @@
                     </ScrollViewer>
             </NavigationView.Content>
         </NavigationView>
+        </Grid>
     </Grid>
 </UserControl>

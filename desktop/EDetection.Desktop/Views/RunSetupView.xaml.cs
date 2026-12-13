@@ -32,7 +32,7 @@ public sealed partial class RunSetupView : UserControl
     private MainViewModel? ViewModel => DataContext as MainViewModel;
 
     /// <summary>
-    /// The setup pane is one half of a 520 DIP workbench.  Report history now
+    /// The setup pane is one half of the minimum-height workbench.  Report history now
     /// lives in the workbench tabs, so only the setup spacing tightens here.
     /// </summary>
     public void SetCompactHeight(bool compact)

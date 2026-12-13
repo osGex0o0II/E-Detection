@@ -127,7 +127,7 @@ WinUI-free 应用服务，供 WinUI 壳与无界面测试引用：
 WinUI 3 壳只负责界面与系统集成：
 
 - `App.xaml.cs`：单实例注册、Host 构建、启动参数与窗口创建。
-- `MainWindow.xaml.cs`：窗口放置、最小尺寸（960×520 DIP）与 DPI 换算、标题栏、托盘、任务栏图标、桌面通知与会话结束。
+- `MainWindow.xaml.cs`：窗口放置、最小尺寸（920×580 DIP）与 DPI 换算、标题栏、托盘、任务栏图标、桌面通知与会话结束。
 - `Views/AppShellView.xaml`：标题栏、状态带、工作台/设置页切换与紧凑高度布局。
 - `Views/RunSetupView.xaml`：输入、输出、运行开关、就绪提示与诊断入口；报告历史已移到工作台标签。
 - `Views/DetectionWorkbenchView.xaml`：指标卡、风险设备、异常类型、异常明细、运行记录与报告历史。
@@ -142,10 +142,10 @@ WinUI 3 壳只负责界面与系统集成：
 
 ### 窗口与响应式布局
 
-- 默认窗口 1120×720 DIP（14:9），最小 960×520 DIP（`WindowPlacementPolicy` / `MainViewModel.DefaultWindow*` / `MinWindow*`）。`WindowPlacementVersion=2` 保存 `AppWindow.Position` 的物理像素、DIP 尺寸与保存时显示器 DPI（`WindowPlacementDpi`）；恢复时用保存的物理点通过 `DisplayArea.GetFromPoint` 找到目标显示器，按目标显示器 DPI 把 DIP 尺寸换算成物理像素（`GetDpiForMonitor` 估计，移动后以 `GetDpiForWindow` 复核），再 clamp 到其工作区，找不到或完全越界才回主屏居中。版本 0（旧物理像素，自定义尺寸保持物理含义）和 1（旧 DIP，位置按启动 DPI 兼容换算）只读兼容，恢复后立即写回版本 2；旧的 1240×760 默认尺寸迁移到 1120×720 并居中。工作区上限仍为 92%，`MaxRestoredDimension` 与 `MaxWorkAreaRatio` 不变。
-- `AppShellView.IsCompactHeight` 在高度低于 620 DIP，或扣除标题栏后内容高度低于 560 DIP 时进入紧凑高度：状态带收为单行、诗词来源折叠；宽度同时低于 900 DIP 时，工作台上下两行按 0.45/0.55 分配且各自滚动。`SettingsView.SetCompactHeight` 同步收紧页头、导航与卡片；两页页头使用同一最小高度、内边距和居中 420 DIP 诗词块，检测动作不再占用固定页头。
+- 默认窗口 1120×720 DIP（14:9），最小 920×580 DIP（约 1.59:1，接近默认窗口比例，避免最小窗口显得过宽扁）（`WindowPlacementPolicy` / `MainViewModel.DefaultWindow*` / `MinWindow*`）。`WindowPlacementVersion=2` 保存 `AppWindow.Position` 的物理像素、DIP 尺寸与保存时显示器 DPI（`WindowPlacementDpi`）；恢复时用保存的物理点通过 `DisplayArea.GetFromPoint` 找到目标显示器，按目标显示器 DPI 把 DIP 尺寸换算成物理像素（`GetDpiForMonitor` 估计，移动后以 `GetDpiForWindow` 复核），再 clamp 到其工作区，找不到或完全越界才回主屏居中。版本 0（旧物理像素，自定义尺寸保持物理含义）和 1（旧 DIP，位置按启动 DPI 兼容换算）只读兼容，恢复后立即写回版本 2；旧的 1240×760 默认尺寸迁移到 1120×720 并居中。工作区上限仍为 92%，`MaxRestoredDimension` 与 `MaxWorkAreaRatio` 不变。
+- `AppShellView.IsCompactHeight` 在高度低于 620 DIP，或扣除标题栏后内容高度低于 560 DIP 时进入紧凑高度：状态带收为单行，诗词与来源行仍完整保留；宽度同时低于 900 DIP 时，工作台上下两行按 0.45/0.55 分配且各自滚动。`SettingsView.SetCompactHeight` 同步收紧页头、导航与卡片；两页页头使用同一最小高度、内边距和居中 420 DIP 诗词块，检测动作不再占用固定页头。
 - 设置内容栈的宽度取 `Math.Min(SettingsScroll.ViewportWidth, 900)` 并保持 `MinWidth=0`、`HorizontalAlignment=Stretch`，内部表单使用 `MaxWidth=520/420`；窄窗口只换行或收缩，不裁切页头动作，也不产生横向滚动。紧凑布局的滚动复位在首次布局后排队一次，并在 250 ms 后再校正一次，避免二次测量把内容滚出视口。
-- 200% 文本缩放按未缩放 DIP 判断换行：`InlineStatusRow` 使用 `MinHeight` 和 `WrapWholeWords`，长按钮内容改为带 `*` 文本列的 `Grid` 并换行；工作台明细操作行在有效宽度低于 520 DIP 时纵向堆叠，等级、设备、异常与建议列使用 `Auto` + `MinWidth`，异常值列在 `detail_output=false` 时整列折叠并切换为无值模板。纯图标按钮保留 32 DIP 点击区。关于页与设置页在 960×520 下只纵向滚动。
+- 200% 文本缩放按未缩放 DIP 判断换行：`InlineStatusRow` 使用 `MinHeight` 和 `WrapWholeWords`，长按钮内容改为带 `*` 文本列的 `Grid` 并换行；工作台明细操作行在有效宽度低于 520 DIP 时纵向堆叠，等级、设备、异常与建议列使用 `Auto` + `MinWidth`，异常值列在 `detail_output=false` 时整列折叠并切换为无值模板。纯图标按钮保留 32 DIP 点击区。关于页与设置页在 920×580 下只纵向滚动。
 - 检测运行中，阈值编辑器、检测规则开关与导入/导出按钮绑定 `CanEditRunConfiguration` 禁用，自动保存计时器停止；页面顶部运行横幅只提示“检测运行中，阈值与规则暂不可编辑”。
 - “导入检测设置”用 `FileOpenPicker` 选择 `.json`，校验后一次性替换当前编辑值并立即写入活动检测设置，不改 `ConfigPath`；活动路径为空时回退默认用户配置。当前有未保存修改时先确认“导入并替换/取消”，取消静默。错误只说明文件或字段问题，不显示路径/文件名。“导出检测设置”先 flush 当前自动保存，再用 `FileSavePicker` 把已保存值写成副本，不改活动路径，运行中禁用。普通界面不再显示“已载入/导入尚未应用/有未保存修改”或手动应用提示。
 - 检测设置保存使用 `DetectionSettingsAutoSavePolicy`：首次编辑等待 450 ms，连续输入最多等待 2 s；失焦、Enter、开始检测、关闭窗口、隐藏到托盘、退出、会话结束、返回工作台、导出与切换设置分类前都会 flush。窗口/托盘/会话/页面边界先由 `SettingsView.CommitPendingDetectionEdits` 读取 NumberBox 内部编辑框的可见文本并写回 `Value`，因此未按 Enter 或未失焦的最后输入也不会丢失；`DetectionNumberBoxTextPolicy` 负责安全解析并拒绝空值、非有限值与越界值。普通 TextBox/PasswordBox（输入/报告目录、诗词来源、LLM 地址/模型/密钥、推送渠道）由 `TextEditCommitter` 在同一批边界遍历可见且已加载的绑定编辑器并调用 `UpdateSource()`；跳过 NumberBox 内部编辑器与折叠缓存面板，初始空值/占位符不会被写成默认路径。策略在取消/重置时递增代际，使飞行中的旧保存不能清除更新的编辑；退出时停止并解绑防抖计时器。文件写入沿用 `DetectionConfigService.Save` 的原子替换；校验或跨字段错误不会写文件，页面反馈显示具体字段错误并保留 dirty 状态。保存成功只更新“检测设置已自动保存”状态行，不写运行日志噪音。
@@ -162,7 +162,7 @@ WinUI 3 壳只负责界面与系统集成：
 - 登录自启动在“常规”中只保留一个 ToggleSwitch；失败写入页面 FeedbackBar 与运行日志，不再显示系统设置按钮、状态文字或搜索项。`AutoStartOnSignIn` 仍持久化到 `settings.json` 并注册当前用户启动项。
 - 图标资产为透明背景的多帧 ICO（16/20/24/30/32/36/40/48/60/64/72/80/96/128/256），只保留 `#242427` 波形与 `#D13438` 检测点；16/20/24 做光学校正并保留 1–2 px 内边距，并用细浅色 keyline 保证深色任务栏可辨认。`eng/Generate-DesktopIcons.py` 负责从同源几何重新生成 app.ico/running.ico；标题栏与关于页共用 `Controls/BrandMark` 的 256 几何，主题画刷负责深浅色与高对比度，不依赖白色底板。
 - `SettingsView.xaml` 用 `ContentControl`（`SettingsCategoryHost`）承载当前面板，其余面板留在 `SettingsCategoryPanelCache`。切换只把面板移入宿主，不重建 section，因此设置搜索、滚动位置、展开器状态和 UI Automation peer 均保留。
-- 分类切换使用平台 `ContentThemeTransition`（约 400–500 ms，时长不可配置）。系统启用“减少动画”时清除 `ContentTransitions` 并立即切换；页面进出与诗词面板只使用 90–250 ms 的透明度动画，避免位移动画改变两页共用的诗词位置。
+- 分类切换使用平台 `EntranceThemeTransition`（10 DIP 垂直入场、关闭 stagger）。系统启用“减少动画”时清除 `ContentTransitions` 并立即切换。工作台与设置页切换只对标题/诗词以下的页面主体做 10 DIP 垂直入场、6 DIP 退出与 250/167 ms 的透明度交叉淡化；页头与诗词保持同一位置不位移，工作台标签使用 8 DIP/167 ms 的同类轻量入场，避免直接闪现或先消失再出现的空白帧。
 - `SettingsView` 的宽/高响应式更新只调整间距、字号、页头、内容宽度、阈值网格与页面级反馈的覆盖位置，不改变 section 实例或数据绑定。
 
 ### 诗词状态

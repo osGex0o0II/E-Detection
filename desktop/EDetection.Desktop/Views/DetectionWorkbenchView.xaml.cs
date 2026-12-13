@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Numerics;
 using System.Runtime.InteropServices;
 using EDetection.Desktop.Infrastructure;
 using Microsoft.UI.Xaml;
@@ -13,6 +14,7 @@ public sealed partial class DetectionWorkbenchView : UserControl
 {
     private const double TelemetryEntranceOffset = 12;
     private const double ActionEntranceOffset = 8;
+    private const double TabContentTranslationDistance = 8;
     private static readonly TimeSpan TabContentFadeDuration = TimeSpan.FromMilliseconds(167);
 
     private readonly MotionSettings _motionSettings = new();
@@ -216,18 +218,28 @@ public sealed partial class DetectionWorkbenchView : UserControl
         {
             content.OpacityTransition = null;
             content.Opacity = 1;
+            content.TranslationTransition = null;
+            content.Translation = Vector3.Zero;
             return;
         }
 
-        // The tab content controls stay alive across switches; fading the same
-        // instance keeps list selection, scroll offsets and UIA peers intact.
-        content.OpacityTransition = new ScalarTransition { Duration = TabContentFadeDuration };
+        // The tab content controls stay alive across switches; fading and
+        // lightly lifting the same instance keeps list selection, scroll
+        // offsets and UIA peers intact.  Initial values are committed before
+        // the transitions are attached so the tab cannot flash at full
+        // opacity/zero offset for one frame.
+        content.OpacityTransition = null;
+        content.TranslationTransition = null;
         content.Opacity = 0;
+        content.Translation = new Vector3(0, (float)TabContentTranslationDistance, 0);
+        content.OpacityTransition = new ScalarTransition { Duration = TabContentFadeDuration };
+        content.TranslationTransition = new Vector3Transition { Duration = TabContentFadeDuration };
         DispatcherQueue.TryEnqueue(() =>
         {
             if (generation == _tabContentFadeGeneration)
             {
                 content.Opacity = 1;
+                content.Translation = Vector3.Zero;
             }
         });
     }
@@ -246,6 +258,8 @@ public sealed partial class DetectionWorkbenchView : UserControl
             {
                 content.OpacityTransition = null;
                 content.Opacity = 1;
+                content.TranslationTransition = null;
+                content.Translation = Vector3.Zero;
             }
         }
     }

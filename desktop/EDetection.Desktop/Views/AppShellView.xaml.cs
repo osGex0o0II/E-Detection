@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Numerics;
 using EDetection.Desktop.Infrastructure;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
@@ -14,6 +15,8 @@ public sealed partial class AppShellView : UserControl
 {
     private static readonly TimeSpan PageEnterDuration = TimeSpan.FromMilliseconds(250);
     private static readonly TimeSpan PageExitDuration = TimeSpan.FromMilliseconds(167);
+    private const double PageBodyEnterTranslationDistance = 10;
+    private const double PageBodyExitTranslationDistance = 6;
 
     private readonly MotionSettings _motionSettings = new();
     private readonly UISettings _uiSettings = new();
@@ -335,20 +338,31 @@ public sealed partial class AppShellView : UserControl
         ShellSettings.Visibility = Visibility.Visible;
         ShellSettings.PrepareForDisplay(initialSectionName);
 
-        if (animationsEnabled)
-        {
-            PrepareWorkbenchExitAnimation();
-            _workbenchExitTimer.Start();
-        }
-        else
+        if (!animationsEnabled)
         {
             StatusBand.Visibility = Visibility.Collapsed;
             WorkbenchLayout.Visibility = Visibility.Collapsed;
         }
 
-        // Let the initial opacity commit before animating to the final state;
-        // setting both in one turn would skip the transition.
-        DispatcherQueue.TryEnqueue(() => ShellSettings.PlayEntranceAnimation(animationsEnabled));
+        // Keep the workbench fully visible until the Settings page exists.
+        // Starting both animations on the next dispatcher turn guarantees the
+        // first frame is a cross-fade over real content instead of an empty
+        // page, and keeps the shared poem header in one stable position.
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            if (!_isSettingsPageVisible)
+            {
+                return;
+            }
+
+            if (animationsEnabled)
+            {
+                PrepareWorkbenchExitAnimation();
+                _workbenchExitTimer.Start();
+            }
+
+            ShellSettings.PlayEntranceAnimation(animationsEnabled);
+        });
         ShellSettings.FocusSearchOrNavigation();
     }
 
@@ -411,8 +425,10 @@ public sealed partial class AppShellView : UserControl
             ShellSettings.Visibility = Visibility.Collapsed;
             StatusBand.OpacityTransition = null;
             WorkbenchLayout.OpacityTransition = null;
+            WorkbenchLayout.TranslationTransition = null;
             StatusBand.Opacity = 1;
             WorkbenchLayout.Opacity = 1;
+            WorkbenchLayout.Translation = Vector3.Zero;
         }
 
         StatusBand.Visibility = Visibility.Visible;
@@ -429,13 +445,20 @@ public sealed partial class AppShellView : UserControl
         WorkbenchLayout.Visibility = Visibility.Visible;
         StatusBand.OpacityTransition = null;
         WorkbenchLayout.OpacityTransition = null;
+        WorkbenchLayout.TranslationTransition = null;
         StatusBand.Opacity = 1;
         WorkbenchLayout.Opacity = 1;
+        WorkbenchLayout.Translation = Vector3.Zero;
 
+        // The status band carries the shared poem, so it only cross-fades.
+        // The workbench body adds a short upward drift; the Settings body
+        // enters from below at the same time, keeping one continuous motion.
         StatusBand.OpacityTransition = new ScalarTransition { Duration = PageExitDuration };
         WorkbenchLayout.OpacityTransition = new ScalarTransition { Duration = PageExitDuration };
+        WorkbenchLayout.TranslationTransition = new Vector3Transition { Duration = PageExitDuration };
         StatusBand.Opacity = 0;
         WorkbenchLayout.Opacity = 0;
+        WorkbenchLayout.Translation = new Vector3(0, -(float)PageBodyExitTranslationDistance, 0);
     }
 
     private void PrepareWorkbenchEnterAnimation()
@@ -444,17 +467,21 @@ public sealed partial class AppShellView : UserControl
         WorkbenchLayout.Visibility = Visibility.Visible;
         StatusBand.OpacityTransition = null;
         WorkbenchLayout.OpacityTransition = null;
+        WorkbenchLayout.TranslationTransition = null;
         StatusBand.Opacity = 0;
         WorkbenchLayout.Opacity = 0;
+        WorkbenchLayout.Translation = new Vector3(0, (float)PageBodyEnterTranslationDistance, 0);
 
         StatusBand.OpacityTransition = new ScalarTransition { Duration = PageEnterDuration };
         WorkbenchLayout.OpacityTransition = new ScalarTransition { Duration = PageEnterDuration };
+        WorkbenchLayout.TranslationTransition = new Vector3Transition { Duration = PageEnterDuration };
     }
 
     private void PlayWorkbenchEnterAnimation()
     {
         StatusBand.Opacity = 1;
         WorkbenchLayout.Opacity = 1;
+        WorkbenchLayout.Translation = Vector3.Zero;
     }
 
     private void MotionSettings_AnimationsEnabledChanged(object? sender, EventArgs e)
@@ -477,6 +504,8 @@ public sealed partial class AppShellView : UserControl
         {
             StatusBand.Visibility = Visibility.Collapsed;
             WorkbenchLayout.Visibility = Visibility.Collapsed;
+            WorkbenchLayout.TranslationTransition = null;
+            WorkbenchLayout.Translation = Vector3.Zero;
             ShellSettings.Visibility = Visibility.Visible;
             return;
         }
@@ -486,8 +515,10 @@ public sealed partial class AppShellView : UserControl
         WorkbenchLayout.Visibility = Visibility.Visible;
         StatusBand.OpacityTransition = null;
         WorkbenchLayout.OpacityTransition = null;
+        WorkbenchLayout.TranslationTransition = null;
         StatusBand.Opacity = 1;
         WorkbenchLayout.Opacity = 1;
+        WorkbenchLayout.Translation = Vector3.Zero;
     }
 
     private void ViewModel_PoetryCrossFadeRequested(object? sender, EventArgs e)
@@ -582,7 +613,7 @@ public sealed partial class AppShellView : UserControl
     /// Both page headers share one poem decision: enabled, idle and enough
     /// unscaled width for the status/progress content to keep its room.  The
     /// Settings page must not derive a different threshold from its narrower
-    /// scroll viewport, or 960 DIP would show the poem on one page only.
+    /// scroll viewport, or 920 DIP would show the poem on one page only.
     /// </summary>
     private bool ShouldShowPoetry(double width) =>
         ViewModel?.EnablePoetryStatus == true
@@ -624,8 +655,9 @@ public sealed partial class AppShellView : UserControl
         var showProgress = ViewModel?.IsRunning == true;
         var stackedStatus = compact && width < StackedStatusWidth;
         var showPoetry = ShouldShowPoetry(width);
-        // Keep the compact status band to one row.  At 520 DIP the extra
-        // progress row pushed both workbench scroll viewers below the fold.
+        // Keep the compact status band to one row.  At the 580 DIP minimum the
+        // extra progress row pushed both workbench scroll viewers below the
+        // fold.
         // Only an actually visible progress panel may span all columns; when
         // idle the status text must stay in its own column or it renders
         // underneath the poem and its source.

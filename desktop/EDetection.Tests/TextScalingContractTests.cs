@@ -200,13 +200,16 @@ public sealed class TextScalingContractTests
     {
         var responsive = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.Responsive.cs");
         var xaml = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.xaml");
+        var settingsView = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.xaml.cs");
 
         Assert.Contains("var effectiveWidth = contentWidth / textScaleFactor;", responsive);
         Assert.Contains("ApplyDesktopNotificationLayout(", responsive);
         Assert.Contains("DesktopNotificationActionGrid,", responsive);
-        Assert.Contains("effectiveWidth < CompactContentBreakpoint);", responsive);
+        Assert.Contains("effectiveWidth < NotificationCompactBreakpoint);", responsive);
         Assert.Contains("var stackThresholds = effectiveWidth < StackedThresholdBreakpoint;", responsive);
-        Assert.Contains("AboutSection.SetSingleColumn(effectiveWidth < CompactContentBreakpoint)", responsive);
+        Assert.Contains("AboutSection.SetSingleColumn(effectiveWidth < AboutCompactBreakpoint)", responsive);
+        Assert.Contains("private const double NotificationCompactBreakpoint = 600;", settingsView);
+        Assert.Contains("private const double AboutCompactBreakpoint = 560;", settingsView);
         // The header poem no longer reflows from the settings viewport.  Its
         // visibility is the shell's shared window-effective-width decision.
         Assert.DoesNotContain("ApplyHeaderPoetryLayout", responsive);
@@ -223,7 +226,7 @@ public sealed class TextScalingContractTests
         var responsive = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.Responsive.cs");
         var settings = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.xaml");
 
-        // 960 DIP at 200% text is 480 effective DIP, below the shared 900
+        // 920 DIP at 200% text is 460 effective DIP, below the shared 900
         // threshold, so both page headers must collapse the poem.  The source
         // line is never folded away by height; it stays with the poem.
         Assert.Contains("width / GetTextScaleFactor() >= CompactShellWidth;", shell);
