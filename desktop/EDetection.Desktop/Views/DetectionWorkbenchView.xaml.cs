@@ -445,7 +445,7 @@ public sealed partial class DetectionWorkbenchView : UserControl
     private void ApplyDetailFilterLayout(bool compact, bool stackActions)
     {
         DetailFilterGrid.RowDefinitions[1].Height = GridLength.Auto;
-        DetailFilterGrid.RowDefinitions[2].Height = stackActions
+        DetailFilterGrid.RowDefinitions[2].Height = compact || stackActions
             ? GridLength.Auto
             : new GridLength(0);
         DetailSearchColumn.Width = new GridLength(1, GridUnitType.Star);
