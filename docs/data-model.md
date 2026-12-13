@@ -16,12 +16,10 @@ CSV 文件
         ├─ NativeRowAnalysis（行级中间结果）
         ├─ ReportDetailPreview（可报告异常明细）
         │     └─ ReportDeviceSummary / ReportIssueType（设备与问题汇总）
-        ├─ NativeReportFileRow（每个已处理 CSV 的正常/异常状态）
-        │     └─ DailyReportComposer（按设备 + 日期聚合）
-        └─ NativeSensorStatusRow（文件级传感器状态）
+        └─ NativeSensorStatusRow（文件级传感器状态，含跳过行）
               └─ ReportSensorOverview（传感器总览）
                     └─ DetectionBackendEvent（事件流）
-                          └─ .xlsx 单张“设备日检”工作表
+                          └─ .xlsx 六表工作簿
 ```
 
 ## CSV 输入
@@ -269,15 +267,16 @@ $env:EDETECTION_NATIVE_PARITY_TRACE = "<本地随机密钥>"
 
 | 属性 | JSON 名 | 说明 |
 | --- | --- | --- |
-| `Building` | `building` | 建筑。 |
-| `DevicePath` | `device_path` | 相对目录；根目录为 `根目录`。 |
-| `Transformer` | `transformer` | 变压器。 |
+| `Building` | `building` | 业务位置；`根目录` 文件回退为 `根目录`。 |
+| `DevicePath` | `device_path` | 相对子目录；顶层文件为 `根目录`，不重复业务位置。 |
+| `Transformer` | `transformer` | 变压器 rawId（文件无编号时为文件名主干）。 |
+| `BusinessLocation` | `business_location` | 工作台与报告共用的业务位置文本。 |
 | `AnomalyRecords` | `anomaly_records` | 该设备明细条数。 |
 | `MainIssueTypes` | `main_issue_types` | 前 5 个问题类型及计数，`；` 分隔。 |
 | `HighestSeverity` | `highest_severity` | `高`、`中`、`低`。 |
 | `Priority` | `priority` | `P1`（高）、`P2`（中）、`P3`（低）。 |
 
-设备按 `P1 → P2 → P3` 排序，同优先级按异常数降序。`Title` 为设备 rawId（如 `1TM4`），`Subtitle` 为 `优先级 · 最高等级 · 条数`；不再显示原生 `根目录` 或完整路径。
+设备按 `P1 → P2 → P3` 排序，同优先级按异常数降序。`Title` 为业务位置与设备 rawId（如 `数据中心 - 1TM4`），`Subtitle` 为 `优先级 · 最高等级 · 条数`；不再显示原生 `根目录` 或完整路径。工作台设备列表与工作簿 `设备汇总` 共用“业务位置 + rawId”分组，设备数、汇总行与首末时间是同一份数据。
 
 ### `ReportIssueType`
 
@@ -303,32 +302,6 @@ $env:EDETECTION_NATIVE_PARITY_TRACE = "<本地随机密钥>"
 - `ReportSummaryContext` 是 `ReportSummaryComposer` 的无状态输入，包含目录、明细、高风险设备、Top 问题、文件/异常/跳过计数、设备数、传感器计数、耗时与报告路径。
 - `RecentReport` 保存报告历史：路径与时间（`Path`、`CreatedAt`、`CompletedAt`、输入与输出目录）、统计结果（文件、异常、跳过计数、耗时、设备数、高风险设备与主要异常类型）、展示数据（传感器总览、明细预览、`DetailPreviewCount`）及计算属性（`IsLatest`、文件名与状态文本）。
 - `ReportHistoryService` 按路径去重、插入到最前、按最近报告上限裁剪，并重新标记 `IsLatest`。
-
-### 设备日报 DTO
-
-`NativeReportFileRow(SourceFile, RelativePath, Building, Transformer, Date, Status)` 记录每个**已处理** CSV：`Status` 为 `normal` 或 `anomaly`。跳过文件（高压、空文件、读取失败、列名歧义等）不进入该序列，因此不会产生日报行。
-
-`DailyReportRow(Device, Date, Conclusion, Summary, Severity)` 是写表前的设备日行：
-
-| 属性 | 说明 |
-| --- | --- |
-| `Device` | 设备显示名。建筑不为 `根目录` 时为 `建筑·设备`。 |
-| `Date` | `DateTime?`；真实日期用于 Excel 日期序列，`null` 表示 `日期未知`。 |
-| `Conclusion` | `故障` 或 `正常`。 |
-| `Summary` | 正常为 `—`；故障为 `等级｜异常类型（测点）；...`。 |
-| `Severity` | 该设备日最高等级 `高`、`中`、`低`；正常为空。 |
-
-`DailyReportComposer.Compose` 是纯聚合器（不做文件 IO）：
-
-- 聚合键为“稳定设备身份 + 日期”，不是显示名：数字变压器保留原始编号（`1TM1` 与 `1TM2` 不同），其他文件使用去掉日期的文件名作为源身份（两个充电桩、两个未知设备不会互相合并）；同一设备同日多个 CSV 仍合并为一行。
-- 只从已处理文件产生行，不做“全设备 × 全日期”的笛卡尔积。
-- 日期按文件名最后一个合法日期、输入根目录日期、`日期未知` 依次回退；不按行内时间拆分跨午夜文件。
-- 任一文件为异常或存在异常明细即结论 `故障`。
-- 异常摘要按异常类型与测点去重，同名条目保留最高等级；类型排序为
-  `设备离线 → 电压接线（PT）→ 电压 → 电流 → 功率极性（CT）→ 有功功率 → 功率因数 → 温度 → 传感器 → 数据冻结/恒定`。
-- 摘要只输出中文类型、相别/测点与等级；不保留数值、单位、阈值、建议、路径、文件名、`CT`、`PT`、`Uab`、`P1/P2/P3` 等工程语义。
-- 排序：日期升序，`日期未知` 最后；同日故障在前、正常在后；故障内高→中→低；同等级按设备名。
-- 设备显示名仍保持用户语言：`1TM`/`1TM1`/`1TM2` → `1号变压器`，`2TM1` → `2号变压器`，`充电桩` 原样保留；无法识别时为 `未命名设备`。显示名可以重复，聚合键保证它们仍是不同的设备日。
 
 ## 设置模型
 
@@ -438,26 +411,125 @@ $env:EDETECTION_NATIVE_PARITY_TRACE = "<本地随机密钥>"
 
 ## 报告工作簿
 
-生成器直接写 OpenXML 包（ZIP + XML），不依赖第三方 Excel 库。工作簿只有一张固定工作表 `设备日检`，没有其他 sheet、合并单元格、空行或空列。
+生成器直接写 OpenXML 包（ZIP + XML），不依赖第三方 Excel 库。工作表名称固定，顺序不可交换：
 
-### `设备日检`
-
-| 列 | 表头 | 值 |
+| 序号 | 工作表 | 用途 |
 | --- | --- | --- |
-| A | `设备` | `建筑·设备`；根目录省略建筑前缀；如 `1号变压器`、`充电桩`、`未命名设备`。 |
-| B | `日期` | 真正的 Excel 日期序列值，`numFmtId=164`（`yyyy-mm-dd`）；无法识别日期时写文本 `日期未知`。 |
-| C | `结论` | `故障` 或 `正常`；任一异常文件/明细即故障。 |
-| D | `异常摘要` | 正常固定 `—`；故障为 `等级｜异常类型（测点）；...`，只含中文类型与测点，不含数值、单位、阈值、建议或工程术语。 |
+| 1 | `检测概览` | 运行指标与高风险设备 Top 10。 |
+| 2 | `异常明细` | 全部可报告异常及测点值。 |
+| 3 | `设备汇总` | 按业务位置/rawId 聚合设备。 |
+| 4 | `异常分类统计` | 按问题类型、建筑、变压器计数。 |
+| 5 | `传感器状态` | 每个文件的离线、故障、未配置、跳过状态。 |
+| 6 | `检测配置` | 实际阈值、规则开关与运行信息。 |
 
-每设备每天一行；同设备同日多个 CSV 合并，跳过文件不产生行，未出现的设备日不做笛卡尔积填充。排序为日期升序（`日期未知` 最后）、同日故障在前、故障内高→中→低、同等级按设备名；日期在每行重复。冻结 `B2`，自动筛选为 `A1:D{last}`，列宽固定 A 28 / B 12 / C 10 / D 70，D 列自动换行；表头深蓝底白字，故障结论红底、正常结论绿底，结论文字同时明确。
+### `检测概览`
+
+两列表头 `指标` / `值`，依次写入：
+
+`输入目录`、`输出目录`、`文件总数`、`已处理文件`、`正常文件`、`异常文件`、`异常记录`、`跳过文件`、`生成时间`，随后空行，再写 `高风险设备 Top 10` / `异常记录数`，每个设备一行为 `建筑 / 变压器 (设备路径)` 与异常记录数。目录只写输入/输出目录的叶名，不写盘符或 UNC 路径。
+
+### `异常明细`
+
+固定 23 列：
+
+| 序号 | 列 | 来源 |
+| --- | --- | --- |
+| 1 | `建筑` | `LocationDisplayFormatter.FormatBusinessLocation`，空回退 `根目录` |
+| 2 | `相对路径` | `LocationDisplayFormatter.FormatRelativeDirectory`，空回退 `根目录` |
+| 3 | `变压器` | `Transformer` |
+| 4 | `来源文件` | `SourceFile` |
+| 5 | `日期` | `Date` |
+| 6 | `时间` | `TimeDisplayFormatter.Format(Time)`，如 `07:00` |
+| 7 | `严重等级` | `Severity` |
+| 8 | `异常类型` | `IssueType` |
+| 9 | `异常详情` | `IssueDetail` |
+| 10 | `异常值` | `IssueValue` |
+| 11 | `Uab` | `ReportValues["Uab"]` |
+| 12 | `Ubc` | `ReportValues["Ubc"]` |
+| 13 | `Uca` | `ReportValues["Uca"]` |
+| 14 | `Ia` | `ReportValues["Ia"]` |
+| 15 | `Ib` | `ReportValues["Ib"]` |
+| 16 | `Ic` | `ReportValues["Ic"]` |
+| 17 | `有功功率` | `ReportValues["有功功率"]` |
+| 18 | `无功功率` | `ReportValues["无功功率"]` |
+| 19 | `功率因数` | `ReportValues["功率因数"]` |
+| 20 | `A相温度` | `ReportValues["A相温度"]` |
+| 21 | `B相温度` | `ReportValues["B相温度"]` |
+| 22 | `C相温度` | `ReportValues["C相温度"]` |
+| 23 | `建议处置` | `RecommendedAction` |
+
+行按严重等级排序（高→中→低）。高/中/低分别使用不同底色；与异常类型相关的测点值使用强调色。
+
+### `设备汇总`
+
+列：`建筑`、`设备路径`、`变压器`、`异常记录数`、`主要异常类型`、`首次异常时间`、`末次异常时间`、`最高严重等级`、`建议优先级`。分组键为“业务位置 + rawId”，与工作台设备列表同一份数据。首次/末次异常时间取组内明细 `Date + Time` 解析后的最早/最晚；`日期未知`、空时间或不可解析时间不参与比较，也不会用裸小时或当前时间伪造，全部不可解析时留空。
+
+### `异常分类统计`
+
+列：`统计维度`、`名称`、`数量`。依次写入：
+
+1. `异常类型` 的完整问题类型计数。
+2. `建筑` 的明细条数（业务位置，空回退 `根目录`）。
+3. `变压器` 的明细条数。
+
+### `传感器状态`
+
+列：`来源文件`、`建筑`、`相对路径`、`变压器`、`是否离线`、`传感器故障`、`传感器未配置`、`状态`、`原因`。
+
+- `建筑` 由来源文件与相对路径还原业务位置，空回退 `根目录`。
+- `是否离线` 写 `是`/`否`。
+- 故障与未配置列表用 `；` 连接。
+- `状态` 为 `正常`、`异常`、`离线`、`跳过`；高压、空文件、读取失败、列名歧义等跳过文件保留一行。
+- `原因` 由离线比例、故障传感器计数和未配置列名组成。
+
+### `检测配置`
+
+工作表包含 `配置项` 和 `值` 两列，依次写入以下内容：
+
+```text
+backend_mode=native
+report_backend=NativeDetectionBackendService
+V_MIN_THRESHOLD
+V_MAX_THRESHOLD
+V_IMBALANCE_THRESHOLD
+I_MAX_THRESHOLD
+I_UNBALANCE_MAX_THRESHOLD
+I_MIN_ACTIVE_THRESHOLD
+P_ACTIVE_MIN_THRESHOLD
+PF_MIN_THRESHOLD
+T_MIN_THRESHOLD
+T_MAX_THRESHOLD
+current_overload
+current_unbalance
+power_factor
+detail_output
+FREEZE_COUNT_THRESHOLD
+FREEZE_STD_THRESHOLD
+```
+
+空行之后依次写入运行信息：
+
+```text
+input_dir
+output_dir
+total_files
+processed_files
+normal_files
+anomaly_files
+anomaly_records
+skipped_files
+generated_at
+```
+
+`input_dir` / `output_dir` 只写叶名，不写完整盘符路径。
 
 ### 发布安全
 
-- 临时文件名为 `.{reportName}.{guid}.tmp`，校验后 `File.Move` 到最终名。
-- 校验 6 个必需 ZIP 条目存在（`[Content_Types].xml`、`_rels/.rels`、`xl/workbook.xml`、`xl/_rels/workbook.xml.rels`、`xl/styles.xml`、`xl/worksheets/sheet1.xml`），且每个 XML 条目可被 `XDocument.Load` 解析。
-- 额外校验：工作簿仅一个 `设备日检` 工作表、日期格式为 `numFmtId=164`、每行 4 列、冻结 `B2`、自动筛选覆盖数据区、无合并单元格、列宽符合契约。
+- 临时文件名：`.{reportName}.{guid}.tmp`；成功校验后 `File.Move` 到最终名。
+- 校验 11 个必需 ZIP 条目存在（`[Content_Types].xml`、`_rels/.rels`、`xl/workbook.xml`、`xl/_rels/workbook.xml.rels`、`xl/styles.xml`、`xl/worksheets/sheet1.xml`…`sheet6.xml`），且每个 XML 条目可被 `XDocument.Load` 解析；工作表名称与顺序固定为六表契约。
 - 失败时删除临时文件；不会留下最终名半成品。
 - 文本单元格做 XML 转义；以 `= + - @` 开头的文本加前导单引号；XML 1.0 非法控制字符丢弃，合法代理对保留。
+- 首行冻结（`A2`）、自动筛选、列宽按内容截断到 42；六表均无合并单元格。
 
 ## 规则管线数据模型
 
@@ -544,7 +616,7 @@ DetectionRowRulePipeline.Evaluate → rowTypes
       └─ OrderBy(IssueRuleOrder)
           ├─ detail_output=false：紧凑类型/详情/异常值 → 1 条 ReportDetailPreview
           └─ detail_output=true：按类型展开多条 ReportDetailPreview
-                └─ ReportValues（同一行测点）→ 设备日报异常摘要与异常明细
+                └─ ReportValues（同一行测点）→ 异常明细与设备汇总
 ```
 
 - `IssueRuleOrder` 只影响结构化明细与摘要顺序：电压/PT → 电流过大 → 电流不平衡 → 冻结/恒定 → CT/有功 → 功率因数 → 温度。
