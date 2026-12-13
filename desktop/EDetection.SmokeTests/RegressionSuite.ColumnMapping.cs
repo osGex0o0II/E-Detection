@@ -141,4 +141,84 @@ internal static partial class RegressionSuite
             TestSupport.DeleteFixtureDirectory(root);
         }
     }
+
+    // FREEZE_CONSTANT_SCOPE defaults to voltage.  A single flat voltage column
+    // is enough for 数据恒定 (unlike 数据冻结, which needs two flat core
+    // columns), the row must reach the detail preview even when nothing else
+    // is wrong, and the old auxiliary-only behaviour now requires scope 2/3.
+    private static async Task FreezeConstantVoltageScopeAsync()
+    {
+        var root = TestSupport.CreateFixtureDirectory("FreezeConstantVoltageScope");
+        try
+        {
+            File.WriteAllText(
+                Path.Combine(root, "constant.csv"),
+                "time,Uab,Ubc,Uca,Ia,Ib,Ic\n"
+                + "0,380,380,381,10,11,12\n"
+                + "1,380,381,380,11,12,13\n"
+                + "2,380,382,382,12,13,14\n",
+                Encoding.UTF8);
+
+            var (_, defaultEvents) = await RunBackendAsync(root);
+            var defaultResult = defaultEvents.Single(e => e.EventName == "file_result");
+            TestSupport.Equal(
+                "anomaly",
+                defaultResult.Status,
+                $"A flat voltage column must be reported with the default scope (1). Message={defaultResult.Message}; Types={defaultResult.AnomalyTypes}");
+            TestSupport.True(
+                defaultResult.AnomalyTypes?.Contains("数据恒定", StringComparison.Ordinal) is true,
+                "The default voltage scope must report 数据恒定.");
+            TestSupport.Equal(
+                1,
+                defaultResult.AnomalyCount,
+                "Only the third row completes the three-sample flat window.");
+
+            var summary = defaultEvents.Single(e => e.EventName == "report_summary");
+            TestSupport.True(
+                summary.DetailPreview?.Any(detail =>
+                    detail.IssueType?.Contains("数据恒定", StringComparison.Ordinal) is true) is true,
+                "A row with only 数据恒定 must still produce a detail preview.");
+
+            var offPath = Path.Combine(root, "scope-off.json");
+            File.WriteAllText(offPath, "{\"FREEZE_CONSTANT_SCOPE\": 0}", Encoding.UTF8);
+            var (_, offEvents) = await RunBackendAsync(root, offPath);
+            TestSupport.Equal(
+                "normal",
+                offEvents.Single(e => e.EventName == "file_result").Status,
+                "Scope 0 must disable 数据恒定.");
+
+            var auxiliaryOnlyPath = Path.Combine(root, "scope-aux.json");
+            File.WriteAllText(auxiliaryOnlyPath, "{\"FREEZE_CONSTANT_SCOPE\": 2}", Encoding.UTF8);
+            var (_, auxiliaryOnlyEvents) = await RunBackendAsync(root, auxiliaryOnlyPath);
+            TestSupport.Equal(
+                "normal",
+                auxiliaryOnlyEvents.Single(e => e.EventName == "file_result").Status,
+                "Scope 2 must not inspect voltage columns.");
+
+            var allPath = Path.Combine(root, "scope-all.json");
+            File.WriteAllText(allPath, "{\"FREEZE_CONSTANT_SCOPE\": 3}", Encoding.UTF8);
+            var (_, allEvents) = await RunBackendAsync(root, allPath);
+            TestSupport.Equal(
+                "anomaly",
+                allEvents.Single(e => e.EventName == "file_result").Status,
+                "Scope 3 must include the voltage columns.");
+
+            File.WriteAllText(
+                Path.Combine(root, "constant.csv"),
+                "time,Uab,Ubc,Uca,无功功率\n"
+                + "0,380,380,381,5\n"
+                + "1,380,381,380,5\n"
+                + "2,381,382,382,5\n",
+                Encoding.UTF8);
+            var (_, auxiliaryEvents) = await RunBackendAsync(root, auxiliaryOnlyPath);
+            TestSupport.True(
+                auxiliaryEvents.Single(e => e.EventName == "file_result")
+                    .AnomalyTypes?.Contains("数据恒定", StringComparison.Ordinal) is true,
+                "Scope 2 must keep the old auxiliary 数据恒定 behaviour.");
+        }
+        finally
+        {
+            TestSupport.DeleteFixtureDirectory(root);
+        }
+    }
 }

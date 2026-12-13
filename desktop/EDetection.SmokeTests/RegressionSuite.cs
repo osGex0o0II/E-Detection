@@ -20,6 +20,7 @@ internal static partial class RegressionSuite
             ["daily-device-report-device-identity"] = DailyDeviceReportDeviceIdentityAsync,
             ["daily-device-report-unknown-date"] = DailyDeviceReportUnknownDateAsync,
             ["diagnostics-redaction-removes-secrets"] = DiagnosticsRedactionRemovesSecretsAsync,
+            ["freeze-constant-voltage-scope"] = FreezeConstantVoltageScopeAsync,
             ["harness"] = HarnessAsync,
             ["phase-current-unit-suffix"] = PhaseCurrentUnitSuffixAsync,
             ["statistics-footer-row-is-dropped"] = StatisticsFooterRowIsDroppedAsync,

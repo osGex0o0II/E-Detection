@@ -11,6 +11,54 @@ public sealed record FreezeDetectionRow(
 
 public static class FreezeRowDetector
 {
+    public const int ConstantScopeDisabled = 0;
+    public const int ConstantScopeVoltage = 1;
+    public const int ConstantScopeAuxiliary = 2;
+    public const int ConstantScopeAll = 3;
+
+    private static readonly string[] VoltageConstantColumns = ["Uab", "Ubc", "Uca"];
+    private static readonly string[] AuxiliaryConstantColumns = ["无功功率", "功率因数"];
+    private static readonly string[] AllConstantColumns =
+        ["Uab", "Ubc", "Uca", "无功功率", "功率因数"];
+    private static readonly string[] NoConstantColumns = [];
+    private static readonly string[] FreezeCoreColumns =
+        ["Uab", "Ubc", "Uca", "Ia", "Ib", "Ic", "有功功率"];
+
+    /// <summary>
+    /// Measurement columns inspected for 数据恒定.  The result is also the
+    /// reusable input for the report category text, so report code can map the
+    /// configured scope without duplicating the scope switch.
+    /// </summary>
+    public static IReadOnlyList<string> ConstantScopeColumns(int scope) =>
+        NormalizeConstantScope(scope) switch
+        {
+            ConstantScopeDisabled => NoConstantColumns,
+            ConstantScopeVoltage => VoltageConstantColumns,
+            ConstantScopeAuxiliary => AuxiliaryConstantColumns,
+            _ => AllConstantColumns,
+        };
+
+    /// <summary>Human-readable measurement-point label for report summaries.</summary>
+    public static string ConstantScopeMeasurementText(int scope) =>
+        NormalizeConstantScope(scope) switch
+        {
+            ConstantScopeDisabled => "已关闭",
+            ConstantScopeVoltage => "三相电压",
+            ConstantScopeAuxiliary => "无功功率、功率因数",
+            _ => "三相电压、无功功率、功率因数",
+        };
+
+    public static bool ConstantScopeIncludesVoltage(int scope) =>
+        NormalizeConstantScope(scope) is ConstantScopeVoltage or ConstantScopeAll;
+
+    public static bool ConstantScopeIncludesAuxiliary(int scope) =>
+        NormalizeConstantScope(scope) is ConstantScopeAuxiliary or ConstantScopeAll;
+
+    public static int NormalizeConstantScope(int scope) =>
+        scope is >= ConstantScopeDisabled and <= ConstantScopeAll
+            ? scope
+            : ConstantScopeVoltage;
+
     public static IReadOnlyList<IReadOnlyList<string>> Detect(
         IReadOnlyList<FreezeDetectionRow> rows,
         DetectionRuleOptions options,
@@ -24,66 +72,184 @@ public static class FreezeRowDetector
             return result;
         }
 
-        foreach (var column in new[] { "无功功率", "功率因数" })
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            var values = rows.Select(row => DetectionMath.GetOptionalValue(row.AuxValues, column)).ToList();
-            if (values.All(static value => Math.Abs(value ?? 0) < 0.000_001))
-            {
-                continue;
-            }
+        var scope = NormalizeConstantScope(options.FreezeConstantScope);
 
-            var frozen = DetectFlatRun(
-                values,
-                options.FreezeCountThreshold,
-                options.FreezeStdThreshold,
+        // 数据恒定 is evaluated per column, unlike 数据冻结 which needs at
+        // least two flat core columns.  Missing samples never count towards a
+        // constant window; a flat run must be fully observed.
+        var voltageConstantRows = new bool[rows.Count];
+        if (ConstantScopeIncludesVoltage(scope))
+        {
+            CollectConstantRows(
+                rows,
+                VoltageConstantColumns,
+                static row => row.CoreValues,
+                options,
+                voltageConstantRows,
                 cancellationToken);
-            for (var index = 0; index < frozen.Count; index++)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                if (frozen[index])
-                {
-                    result[index].Add("数据恒定");
-                }
-            }
+        }
+
+        var auxiliaryConstantRows = new bool[rows.Count];
+        if (ConstantScopeIncludesAuxiliary(scope))
+        {
+            CollectConstantRows(
+                rows,
+                AuxiliaryConstantColumns,
+                static row => row.AuxValues,
+                options,
+                auxiliaryConstantRows,
+                cancellationToken);
         }
 
         var coreMasks = new List<IReadOnlyList<bool>>();
-        foreach (var column in new[] { "Uab", "Ubc", "Uca", "Ia", "Ib", "Ic", "有功功率" })
+        foreach (var column in FreezeCoreColumns)
         {
             cancellationToken.ThrowIfCancellationRequested();
             var values = rows.Select(row => DetectionMath.GetOptionalValue(row.CoreValues, column)).ToList();
-            if (values.All(static value => Math.Abs(value ?? 0) < 0.000_001))
+            if (IsAllZero(values))
             {
                 continue;
             }
 
-            coreMasks.Add(DetectFlatRun(
+            // Freeze keeps the pandas-derived missing-as-flat semantics: this
+            // predicate has shipped as 数据冻结 and must not change with the
+            // constant-scope work.
+            coreMasks.Add(DetectFreezeRun(
                 values,
                 options.FreezeCountThreshold,
                 options.FreezeStdThreshold,
                 cancellationToken));
         }
 
-        if (coreMasks.Count == 0)
-        {
-            return result;
-        }
-
         for (var rowIndex = 0; rowIndex < rows.Count; rowIndex++)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var frozenCount = coreMasks.Count(mask => mask[rowIndex]);
-            if (frozenCount >= 2 && !IsStandbyRow(rows[rowIndex], options))
+            var standby = IsStandbyRow(rows[rowIndex], options);
+            var frozen = coreMasks.Count > 0
+                && coreMasks.Count(mask => mask[rowIndex]) >= 2
+                && !standby;
+            if (frozen)
             {
+                // Freeze wins over constant: a row never carries both labels.
                 result[rowIndex].Add("数据冻结");
+                continue;
+            }
+
+            var constant = (voltageConstantRows[rowIndex] && !standby)
+                || auxiliaryConstantRows[rowIndex];
+            if (constant)
+            {
+                result[rowIndex].Add("数据恒定");
             }
         }
 
         return result;
     }
 
-    private static IReadOnlyList<bool> DetectFlatRun(
+    private static void CollectConstantRows(
+        IReadOnlyList<FreezeDetectionRow> rows,
+        IReadOnlyList<string> columns,
+        Func<FreezeDetectionRow, IReadOnlyDictionary<string, double>> valueSelector,
+        DetectionRuleOptions options,
+        bool[] target,
+        CancellationToken cancellationToken)
+    {
+        foreach (var column in columns)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var values = rows
+                .Select(row => DetectionMath.GetOptionalValue(valueSelector(row), column))
+                .ToList();
+            if (IsAllZero(values))
+            {
+                continue;
+            }
+
+            var constant = DetectConstantRun(
+                values,
+                options.FreezeCountThreshold,
+                options.FreezeStdThreshold,
+                cancellationToken);
+            for (var index = 0; index < constant.Count; index++)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (constant[index])
+                {
+                    target[index] = true;
+                }
+            }
+        }
+    }
+
+    private static bool IsAllZero(IReadOnlyList<double?> values) =>
+        values.All(static value => Math.Abs(value ?? 0) < 0.000_001);
+
+    private static IReadOnlyList<bool> DetectConstantRun(
+        IReadOnlyList<double?> values,
+        int countNeed,
+        double stdLimit,
+        CancellationToken cancellationToken)
+    {
+        var constant = new bool[values.Count];
+        if (countNeed <= 0)
+        {
+            countNeed = 1;
+        }
+
+        if (values.Count < countNeed)
+        {
+            return constant;
+        }
+
+        var windowStart = 0;
+        var presentCount = 0;
+        var flatPairs = 0;
+        for (var index = 0; index < values.Count; index++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (values[index].HasValue)
+            {
+                presentCount++;
+            }
+
+            if (index > 0
+                && values[index].HasValue
+                && values[index - 1].HasValue
+                && Math.Abs(values[index]!.Value - values[index - 1]!.Value) < stdLimit)
+            {
+                flatPairs++;
+            }
+
+            if (index >= countNeed)
+            {
+                if (values[windowStart].HasValue)
+                {
+                    presentCount--;
+                }
+
+                if (values[windowStart].HasValue
+                    && values[windowStart + 1].HasValue
+                    && Math.Abs(values[windowStart]!.Value - values[windowStart + 1]!.Value) < stdLimit)
+                {
+                    flatPairs--;
+                }
+
+                windowStart++;
+            }
+
+            if (index + 1 >= countNeed)
+            {
+                // Every sample in the window must be observed; missing data
+                // must never manufacture a constant run.
+                constant[index] = presentCount == countNeed
+                    && flatPairs == countNeed - 1;
+            }
+        }
+
+        return constant;
+    }
+
+    private static IReadOnlyList<bool> DetectFreezeRun(
         IReadOnlyList<double?> values,
         int countNeed,
         double stdLimit,

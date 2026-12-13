@@ -233,7 +233,12 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
                 .AnomalyTypes
                 .Concat(freezeRowTypes[rowIndex])
                 .ToList();
-            if (rowTypes.Count == 0 || rowTypes.All(IsFreezeOnlyType))
+            // 数据冻结 alone stays a column-level signal and does not become a
+            // detail row.  数据恒定 is the user-visible result of the voltage
+            // scope, so a row that only reports it must still reach the report.
+            if (rowTypes.Count == 0
+                || (rowTypes.All(IsFreezeOnlyType)
+                    && !rowTypes.Contains("数据恒定", StringComparer.Ordinal)))
             {
                 continue;
             }
