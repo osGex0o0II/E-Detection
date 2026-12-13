@@ -170,9 +170,9 @@ internal static partial class RegressionSuite
 
             using var archive = ZipFile.OpenRead(reportPath);
             TestSupport.True(
-                archive.GetEntry("xl/worksheets/sheet3.xml") is null,
-                "The retired device-summary worksheet must not exist in the daily report.");
-            var entry = archive.GetEntry("xl/worksheets/sheet1.xml")
+                archive.GetEntry("xl/worksheets/sheet3.xml") is not null,
+                "The professional detail worksheet must exist.");
+            var entry = archive.GetEntry("xl/worksheets/sheet2.xml")
                 ?? throw new InvalidOperationException("The report must contain the daily worksheet.");
             using var stream = entry.Open();
             var worksheet = XDocument.Load(stream);

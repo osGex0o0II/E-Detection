@@ -40,14 +40,13 @@ internal static partial class RegressionSuite
 
             using var archive = ZipFile.OpenRead(reportPath);
             TestSupport.Equal(
-                1,
+                6,
                 archive.Entries.Count(static entry => entry.FullName.StartsWith("xl/worksheets/", StringComparison.Ordinal)),
-                "The daily report must contain exactly one worksheet.");
+                "The professional report must contain six worksheets.");
             TestSupport.True(
-                archive.GetEntry("xl/worksheets/sheet2.xml") is null
-                && archive.GetEntry("xl/worksheets/sheet3.xml") is null
-                && archive.GetEntry("xl/worksheets/sheet6.xml") is null,
-                "The old six-sheet report parts must not exist.");
+                archive.GetEntry("docProps/core.xml") is not null
+                && archive.GetEntry("docProps/app.xml") is not null,
+                "The professional report must contain document properties.");
 
             XNamespace spreadsheet = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
             var workbook = LoadArchiveXml(archive, "xl/workbook.xml");
@@ -55,29 +54,51 @@ internal static partial class RegressionSuite
                 .Descendants(spreadsheet + "sheet")
                 .Select(static sheet => (string?)sheet.Attribute("name"))
                 .ToArray();
-            TestSupport.Equal(1, sheetNames.Length, "The daily report must declare one sheet.");
-            TestSupport.Equal("设备日检", sheetNames[0], "The sheet must be named 设备日检.");
+            TestSupport.Equal(6, sheetNames.Length, "The professional report must declare six sheets.");
+            TestSupport.True(
+                sheetNames.SequenceEqual(
+                    ["报告摘要", "设备日检", "异常明细", "设备汇总", "运行数据", "检测说明"],
+                    StringComparer.Ordinal),
+                "The professional sheet order must stay stable.");
+            TestSupport.Equal(
+                4,
+                workbook.Descendants(spreadsheet + "definedName")
+                    .Count(static name => string.Equals(
+                        (string?)name.Attribute("name"),
+                        "_xlnm.Print_Titles",
+                        StringComparison.Ordinal)),
+                "Every data table must repeat its first row when printed.");
 
             var styles = LoadArchiveXml(archive, "xl/styles.xml");
             var numberFormat = styles.Descendants(spreadsheet + "numFmt").Single();
             TestSupport.Equal("164", (string?)numberFormat.Attribute("numFmtId"), "The date style must use numFmt 164.");
             TestSupport.Equal("yyyy-mm-dd", (string?)numberFormat.Attribute("formatCode"), "The date style must be yyyy-mm-dd.");
+            TestSupport.True(
+                styles.Descendants(spreadsheet + "fgColor")
+                    .Any(static color => string.Equals((string?)color.Attribute("rgb"), "FF262626", StringComparison.Ordinal)),
+                "The header fill must be #262626.");
 
-            var worksheet = LoadArchiveXml(archive, "xl/worksheets/sheet1.xml");
+            var worksheet = LoadArchiveXml(archive, "xl/worksheets/sheet2.xml");
             TestSupport.Equal(7, worksheet.Descendants(spreadsheet + "row").Count(), "Header plus six device-days are expected.");
-            TestSupport.Equal("设备", ReadWorksheetCell(worksheet, "A1"), "A1 header.");
-            TestSupport.Equal("日期", ReadWorksheetCell(worksheet, "B1"), "B1 header.");
-            TestSupport.Equal("结论", ReadWorksheetCell(worksheet, "C1"), "C1 header.");
-            TestSupport.Equal("异常摘要", ReadWorksheetCell(worksheet, "D1"), "D1 header.");
+            var dailyHeaders = new[]
+            {
+                "设备", "日期", "结论", "异常摘要", "设备标识", "业务位置",
+                "最高等级", "异常项数", "异常时间范围", "数据质量", "关键指标", "来源文件",
+            };
+            for (var index = 0; index < dailyHeaders.Length; index++)
+            {
+                var reference = $"{(char)('A' + index)}1";
+                TestSupport.Equal(dailyHeaders[index], ReadWorksheetCell(worksheet, reference), $"{reference} header.");
+            }
 
             var expected = new[]
             {
-                ("1号变压器", new DateTime(2026, 7, 12), "故障", "中｜电压过低（三相电压）"),
-                ("2号变压器", new DateTime(2026, 7, 13), "故障", "高｜设备离线（电压）"),
-                ("1号变压器", new DateTime(2026, 7, 13), "正常", "—"),
-                ("充电桩", new DateTime(2026, 7, 14), "正常", "—"),
-                ("1号变压器", new DateTime(2026, 7, 15), "故障", "中｜电压过高（三相电压）；高｜功率极性异常（有功功率）"),
-                ("未命名设备", new DateTime(2026, 8, 1), "正常", "—"),
+                ("1TM", new DateTime(2026, 7, 12), "故障", "中｜电压过低（三相电压）", "◆ 中"),
+                ("2TM", new DateTime(2026, 7, 13), "故障", "高｜设备离线（电压）", "▲ 高"),
+                ("1TM", new DateTime(2026, 7, 13), "正常", "—", "—"),
+                ("充电桩", new DateTime(2026, 7, 14), "正常", "—", "—"),
+                ("1TM", new DateTime(2026, 7, 15), "故障", "中｜电压过高（三相电压）；高｜功率极性异常（有功功率）", "▲ 高"),
+                ("normal", new DateTime(2026, 8, 1), "正常", "—", "—"),
             };
             for (var index = 0; index < expected.Length; index++)
             {
@@ -86,27 +107,65 @@ internal static partial class RegressionSuite
                 TestSupport.Equal(item.Item1, ReadWorksheetCell(worksheet, $"A{row}"), $"A{row} device.");
                 TestSupport.Equal(item.Item3, ReadWorksheetCell(worksheet, $"C{row}"), $"C{row} conclusion.");
                 TestSupport.Equal(item.Item4, ReadWorksheetCell(worksheet, $"D{row}"), $"D{row} summary.");
+                TestSupport.Equal(item.Item1, ReadWorksheetCell(worksheet, $"E{row}"), $"E{row} raw device id.");
+                TestSupport.Equal(item.Item5, ReadWorksheetCell(worksheet, $"G{row}"), $"G{row} severity symbol.");
                 var serial = double.Parse(
                     ReadWorksheetCell(worksheet, $"B{row}"),
                     CultureInfo.InvariantCulture);
                 TestSupport.Equal(item.Item2.ToOADate(), serial, $"B{row} must be a real Excel date.");
+                var location = ReadWorksheetCell(worksheet, $"F{row}");
+                TestSupport.True(
+                    location.Contains(item.Item1, StringComparison.Ordinal)
+                    && location.Contains("（顶层）", StringComparison.Ordinal)
+                    && !location.Contains("根目录", StringComparison.Ordinal)
+                    && !location.Contains(":\\", StringComparison.Ordinal),
+                    $"F{row} location must use the shared formatter: '{location}'.");
+                TestSupport.True(
+                    int.TryParse(ReadWorksheetCell(worksheet, $"H{row}"), out var anomalyCount)
+                    && (item.Item3 == "故障" ? anomalyCount > 0 : anomalyCount == 0),
+                    $"H{row} anomaly count must reflect the conclusion.");
+                TestSupport.Equal(
+                    item.Item3 == "故障" ? "异常" : "正常",
+                    ReadWorksheetCell(worksheet, $"J{row}"),
+                    $"J{row} data quality.");
+                TestSupport.True(
+                    ReadWorksheetCell(worksheet, $"L{row}").Contains(".csv", StringComparison.OrdinalIgnoreCase),
+                    $"L{row} must list the source file.");
             }
 
+            TestSupport.True(
+                !string.Equals(ReadWorksheetCell(worksheet, "K2"), "—", StringComparison.Ordinal),
+                "A fault row with valid measurements must carry key metrics.");
+            var normalMetrics = ReadWorksheetCell(worksheet, "K4");
+            TestSupport.True(
+                normalMetrics.Contains("Uab 380/380/380 V", StringComparison.Ordinal)
+                && normalMetrics.Contains("Ubc 380/380/380 V", StringComparison.Ordinal)
+                && normalMetrics.Contains("Uca 380/380/380 V", StringComparison.Ordinal),
+                $"K4 must expose min/avg/max values for a normal row: '{normalMetrics}'.");
+            TestSupport.Equal(
+                "00:00–01:00",
+                ReadWorksheetCell(worksheet, "I6"),
+                "I6 must aggregate the anomaly time range.");
+
             var pane = worksheet.Descendants(spreadsheet + "pane").Single();
-            TestSupport.Equal("B2", (string?)pane.Attribute("topLeftCell"), "The sheet must freeze at B2.");
+            TestSupport.Equal("D2", (string?)pane.Attribute("topLeftCell"), "The sheet must freeze at D2.");
             TestSupport.Equal("frozen", (string?)pane.Attribute("state"), "The pane must be frozen.");
+            TestSupport.Equal("3", (string?)pane.Attribute("xSplit"), "A-D identity columns must stay visible.");
             var autoFilter = worksheet.Descendants(spreadsheet + "autoFilter").Single();
-            TestSupport.Equal("A1:D7", (string?)autoFilter.Attribute("ref"), "The auto filter must cover the data.");
+            TestSupport.Equal("A1:L7", (string?)autoFilter.Attribute("ref"), "The auto filter must cover the data.");
             TestSupport.True(
                 !worksheet.Descendants(spreadsheet + "mergeCells").Any(),
                 "The daily report must not contain merged cells.");
+            TestSupport.True(
+                !worksheet.Descendants(spreadsheet + "f").Any(),
+                "The report must not contain formulas.");
             var widths = worksheet
                 .Descendants(spreadsheet + "col")
                 .Select(static column => (string?)column.Attribute("width"))
                 .ToArray();
             TestSupport.True(
-                widths.SequenceEqual(["28", "12", "10", "70"], StringComparer.Ordinal),
-                "The four column widths must match the daily report contract.");
+                widths.SequenceEqual(["14", "12", "10", "60", "12", "30", "10", "9", "18", "12", "46", "42"], StringComparer.Ordinal),
+                "The twelve daily column widths must match the professional contract.");
 
             var summaryCells = Enumerable.Range(2, expected.Length)
                 .Select(row => ReadWorksheetCell(worksheet, $"D{row}"))
@@ -130,6 +189,28 @@ internal static partial class RegressionSuite
                     "高｜功率极性异常",
                     RegexOptions.CultureInvariant),
                 "High and medium anomalies must merge in one fault row.");
+
+            var summarySheet = LoadArchiveXml(archive, "xl/worksheets/sheet1.xml");
+            TestSupport.Equal("报告编号", ReadWorksheetCell(summarySheet, "A3"), "Summary sheet starts with the report number.");
+            TestSupport.True(
+                ReadWorksheetCell(summarySheet, "B3").StartsWith("EDR-", StringComparison.Ordinal),
+                "Summary sheet must carry a report number.");
+            TestSupport.Equal("6", ReadSummaryValue(summarySheet, "设备日数"), "Summary device-day count.");
+            TestSupport.Equal("2", ReadSummaryValue(summarySheet, "异常设备数"), "Summary abnormal device count.");
+            TestSupport.True(
+                ReadSummaryValue(summarySheet, "总体结论").Contains("存在", StringComparison.Ordinal),
+                "Summary conclusion must report the anomaly.");
+            TestSupport.True(
+                ReadSummaryValue(summarySheet, "输入根目录").Contains("已脱敏", StringComparison.Ordinal)
+                && !ReadSummaryValue(summarySheet, "输入根目录").Contains(":\\", StringComparison.Ordinal),
+                "Summary input root must be sanitized.");
+            TestSupport.True(
+                ReadSummaryValue(summarySheet, "报告文件名").EndsWith(".xlsx", StringComparison.OrdinalIgnoreCase),
+                "Summary must carry the report file name.");
+            TestSupport.True(
+                summarySheet.Descendants(spreadsheet + "row")
+                    .Any(row => row.Elements(spreadsheet + "c").Select(CellText).FirstOrDefault() == "— 报告结束 —"),
+                "Summary must end with the report-end marker.");
         }
         finally
         {
@@ -165,7 +246,7 @@ internal static partial class RegressionSuite
                 ?? throw new InvalidOperationException("The report-written event must include a path.");
 
             using var archive = ZipFile.OpenRead(reportPath);
-            var worksheet = LoadArchiveXml(archive, "xl/worksheets/sheet1.xml");
+            var worksheet = LoadArchiveXml(archive, "xl/worksheets/sheet2.xml");
             TestSupport.Equal(
                 4,
                 worksheet.Descendants(XName.Get(
@@ -175,9 +256,10 @@ internal static partial class RegressionSuite
             TestSupport.Equal("2026-07-12", DateText(ReadWorksheetCell(worksheet, "B2")), "First dated row.");
             TestSupport.Equal("2026-07-13", DateText(ReadWorksheetCell(worksheet, "B3")), "Second dated row.");
             TestSupport.Equal("日期未知", ReadWorksheetCell(worksheet, "B4"), "Unknown dates are literal text.");
-            TestSupport.Equal("未命名设备", ReadWorksheetCell(worksheet, "A4"), "Unknown-date device.");
+            TestSupport.Equal("normal", ReadWorksheetCell(worksheet, "A4"), "Unknown-date device raw id.");
+            TestSupport.Equal("normal", ReadWorksheetCell(worksheet, "E4"), "Unknown-date device identifier.");
             TestSupport.Equal("正常", ReadWorksheetCell(worksheet, "C4"), "Unknown-date conclusion.");
-            TestSupport.Equal("A1:D4", (string?)worksheet
+            TestSupport.Equal("A1:L4", (string?)worksheet
                 .Descendants(XName.Get(
                     "autoFilter",
                     "http://schemas.openxmlformats.org/spreadsheetml/2006/main"))
@@ -196,8 +278,7 @@ internal static partial class RegressionSuite
         var output = Path.Combine(root, "reports");
         try
         {
-            // 1TM1 and 1TM2 share the display name "1号变压器"; the extra
-            // _b file proves duplicate files for the same token still merge.
+            // 1TM1 and 1TM2 keep the same friendly name but different raw ids.
             WriteDailyFixtureCsv(root, "20260712_1TM1.csv", "time,Uab,Ubc,Uca\n0,320,320,320\n");
             WriteDailyFixtureCsv(root, "20260712_1TM1_b.csv", "time,Uab,Ubc,Uca\n0,380,380,380\n");
             WriteDailyFixtureCsv(root, "20260712_1TM2.csv", "time,Uab,Ubc,Uca\n0,450,450,450\n");
@@ -222,26 +303,29 @@ internal static partial class RegressionSuite
                 ?? throw new InvalidOperationException("The report-written event must include a path.");
 
             using var archive = ZipFile.OpenRead(reportPath);
-            var worksheet = LoadArchiveXml(archive, "xl/worksheets/sheet1.xml");
+            var worksheet = LoadArchiveXml(archive, "xl/worksheets/sheet2.xml");
             XNamespace spreadsheet = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
             TestSupport.Equal(
                 7,
                 worksheet.Descendants(spreadsheet + "row").Count(),
                 "Header plus six device-days are expected; no device may merge with another.");
 
-            TestSupport.Equal("充电桩", ReadWorksheetCell(worksheet, "A2"), "High-severity charging pile row.");
+            TestSupport.Equal("充电桩B", ReadWorksheetCell(worksheet, "A2"), "High-severity charging pile row.");
             TestSupport.Equal("高｜设备离线（电压）", ReadWorksheetCell(worksheet, "D2"), "Charging pile fault summary.");
-            TestSupport.Equal("1号变压器", ReadWorksheetCell(worksheet, "A3"), "1TM1 keeps its friendly name.");
+            TestSupport.Equal("1TM1", ReadWorksheetCell(worksheet, "A3"), "1TM1 raw id.");
             TestSupport.Equal("中｜电压过低（三相电压）", ReadWorksheetCell(worksheet, "D3"), "1TM1 detail.");
-            TestSupport.Equal("1号变压器", ReadWorksheetCell(worksheet, "A4"), "1TM2 keeps the same friendly name.");
+            TestSupport.Equal("1TM2", ReadWorksheetCell(worksheet, "A4"), "1TM2 raw id must differ from 1TM1.");
             TestSupport.Equal("中｜电压过高（三相电压）", ReadWorksheetCell(worksheet, "D4"), "1TM2 detail.");
-            TestSupport.Equal("充电桩", ReadWorksheetCell(worksheet, "A5"), "Normal charging pile row.");
+            TestSupport.Equal("充电桩A", ReadWorksheetCell(worksheet, "A5"), "Normal charging pile row.");
             TestSupport.Equal("正常", ReadWorksheetCell(worksheet, "C5"), "Charging piles split by source identity.");
-            TestSupport.Equal("未命名设备", ReadWorksheetCell(worksheet, "A6"), "First unknown device.");
-            TestSupport.Equal("未命名设备", ReadWorksheetCell(worksheet, "A7"), "Second unknown device.");
+            TestSupport.Equal("unknown-a", ReadWorksheetCell(worksheet, "A6"), "First unknown device.");
+            TestSupport.Equal("unknown-b", ReadWorksheetCell(worksheet, "A7"), "Second unknown device.");
             TestSupport.Equal("正常", ReadWorksheetCell(worksheet, "C6"), "First unknown device conclusion.");
             TestSupport.Equal("正常", ReadWorksheetCell(worksheet, "C7"), "Second unknown device conclusion.");
-            TestSupport.Equal("A1:D7", (string?)worksheet
+            TestSupport.True(
+                !string.Equals(ReadWorksheetCell(worksheet, "E3"), ReadWorksheetCell(worksheet, "E4"), StringComparison.Ordinal),
+                "1TM1 and 1TM2 must remain distinguishable by device id.");
+            TestSupport.Equal("A1:L7", (string?)worksheet
                 .Descendants(spreadsheet + "autoFilter")
                 .Single()
                 .Attribute("ref"), "The filter must cover every split row.");
@@ -250,6 +334,27 @@ internal static partial class RegressionSuite
         {
             TestSupport.DeleteFixtureDirectory(root);
         }
+    }
+
+    private static string ReadSummaryValue(XDocument summarySheet, string label)
+    {
+        XNamespace spreadsheet = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+        var row = summarySheet
+            .Descendants(spreadsheet + "row")
+            .Single(element => element
+                .Elements(spreadsheet + "c")
+                .Select(CellText)
+                .FirstOrDefault() == label);
+        var cells = row.Elements(spreadsheet + "c").ToArray();
+        return cells.Length > 1 ? CellText(cells[1]) : "";
+    }
+
+    private static string CellText(XElement cell)
+    {
+        XNamespace spreadsheet = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+        return cell.Descendants(spreadsheet + "t").FirstOrDefault()?.Value
+            ?? cell.Descendants(spreadsheet + "v").FirstOrDefault()?.Value
+            ?? "";
     }
 
     private static string DateText(string serial) =>

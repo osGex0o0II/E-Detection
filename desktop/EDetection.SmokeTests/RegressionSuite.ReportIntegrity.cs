@@ -7,7 +7,7 @@ internal static partial class RegressionSuite
     // The report is the product.  A cell value carrying a C0 control character
     // reached the sheet XML with only entity escaping - and XML 1.0 cannot
     // represent those characters at all, not even as numeric references - so
-    // Excel refused the file.  ValidateWorkbookArchive only checked that entries
+    // Excel refused the file.  The archive gate only checked that entries
     // existed, never that they parsed, so the app published the corrupt
     // workbook, raised report_written and reported success.
     private static async Task ControlCharactersProduceReadableWorkbookAsync()
@@ -40,10 +40,17 @@ internal static partial class RegressionSuite
             [
                 "[Content_Types].xml",
                 "_rels/.rels",
+                "docProps/core.xml",
+                "docProps/app.xml",
                 "xl/workbook.xml",
                 "xl/_rels/workbook.xml.rels",
                 "xl/styles.xml",
                 "xl/worksheets/sheet1.xml",
+                "xl/worksheets/sheet2.xml",
+                "xl/worksheets/sheet3.xml",
+                "xl/worksheets/sheet4.xml",
+                "xl/worksheets/sheet5.xml",
+                "xl/worksheets/sheet6.xml",
             ];
 
             foreach (var entryName in xmlEntries)
