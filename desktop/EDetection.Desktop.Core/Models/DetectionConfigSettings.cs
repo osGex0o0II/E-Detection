@@ -24,6 +24,8 @@ public sealed class DetectionConfigSettings
 
     public double FreezeStdThreshold { get; set; } = 0.01;
 
+    public int FreezeConstantScope { get; set; } = 1;
+
     public double VoltageImbalanceThreshold { get; set; } = 0.02;
 
     public bool CurrentOverloadEnabled { get; set; } = true;

@@ -133,4 +133,74 @@ public sealed class ReportSummaryComposerTests
 
         Assert.Contains("本时段未见明显电气异常记录。传感器状态存在离线记录 2 条、故障 1 条", text);
     }
+
+    [Fact]
+    public void BuildCompletionSummaryText_VoltagePlusConstantKeepsBothSections()
+    {
+        var text = _composer.BuildCompletionSummaryText(new ReportSummaryContext
+        {
+            InputDirectory = @"D:\data\2026-11-16",
+            DetailPreview =
+            [
+                new ReportDetailPreview
+                {
+                    Building = "A",
+                    Transformer = "T1",
+                    IssueType = "电压异常; 数据恒定",
+                    IssueDetail = "电压异常: 电压异常 | 数据恒定",
+                    RecommendedAction = "检查接线",
+                },
+            ],
+            HighRiskDevices =
+            [
+                new ReportDeviceSummary
+                {
+                    Building = "A",
+                    Transformer = "T1",
+                    MainIssueTypes = "电压异常; 数据恒定",
+                },
+            ],
+            TopIssueTypes = [new ReportIssueType { Name = "电压异常", Count = 1 }],
+            TotalFiles = 1,
+            ProcessedSummary = "1",
+            AnomalyFiles = 1,
+            AnomalyRecords = 1,
+            ReportDeviceCount = 1,
+            RunElapsedText = "5秒",
+        });
+
+        Assert.Contains("PT/电压采样异常", text);
+        Assert.Contains("数据恒定/冻结", text);
+        Assert.Contains("数据长时间恒定", text);
+    }
+
+    [Fact]
+    public void BuildCompletionSummaryText_ConstantClassificationIgnoresRecommendedAction()
+    {
+        var text = _composer.BuildCompletionSummaryText(new ReportSummaryContext
+        {
+            InputDirectory = @"D:\data\2026-11-16",
+            DetailPreview =
+            [
+                new ReportDetailPreview
+                {
+                    Building = "A",
+                    Transformer = "T1",
+                    IssueType = "电压异常",
+                    IssueDetail = "电压异常",
+                    RecommendedAction = "数据恒定，请检查采集链路",
+                },
+            ],
+            TotalFiles = 1,
+            ProcessedSummary = "1",
+            AnomalyFiles = 1,
+            AnomalyRecords = 1,
+            ReportDeviceCount = 1,
+            RunElapsedText = "5秒",
+        });
+
+        Assert.Contains("PT/电压采样异常", text);
+        Assert.DoesNotContain("数据恒定/冻结", text);
+        Assert.DoesNotContain("数据长时间恒定", text);
+    }
 }

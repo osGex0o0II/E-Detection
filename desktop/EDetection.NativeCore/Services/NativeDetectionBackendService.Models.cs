@@ -27,7 +27,8 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
         bool PowerFactorEnabled = false,
         bool DetailOutputEnabled = false,
         int FreezeCountThreshold = 3,
-        double FreezeStdThreshold = 0.01);
+        double FreezeStdThreshold = 0.01,
+        int FreezeConstantScope = 1);
 
     private sealed record NativeConfigLoadResult(
         NativeDetectionConfig Config,
@@ -55,6 +56,7 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
         IReadOnlyList<string> AnomalyTypes,
         IReadOnlyDictionary<string, double> FreezeCoreValues,
         IReadOnlyDictionary<string, double> FreezeAuxValues,
+        IReadOnlyDictionary<string, double> FreezeLineVoltageValues,
         IReadOnlyDictionary<string, double> ReportValues);
 
     private sealed record NativeFileAnalysis(

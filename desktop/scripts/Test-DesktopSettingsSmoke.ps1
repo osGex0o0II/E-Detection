@@ -347,6 +347,12 @@ if ($mainWindowCode -notmatch '_isExitRequested = true;' -or
 if ($ruleXaml -match '随“应用”保存') {
     throw "Settings smoke: rule descriptions must describe auto-save, not Apply."
 }
+if (!$ruleXaml.Contains('x:Name="FreezeConstantScopeCard"') -or
+    !$ruleXaml.Contains('SelectedIndex="{Binding SelectedFreezeConstantScopeIndex, Mode=TwoWay}"') -or
+    !$ruleXaml.Contains('AutomationProperties.Name="数据恒定检测范围"') -or
+    !$ruleXaml.Contains('AutomationProperties.AutomationId="FreezeConstantScopeComboBox"')) {
+    throw "Settings smoke: the freeze-constant scope selector is missing or not bound."
+}
 
 # Import/export are the last controls in the Detection category; import now
 # applies immediately and export flushes first.
@@ -2708,6 +2714,7 @@ try {
     $currentUnbalanceRule = Wait-ForAutomationName $mainWindow.Handle "电流不平衡检测" $WaitSeconds
     $powerFactorRule = Wait-ForAutomationName $mainWindow.Handle "功率因数检测" $WaitSeconds
     $detailOutputRule = Wait-ForAutomationName $mainWindow.Handle "详细异常输出" $WaitSeconds
+    $freezeConstantScopeRule = Wait-ForAutomationName $mainWindow.Handle "数据恒定检测范围" $WaitSeconds
 
     # Detection settings now auto-save after a short debounce.  Moving focus to
     # the search box acts as the LostFocus/Enter boundary and makes the check

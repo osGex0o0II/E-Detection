@@ -222,6 +222,9 @@ public sealed class DetectionRulePipelineTests
         Assert.Empty(result[0]);
         Assert.Empty(result[1]);
         Assert.Contains("数据冻结", result[2]);
+        // Freeze wins: the voltage columns are also flat, but the row must not
+        // carry both 数据冻结 and 数据恒定.
+        Assert.DoesNotContain("数据恒定", result[2]);
     }
 
     [Fact]
@@ -248,8 +251,28 @@ public sealed class DetectionRulePipelineTests
     }
 
     [Fact]
-    public void FreezeDetectorMarksConstantAuxiliaryRows()
+    public void FreezeDetectorMarksConstantAuxiliaryRowsWhenScopeIncludesAuxiliary()
     {
+        var rows = Enumerable.Range(0, 3)
+            .Select(_ => new FreezeDetectionRow(
+                new Dictionary<string, double>(),
+                new Dictionary<string, double> { ["无功功率"] = 5 }))
+            .ToList();
+
+        var result = FreezeRowDetector.Detect(
+            rows,
+            new DetectionRuleOptions(FreezeConstantScope: FreezeRowDetector.ConstantScopeAuxiliary),
+            CancellationToken.None);
+
+        Assert.Contains("数据恒定", result[2]);
+    }
+
+    [Fact]
+    public void FreezeDetectorDefaultScopeIgnoresAuxiliaryOnlyConstants()
+    {
+        // The default moved from the old auxiliary-only behaviour to voltage,
+        // so an auxiliary-only flat column must not report until scope 2/3 is
+        // selected explicitly.
         var rows = Enumerable.Range(0, 3)
             .Select(_ => new FreezeDetectionRow(
                 new Dictionary<string, double>(),
@@ -258,8 +281,345 @@ public sealed class DetectionRulePipelineTests
 
         var result = FreezeRowDetector.Detect(rows, new DetectionRuleOptions(), CancellationToken.None);
 
-        Assert.Contains("数据恒定", result[2]);
+        Assert.All(result, Assert.Empty);
     }
+
+    [Fact]
+    public void FreezeDetectorVoltageConstantRequiresAllThreeLineVoltages()
+    {
+        var oneLine = Enumerable.Range(0, 3)
+            .Select(index => FreezeRow(
+                [("Uab", 380), ("Ubc", 380), ("Uca", 380), ("Ia", 10 + index), ("Ib", 11 + index), ("Ic", 12 + index)],
+                null,
+                [("Uab", 380)]))
+            .ToList();
+        var twoLines = Enumerable.Range(0, 3)
+            .Select(index => FreezeRow(
+                [("Uab", 380), ("Ubc", 380), ("Uca", 380), ("Ia", 10 + index), ("Ib", 11 + index), ("Ic", 12 + index)],
+                null,
+                [("Uab", 380), ("Ubc", 380)]))
+            .ToList();
+        var threeLines = Enumerable.Range(0, 3)
+            .Select(index => FreezeRow(
+                [("Uab", 380), ("Ubc", 380), ("Uca", 380), ("Ia", 10 + index), ("Ib", 11 + index), ("Ic", 12 + index)],
+                null,
+                [("Uab", 380), ("Ubc", 380), ("Uca", 380)]))
+            .ToList();
+
+        var oneLineResult = FreezeRowDetector.Detect(
+            oneLine,
+            new DetectionRuleOptions(),
+            CancellationToken.None);
+        var twoLineResult = FreezeRowDetector.Detect(
+            twoLines,
+            new DetectionRuleOptions(),
+            CancellationToken.None);
+        var threeLineResult = FreezeRowDetector.Detect(
+            threeLines,
+            new DetectionRuleOptions(),
+            CancellationToken.None);
+
+        Assert.DoesNotContain("数据恒定", oneLineResult[2]);
+        Assert.DoesNotContain("数据恒定", twoLineResult[2]);
+        Assert.Contains("数据恒定", threeLineResult[2]);
+        Assert.Contains("数据冻结", oneLineResult[2]);
+        Assert.Contains("数据冻结", twoLineResult[2]);
+    }
+
+    [Fact]
+    public void FreezeDetectorIgnoresPhaseVoltageAliasesForTheLineVoltageScope()
+    {
+        var rows = Enumerable.Range(0, 3)
+            .Select(index => FreezeRow(
+                [("Uab", 220), ("Ubc", 220), ("Uca", 220), ("Ia", 10 + index), ("Ib", 11 + index), ("Ic", 12 + index)],
+                null,
+                [("Ua", 220), ("Ub", 220), ("Uc", 220)]))
+            .ToList();
+
+        var result = FreezeRowDetector.Detect(rows, new DetectionRuleOptions(), CancellationToken.None);
+
+        Assert.DoesNotContain("数据恒定", result[2]);
+    }
+
+    [Theory]
+    [InlineData(FreezeRowDetector.ConstantScopeDisabled, false)]
+    [InlineData(FreezeRowDetector.ConstantScopeVoltage, true)]
+    [InlineData(FreezeRowDetector.ConstantScopeAuxiliary, false)]
+    [InlineData(FreezeRowDetector.ConstantScopeAll, true)]
+    public void FreezeDetectorConstantScopeSelectsVoltageColumns(int scope, bool expected)
+    {
+        var rows = Enumerable.Range(0, 3)
+            .Select(index => FreezeRow(
+                [("Uab", 380), ("Ubc", 380), ("Uca", 380), ("Ia", 10 + index), ("Ib", 11 + index), ("Ic", 12 + index)]))
+            .ToList();
+
+        var result = FreezeRowDetector.Detect(
+            rows,
+            new DetectionRuleOptions(FreezeConstantScope: scope),
+            CancellationToken.None);
+
+        Assert.Equal(expected, result[2].Contains("数据恒定", StringComparer.Ordinal));
+    }
+
+    [Theory]
+    [InlineData(FreezeRowDetector.ConstantScopeDisabled, false)]
+    [InlineData(FreezeRowDetector.ConstantScopeVoltage, false)]
+    [InlineData(FreezeRowDetector.ConstantScopeAuxiliary, true)]
+    [InlineData(FreezeRowDetector.ConstantScopeAll, true)]
+    public void FreezeDetectorConstantScopeSelectsAuxiliaryColumns(int scope, bool expected)
+    {
+        var rows = Enumerable.Range(0, 3)
+            .Select(_ => FreezeRow(
+                [],
+                [("无功功率", 5)]))
+            .ToList();
+
+        var result = FreezeRowDetector.Detect(
+            rows,
+            new DetectionRuleOptions(FreezeConstantScope: scope),
+            CancellationToken.None);
+
+        Assert.Equal(expected, result[2].Contains("数据恒定", StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public void FreezeDetectorTwoFlatAuxiliaryColumnsProduceASingleLabel()
+    {
+        var rows = Enumerable.Range(0, 3)
+            .Select(_ => FreezeRow(
+                [],
+                [("无功功率", 5), ("功率因数", 0.9)]))
+            .ToList();
+
+        var result = FreezeRowDetector.Detect(
+            rows,
+            new DetectionRuleOptions(FreezeConstantScope: FreezeRowDetector.ConstantScopeAll),
+            CancellationToken.None);
+
+        Assert.Equal(["数据恒定"], result[2]);
+    }
+
+    [Fact]
+    public void FreezeDetectorVoltageConstantSuppressesStandbyRows()
+    {
+        var rows = Enumerable.Range(0, 3)
+            .Select(_ => FreezeRow(
+                [
+                    ("Uab", 380),
+                    ("Ubc", 380),
+                    ("Uca", 380),
+                    ("Ia", 0),
+                    ("Ib", 0),
+                    ("Ic", 0),
+                ]))
+            .ToList();
+
+        var result = FreezeRowDetector.Detect(
+            rows,
+            new DetectionRuleOptions(FreezeConstantScope: FreezeRowDetector.ConstantScopeVoltage),
+            CancellationToken.None);
+
+        Assert.All(result, Assert.Empty);
+    }
+
+    [Fact]
+    public void FreezeDetectorAllZeroVoltageColumnsAreSkipped()
+    {
+        var rows = Enumerable.Range(0, 3)
+            .Select(_ => FreezeRow([("Uab", 0), ("Ubc", 0), ("Uca", 0)]))
+            .ToList();
+
+        var result = FreezeRowDetector.Detect(
+            rows,
+            new DetectionRuleOptions(FreezeConstantScope: FreezeRowDetector.ConstantScopeAll),
+            CancellationToken.None);
+
+        Assert.All(result, Assert.Empty);
+    }
+
+    [Fact]
+    public void FreezeDetectorMissingSampleBreaksTheConstantWindow()
+    {
+        var rows = new List<FreezeDetectionRow>
+        {
+            FreezeRow([("Uab", 380), ("Ubc", 380), ("Uca", 380), ("Ia", 10), ("Ib", 11), ("Ic", 12)]),
+            FreezeRow([("Ubc", 380), ("Uca", 380), ("Ia", 11), ("Ib", 12), ("Ic", 13)]),
+            FreezeRow([("Uab", 380), ("Ubc", 380), ("Uca", 380), ("Ia", 12), ("Ib", 13), ("Ic", 14)]),
+            FreezeRow([("Uab", 380), ("Ubc", 380), ("Uca", 380), ("Ia", 13), ("Ib", 14), ("Ic", 15)]),
+            FreezeRow([("Uab", 380), ("Ubc", 380), ("Uca", 380), ("Ia", 14), ("Ib", 15), ("Ic", 16)]),
+        };
+
+        var result = FreezeRowDetector.Detect(
+            rows,
+            new DetectionRuleOptions(FreezeConstantScope: FreezeRowDetector.ConstantScopeVoltage),
+            CancellationToken.None);
+
+        // Windows containing the missing Uab sample are not constant; the
+        // first fully observed three-row window starts at row index 2.
+        Assert.DoesNotContain("数据恒定", result[2]);
+        Assert.DoesNotContain("数据恒定", result[3]);
+        Assert.Contains("数据恒定", result[4]);
+    }
+
+    [Fact]
+    public void FreezeDetectorNeedsTheFullFlatWindow()
+    {
+        var twoRows = Enumerable.Range(0, 2)
+            .Select(index => FreezeRow(
+                [("Uab", 380), ("Ubc", 380), ("Uca", 380), ("Ia", 10 + index), ("Ib", 11 + index), ("Ic", 12 + index)]))
+            .ToList();
+        var threeRows = Enumerable.Range(0, 3)
+            .Select(index => FreezeRow(
+                [("Uab", 380), ("Ubc", 380), ("Uca", 380), ("Ia", 10 + index), ("Ib", 11 + index), ("Ic", 12 + index)]))
+            .ToList();
+
+        var twoRowResult = FreezeRowDetector.Detect(
+            twoRows,
+            new DetectionRuleOptions(FreezeConstantScope: FreezeRowDetector.ConstantScopeVoltage),
+            CancellationToken.None);
+        var threeRowResult = FreezeRowDetector.Detect(
+            threeRows,
+            new DetectionRuleOptions(FreezeConstantScope: FreezeRowDetector.ConstantScopeVoltage),
+            CancellationToken.None);
+
+        Assert.DoesNotContain("数据恒定", twoRowResult[1]);
+        Assert.Contains("数据恒定", threeRowResult[2]);
+    }
+
+    [Theory]
+    [InlineData(0.5, true)]
+    [InlineData(1.0, false)]
+    public void FreezeDetectorConstantThresholdIsExclusive(
+        double difference,
+        bool expected)
+    {
+        var rows = Enumerable.Range(0, 3)
+            .Select(index => FreezeRow(
+                [
+                    ("Uab", 380 + (difference * index)),
+                    ("Ubc", 380 + (difference * index)),
+                    ("Uca", 380 + (difference * index)),
+                    ("Ia", 10 + index),
+                    ("Ib", 11 + index),
+                    ("Ic", 12 + index),
+                ]))
+            .ToList();
+
+        var result = FreezeRowDetector.Detect(
+            rows,
+            new DetectionRuleOptions(
+                FreezeConstantScope: FreezeRowDetector.ConstantScopeVoltage,
+                FreezeStdThreshold: 1.0),
+            CancellationToken.None);
+
+        Assert.Equal(expected, result[2].Contains("数据恒定", StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public void FreezeDetectorFreezeWinsWithoutDoubleLabelling()
+    {
+        var rows = Enumerable.Range(0, 3)
+            .Select(_ => FreezeRow(
+                [
+                    ("Uab", 380),
+                    ("Ubc", 380),
+                    ("Uca", 380),
+                    ("Ia", 10),
+                    ("Ib", 10),
+                    ("Ic", 10),
+                    ("有功功率", 5),
+                ],
+                [("无功功率", 6)]))
+            .ToList();
+
+        var result = FreezeRowDetector.Detect(
+            rows,
+            new DetectionRuleOptions(FreezeConstantScope: FreezeRowDetector.ConstantScopeAll),
+            CancellationToken.None);
+
+        Assert.Equal(["数据冻结"], result[2]);
+    }
+
+    [Fact]
+    public void FreezeDetectorNormalizesInvalidConstantScopeToVoltage()
+    {
+        var rows = Enumerable.Range(0, 3)
+            .Select(index => FreezeRow(
+                [("Uab", 380), ("Ubc", 380), ("Uca", 380), ("Ia", 10 + index), ("Ib", 11 + index), ("Ic", 12 + index)]))
+            .ToList();
+
+        var result = FreezeRowDetector.Detect(
+            rows,
+            new DetectionRuleOptions(FreezeConstantScope: 99),
+            CancellationToken.None);
+
+        Assert.Contains("数据恒定", result[2]);
+        Assert.Equal(FreezeRowDetector.ConstantScopeVoltage, FreezeRowDetector.NormalizeConstantScope(99));
+    }
+
+    [Fact]
+    public void FreezeDetectorExposesConstantScopeColumnsForReports()
+    {
+        Assert.Empty(FreezeRowDetector.ConstantScopeColumns(FreezeRowDetector.ConstantScopeDisabled));
+        Assert.Equal(
+            ["Uab", "Ubc", "Uca"],
+            FreezeRowDetector.ConstantScopeColumns(FreezeRowDetector.ConstantScopeVoltage));
+        Assert.Equal(
+            ["无功功率", "功率因数"],
+            FreezeRowDetector.ConstantScopeColumns(FreezeRowDetector.ConstantScopeAuxiliary));
+        Assert.Equal(
+            ["Uab", "Ubc", "Uca", "无功功率", "功率因数"],
+            FreezeRowDetector.ConstantScopeColumns(FreezeRowDetector.ConstantScopeAll));
+        Assert.Contains(
+            "无功功率",
+            FreezeRowDetector.ConstantScopeMeasurementText(FreezeRowDetector.ConstantScopeAuxiliary),
+            StringComparison.Ordinal);
+        Assert.True(FreezeRowDetector.ConstantScopeIncludesColumn(
+            FreezeRowDetector.ConstantScopeVoltage,
+            "Uab"));
+        Assert.False(FreezeRowDetector.ConstantScopeIncludesColumn(
+            FreezeRowDetector.ConstantScopeVoltage,
+            "无功功率"));
+        Assert.True(FreezeRowDetector.ConstantScopeIncludesColumn(
+            FreezeRowDetector.ConstantScopeAll,
+            "功率因数"));
+    }
+
+    [Fact]
+    public void FreezeDetectorDetailedResultExposesTheActualConstColumns()
+    {
+        var rows = Enumerable.Range(0, 3)
+            .Select(index => FreezeRow(
+                [("Uab", 380), ("Ubc", 380), ("Uca", 380), ("Ia", 10 + index), ("Ib", 11 + index), ("Ic", 12 + index)],
+                [("无功功率", 5), ("功率因数", 0.9)]))
+            .ToList();
+
+        var voltageOnly = FreezeRowDetector.DetectDetailed(
+            rows,
+            new DetectionRuleOptions(FreezeConstantScope: FreezeRowDetector.ConstantScopeVoltage),
+            CancellationToken.None)[2];
+        var all = FreezeRowDetector.DetectDetailed(
+            rows,
+            new DetectionRuleOptions(FreezeConstantScope: FreezeRowDetector.ConstantScopeAll),
+            CancellationToken.None)[2];
+
+        Assert.True(voltageOnly.VoltageConstant);
+        Assert.Equal(["Uab", "Ubc", "Uca"], voltageOnly.ConstantColumns);
+        Assert.True(all.VoltageConstant);
+        Assert.Equal(
+            ["Uab", "Ubc", "Uca", "无功功率", "功率因数"],
+            all.ConstantColumns);
+    }
+
+    private static FreezeDetectionRow FreezeRow(
+        (string Key, double Value)[] core,
+        (string Key, double Value)[]? auxiliary = null,
+        (string Key, double Value)[]? lineVoltage = null) =>
+        new(
+            core.ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal),
+            (auxiliary ?? [])
+                .ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal),
+            lineVoltage?.ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal));
 
     private static DetectionRowContext Row(
         IReadOnlyDictionary<string, double>? voltage = null,

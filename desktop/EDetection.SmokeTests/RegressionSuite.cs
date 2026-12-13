@@ -18,6 +18,7 @@ internal static partial class RegressionSuite
             ["chronological-device-times"] = ChronologicalDeviceTimesAsync,
             ["control-characters-produce-readable-workbook"] = ControlCharactersProduceReadableWorkbookAsync,
             ["diagnostics-redaction-removes-secrets"] = DiagnosticsRedactionRemovesSecretsAsync,
+            ["freeze-constant-voltage-scope"] = FreezeConstantVoltageScopeAsync,
             ["harness"] = HarnessAsync,
             ["phase-current-unit-suffix"] = PhaseCurrentUnitSuffixAsync,
             ["statistics-footer-row-is-dropped"] = StatisticsFooterRowIsDroppedAsync,

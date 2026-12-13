@@ -76,6 +76,61 @@ public sealed class DetailRangeComposerTests
     }
 
     [Fact]
+    public void SearchTextStillCarriesTheRawIssueTypeDetailAndValue()
+    {
+        // IssueText is display-only.  Searching must keep matching the raw
+        // native fields, including detail rows whose compact type was deduped.
+        var detail = new ReportDetailPreview
+        {
+            Building = "根目录",
+            Transformer = "1TM4",
+            RelativePath = "2026-11-16.csv",
+            SourceFile = "1TM4.csv",
+            Date = "2026-11-16",
+            Time = "8",
+            Severity = "中",
+            IssueType = "电压异常; 相电压不平衡",
+            IssueDetail = "电压异常: 电压异常, 电压异常 | 相电压不平衡",
+            IssueValue = "Uab=360.0",
+        };
+
+        var group = Assert.Single(_composer.Compose([detail]));
+
+        Assert.Contains("电压异常; 相电压不平衡", group.SearchText, StringComparison.Ordinal);
+        Assert.Contains(
+            "电压异常: 电压异常, 电压异常 | 相电压不平衡",
+            group.SearchText,
+            StringComparison.Ordinal);
+        Assert.Contains("Uab=360.0", group.SearchText, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void DedupedIssueTextKeepsTheOriginalGroupKeyAndOccurrenceCount()
+    {
+        var details = Enumerable.Range(8, 3)
+            .Select(hour => new ReportDetailPreview
+            {
+                Building = "根目录",
+                Transformer = "1TM4",
+                RelativePath = "2026-11-16.csv",
+                SourceFile = "1TM4.csv",
+                Date = "2026-11-16",
+                Time = hour.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                Severity = "中",
+                IssueType = "电压异常; 相电压不平衡",
+                IssueDetail = "电压异常: 电压异常, 电压异常 | 相电压不平衡",
+                IssueValue = "Uab=360.0",
+            })
+            .ToList();
+
+        var group = Assert.Single(_composer.Compose(details));
+
+        Assert.Equal("电压异常; 相电压不平衡", group.IssueKey);
+        Assert.Equal(3, group.OccurrenceCount);
+        Assert.Equal("电压异常 · 相电压不平衡", group.IssueText);
+    }
+
+    [Fact]
     public void DifferentDatesAndUnknownTimesStaySeparate()
     {
         var differentDates = BuildHours("1TM4", "电压过低", "2026-11-16", 8, 9)

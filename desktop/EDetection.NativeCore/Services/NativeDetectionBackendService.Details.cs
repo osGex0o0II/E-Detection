@@ -147,9 +147,29 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
                 return CleanIssueType(item);
             }).ToList();
 
-            result.Add(items.Count == 1 && string.IsNullOrWhiteSpace(GetIssuePhase(parts[0]))
-                ? parts[0]
-                : $"{group.Key}: {string.Join(", ", parts)}");
+            // With detail_output disabled the row pipeline appends the same
+            // generic label once per overloaded phase, so the compact detail
+            // used to read "电流过大: 电流过大, 电流过大".  A part that only
+            // repeats its group root (or another identical part) carries no
+            // extra information; distinct phases/values are kept.
+            var cleanedParts = parts
+                .Select(static part => part.Trim())
+                .Where(static part => !string.IsNullOrWhiteSpace(part))
+                .Where(part => !string.Equals(
+                    part,
+                    group.Key,
+                    StringComparison.CurrentCultureIgnoreCase))
+                .Distinct(StringComparer.CurrentCultureIgnoreCase)
+                .ToList();
+            if (cleanedParts.Count == 0)
+            {
+                result.Add(group.Key);
+                continue;
+            }
+
+            result.Add(cleanedParts.Count == 1 && string.IsNullOrWhiteSpace(GetIssuePhase(cleanedParts[0]))
+                ? cleanedParts[0]
+                : $"{group.Key}: {string.Join(", ", cleanedParts)}");
         }
 
         return string.Join(" | ", result);

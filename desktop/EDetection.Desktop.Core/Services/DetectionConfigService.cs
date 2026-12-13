@@ -21,6 +21,7 @@ public sealed class DetectionConfigService
     private const string CurrentActiveMinThresholdKey = "I_MIN_ACTIVE_THRESHOLD";
     private const string FreezeCountThresholdKey = "FREEZE_COUNT_THRESHOLD";
     private const string FreezeStdThresholdKey = "FREEZE_STD_THRESHOLD";
+    private const string FreezeConstantScopeKey = "FREEZE_CONSTANT_SCOPE";
     private const string VoltageImbalanceThresholdKey = "V_IMBALANCE_THRESHOLD";
     private const string CurrentOverloadKey = "current_overload";
     private const string CurrentUnbalanceKey = "current_unbalance";
@@ -96,7 +97,14 @@ public sealed class DetectionConfigService
         [CurrentActiveMinThresholdKey] = (0.001, 100000),
         [FreezeCountThresholdKey] = (1, 1000),
         [FreezeStdThresholdKey] = (0, 1),
+        [FreezeConstantScopeKey] = (0, 3),
         [VoltageImbalanceThresholdKey] = (0.001, 1),
+    };
+
+    private static readonly HashSet<string> IntegerKeys = new(StringComparer.Ordinal)
+    {
+        FreezeCountThresholdKey,
+        FreezeConstantScopeKey,
     };
 
     private static readonly HashSet<string> BooleanKeys = new(StringComparer.Ordinal)
@@ -248,7 +256,7 @@ public sealed class DetectionConfigService
                         || !double.IsFinite(value)
                         || value < bounds.Min
                         || value > bounds.Max
-                        || (item.NameEquals(FreezeCountThresholdKey) && value != Math.Truncate(value)))
+                        || (IntegerKeys.Contains(item.Name) && value != Math.Truncate(value)))
                     {
                         return $"检测设置中的字段无效或超出范围: {item.Name}";
                     }
@@ -357,6 +365,7 @@ public sealed class DetectionConfigService
         settings.CurrentActiveMinThreshold = GetDouble(root, CurrentActiveMinThresholdKey, settings.CurrentActiveMinThreshold);
         settings.FreezeCountThreshold = GetDouble(root, FreezeCountThresholdKey, settings.FreezeCountThreshold);
         settings.FreezeStdThreshold = GetDouble(root, FreezeStdThresholdKey, settings.FreezeStdThreshold);
+        settings.FreezeConstantScope = GetInt(root, FreezeConstantScopeKey, settings.FreezeConstantScope);
         settings.VoltageImbalanceThreshold = GetDouble(root, VoltageImbalanceThresholdKey, settings.VoltageImbalanceThreshold);
         settings.CurrentOverloadEnabled = GetBool(root, CurrentOverloadKey, settings.CurrentOverloadEnabled);
         settings.CurrentUnbalanceEnabled = GetBool(root, CurrentUnbalanceKey, settings.CurrentUnbalanceEnabled);
@@ -388,6 +397,7 @@ public sealed class DetectionConfigService
             (CurrentActiveMinThresholdKey, settings.CurrentActiveMinThreshold),
             (FreezeCountThresholdKey, settings.FreezeCountThreshold),
             (FreezeStdThresholdKey, settings.FreezeStdThreshold),
+            (FreezeConstantScopeKey, settings.FreezeConstantScope),
             (VoltageImbalanceThresholdKey, settings.VoltageImbalanceThreshold),
         ];
 
@@ -395,14 +405,14 @@ public sealed class DetectionConfigService
         {
             var (min, max) = NumericBounds[name];
             if (!double.IsFinite(value) || value < min || value > max
-                || (name == FreezeCountThresholdKey && value != Math.Truncate(value)))
+                || (IntegerKeys.Contains(name) && value != Math.Truncate(value)))
             {
                 // The raw JSON key is meaningless to a person reading the
                 // settings footer, so name the visible field and its range.
                 var label = ThresholdLabels.TryGetValue(name, out var known)
                     ? known
                     : name;
-                var hint = name == FreezeCountThresholdKey
+                var hint = IntegerKeys.Contains(name)
                     ? "必须是整数"
                     : $"范围 {FormatBound(min)}-{FormatBound(max)}";
                 return $"{label}超出允许范围（{hint}）。";
@@ -425,6 +435,7 @@ public sealed class DetectionConfigService
         [CurrentActiveMinThresholdKey] = "电流激活下限",
         [FreezeCountThresholdKey] = "连续不变化点数",
         [FreezeStdThresholdKey] = "数据波动容差",
+        [FreezeConstantScopeKey] = "数据恒定检测范围",
         [VoltageImbalanceThresholdKey] = "相电压不平衡阈值",
     };
 
@@ -454,6 +465,7 @@ public sealed class DetectionConfigService
             [CurrentActiveMinThresholdKey] = normalized.CurrentActiveMinThreshold,
             [FreezeCountThresholdKey] = (int)Math.Round(normalized.FreezeCountThreshold),
             [FreezeStdThresholdKey] = normalized.FreezeStdThreshold,
+            [FreezeConstantScopeKey] = normalized.FreezeConstantScope,
             [VoltageImbalanceThresholdKey] = normalized.VoltageImbalanceThreshold,
             [CurrentOverloadKey] = normalized.CurrentOverloadEnabled,
             [CurrentUnbalanceKey] = normalized.CurrentUnbalanceEnabled,
@@ -542,6 +554,7 @@ public sealed class DetectionConfigService
         CurrentActiveMinThreshold = ClampFinite(settings.CurrentActiveMinThreshold, 0.001, 100000, 1),
         FreezeCountThreshold = ClampFinite(Math.Round(settings.FreezeCountThreshold), 1, 1000, 3),
         FreezeStdThreshold = ClampFinite(settings.FreezeStdThreshold, 0, 1, 0.01),
+        FreezeConstantScope = Math.Clamp(settings.FreezeConstantScope, 0, 3),
         VoltageImbalanceThreshold = ClampFinite(settings.VoltageImbalanceThreshold, 0.001, 1, 0.02),
         CurrentOverloadEnabled = settings.CurrentOverloadEnabled,
         CurrentUnbalanceEnabled = settings.CurrentUnbalanceEnabled,
@@ -581,6 +594,25 @@ public sealed class DetectionConfigService
         {
             return fallback;
         }
+    }
+
+    private static int GetInt(JsonElement root, string key, int fallback)
+    {
+        if (!root.TryGetProperty(key, out var value))
+        {
+            return fallback;
+        }
+
+        return value.ValueKind switch
+        {
+            JsonValueKind.Number when value.TryGetInt32(out var parsed) => parsed,
+            JsonValueKind.String when int.TryParse(
+                value.GetString(),
+                NumberStyles.Integer,
+                CultureInfo.InvariantCulture,
+                out var parsed) => parsed,
+            _ => fallback,
+        };
     }
 
     private static bool GetBool(JsonElement root, string key, bool fallback)

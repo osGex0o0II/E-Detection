@@ -28,6 +28,20 @@
             <controls:SettingsCard Header="详细异常输出" Description="在报告中写入逐项异常详情，会增加文件大小。" IsEnabled="{Binding CanEditRunConfiguration}">
                 <CheckBox IsChecked="{Binding DetailOutputEnabled, Mode=TwoWay}" IsEnabled="{Binding CanEditRunConfiguration}" MinWidth="0" AutomationProperties.Name="详细异常输出" />
             </controls:SettingsCard>
+            <controls:SettingsCard x:Name="FreezeConstantScopeCard" Header="数据恒定检测范围" Description="选择参与数据恒定检测的测点；电压范围为线电压 Uab/Ubc/Uca，数据冻结不受影响。" IsEnabled="{Binding CanEditRunConfiguration}">
+                <ComboBox SelectedIndex="{Binding SelectedFreezeConstantScopeIndex, Mode=TwoWay}"
+                          IsEnabled="{Binding CanEditRunConfiguration}"
+                          HorizontalAlignment="Stretch"
+                          MinWidth="0"
+                          AutomationProperties.Name="数据恒定检测范围"
+                          AutomationProperties.AutomationId="FreezeConstantScopeComboBox"
+                          AutomationProperties.HelpText="关闭、仅线电压 Uab/Ubc/Uca、仅无功功率与功率因数或全部">
+                    <ComboBoxItem Content="关闭" />
+                    <ComboBoxItem Content="仅线电压" />
+                    <ComboBoxItem Content="仅无功与功率因数" />
+                    <ComboBoxItem Content="全部" />
+                </ComboBox>
+            </controls:SettingsCard>
         </StackPanel>
     </StackPanel>
 </UserControl>

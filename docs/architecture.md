@@ -88,15 +88,15 @@ NativeDetectionBackendService.Analysis.cs
         └─ rowTypes → NativeRowAnalysis → ReportDetailPreview / 汇总 / 工作簿
 ```
 
-规则顺序是检测契约的一部分，固定为 **电压 → 电流 → 有功功率 → 功率因数 → 温度**。冻结/恒定检测随后按整列序列执行，并向对应行追加 `数据冻结` / `数据恒定`。`IssueRuleOrder` 只调整明细与摘要的展示顺序，不改变管线输出。
+规则顺序是检测契约的一部分，固定为 **电压 → 电流 → 有功功率 → 功率因数 → 温度**。冻结/恒定检测随后按整列序列执行，并向对应行追加 `数据冻结` / `数据恒定`；`FREEZE_CONSTANT_SCOPE` 只选择恒定检测的测点范围（0 关闭、1 仅线电压 `Uab/Ubc/Uca`、2 仅无功/功率因数、3 全部，默认 1）。线电压恒定要求三列齐全、整窗无缺失、电流活跃且非待机；非电压核心列同时平坦时 `数据冻结` 优先，同一行不会出现双标签。`IssueRuleOrder` 只调整明细与摘要的展示顺序，不改变管线输出。
 
 | 契约 | 职责 |
 | --- | --- |
 | `DetectionRowContext` | 每行的电压、电流、有功功率、功率因数、温度字典；键为归一化列名，仅含本行可用测点。`VoltageColumnCount` 是文件发现的电压列组总数（含空单元格），用于区分“全零行”与“缺相行”。 |
-| `DetectionRuleOptions` | 16 个阈值与开关，默认值与 `config.json` / `NativeDetectionConfig` 一致；由 `NativeDetectionBackendService.RuleOptions.cs` 的 `ToRuleOptions` 映射。 |
+| `DetectionRuleOptions` | 17 个阈值与开关，默认值与 `config.json` / `NativeDetectionConfig` 一致；由 `NativeDetectionBackendService.RuleOptions.cs` 的 `ToRuleOptions` 映射。 |
 | `IDetectionRowRule` | `Evaluate(context, options, ICollection<string> issueTypes)`；规则只追加异常类型字符串。 |
 | `DetectionRowRulePipeline` | `public sealed`，`Default` 为单例；构造器可注入自定义规则，供测试替换。 |
-| `FreezeDetectionRow` / `FreezeRowDetector` | 只依赖核心字典（`Uab/Ubc/Uca/Ia/Ib/Ic/有功功率`）与辅助字典（`无功功率/功率因数`）；`Detect` 返回与输入等长的逐行类型列表。 |
+| `FreezeDetectionRow` / `FreezeRowDetector` | 只依赖核心字典（`Uab/Ubc/Uca/Ia/Ib/Ic/有功功率`）与辅助字典（`无功功率/功率因数`）；`Detect` 返回与输入等长的逐行类型列表，`ConstantScopeColumns` / `ConstantScopeMeasurementText` 暴露 `FREEZE_CONSTANT_SCOPE` 对应测点供报告层复用。 |
 | `DetectionMath` | `internal` 辅助：相别到列名/列名到相别、`Median`、`IsCurrentActive`、可选值读取。 |
 
 稳定性与取消：
@@ -104,7 +104,7 @@ NativeDetectionBackendService.Analysis.cs
 - 相别文本集中在 `DetectionMath.VoltagePhaseColumns` / `PhaseForCurrentColumn`；数值格式使用 `InvariantCulture`（`F1`/`F3`），不受区域设置影响。
 - 关闭 `detail_output` 时，电流过大与温度异常按超限相数重复通用标签（如两个“电流过大”），保留行级重数；结构化明细只汇总一次。
 - 行级规则无 IO，不接收取消令牌；`Analysis.cs` 在逐行循环检查，`FreezeRowDetector` 在辅助列、核心列、滑窗与输出行检查。
-- `DetectionRulePipelineTests.cs` 的 15 项测试覆盖全零行、PT 接线、相电压不平衡（含逐相详情）、多相电压、电流重数、电流不平衡开关、CT 极性、有功下限、功率因数开关、温度相别与通用标签重数、数据冻结、待机行抑制与数据恒定；xUnit 共 22 项。
+- `DetectionRulePipelineTests.cs` 覆盖全零行、PT 接线、相电压不平衡（含逐相详情）、多相电压、电流重数、电流不平衡开关、CT 极性、有功下限、功率因数开关、温度相别与通用标签重数、数据冻结、待机行抑制、数据恒定 scope 0–3、线电压三列齐全、相电压别名排除、缺失样本、全零列与阈值边界；完整 xUnit 套件由 CI 执行。
 
 ### `EDetection.Desktop.Core`
 
@@ -135,7 +135,7 @@ WinUI 3 壳只负责界面与系统集成：
 - `Views/SettingsView.xaml` 及其 partial 文件：设置分区、搜索、导航与动作；分类导航使用原生 `NavigationView`（`PaneDisplayMode="Left"`、`OpenPaneLength=216`，始终展开），搜索框固定在 pane header；主菜单顺序为常规、检测、通知、报告与数据、智能助手，“关于”固定在 `FooterMenuItems` 左下角。返回按钮位于标题栏原设置齿轮槽位（46×32，与齿轮互斥），设置页头只有标题与右侧诗词块；检测设置采用 450 ms 防抖（最大 2 s）自动保存，页级反馈 InfoBar 覆盖在内容顶部，不占布局行；设置行统一使用 `SettingsCard`；分类内容由 `ContentControl` 在 6 个缓存面板之间切换。
 - `Views/Settings/DetectionRulesSettingsSection.xaml`：独立检测规则设置分区；可由设置页搜索与分类导航定位。
 - 设置卡片与展开区使用 `CommunityToolkit.WinUI.Controls.SettingsControls`（`SettingsCard` / `SettingsExpander`）；`UpdateResponsiveLayout` 负责内容宽度、阈值网格换行（按 `contentWidth / TextScaleFactor` 的未缩放有效宽度判断 640 DIP），并在首次进入“关于”时触发懒加载、占位骨架与系统/硬件双列到单列切换。页头诗词不再按设置视口宽度重排，而由 shell 与工作台共用同一有效宽度、运行状态和高度折叠规则。
-- `Models/DetectionConfigSettingsComparer`：逐项比较 16 个检测参数（double 使用 `==`，NaN 与 NaN 视为相等，-0 与 0 视为相等），用于检测设置的脏状态判断，避免 JSON 序列化归一化造成误报。
+- `Models/DetectionConfigSettingsComparer`：逐项比较 17 个检测参数（double 使用 `==`，NaN 与 NaN 视为相等，-0 与 0 视为相等），用于检测设置的脏状态判断，避免 JSON 序列化归一化造成误报。
 - `ViewModels/MainViewModel*.cs`：命令、属性、设置持久化、报告文本、运行事件编排。
 - `Composition/AppHost.cs`：WinUI 壳的 DI 组合根。
 - `Services/SecureCredentialService.cs`：应用内 DPAPI 密钥文件封装；`Core/Services/FileSecretVault.cs` 负责原子读写、大小限制与损坏隔离；`Core/Services/DesktopPackageHealth.cs` 继续为安装器/包健康检查区分开发输出与发布包。
