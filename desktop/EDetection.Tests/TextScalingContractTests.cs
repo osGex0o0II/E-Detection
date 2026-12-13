@@ -164,8 +164,8 @@ public sealed class TextScalingContractTests
             Assert.Contains("CornerRadius=\"4,0,0,4\"", path.Grid);
             Assert.Contains("TextWrapping=\"NoWrap\"", path.Grid);
             Assert.Contains("AutomationProperties.Name=\"" + path.Label + "\"", path.Grid);
-            Assert.Contains("AutomationProperties.HelpText=\"{Binding " + path.Binding + "}\"", path.Grid);
-            Assert.Contains("ToolTipService.ToolTip=\"{Binding " + path.Binding + "}\"", path.Grid);
+            Assert.DoesNotContain("AutomationProperties.HelpText=\"{Binding " + path.Binding + "}\"", path.Grid);
+            Assert.DoesNotContain("ToolTipService.ToolTip=\"{Binding " + path.Binding + "}\"", path.Grid);
             Assert.Contains("x:Name=\"" + path.Button + "\"", path.Grid);
             Assert.Contains("Grid.Column=\"1\"", path.Grid);
             Assert.Contains("Style=\"{StaticResource PathTrailingButtonStyle}\"", path.Grid);

@@ -115,7 +115,8 @@ public sealed class SettingsUiPolishTests
         Assert.Contains("? \"准备中\"", main);
         Assert.Contains("RunStatusText.Cancelled", main);
         Assert.Contains("RunStatusText.Completed", main);
-        Assert.Contains("? StatusText", main);
+        Assert.Contains("RunStatusText.NoCsvFiles", main);
+        Assert.DoesNotContain("\"待开始\"", main);
     }
 
     [Fact]
@@ -150,7 +151,7 @@ public sealed class SettingsUiPolishTests
         Assert.Contains("Text=\"暂无运行记录\"", workbench);
         Assert.Contains("Text=\"完成检测后显示日志\"", workbench);
         Assert.Contains("public Visibility EmptyVisibility =>", logs);
-        Assert.Contains("筛选后 {visibleCount} 条", accessibility);
+        Assert.Contains("筛选后 {groupCount} 组 · 共 {totalCount} 条", accessibility);
         Assert.Contains("明细预览上限 {DetailPreviewTransferLimit}", accessibility);
     }
 

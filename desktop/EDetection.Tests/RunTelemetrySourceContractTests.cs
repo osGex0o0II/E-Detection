@@ -89,8 +89,10 @@ public sealed class RunTelemetrySourceContractTests
         Assert.Contains("SawPreparingFrame", smoke);
         Assert.Contains("SawCompletingFrame", smoke);
         Assert.Contains("SawRunningFrame", smoke);
-        Assert.Contains("FinalElapsedText", smoke);
-        Assert.Contains("FinalProgressDetailText", smoke);
+        Assert.Contains("FinalTopStatusText", smoke);
+        Assert.Contains("TelemetryCollapsed", smoke);
+        Assert.Contains("CompletionButtons", smoke);
+        Assert.Contains("CopyCompletionSummaryButton", smoke);
     }
 
     private static string ReadSource(string relativePath)

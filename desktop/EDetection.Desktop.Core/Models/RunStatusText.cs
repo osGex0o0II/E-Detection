@@ -13,7 +13,13 @@ public static class RunStatusText
 
     public const string Preparing = "正在准备检测...";
 
+    public const string Running = "正在检测";
+
+    public const string Completing = "正在完成";
+
     public const string Completed = "检测完成";
+
+    public const string NoCsvFiles = "没有可处理的 CSV 文件";
 
     public const string Cancelled = "检测已取消";
 

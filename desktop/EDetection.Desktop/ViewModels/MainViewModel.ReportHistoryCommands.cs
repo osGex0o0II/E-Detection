@@ -1,17 +1,9 @@
-using System.Collections.ObjectModel;
-using System.ComponentModel;
 using System.Diagnostics;
-using System.Globalization;
-using System.Security.Cryptography;
-using System.Text.Json;
-using System.Text.RegularExpressions;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using EDetection.Desktop.Models;
 using EDetection.Desktop.Services;
-using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Windows.ApplicationModel.DataTransfer;
 
 namespace EDetection.Desktop.ViewModels;
 
@@ -61,20 +53,7 @@ public partial class MainViewModel
         !string.IsNullOrWhiteSpace(WorkbenchReportPath) && File.Exists(WorkbenchReportPath);
 
     [RelayCommand(CanExecute = nameof(CanOpenCurrentReport))]
-    private void OpenCurrentReport() => OpenPath(WorkbenchReportPath);
-
-    [RelayCommand(CanExecute = nameof(CanOpenCurrentReport))]
-    private void OpenCurrentReportFolder() => OpenContainingFolder(WorkbenchReportPath);
-
-    private bool CanCopyCurrentReportPath() =>
-        !string.IsNullOrWhiteSpace(WorkbenchReportPath);
-
-    [RelayCommand(CanExecute = nameof(CanCopyCurrentReportPath))]
-    private void CopyCurrentReportPath()
-    {
-        CopyTextToClipboard(WorkbenchReportPath);
-        AddLog("复制", "已复制报告位置。");
-    }
+    private void OpenCurrentReport() => OpenReportWithFallback(WorkbenchReportPath);
 
     private bool CanOpenSelectedReport() =>
         SelectedReport is not null && File.Exists(SelectedReport.Path);
@@ -84,16 +63,7 @@ public partial class MainViewModel
     {
         if (SelectedReport is not null)
         {
-            OpenPath(SelectedReport.Path);
-        }
-    }
-
-    [RelayCommand(CanExecute = nameof(CanOpenSelectedReport))]
-    private void OpenSelectedReportFolder()
-    {
-        if (SelectedReport is not null)
-        {
-            OpenContainingFolder(SelectedReport.Path);
+            OpenReportWithFallback(SelectedReport.Path);
         }
     }
 
@@ -144,13 +114,40 @@ public partial class MainViewModel
         SaveSettings();
     }
 
-    private static void OpenPath(string path)
+    private void OpenReportWithFallback(string path)
     {
-        if (!File.Exists(path))
+        if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
+        {
+            ShowWorkbenchFeedback("报告文件已不存在，请刷新报告历史后重试。");
+            AddLog("打开报告", "报告文件不存在。");
+            return;
+        }
+
+        if (TryOpenPath(path))
         {
             return;
         }
 
+        if (TryOpenContainingFolder(path))
+        {
+            ShowWorkbenchFeedback("无法直接打开报告，已在资源管理器中选中该文件。");
+            AddLog("打开报告", "无法直接打开报告，已回退到资源管理器选中。");
+            return;
+        }
+
+        ShowWorkbenchFeedback("无法打开报告，请稍后重试。");
+        AddLog("打开报告", "无法打开报告，资源管理器回退也失败。");
+    }
+
+    private void ShowWorkbenchFeedback(string message)
+    {
+        WorkbenchFeedbackText = message;
+        WorkbenchFeedbackSeverity = InfoBarSeverity.Warning;
+        IsWorkbenchFeedbackOpen = true;
+    }
+
+    private static bool TryOpenPath(string path)
+    {
         try
         {
             Process.Start(new ProcessStartInfo
@@ -158,19 +155,16 @@ public partial class MainViewModel
                 FileName = path,
                 UseShellExecute = true,
             });
+            return true;
         }
         catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception)
         {
+            return false;
         }
     }
 
-    private static void OpenContainingFolder(string path)
+    private static bool TryOpenContainingFolder(string path)
     {
-        if (!File.Exists(path))
-        {
-            return;
-        }
-
         try
         {
             Process.Start(new ProcessStartInfo
@@ -179,31 +173,15 @@ public partial class MainViewModel
                 ArgumentList = { "/select,", path },
                 UseShellExecute = true,
             });
+            return true;
         }
         catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception)
         {
+            return false;
         }
     }
 
-    private static void OpenFolder(string path)
-    {
-        if (!Directory.Exists(path))
-        {
-            return;
-        }
-
-        try
-        {
-            Process.Start(new ProcessStartInfo
-            {
-                FileName = path,
-                UseShellExecute = true,
-            });
-        }
-        catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception)
-        {
-        }
-    }
+    private static void OpenContainingFolder(string path) => TryOpenContainingFolder(path);
 
     private bool OpenUri(string uri)
     {

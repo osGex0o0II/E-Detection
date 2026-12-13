@@ -161,16 +161,19 @@ try {
     $sawPreparingFrame = $false
     $sawCompletingFrame = $false
     $sawRunningFrame = $false
+    $sawCompletedFrame = $false
     $frameDeadline = (Get-Date).AddSeconds($WaitSeconds)
     while ((Get-Date) -lt $frameDeadline) {
         $progressBar = Find-AutomationIdElement -RootHandle $mainWindow.Handle -AutomationId "RunTelemetryProgressBar"
         $progressDetail = Find-AutomationIdElement -RootHandle $mainWindow.Handle -AutomationId "RunTelemetryProgressDetailText"
         $currentFile = Find-AutomationIdElement -RootHandle $mainWindow.Handle -AutomationId "RunTelemetryCurrentFileText"
+        $topStatus = Find-AutomationIdElement -RootHandle $mainWindow.Handle -AutomationId "StatusBandStatusText"
 
         $progressDetailText = if ($null -ne $progressDetail) { $progressDetail.Current.Name } else { "" }
         $currentFileText = if ($null -ne $currentFile) { $currentFile.Current.Name } else { "" }
+        $topStatusText = if ($null -ne $topStatus) { $topStatus.Current.Name } else { "" }
 
-        if ($null -ne $progressBar) {
+        if ($null -ne $progressBar -and !$progressBar.Current.IsOffscreen) {
             $sawRunningFrame = $true
         }
 
@@ -178,39 +181,85 @@ try {
             $sawPreparingFrame = $true
         }
 
-        if ($progressDetailText -match "正在完成" -or $currentFileText -match "正在完成") {
+        if ($progressDetailText -match "汇总中" -or $topStatusText -match "正在完成" -or $currentFileText -match "正在完成") {
             $sawCompletingFrame = $true
         }
 
-        if ($progressDetailText -match "检测完成") {
+        if ($topStatusText -eq "检测完成") {
+            $sawCompletedFrame = $true
             break
         }
 
         Start-Sleep -Milliseconds 50
     }
 
-    $finalDetailElement = Find-AutomationIdElement -RootHandle $mainWindow.Handle -AutomationId "RunTelemetryProgressDetailText"
-    $finalElapsedElement = Find-AutomationIdElement -RootHandle $mainWindow.Handle -AutomationId "RunTelemetryElapsedText"
-    $finalProgressDetailText = if ($null -ne $finalDetailElement) { $finalDetailElement.Current.Name } else { "" }
-    $finalElapsedText = if ($null -ne $finalElapsedElement) { $finalElapsedElement.Current.Name } else { "" }
-
-    if (!$sawCompletingFrame) {
-        throw "The run never exposed a visible completing frame."
+    if (!$sawCompletedFrame) {
+        throw "The run never reached the completed top-status copy."
     }
 
-    if (!$sawRunningFrame) {
-        throw "The run never exposed the run progress bar."
+    Start-Sleep -Milliseconds 300
+    $finalTopStatusElement = Find-AutomationIdElement -RootHandle $mainWindow.Handle -AutomationId "StatusBandStatusText"
+    $finalTopStatusText = if ($null -ne $finalTopStatusElement) { $finalTopStatusElement.Current.Name } else { "" }
+    $completionTitleElement = Find-AutomationIdElement -RootHandle $mainWindow.Handle -AutomationId "CompletionActionTitle"
+    $completionBodyElement = Find-AutomationIdElement -RootHandle $mainWindow.Handle -AutomationId "CompletionActionBody"
+    $badgeElement = Find-AutomationIdElement -RootHandle $mainWindow.Handle -AutomationId "StatusBandStatusBadge"
+
+    if ($null -eq $completionTitleElement -or $null -eq $completionBodyElement) {
+        throw "The completed run did not expose the completion card title and body."
     }
 
-    if ([string]::IsNullOrWhiteSpace($finalElapsedText)) {
-        throw "The completed run did not keep its elapsed time."
+    $completionTitle = $completionTitleElement.Current.Name
+    $completionBody = $completionBodyElement.Current.Name
+    $badgeText = if ($null -ne $badgeElement) { $badgeElement.Current.Name } else { "" }
+    if ($badgeText -eq "待开始") {
+        throw "WriteReport=false still showed the stale 待开始 badge after completion."
     }
 
-    $completionTitle = Wait-ForAutomationName $mainWindow.Handle "检测完成" $WaitSeconds
-    $speedLabel = Wait-ForAutomationName $mainWindow.Handle "速度" $WaitSeconds
-    $elapsedLabel = Wait-ForAutomationName $mainWindow.Handle "已用" $WaitSeconds
-    $copySummaryAction = Wait-ForAutomationName $mainWindow.Handle "复制摘要" $WaitSeconds
-    $openFirstAnomalyAction = Wait-ForAutomationName $mainWindow.Handle "定位首个异常" $WaitSeconds
+    $copySummaryAction = Find-AutomationIdElement -RootHandle $mainWindow.Handle -AutomationId "CopyCompletionSummaryButton"
+    $openReportAction = Find-AutomationIdElement -RootHandle $mainWindow.Handle -AutomationId "OpenCompletionReportButton"
+    $completionButtonNames = @()
+    if ($null -ne $copySummaryAction) { $completionButtonNames += $copySummaryAction.Current.Name }
+    if ($null -ne $openReportAction) { $completionButtonNames += $openReportAction.Current.Name }
+    if ($completionButtonNames.Count -ne 2 -or
+        $completionButtonNames -notcontains "复制摘要" -or
+        $completionButtonNames -notcontains "打开报告") {
+        throw "Completion card buttons were '$($completionButtonNames -join ', ')'; expected only 复制摘要 and 打开报告."
+    }
+
+    foreach ($removedAction in @("所在目录", "定位首个异常", "复制状态详情")) {
+        $condition = New-Object System.Windows.Automation.PropertyCondition(
+            [System.Windows.Automation.AutomationElement]::NameProperty,
+            $removedAction)
+        $removedElement = [System.Windows.Automation.AutomationElement]::FromHandle($mainWindow.Handle).FindFirst(
+            [System.Windows.Automation.TreeScope]::Descendants,
+            $condition)
+        if ($null -ne $removedElement) {
+            throw "Removed workbench action '$removedAction' is still present."
+        }
+    }
+
+    foreach ($telemetryId in @("RunTelemetryProgressBar", "RunTelemetryProgressDetailText", "RunTelemetryElapsedText")) {
+        $telemetryElement = Find-AutomationIdElement -RootHandle $mainWindow.Handle -AutomationId $telemetryId
+        if ($null -ne $telemetryElement -and !$telemetryElement.Current.IsOffscreen) {
+            throw "Run details did not collapse after completion ($telemetryId is still visible)."
+        }
+    }
+
+    if ($completionTitle -match "检测完成") {
+        throw "Completion card title repeated the top status: '$completionTitle'."
+    }
+
+    if ($completionTitle -notmatch "^(发现 \d+ 条异常|未发现数值异常|未发现异常)$") {
+        throw "Unexpected completion title: '$completionTitle'."
+    }
+
+    if ($completionBody -notmatch "未生成 Excel 报告") {
+        throw "WriteReport=false completion body did not explain the missing report."
+    }
+
+    if ($finalTopStatusText -ne "检测完成") {
+        throw "Top status after completion was '$finalTopStatusText' instead of 检测完成."
+    }
 
     $resultPath = Join-Path $outputFull "run-completion-smoke-$timestamp.json"
     [pscustomobject]@{
@@ -219,15 +268,16 @@ try {
         MainWindowTitle = $mainWindow.Title
         InputDirectory = $inputDir
         CompletionTitle = $completionTitle
-        SpeedLabel = $speedLabel
-        ElapsedLabel = $elapsedLabel
+        CompletionBody = $completionBody
+        FinalTopStatusText = $finalTopStatusText
+        StatusBadgeText = $badgeText
+        CompletionButtons = $completionButtonNames
         SawPreparingFrame = $sawPreparingFrame
         SawCompletingFrame = $sawCompletingFrame
         SawRunningFrame = $sawRunningFrame
-        FinalElapsedText = $finalElapsedText
-        FinalProgressDetailText = $finalProgressDetailText
-        CopySummaryAction = $copySummaryAction
-        OpenFirstAnomalyAction = $openFirstAnomalyAction
+        TelemetryCollapsed = $true
+        CopySummaryAction = $copySummaryAction.Current.Name
+        OpenReportAction = $openReportAction.Current.Name
         Dpi = $dpi
         RequestedDipWidth = $Width
         RequestedDipHeight = $Height

@@ -193,6 +193,8 @@ public partial class MainViewModel
     [NotifyPropertyChangedFor(nameof(CompletionActionsVisibility))]
     [NotifyPropertyChangedFor(nameof(FailureActionsVisibility))]
     [NotifyPropertyChangedFor(nameof(WorkbenchActivityVisibility))]
+    [NotifyPropertyChangedFor(nameof(WorkbenchActivityTitleText))]
+    [NotifyPropertyChangedFor(nameof(ReportActionsVisibility))]
     [NotifyPropertyChangedFor(nameof(WorkbenchContextText))]
     [NotifyPropertyChangedFor(nameof(WorkbenchStatusBadgeText))]
     [NotifyPropertyChangedFor(nameof(WorkbenchStatusBadgeVisibility))]
@@ -206,7 +208,6 @@ public partial class MainViewModel
     [NotifyCanExecuteChangedFor(nameof(ImportDetectionConfigCommand))]
     [NotifyCanExecuteChangedFor(nameof(ExportDetectionConfigCommand))]
     [NotifyCanExecuteChangedFor(nameof(CancelCommand))]
-    [NotifyCanExecuteChangedFor(nameof(UseSelectedReportDirectoriesCommand))]
     [NotifyCanExecuteChangedFor(nameof(CopyCompletionSummaryCommand))]
     public partial bool IsRunning { get; set; }
 
@@ -286,20 +287,10 @@ public partial class MainViewModel
     [NotifyPropertyChangedFor(nameof(RunSetupReadinessDetailText))]
     [NotifyPropertyChangedFor(nameof(RunSetupReadinessVisibility))]
     [NotifyCanExecuteChangedFor(nameof(OpenCurrentReportCommand))]
-    [NotifyCanExecuteChangedFor(nameof(OpenCurrentReportFolderCommand))]
-    [NotifyCanExecuteChangedFor(nameof(CopyCurrentReportPathCommand))]
     public partial string ReportPath { get; set; } = "";
 
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(CopySelectedDetailCommand))]
-    [NotifyCanExecuteChangedFor(nameof(OpenSelectedDetailSourceCommand))]
-    [NotifyCanExecuteChangedFor(nameof(CopySelectedDetailSourcePathCommand))]
-    [NotifyCanExecuteChangedFor(nameof(ExplainSelectedDetailCommand))]
-    public partial ReportDetailPreview? SelectedDetail { get; set; }
-
-    [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsShowingReportSnapshot))]
-    [NotifyPropertyChangedFor(nameof(WorkbenchModeText))]
     [NotifyPropertyChangedFor(nameof(WorkbenchStatusText))]
     [NotifyPropertyChangedFor(nameof(WorkbenchProgressText))]
     [NotifyPropertyChangedFor(nameof(WorkbenchProgressPercent))]
@@ -314,7 +305,6 @@ public partial class MainViewModel
     [NotifyPropertyChangedFor(nameof(WorkbenchActivityVisibility))]
     [NotifyPropertyChangedFor(nameof(WorkbenchActivityTitleText))]
     [NotifyPropertyChangedFor(nameof(WorkbenchReportButtonText))]
-    [NotifyPropertyChangedFor(nameof(WorkbenchReportFolderButtonText))]
     [NotifyPropertyChangedFor(nameof(WorkbenchContextText))]
     [NotifyPropertyChangedFor(nameof(WorkbenchStatusBadgeText))]
     [NotifyPropertyChangedFor(nameof(WorkbenchStatusBadgeVisibility))]
@@ -323,7 +313,7 @@ public partial class MainViewModel
     [NotifyPropertyChangedFor(nameof(WorkbenchTopIssueTypes))]
     [NotifyPropertyChangedFor(nameof(WorkbenchSensorOverviewText))]
     [NotifyPropertyChangedFor(nameof(WorkbenchDetailPreviewTotalCount))]
-    [NotifyPropertyChangedFor(nameof(WorkbenchFilteredDetailPreview))]
+    [NotifyPropertyChangedFor(nameof(WorkbenchFilteredDetailGroups))]
     [NotifyPropertyChangedFor(nameof(WorkbenchDetailPreviewStatusText))]
     [NotifyPropertyChangedFor(nameof(WorkbenchDetailPreviewStatusVisibility))]
     [NotifyPropertyChangedFor(nameof(DetailSortStatusVisibility))]
@@ -335,13 +325,9 @@ public partial class MainViewModel
     [NotifyPropertyChangedFor(nameof(RunTelemetryVisibility))]
     [NotifyPropertyChangedFor(nameof(CompletionActionsVisibility))]
     [NotifyCanExecuteChangedFor(nameof(OpenCurrentReportCommand))]
-    [NotifyCanExecuteChangedFor(nameof(OpenCurrentReportFolderCommand))]
-    [NotifyCanExecuteChangedFor(nameof(CopyCurrentReportPathCommand))]
     [NotifyCanExecuteChangedFor(nameof(ShowCurrentRunCommand))]
     [NotifyCanExecuteChangedFor(nameof(CopyCompletionSummaryCommand))]
-    [NotifyCanExecuteChangedFor(nameof(OpenFirstAnomalySourceCommand))]
     [NotifyCanExecuteChangedFor(nameof(OpenSelectedReportCommand))]
-    [NotifyCanExecuteChangedFor(nameof(OpenSelectedReportFolderCommand))]
     [NotifyCanExecuteChangedFor(nameof(UseSelectedReportDirectoriesCommand))]
     [NotifyCanExecuteChangedFor(nameof(RemoveSelectedReportCommand))]
     [NotifyPropertyChangedFor(nameof(HasSelectedReport))]
@@ -379,7 +365,7 @@ public partial class MainViewModel
     public partial int SensorSkippedRows { get; set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(WorkbenchFilteredDetailPreview))]
+    [NotifyPropertyChangedFor(nameof(WorkbenchFilteredDetailGroups))]
     [NotifyPropertyChangedFor(nameof(WorkbenchDetailPreviewStatusText))]
     [NotifyPropertyChangedFor(nameof(DetailTableEmptyStateTitle))]
     [NotifyPropertyChangedFor(nameof(DetailTableEmptyStateHint))]
@@ -387,7 +373,7 @@ public partial class MainViewModel
     public partial string DetailSearchText { get; set; } = "";
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(WorkbenchFilteredDetailPreview))]
+    [NotifyPropertyChangedFor(nameof(WorkbenchFilteredDetailGroups))]
     [NotifyPropertyChangedFor(nameof(WorkbenchDetailPreviewStatusText))]
     [NotifyPropertyChangedFor(nameof(DetailTableEmptyStateTitle))]
     [NotifyPropertyChangedFor(nameof(DetailTableEmptyStateHint))]
@@ -395,7 +381,7 @@ public partial class MainViewModel
     public partial int SelectedSeverityFilterIndex { get; set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(WorkbenchFilteredDetailPreview))]
+    [NotifyPropertyChangedFor(nameof(WorkbenchFilteredDetailGroups))]
     [NotifyPropertyChangedFor(nameof(WorkbenchDetailPreviewStatusText))]
     [NotifyPropertyChangedFor(nameof(DetailTableEmptyStateTitle))]
     [NotifyPropertyChangedFor(nameof(DetailTableEmptyStateHint))]
@@ -410,7 +396,7 @@ public partial class MainViewModel
     [NotifyPropertyChangedFor(nameof(DetailIssueHeaderText))]
     [NotifyPropertyChangedFor(nameof(DetailValueHeaderText))]
     [NotifyPropertyChangedFor(nameof(DetailRecommendationHeaderText))]
-    [NotifyPropertyChangedFor(nameof(WorkbenchFilteredDetailPreview))]
+    [NotifyPropertyChangedFor(nameof(WorkbenchFilteredDetailGroups))]
     [NotifyPropertyChangedFor(nameof(WorkbenchDetailPreviewStatusText))]
     [NotifyPropertyChangedFor(nameof(DetailTableEmptyStateTitle))]
     [NotifyPropertyChangedFor(nameof(DetailTableEmptyStateHint))]
@@ -424,13 +410,12 @@ public partial class MainViewModel
     [NotifyPropertyChangedFor(nameof(DetailIssueHeaderText))]
     [NotifyPropertyChangedFor(nameof(DetailValueHeaderText))]
     [NotifyPropertyChangedFor(nameof(DetailRecommendationHeaderText))]
-    [NotifyPropertyChangedFor(nameof(WorkbenchFilteredDetailPreview))]
+    [NotifyPropertyChangedFor(nameof(WorkbenchFilteredDetailGroups))]
     [NotifyPropertyChangedFor(nameof(WorkbenchDetailPreviewStatusText))]
     [NotifyPropertyChangedFor(nameof(DetailTableEmptyStateVisibility))]
     public partial bool DetailSortDescending { get; set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(DetailPreviewStatusText))]
     [NotifyPropertyChangedFor(nameof(WorkbenchDetailPreviewTotalCount))]
     [NotifyPropertyChangedFor(nameof(WorkbenchDetailPreviewStatusText))]
     [NotifyPropertyChangedFor(nameof(WorkbenchDetailPreviewStatusVisibility))]
@@ -439,17 +424,6 @@ public partial class MainViewModel
     [NotifyPropertyChangedFor(nameof(DetailTableEmptyStateHint))]
     [NotifyPropertyChangedFor(nameof(DetailTableEmptyStateVisibility))]
     public partial int DetailPreviewTotalCount { get; set; }
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(LlmDetailExplanationVisibility))]
-    public partial string LlmDetailExplanationText { get; set; } = "";
-
-    [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(ExplainSelectedDetailCommand))]
-    public partial bool IsExplainingSelectedDetail { get; set; }
-
-    public Visibility LlmDetailExplanationVisibility =>
-        string.IsNullOrWhiteSpace(LlmDetailExplanationText) ? Visibility.Collapsed : Visibility.Visible;
 
     [ObservableProperty]
     public partial string PoetryServiceUrl { get; set; } = "https://poetry.palemoky.com/";
@@ -498,6 +472,15 @@ public partial class MainViewModel
     public partial string RunSetupFeedbackText { get; set; } = "";
     [ObservableProperty]
     public partial InfoBarSeverity RunSetupFeedbackSeverity { get; set; } = InfoBarSeverity.Warning;
+
+    // Report open failures on the workbench cannot use the settings page's
+    // transient feedback; this surface explains the Explorer fallback.
+    [ObservableProperty]
+    public partial bool IsWorkbenchFeedbackOpen { get; set; }
+    [ObservableProperty]
+    public partial string WorkbenchFeedbackText { get; set; } = "";
+    [ObservableProperty]
+    public partial InfoBarSeverity WorkbenchFeedbackSeverity { get; set; } = InfoBarSeverity.Warning;
 
     [ObservableProperty]
     public partial double VoltageMinThreshold { get; set; } = 353.0;
@@ -559,6 +542,7 @@ public partial class MainViewModel
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CancelButtonText))]
+    [NotifyPropertyChangedFor(nameof(WorkbenchStatusBadgeText))]
     [NotifyCanExecuteChangedFor(nameof(CancelCommand))]
     public partial bool IsRunCompleting { get; set; }
 
@@ -656,7 +640,6 @@ public partial class MainViewModel
             ReportHistory.SelectedReport = value;
         }
 
-        SelectedDetail = null;
         RefreshDetailPreview();
     }
 
@@ -669,14 +652,5 @@ public partial class MainViewModel
     partial void OnSelectedDetailSortKeyChanged(string value) => RefreshDetailPreviewForFilterChange();
 
     partial void OnDetailSortDescendingChanged(bool value) => RefreshDetailPreviewForFilterChange();
-
-    partial void OnSelectedDetailChanged(ReportDetailPreview? value)
-    {
-        // Every selection change invalidates the previous explanation, even
-        // mid-request: otherwise the panel keeps describing the old row and
-        // can sit on "正在生成..." forever when the in-flight request is
-        // discarded.
-        LlmDetailExplanationText = "";
-    }
 
 }

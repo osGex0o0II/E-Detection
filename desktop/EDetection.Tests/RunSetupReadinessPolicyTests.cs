@@ -1,4 +1,3 @@
-using EDetection.Desktop.Models;
 using EDetection.Desktop.Services;
 
 namespace EDetection.Tests;
@@ -6,14 +5,11 @@ namespace EDetection.Tests;
 public sealed class RunSetupReadinessPolicyTests
 {
     private static RunSetupReadinessState State(
-        bool running = false,
         bool dirty = false,
         bool hasConfig = true,
-        string status = "",
-        string reportPath = "",
         bool localInputReady = true,
         bool configReady = true) =>
-        new(running, dirty, hasConfig, status, reportPath, localInputReady, configReady);
+        new(dirty, hasConfig, localInputReady, configReady);
 
     [Fact]
     public void DirtySettingsMakeTheAutoSaveHintVisible()
@@ -25,35 +21,13 @@ public sealed class RunSetupReadinessPolicyTests
     }
 
     [Fact]
-    public void CompletedRunWithoutAReportStillShowsCompleted()
+    public void CompletedAndRunningStatesDoNotRepeatTheTopStatusBand()
     {
-        // WriteReport=false leaves ReportPath empty; the completed status
-        // must win over the "准备开始检测" fallback.
-        var state = State(
-            status: RunStatusText.Completed,
-            reportPath: "");
+        // Run states live in the top band.  The left pane must stay hidden
+        // after a successful run, with or without a report.
+        var ready = State();
 
-        Assert.True(RunSetupReadinessPolicy.ShouldShow(state));
-        Assert.Equal(RunStatusText.Completed, RunSetupReadinessPolicy.ResolveText(state));
-    }
-
-    [Fact]
-    public void CompletedRunWithAReportAlsoShowsCompleted()
-    {
-        var state = State(
-            status: RunStatusText.Completed,
-            reportPath: @"C:\reports\result.xlsx");
-
-        Assert.Equal(RunStatusText.Completed, RunSetupReadinessPolicy.ResolveText(state));
-    }
-
-    [Fact]
-    public void ReadyStateHidesTheHint()
-    {
-        var state = State();
-
-        Assert.False(RunSetupReadinessPolicy.ShouldShow(state));
-        Assert.Equal("准备开始检测", RunSetupReadinessPolicy.ResolveText(state));
+        Assert.False(RunSetupReadinessPolicy.ShouldShow(ready));
     }
 
     [Fact]
@@ -66,14 +40,14 @@ public sealed class RunSetupReadinessPolicyTests
     }
 
     [Fact]
-    public void FailureAndBlockedStatesStayVisibleAndExplainThemselves()
+    public void MissingOrInvalidConfigIsVisibleAndExplained()
     {
-        var failed = State(status: RunStatusText.Failed);
-        var blocked = State(status: RunStatusText.Blocked);
+        var missing = State(hasConfig: false);
+        var invalid = State(configReady: false);
 
-        Assert.True(RunSetupReadinessPolicy.ShouldShow(failed));
-        Assert.Equal("检测未完成", RunSetupReadinessPolicy.ResolveText(failed));
-        Assert.True(RunSetupReadinessPolicy.ShouldShow(blocked));
-        Assert.Equal("需要处理后再开始", RunSetupReadinessPolicy.ResolveText(blocked));
+        Assert.True(RunSetupReadinessPolicy.ShouldShow(missing));
+        Assert.Equal("需要确认检测设置", RunSetupReadinessPolicy.ResolveText(missing));
+        Assert.True(RunSetupReadinessPolicy.ShouldShow(invalid));
+        Assert.Equal("确认检测设置", RunSetupReadinessPolicy.ResolveText(invalid));
     }
 }

@@ -17,6 +17,7 @@ public sealed class RunStatusTextTests
     [InlineData(RunStatusText.Ready)]
     [InlineData(RunStatusText.Preparing)]
     [InlineData(RunStatusText.Completed)]
+    [InlineData(RunStatusText.NoCsvFiles)]
     [InlineData(RunStatusText.Cancelled)]
     [InlineData("")]
     [InlineData(null)]
@@ -43,12 +44,12 @@ public sealed class RunStatusTextTests
         var completed = new RunEventService().BuildAction(
             new DetectionBackendEvent { EventName = "run_completed" },
             new RunEventState(
-                TotalFiles: 0,
-                ProcessedFiles: 0,
+                TotalFiles: 2,
+                ProcessedFiles: 2,
                 AnomalyFiles: 0,
                 AnomalyRecords: 0,
                 SkippedFiles: 0,
-                ProgressPercent: 0,
+                ProgressPercent: 100,
                 HighRiskDeviceCount: 0,
                 TopIssueTypeCount: 0,
                 SensorOfflineDevices: 0,

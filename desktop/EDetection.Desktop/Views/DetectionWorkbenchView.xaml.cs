@@ -28,38 +28,13 @@ public sealed partial class DetectionWorkbenchView : UserControl
     private const double WideRiskWidth = 900;
     private const double WideFilterWidth = 720;
     private const double WideTelemetryWidth = 800;
-    private const double WideDetailWidth = 620;
+    private const double WideDetailWidth = 720;
     private string? _lastDetailTemplateKey;
     private EDetection.Desktop.ViewModels.MainViewModel? _observedViewModel;
     private bool _textScaleEventSubscribed;
 
     private EDetection.Desktop.ViewModels.MainViewModel? ViewModel =>
         DataContext as EDetection.Desktop.ViewModels.MainViewModel;
-
-    private void DetailActionsFlyout_Opening(object sender, object e)
-    {
-        CopyDetailPathMenuItem.IsEnabled = ViewModel?.CopySelectedDetailSourcePathCommand.CanExecute(null) == true;
-        CopyFilteredDetailsMenuItem.IsEnabled = ViewModel?.CopyFilteredDetailsCommand.CanExecute(null) == true;
-        ExplainSelectedDetailMenuItem.IsEnabled = ViewModel?.ExplainSelectedDetailCommand.CanExecute(null) == true;
-    }
-
-    private void CopyDetailPathMenuItem_Click(object sender, RoutedEventArgs e)
-    {
-        var command = ViewModel?.CopySelectedDetailSourcePathCommand;
-        if (command?.CanExecute(null) == true) command.Execute(null);
-    }
-
-    private void CopyFilteredDetailsMenuItem_Click(object sender, RoutedEventArgs e)
-    {
-        var command = ViewModel?.CopyFilteredDetailsCommand;
-        if (command?.CanExecute(null) == true) command.Execute(null);
-    }
-
-    private void ExplainSelectedDetailMenuItem_Click(object sender, RoutedEventArgs e)
-    {
-        var command = ViewModel?.ExplainSelectedDetailCommand;
-        if (command?.CanExecute(null) == true) command.Execute(null);
-    }
 
     private async void ClearRecentReports_Click(object sender, RoutedEventArgs e)
     {
@@ -431,6 +406,9 @@ public sealed partial class DetectionWorkbenchView : UserControl
         RiskLayout.RowDefinitions[1].Height = compact ? GridLength.Auto : new GridLength(0);
         HighRiskColumn.Width = new GridLength(1.4, GridUnitType.Star);
         IssueRankColumn.Width = compact ? new GridLength(0) : new GridLength(1, GridUnitType.Star);
+        HighRiskPanel.RowDefinitions[1].Height = compact
+            ? GridLength.Auto
+            : new GridLength(1, GridUnitType.Star);
 
         Grid.SetRow(HighRiskPanel, 0);
         Grid.SetColumn(HighRiskPanel, 0);
@@ -579,8 +557,7 @@ public sealed partial class DetectionWorkbenchView : UserControl
         ReportHistorySecondaryActions.RowDefinitions[1].Height = stackActions
             ? GridLength.Auto
             : new GridLength(0);
-        Place(OpenSelectedReportButton, 0, 0, stackActions ? 2 : 1);
-        Place(OpenSelectedReportFolderButton, stackActions ? 1 : 0, stackActions ? 0 : 1, stackActions ? 2 : 1);
+        Place(OpenSelectedReportButton, 0, 0, 2);
         Place(ReuseSelectedReportButton, 0, 0, stackActions ? 2 : 1);
         Place(RemoveSelectedReportButton, stackActions ? 1 : 0, stackActions ? 0 : 1, stackActions ? 2 : 1);
     }

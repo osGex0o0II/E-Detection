@@ -245,15 +245,18 @@ public sealed class SettingsSourceContractTests
     }
 
     [Fact]
-    public void DetailFlyout_UsesViewCommandHandlersRatherThanUnboundFlyoutDataContext()
+    public void DetailToolbarOnlyKeepsClearFilters()
     {
         var xaml = ReadSource("desktop/EDetection.Desktop/Views/DetectionWorkbenchView.xaml");
         var behind = ReadSource("desktop/EDetection.Desktop/Views/DetectionWorkbenchView.xaml.cs");
-        Assert.Contains("DetailActionsFlyout_Opening", xaml);
-        Assert.Contains("CopyDetailPathMenuItem_Click", behind);
-        Assert.Contains("CopyFilteredDetailsMenuItem_Click", behind);
-        Assert.Contains("ExplainSelectedDetailMenuItem_Click", behind);
-        Assert.DoesNotContain("Command=\"{Binding CopyFilteredDetailsCommand}\"", xaml);
+        Assert.DoesNotContain("MenuFlyout", xaml);
+        Assert.DoesNotContain("DetailActionsFlyout_Opening", xaml + behind);
+        Assert.DoesNotContain("CopyDetailPathMenuItem_Click", behind);
+        Assert.DoesNotContain("CopyFilteredDetailsMenuItem_Click", behind);
+        Assert.DoesNotContain("ExplainSelectedDetailMenuItem_Click", behind);
+        Assert.Contains("x:Name=\"ClearDetailFiltersButton\"", xaml);
+        Assert.DoesNotContain("OpenSelectedDetailSourceButton", xaml);
+        Assert.DoesNotContain("CopySelectedDetailButton", xaml);
     }
 
     [Fact]
@@ -907,22 +910,19 @@ public sealed class SettingsSourceContractTests
     }
 
     [Fact]
-    public void RunDiagnosticsIsTheOnlyDiagnosticsCopyAction()
+    public void FailureCardOnlyKeepsTheStatusCheckAction()
     {
         var commands = ReadSource("desktop/EDetection.Desktop/ViewModels/MainViewModel.SettingsCommands.cs");
         var workbench = ReadSource("desktop/EDetection.Desktop/Views/DetectionWorkbenchView.xaml");
         var runSetup = ReadSource("desktop/EDetection.Desktop/Views/RunSetupView.xaml");
         var about = ReadSource("desktop/EDetection.Desktop/Views/Settings/AboutSettingsSection.xaml");
 
-        Assert.Contains("private void CopyRunDiagnostics()", commands);
-        Assert.Contains("Diagnostics.BuildClipboardText(includeHeader: false)", commands);
-        Assert.DoesNotContain("Diagnostics.BuildClipboardText()", commands);
-        Assert.DoesNotContain("CopyAboutDiagnostics", commands);
-        Assert.DoesNotContain("About.EnsureLoadedAsync()", commands);
-        Assert.Contains("Command=\"{Binding CopyRunDiagnosticsCommand}\"", workbench);
+        Assert.DoesNotContain("private void CopyRunDiagnostics()", commands);
+        Assert.DoesNotContain("Command=\"{Binding CopyRunDiagnosticsCommand}\"", workbench);
         Assert.DoesNotContain("Command=\"{Binding CopyRunDiagnosticsCommand}\"", runSetup);
         Assert.DoesNotContain("Command=\"{Binding CopyAboutDiagnosticsCommand}\"", about);
-        Assert.DoesNotContain("Command=\"{Binding CopyDiagnosticsCommand}\"", workbench + runSetup + about);
+        Assert.Contains("Command=\"{Binding RefreshDiagnosticsCommand}\"", workbench);
+        Assert.DoesNotContain("复制状态详情", workbench);
     }
 
     [Fact]
@@ -1173,8 +1173,8 @@ public sealed class SettingsSourceContractTests
         Assert.Contains("RunSetupReadinessVisibility =>", main);
         Assert.Contains("RunSetupReadinessPolicy.ShouldShow(RunSetupReadiness)", main);
         Assert.Contains("RunSetupReadinessPolicy.ResolveText(RunSetupReadiness)", main);
-        Assert.Contains(
-            "state.StatusText == RunStatusText.Completed",
+        Assert.DoesNotContain(
+            "RunStatusText.Completed",
             ReadSource("desktop/EDetection.Desktop.Core/Services/RunSetupReadinessPolicy.cs"));
         Assert.Contains("请选择输入目录", ReadSource("desktop/EDetection.Desktop.Core/Services/RunSetupReadinessPolicy.cs"));
         // Visibility now depends on the dirty flag, so the flag must notify it.
@@ -1186,7 +1186,7 @@ public sealed class SettingsSourceContractTests
         Assert.Contains("Visibility=\"{Binding WorkbenchDetailPreviewStatusVisibility}\"", workbench);
         Assert.Contains("DetailSortStatusVisibility =>", accessibility);
         Assert.Contains("Visibility=\"{Binding DetailSortStatusVisibility}\"", workbench);
-        Assert.Contains("AutomationProperties.HelpText=\"默认按检测顺序显示；选择列标题可排序。\"", workbench);
+        Assert.Contains("AutomationProperties.HelpText=\"按设备、问题和时间区间合并显示；选择列标题可排序。\"", workbench);
         Assert.Contains("NotifyPropertyChangedFor(nameof(DetailSortStatusVisibility))", properties);
     }
 

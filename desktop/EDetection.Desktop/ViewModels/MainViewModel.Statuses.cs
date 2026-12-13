@@ -9,6 +9,4 @@ public sealed partial class MainViewModel
     public InlineOperationStatus DesktopNotificationTestStatus { get; } = new();
 
     public InlineOperationStatus UpdateCheckStatus { get; } = new();
-
-    public InlineOperationStatus DetailExplanationStatus { get; } = new();
 }

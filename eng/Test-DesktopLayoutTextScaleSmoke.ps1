@@ -507,7 +507,8 @@ function Get-InlinePathRowState(
         NamesOk = $TextBox.Current.Name -eq $ExpectedTextBoxName `
             -and $Button.Current.Name -eq $ExpectedButtonName
         ValueIsFullPath = $value -eq $ExpectedPath
-        HelpTextIsFullPath = $helpText -eq $ExpectedPath
+        PathHiddenFromToolTip = -not [string]::Equals($helpText, $ExpectedPath, [System.StringComparison]::Ordinal) `
+            -and -not $helpText.Contains($ExpectedPath, [System.StringComparison]::Ordinal)
         SameVerticalBand = $sameVerticalBand
         InlineWithoutGap = $inlineWithoutGap
         ButtonSizeOk = $buttonSizeOk
@@ -523,7 +524,8 @@ function Get-InlinePathRowState(
             -and $TextBox.Current.Name -eq $ExpectedTextBoxName `
             -and $Button.Current.Name -eq $ExpectedButtonName `
             -and $value -eq $ExpectedPath `
-            -and $helpText -eq $ExpectedPath
+            -and -not [string]::Equals($helpText, $ExpectedPath, [System.StringComparison]::Ordinal) `
+            -and -not $helpText.Contains($ExpectedPath, [System.StringComparison]::Ordinal)
     }
 }
 

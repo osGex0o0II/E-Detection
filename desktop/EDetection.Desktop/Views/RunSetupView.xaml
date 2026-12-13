@@ -49,8 +49,7 @@
                                      CornerRadius="4,0,0,4"
                                      TextWrapping="NoWrap"
                                      AutomationProperties.Name="输入目录"
-                                     AutomationProperties.HelpText="{Binding InputDirectory}"
-                                     ToolTipService.ToolTip="{Binding InputDirectory}"
+                                     AutomationProperties.HelpText="选择包含 CSV 文件的数据源目录"
                                      PlaceholderText="选择包含 CSV 文件的目录" />
                             <Button x:Name="InputDirectoryButton"
                                     Grid.Column="1"
@@ -77,8 +76,7 @@
                                      CornerRadius="4,0,0,4"
                                      TextWrapping="NoWrap"
                                      AutomationProperties.Name="报告目录"
-                                     AutomationProperties.HelpText="{Binding OutputDirectory}"
-                                     ToolTipService.ToolTip="{Binding OutputDirectory}"
+                                     AutomationProperties.HelpText="选择 Excel 报告输出目录"
                                      PlaceholderText="留空则写入输入目录" />
                             <Button x:Name="OutputDirectoryButton"
                                     Grid.Column="1"

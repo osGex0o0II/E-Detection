@@ -98,28 +98,27 @@ public sealed class RunEventService
             {
                 TotalFiles = 0,
                 ProcessedFiles = 0,
-                CurrentFileText = "没有可处理的 CSV 文件",
-                StatusText = "没有可处理的 CSV 文件",
+                CurrentFileText = RunStatusText.NoCsvFiles,
+                StatusText = RunStatusText.NoCsvFiles,
                 TaskbarKind = TaskbarProgressKind.Indeterminate,
                 TaskbarPercent = 0,
                 TelemetryPhase = RunTelemetryPhase.Empty,
                 LogKind = "开始",
-                LogMessage = "没有可处理的 CSV 文件",
+                LogMessage = RunStatusText.NoCsvFiles,
             };
         }
 
-        var status = $"开始检测，共 {totalFiles} 个文件";
         return new RunEventAction
         {
             TotalFiles = totalFiles,
             ProcessedFiles = 0,
             CurrentFileText = "准备中",
-            StatusText = status,
+            StatusText = RunStatusText.Running,
             TaskbarKind = TaskbarProgressKind.Indeterminate,
             TaskbarPercent = 0,
             TelemetryPhase = RunTelemetryPhase.Preparing,
             LogKind = "开始",
-            LogMessage = status,
+            LogMessage = $"开始检测，共 {totalFiles} 个文件",
         };
     }
 
@@ -155,16 +154,13 @@ public sealed class RunEventService
     private static RunEventAction BuildFileProgress(DetectionBackendEvent evt)
     {
         var progressPercent = Math.Clamp((evt.Percent ?? 0) * 100, 0, 100);
-        var status = evt.SourceFile is null
-            ? "处理中..."
-            : $"处理中: {evt.SourceFile}";
         return new RunEventAction
         {
             ProcessedFiles = evt.ProcessedFiles,
             TotalFiles = evt.TotalFiles,
             ProgressPercent = progressPercent,
             CurrentFileText = evt.RelativePath ?? evt.SourceFile ?? "处理中...",
-            StatusText = status,
+            StatusText = RunStatusText.Running,
             TaskbarKind = TaskbarProgressKind.Normal,
             TaskbarPercent = progressPercent,
             TelemetryPhase = RunTelemetryPhase.Running,
@@ -185,8 +181,8 @@ public sealed class RunEventService
         state.TotalFiles == 0
             ? new()
             {
-                CurrentFileText = "没有可处理的 CSV 文件",
-                StatusText = RunStatusText.Completed,
+                CurrentFileText = RunStatusText.NoCsvFiles,
+                StatusText = RunStatusText.NoCsvFiles,
                 StopTelemetry = true,
                 TaskbarKind = TaskbarProgressKind.None,
                 TaskbarPercent = 0,

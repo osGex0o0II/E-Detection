@@ -1,0 +1,98 @@
+namespace EDetection.Tests;
+
+public sealed class WorkbenchInformationArchitectureTests
+{
+    [Fact]
+    public void CompletionAndReportCardsOnlyKeepTheTwoPrimaryActions()
+    {
+        var xaml = ReadSource("desktop/EDetection.Desktop/Views/DetectionWorkbenchView.xaml");
+
+        Assert.Contains("x:Name=\"CompletionButtonPanel\"", xaml);
+        Assert.Contains("AutomationProperties.AutomationId=\"CopyCompletionSummaryButton\"", xaml);
+        Assert.Contains("AutomationProperties.AutomationId=\"OpenCompletionReportButton\"", xaml);
+        Assert.DoesNotContain("OpenCurrentReportFolderCommand", xaml);
+        Assert.DoesNotContain("CopyCurrentReportPathCommand", xaml);
+        Assert.DoesNotContain("OpenFirstAnomalySourceCommand", xaml);
+        Assert.DoesNotContain("OpenSelectedReportFolderCommand", xaml);
+        Assert.DoesNotContain("CopyRunDiagnosticsCommand", xaml);
+        Assert.DoesNotContain("Text=\"所在目录\"", xaml);
+        Assert.DoesNotContain("定位首个异常", xaml);
+        Assert.DoesNotContain("复制报告位置", xaml);
+        Assert.DoesNotContain("复制状态详情", xaml);
+    }
+
+    [Fact]
+    public void DetailToolbarAndListUseOneFilterActionAndGroupedRows()
+    {
+        var xaml = ReadSource("desktop/EDetection.Desktop/Views/DetectionWorkbenchView.xaml");
+        var behind = ReadSource("desktop/EDetection.Desktop/Views/DetectionWorkbenchView.xaml.cs");
+
+        Assert.Contains("x:Name=\"ClearDetailFiltersButton\"", xaml);
+        Assert.DoesNotContain("MenuFlyout", xaml);
+        Assert.DoesNotContain("OpenSelectedDetailSourceCommand", xaml);
+        Assert.DoesNotContain("CopySelectedDetailCommand", xaml);
+        Assert.DoesNotContain("DetailActionsFlyout_Opening", behind);
+        Assert.Contains("ItemsSource=\"{Binding WorkbenchFilteredDetailGroups}\"", xaml);
+        Assert.Contains("Text=\"{Binding TimeAndCountText}\"", xaml);
+        Assert.DoesNotContain("ItemsSource=\"{Binding WorkbenchFilteredDetailPreview}\"", xaml);
+        Assert.DoesNotContain("SelectedDetail", xaml + behind);
+    }
+
+    [Fact]
+    public void SingleTopStatusOwnsEveryRunPhase()
+    {
+        var main = ReadSource("desktop/EDetection.Desktop/ViewModels/MainViewModel.cs");
+        var accessibility = ReadSource("desktop/EDetection.Desktop/ViewModels/MainViewModel.Accessibility.cs");
+        var runEvent = ReadSource("desktop/EDetection.Desktop.Core/Services/RunEventService.cs");
+        var policy = ReadSource("desktop/EDetection.Desktop.Core/Services/RunSetupReadinessPolicy.cs");
+
+        Assert.Contains("StatusProgressVisibility => IsRunning && !IsRunFinished", main);
+        Assert.Contains("SelectedReport is null && IsRunning && !IsRunFinished", main);
+        Assert.Contains("RunStatusText.NoCsvFiles", main);
+        Assert.Contains("return $\"发现 {AnomalyRecords} 条异常\";", accessibility);
+        Assert.DoesNotContain("检测完成，发现", accessibility);
+        Assert.DoesNotContain("返回 RunStatusText.Completed", policy);
+        Assert.DoesNotContain("RunStatusText.Completed", policy);
+        Assert.Contains("StatusText = RunStatusText.Running", runEvent);
+        Assert.Contains("StatusText = RunStatusText.NoCsvFiles", runEvent);
+    }
+
+    [Fact]
+    public void LocationTextNeverUsesTheNativeRootSlashFormat()
+    {
+        var detailModel = ReadSource("desktop/EDetection.NativeCore/Models/ReportDetailPreview.cs");
+        var deviceModel = ReadSource("desktop/EDetection.NativeCore/Models/ReportDeviceSummary.cs");
+        var formatter = ReadSource("desktop/EDetection.NativeCore/Services/LocationDisplayFormatter.cs");
+
+        Assert.DoesNotContain("string.Join(\" / \", parts)", detailModel);
+        Assert.Contains("LocationDisplayFormatter.FormatDevice(Transformer)", deviceModel);
+        Assert.DoesNotContain("DevicePath}", deviceModel);
+        Assert.Contains("TopLevelSuffix", formatter);
+        Assert.Contains("FormatRelativeDirectory", formatter);
+    }
+
+    [Fact]
+    public void OpenReportFailureFallsBackToExplorerSelection()
+    {
+        var commands = ReadSource("desktop/EDetection.Desktop/ViewModels/MainViewModel.ReportHistoryCommands.cs");
+
+        Assert.Contains("OpenReportWithFallback(WorkbenchReportPath)", commands);
+        Assert.Contains("TryOpenPath(path)", commands);
+        Assert.Contains("TryOpenContainingFolder(path)", commands);
+        Assert.Contains("已在资源管理器中选中该文件", commands);
+        Assert.Contains("private void ShowWorkbenchFeedback(string message)", commands);
+    }
+
+    private static string ReadSource(string relativePath)
+    {
+        for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
+        {
+            if (File.Exists(Path.Combine(directory.FullName, "desktop", "EDetection.Desktop.slnx")))
+            {
+                return File.ReadAllText(Path.Combine(directory.FullName, relativePath.Replace('/', Path.DirectorySeparatorChar)));
+            }
+        }
+
+        throw new DirectoryNotFoundException($"Could not locate the repository root from '{AppContext.BaseDirectory}'.");
+    }
+}

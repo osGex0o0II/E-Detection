@@ -321,16 +321,13 @@ function Get-InlinePathRowState(
         $value = ""
     }
 
-    # The TextBox ToolTip and HelpText both bind to the full path; UIA exposes
-    # the HelpText directly, so comparing it with the live value catches a
-    # binding that silently drops to a file-name-only projection.
+    # The editable TextBox still shows the full path, but the ToolTip/HelpText
+    # intentionally stay path-free so status and tooltips never leak an
+    # absolute location.
     $helpText = $TextBox.Current.HelpText
-    $fullPathToolTip = $helpText -eq $value
-    if (![string]::IsNullOrWhiteSpace($value)) {
-        $fullPathToolTip = $fullPathToolTip `
-            -and -not $helpText.Contains([char]0x2026) `
-            -and -not $helpText.Contains("...")
-    }
+    $pathHiddenFromToolTip = [string]::IsNullOrWhiteSpace($value) -or (
+        -not [string]::Equals($helpText, $value, [System.StringComparison]::Ordinal) `
+        -and -not $helpText.Contains($value, [System.StringComparison]::Ordinal))
 
     $sameVerticalBand = $topDeltaDip -le 2 -and $bottomDeltaDip -le 2
     $inlineWithoutGap = $gapDip -ge -1.5 -and $gapDip -le 2
@@ -360,13 +357,13 @@ function Get-InlinePathRowState(
         ButtonSizeOk = $buttonSizeOk
         ButtonTracksTextBoxHeight = $buttonTracksTextBoxHeight
         NoSecondRow = $noSecondRow
-        FullPathToolTip = $fullPathToolTip
+        PathHiddenFromToolTip = $pathHiddenFromToolTip
         Ok = $sameVerticalBand `
             -and $inlineWithoutGap `
             -and $buttonSizeOk `
             -and $buttonTracksTextBoxHeight `
             -and $noSecondRow `
-            -and $fullPathToolTip `
+            -and $pathHiddenFromToolTip `
             -and $TextBox.Current.Name -eq $ExpectedTextBoxName `
             -and $Button.Current.Name -eq $ExpectedButtonName
     }

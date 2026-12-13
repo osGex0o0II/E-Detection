@@ -73,12 +73,12 @@ public sealed class RunTelemetryServiceTests
             progressPercent: 92);
 
         Assert.Equal("2秒", snapshot.ElapsedText);
-        Assert.Equal("正在完成 · 已处理 10/10 · 100%", snapshot.ProgressDetailText);
+        Assert.Equal("已处理 10/10 · 100%", snapshot.ProgressDetailText);
         Assert.DoesNotContain("检测完成", snapshot.ProgressDetailText);
     }
 
     [Fact]
-    public void CompletedKeepsTheRealElapsedTimeAndCounts()
+    public void CompletedKeepsTheRealElapsedTimeAndCountsWithoutRepeatingTheTopStatus()
     {
         var snapshot = Build(
             RunTelemetryPhase.Completed,
@@ -88,7 +88,8 @@ public sealed class RunTelemetryServiceTests
             progressPercent: 100);
 
         Assert.Equal("3秒", snapshot.ElapsedText);
-        Assert.Equal("检测完成 · 已处理 10/10 · 100%", snapshot.ProgressDetailText);
+        Assert.Equal("已处理 10/10 · 100%", snapshot.ProgressDetailText);
+        Assert.DoesNotContain("检测完成", snapshot.ProgressDetailText);
         Assert.False(snapshot.IsIndeterminate);
     }
 

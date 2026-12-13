@@ -22,7 +22,7 @@ public partial class MainViewModel
         {
             if (AnomalyRecords > 0)
             {
-                return $"检测完成，发现 {AnomalyRecords} 条异常";
+                return $"发现 {AnomalyRecords} 条异常";
             }
 
             // Zero measurement anomalies is not the same as a clean result:
@@ -30,10 +30,10 @@ public partial class MainViewModel
             // toast/log paths, so the headline must not claim "no anomalies".
             if (HasSensorOrSkipIssues)
             {
-                return "检测完成，未发现数值异常，但存在传感器或跳过项";
+                return "未发现数值异常";
             }
 
-            return "检测完成，未发现异常";
+            return "未发现异常";
         }
     }
 
@@ -43,7 +43,7 @@ public partial class MainViewModel
         {
             var reportText = string.IsNullOrWhiteSpace(ReportPath)
                 ? "未生成 Excel 报告"
-                : $"报告已生成: {Path.GetFileName(ReportPath)}";
+                : $"报告：{Path.GetFileName(ReportPath)}";
             var sensorText = HasSensorOrSkipIssues
                 ? $" · 传感器问题 {SensorOfflineDevices + SensorFaultRows + SensorMissingRows} 项"
                 : "";
@@ -64,10 +64,10 @@ public partial class MainViewModel
     // backend keeps the first 100).  Say both what the filter matched and why
     // the list stops at 100; a plain "100/600 条预览" looked like a filter
     // result rather than a transfer limit.
-    private static string BuildPreviewStatusText(int visibleCount, int totalCount) =>
+    private static string BuildPreviewStatusText(int groupCount, int totalCount) =>
         totalCount > DetailPreviewTransferLimit
-            ? $"筛选后 {visibleCount} 条 · 明细预览上限 {DetailPreviewTransferLimit}"
-            : $"筛选后 {visibleCount} 条 · 共 {totalCount} 条";
+            ? $"筛选后 {groupCount} 组 · 共 {totalCount} 条（明细预览上限 {DetailPreviewTransferLimit}）"
+            : $"筛选后 {groupCount} 组 · 共 {totalCount} 条";
 
     public string DetailSortStatusText => SelectedDetailSortKey switch
     {
@@ -117,7 +117,7 @@ public partial class MainViewModel
         : Visibility.Collapsed;
 
     public Visibility DetailTableEmptyStateVisibility =>
-        WorkbenchDetailPreviewTotalCount == 0 || !WorkbenchFilteredDetailPreview.Any()
+        WorkbenchDetailPreviewTotalCount == 0 || WorkbenchFilteredDetailGroups.Count == 0
             ? Visibility.Visible
             : Visibility.Collapsed;
 }

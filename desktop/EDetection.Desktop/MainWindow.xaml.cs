@@ -98,7 +98,6 @@ public sealed partial class MainWindow : Window, IDisposable
         };
         _trayIcon.CancelRequested += (_, _) => ExecuteTrayCommand(ViewModel.CancelCommand);
         _trayIcon.OpenReportRequested += (_, _) => ExecuteTrayCommand(ViewModel.OpenCurrentReportCommand);
-        _trayIcon.OpenReportFolderRequested += (_, _) => ExecuteTrayCommand(ViewModel.OpenCurrentReportFolderCommand);
         _desktopNotifications.Activated += DesktopNotifications_Activated;
         _desktopNotifications.Register();
         Activated += MainWindow_Activated;
@@ -646,7 +645,6 @@ public sealed partial class MainWindow : Window, IDisposable
             ViewModel.StartCommand.CanExecute(null),
             ViewModel.CancelCommand.CanExecute(null),
             ViewModel.OpenCurrentReportCommand.CanExecute(null),
-            ViewModel.OpenCurrentReportFolderCommand.CanExecute(null),
             ViewModel.SelectedReport is not null);
 
     private static void ExecuteTrayCommand(System.Windows.Input.ICommand command)

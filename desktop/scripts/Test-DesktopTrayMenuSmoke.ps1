@@ -70,19 +70,16 @@ $requiredTrayTokens = @(
     "开始检测",
     "取消检测",
     "打开最新报告",
-    "打开报告目录",
     "ResolveCurrentIconHandle",
     "StartRequested",
     "CancelRequested",
-    "OpenReportRequested",
-    "OpenReportFolderRequested"
+    "OpenReportRequested"
 )
 
 $requiredMainWindowTokens = @(
     "ViewModel.StartCommand",
     "ViewModel.CancelCommand",
     "ViewModel.OpenCurrentReportCommand",
-    "ViewModel.OpenCurrentReportFolderCommand",
     "running.ico",
     "UpdateWindowIcon",
     "UpdateTrayCommands"
@@ -152,7 +149,7 @@ $resultPath = Join-Path $outputFull "tray-menu-smoke-$timestamp.json"
 [pscustomobject]@{
     PackagePath = $packageFull
     SourceRoot = $sourceFull
-    Commands = @("开始检测", "取消检测", "打开最新报告", "打开报告目录")
+    Commands = @("开始检测", "取消检测", "打开最新报告")
     RunningIcon = $runningIcon
     RunningIconDistinctness = $iconDistinctness
     Passed = $true

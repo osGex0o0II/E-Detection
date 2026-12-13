@@ -42,15 +42,4 @@ public static class DetailSortPresentation
         "低" => 2,
         _ => 3,
     };
-
-    /// <summary>
-    /// Highest severity first, earliest time within the same severity.  The
-    /// "locate first anomaly" action used the first row of the current filter
-    /// order, which pointed at the newest row instead of the worst one.
-    /// </summary>
-    public static ReportDetailPreview? MostSevere(IEnumerable<ReportDetailPreview> details) =>
-        details
-            .OrderBy(static detail => SeverityRank(detail.Severity))
-            .ThenBy(static detail => detail.TimeText, StringComparer.Ordinal)
-            .FirstOrDefault();
 }

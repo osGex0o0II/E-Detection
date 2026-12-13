@@ -2368,11 +2368,9 @@ try {
     $reportSelection.Select()
     Start-Sleep -Milliseconds 400
     $openSelectedReportElement = Get-AutomationElementById $mainWindow.Handle "OpenSelectedReportButton" $WaitSeconds
-    $openSelectedFolderElement = Get-AutomationElementById $mainWindow.Handle "OpenSelectedReportFolderButton" $WaitSeconds
     $reuseSelectedReportElement = Get-AutomationElementById $mainWindow.Handle "ReuseSelectedReportButton" $WaitSeconds
     $removeSelectedReportElement = Get-AutomationElementById $mainWindow.Handle "RemoveSelectedReportButton" $WaitSeconds
     $reportHistoryOpenCommandsExecutable = $openSelectedReportElement.Current.IsEnabled `
-        -and $openSelectedFolderElement.Current.IsEnabled `
         -and $reuseSelectedReportElement.Current.IsEnabled `
         -and $removeSelectedReportElement.Current.IsEnabled
     if (!$reportHistoryOpenCommandsExecutable) {

@@ -31,6 +31,7 @@ public partial class MainViewModel
     private readonly DesktopDiagnosticsService _diagnostics;
     private readonly RunEventService _runEvents;
     private readonly ReportDetailPreviewService _detailPreview;
+    private readonly DetailRangeComposer _detailRanges = new();
     private readonly RunStateService _runState;
     private readonly StartupService _startup;
     private readonly SecureCredentialService _credentials;
@@ -174,9 +175,11 @@ public partial class MainViewModel
 
     public ObservableCollection<ReportDetailPreview> DetailPreview { get; } = [];
 
-    public ObservableCollection<ReportDetailPreview> FilteredDetailPreview { get; } = [];
-
     public ObservableCollection<string> DetailIssueTypeFilters { get; } = ["全部类型"];
+
+    private IReadOnlyList<DetailRangeGroup> _detailGroups = [];
+
+    public IReadOnlyList<DetailRangeGroup> WorkbenchFilteredDetailGroups => _detailGroups;
 
     public bool HasSelectedReport => SelectedReport is not null;
 
@@ -194,16 +197,18 @@ public partial class MainViewModel
         ? Visibility.Visible
         : Visibility.Collapsed;
 
-    public Visibility StatusProgressVisibility => IsRunning
+    private bool IsRunFinished =>
+        _runPhase is RunTelemetryPhase.Completed
+            or RunTelemetryPhase.Failed
+            or RunTelemetryPhase.Cancelled
+            or RunTelemetryPhase.Empty;
+
+    public Visibility StatusProgressVisibility => IsRunning && !IsRunFinished
         ? Visibility.Visible
         : Visibility.Collapsed;
 
     public Visibility RunTelemetryVisibility =>
-        SelectedReport is null
-        && (IsRunning
-            || TotalFiles > 0
-            || ProcessedFiles > 0
-            || !string.IsNullOrWhiteSpace(CurrentFileText))
+        SelectedReport is null && IsRunning && !IsRunFinished
             ? Visibility.Visible
             : Visibility.Collapsed;
 
@@ -229,8 +234,8 @@ public partial class MainViewModel
     public string SensorOverviewText =>
         $"离线 {SensorOfflineDevices} · 传感器故障 {SensorFaultRows} · 未配置 {SensorMissingRows} · 跳过 {SensorSkippedRows}";
 
-    public string DetailPreviewStatusText => DetailPreviewTotalCount > 0
-        ? BuildPreviewStatusText(FilteredDetailPreview.Count(), DetailPreviewTotalCount)
+    public string DetailPreviewStatusText => WorkbenchDetailPreviewTotalCount > 0
+        ? BuildPreviewStatusText(WorkbenchFilteredDetailGroups.Count, WorkbenchDetailPreviewTotalCount)
         : "暂无异常明细";
 
     public int WorkbenchReportDeviceCount => SelectedReport?.DeviceCount ?? ReportDeviceCount;
@@ -248,16 +253,8 @@ public partial class MainViewModel
     public int WorkbenchDetailPreviewTotalCount =>
         SelectedReport?.DetailPreviewCount ?? DetailPreviewTotalCount;
 
-    public IEnumerable<ReportDetailPreview> WorkbenchFilteredDetailPreview =>
-        SelectedReport is { } report
-            ? _detailPreview.Filter(
-                report.DetailPreview,
-                DetailIssueTypeFilters,
-                BuildDetailFilterState())
-            : FilteredDetailPreview;
-
     public string WorkbenchDetailPreviewStatusText => WorkbenchDetailPreviewTotalCount > 0
-        ? BuildPreviewStatusText(WorkbenchFilteredDetailPreview.Count(), WorkbenchDetailPreviewTotalCount)
+        ? BuildPreviewStatusText(WorkbenchFilteredDetailGroups.Count, WorkbenchDetailPreviewTotalCount)
         : "暂无异常明细";
 
     public Visibility WorkbenchDetailPreviewStatusVisibility =>
@@ -268,8 +265,6 @@ public partial class MainViewModel
     public string ReportHistoryStatusText => ReportHistory.StatusText;
 
     public bool IsShowingReportSnapshot => SelectedReport is not null;
-
-    public string WorkbenchModeText => IsShowingReportSnapshot ? "历史报告快照" : "当前检测状态";
 
     public string WorkbenchStatusText => SelectedReport is { } report
         ? report.FileName
@@ -313,13 +308,9 @@ public partial class MainViewModel
         ? "尚未生成报告"
         : FormatPathLeaf(WorkbenchReportPath, "报告");
 
-    public string WorkbenchReportPathToolTip => string.IsNullOrWhiteSpace(WorkbenchReportPath)
-        ? "尚未生成报告"
-        : WorkbenchReportPath;
+    public string WorkbenchReportPathToolTip => WorkbenchReportPathText;
 
-    public string WorkbenchReportButtonText => IsShowingReportSnapshot ? "打开选中报告" : "打开最新报告";
-
-    public string WorkbenchReportFolderButtonText => IsShowingReportSnapshot ? "选中报告目录" : "打开所在目录";
+    public string WorkbenchReportButtonText => "打开报告";
 
     public Visibility ReportActionsVisibility => string.IsNullOrWhiteSpace(WorkbenchReportPath) || ShouldShowCompletionActions
         ? Visibility.Collapsed
@@ -351,36 +342,40 @@ public partial class MainViewModel
             ? ActiveRunSummaryText
             : !string.IsNullOrWhiteSpace(ReportPath)
                 ? $"最新运行结果 · {Path.GetFileName(ReportPath)}"
-                : StatusText is RunStatusText.Failed
-                    or RunStatusText.Blocked
-                    or RunStatusText.Cancelled
-                    or RunStatusText.Completed
-                    ? StatusText
-                    : "等待检测任务";
+                : StatusText == RunStatusText.NoCsvFiles
+                    ? "请更换包含 CSV 文件的输入目录"
+                    : StatusText is RunStatusText.Failed or RunStatusText.Blocked
+                        ? "检查原因后重新开始检测"
+                        : StatusText == RunStatusText.Cancelled
+                            ? "可重新开始检测"
+                            : StatusText == RunStatusText.Completed
+                                ? "最新运行结果 · 未生成报告"
+                                : "等待检测任务";
 
     public string WorkbenchStatusBadgeText => SelectedReport is not null
         ? "历史报告"
         : IsRunning
-            ? string.IsNullOrWhiteSpace(CurrentFileText)
-                ? "准备中"
-                : CurrentFileText
+            ? IsRunCompleting
+                ? "汇总中"
+                : string.IsNullOrWhiteSpace(CurrentFileText)
+                    ? "准备中"
+                    : CurrentFileText
             : !string.IsNullOrWhiteSpace(ReportPath)
                 ? "报告已生成"
-                : "待开始";
+                : "";
 
     public Visibility WorkbenchStatusBadgeVisibility =>
         SelectedReport is not null
         || IsRunning
-        || !string.IsNullOrWhiteSpace(ReportPath)
+        || (!string.IsNullOrWhiteSpace(ReportPath)
+            && !RunStatusText.IsFailure(StatusText)
+            && StatusText != RunStatusText.NoCsvFiles)
             ? Visibility.Visible
             : Visibility.Collapsed;
 
     private RunSetupReadinessState RunSetupReadiness => new(
-        IsRunning,
         IsDetectionConfigDirty,
         !string.IsNullOrWhiteSpace(_activeDetectionConfigPath),
-        StatusText,
-        ReportPath,
         IsLocalInputReady(),
         IsConfigReady());
 
@@ -396,13 +391,6 @@ public partial class MainViewModel
     {
         get
         {
-            if (IsRunning)
-            {
-                return string.IsNullOrWhiteSpace(CurrentFileText)
-                    ? "检测正在运行，完成后可在右侧查看结果。"
-                    : CurrentFileText;
-            }
-
             if (IsDetectionConfigDirty)
             {
                 return "修改会在停止输入后自动保存。";
@@ -411,18 +399,6 @@ public partial class MainViewModel
             if (string.IsNullOrWhiteSpace(_activeDetectionConfigPath))
             {
                 return "请检查检测设置，或导入有效文件。";
-            }
-
-            if (RunStatusText.IsFailure(StatusText))
-            {
-                return LastFailureText == "暂无失败"
-                    ? DiagnosticActionText
-                    : LastFailureText;
-            }
-
-            if (!string.IsNullOrWhiteSpace(ReportPath))
-            {
-                return $"最新报告已生成: {Path.GetFileName(ReportPath)}";
             }
 
             if (!IsLocalInputReady())
@@ -451,7 +427,7 @@ public partial class MainViewModel
 
     public string FailureActionTitleText => StatusText == RunStatusText.Blocked
         ? "运行前检查未通过"
-        : "检测失败";
+        : "失败原因";
 
     public string FailureActionBodyText => LastFailureText == "暂无失败"
         ? DiagnosticActionText

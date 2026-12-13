@@ -142,43 +142,6 @@ public partial class MainViewModel
         }
     }
 
-    [RelayCommand]
-    private void CopyRunDiagnostics()
-    {
-        // The workbench failure panel needs run/report state, not the full
-        // About page snapshot (build metadata, hardware, install paths).  Keep
-        // this copy short and path-redacted so it can be pasted into a run
-        // support thread.
-        var lines = new List<string>
-        {
-            "运行诊断: 已脱敏本机路径和凭据",
-            $"状态: {WorkbenchStatusText}",
-            $"报告: {(string.IsNullOrWhiteSpace(WorkbenchReportPath) ? "未生成" : WorkbenchReportPath)}",
-        };
-        if (LastFailureText != "暂无失败")
-        {
-            lines.Add($"最近错误: {LastFailureText}");
-        }
-
-        lines.Add(Diagnostics.BuildClipboardText(includeHeader: false));
-        try
-        {
-            CopyTextToClipboard(DiagnosticsRedactor.Redact(string.Join(Environment.NewLine, lines)));
-            AddLog("状态检查", "已复制运行诊断信息。");
-        }
-        catch (Exception ex) when (ex is System.Runtime.InteropServices.COMException
-                                   or InvalidOperationException
-                                   or UnauthorizedAccessException)
-        {
-            // The command lives on the workbench, so report there rather than
-            // in the hidden Settings page's transient bar.
-            RunSetupFeedbackText = "复制运行诊断失败，请解锁桌面后重试。";
-            RunSetupFeedbackSeverity = InfoBarSeverity.Warning;
-            IsRunSetupFeedbackOpen = true;
-            AddLog("状态检查提醒", "复制运行诊断失败。");
-        }
-    }
-
     [RelayCommand(CanExecute = nameof(CanEditRunConfiguration))]
     private void ResetSettingsToDefaults()
     {

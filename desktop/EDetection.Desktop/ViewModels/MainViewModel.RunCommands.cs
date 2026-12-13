@@ -192,8 +192,7 @@ public partial class MainViewModel
             _pendingCompletionAction = _runEvents.BuildAction(evt, BuildRunEventState());
             SetRunPhase(RunTelemetryPhase.Completing);
             IsRunCompleting = true;
-            RunTelemetry.ApplyCurrentFile("正在完成");
-            StatusText = "正在完成";
+            StatusText = RunStatusText.Completing;
             UpdateRunTelemetry();
             return;
         }
@@ -224,6 +223,8 @@ public partial class MainViewModel
         if (action.TelemetryPhase is { } telemetryPhase)
         {
             SetRunPhase(telemetryPhase);
+            OnPropertyChanged(nameof(RunTelemetryVisibility));
+            OnPropertyChanged(nameof(StatusProgressVisibility));
         }
 
         if (action.ApplySummary)
@@ -428,9 +429,7 @@ public partial class MainViewModel
             {
                 IsCancelConfirmationPending = false;
                 _cancelPromptCts = null;
-                StatusText = string.IsNullOrWhiteSpace(CurrentFileText)
-                    ? "处理中..."
-                    : CurrentFileText;
+                StatusText = RunStatusText.Running;
                 SetTaskbarProgress(TaskbarProgressKind.Normal, ProgressPercent);
             }
         }
@@ -475,7 +474,7 @@ public partial class MainViewModel
             DetailIssueTypeFilters.Add("全部类型");
             ActiveRunSummaryText = "";
             RunTelemetry.Reset();
-            FilteredDetailPreview.Clear();
+            _detailGroups = [];
         }
         finally
         {
@@ -487,14 +486,12 @@ public partial class MainViewModel
         // the previous run.  Keep the entries; only reset the filters.
         RuntimeLogs.ClearFilters();
         NotifyDetailPreviewChanged();
-        CopyFilteredDetailsCommand.NotifyCanExecuteChanged();
     }
 
     private void ApplyReportSummary(DetectionBackendEvent evt)
     {
         ApplyReportSummarySnapshot(_runState.BuildReportSummary(evt));
         RefreshDetailPreview();
-        SelectFirstVisibleDetailIfAvailable();
     }
 
     private void ApplyReportSummarySnapshot(ReportSummarySnapshot snapshot)
@@ -533,7 +530,7 @@ public partial class MainViewModel
             : DetailPreview;
         var result = _detailPreview.Refresh(
             source,
-            SelectedDetail,
+            selectedDetail: null,
             DetailIssueTypeFilters,
             BuildDetailFilterState());
         DetailIssueTypeFilters.Clear();
@@ -547,37 +544,24 @@ public partial class MainViewModel
             SelectedIssueTypeFilterIndex = result.SelectedIssueTypeFilterIndex;
         }
 
-        EDetection.Desktop.Collections.ObservableCollectionSync.Sync(
-            FilteredDetailPreview,
-            result.FilteredDetails);
-
-        if (!ReferenceEquals(SelectedDetail, result.SelectedDetail))
-        {
-            SelectedDetail = result.SelectedDetail;
-        }
+        var groups = _detailRanges.Compose(
+            source,
+            SelectedReport?.InputDirectory ?? InputDirectory);
+        var filtered = _detailRanges.Filter(groups, BuildDetailFilterState(), DetailIssueTypeFilters);
+        _detailGroups = _detailRanges.Sort(filtered, SelectedDetailSortKey, DetailSortDescending);
 
         NotifyDetailPreviewChanged();
-        CopyFilteredDetailsCommand.NotifyCanExecuteChanged();
-        OpenFirstAnomalySourceCommand.NotifyCanExecuteChanged();
     }
 
     private void NotifyDetailPreviewChanged()
     {
         OnPropertyChanged(nameof(DetailPreviewStatusText));
-        OnPropertyChanged(nameof(WorkbenchFilteredDetailPreview));
+        OnPropertyChanged(nameof(WorkbenchFilteredDetailGroups));
         OnPropertyChanged(nameof(WorkbenchDetailPreviewStatusText));
         OnPropertyChanged(nameof(DetailSortStatusText));
         OnPropertyChanged(nameof(DetailTableEmptyStateTitle));
         OnPropertyChanged(nameof(DetailTableEmptyStateHint));
         OnPropertyChanged(nameof(DetailTableEmptyStateVisibility));
-    }
-
-    private void SelectFirstVisibleDetailIfAvailable()
-    {
-        if (SelectedDetail is null && FilteredDetailPreview.Count > 0)
-        {
-            SelectedDetail = FilteredDetailPreview[0];
-        }
     }
 
     private ReportDetailFilterState BuildDetailFilterState() =>
@@ -601,7 +585,6 @@ public partial class MainViewModel
     private void NotifyWorkbenchSnapshotChanged()
     {
         OnPropertyChanged(nameof(IsShowingReportSnapshot));
-        OnPropertyChanged(nameof(WorkbenchModeText));
         OnPropertyChanged(nameof(WorkbenchStatusText));
         OnPropertyChanged(nameof(WorkbenchProgressText));
         OnPropertyChanged(nameof(WorkbenchProgressPercent));
@@ -614,21 +597,16 @@ public partial class MainViewModel
         OnPropertyChanged(nameof(WorkbenchReportPathText));
         OnPropertyChanged(nameof(WorkbenchReportPathToolTip));
         OnPropertyChanged(nameof(WorkbenchReportButtonText));
-        OnPropertyChanged(nameof(WorkbenchReportFolderButtonText));
         OnPropertyChanged(nameof(WorkbenchContextText));
         OnPropertyChanged(nameof(WorkbenchReportDeviceCount));
         OnPropertyChanged(nameof(WorkbenchHighRiskDevices));
         OnPropertyChanged(nameof(WorkbenchTopIssueTypes));
         OnPropertyChanged(nameof(WorkbenchSensorOverviewText));
         OnPropertyChanged(nameof(WorkbenchDetailPreviewTotalCount));
-        OnPropertyChanged(nameof(WorkbenchFilteredDetailPreview));
+        OnPropertyChanged(nameof(WorkbenchFilteredDetailGroups));
         OnPropertyChanged(nameof(WorkbenchDetailPreviewStatusText));
         OpenCurrentReportCommand.NotifyCanExecuteChanged();
-        OpenCurrentReportFolderCommand.NotifyCanExecuteChanged();
-        CopyCurrentReportPathCommand.NotifyCanExecuteChanged();
-        CopyFilteredDetailsCommand.NotifyCanExecuteChanged();
         CopyCompletionSummaryCommand.NotifyCanExecuteChanged();
-        OpenFirstAnomalySourceCommand.NotifyCanExecuteChanged();
     }
 
     private bool CanShowCurrentRun() => SelectedReport is not null;
@@ -646,7 +624,7 @@ public partial class MainViewModel
     private void CopyCompletionSummary()
     {
         CopyTextToClipboard(BuildCompletionSummaryText());
-        AddLog("复制", "已复制检测完成摘要。");
+        AddLog("复制", "已复制检测摘要。");
     }
 
 }

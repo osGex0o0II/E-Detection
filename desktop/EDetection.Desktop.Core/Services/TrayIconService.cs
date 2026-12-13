@@ -16,7 +16,6 @@ public sealed class TrayIconService : IDisposable
     private const uint WmAppCommandStart = 1004;
     private const uint WmAppCommandCancel = 1005;
     private const uint WmAppCommandOpenReport = 1006;
-    private const uint WmAppCommandOpenReportFolder = 1007;
 
     // Explorer broadcasts this registered message after it restarts. Tray icons
     // registered with the old shell are lost at that point, so the icon has to
@@ -37,7 +36,6 @@ public sealed class TrayIconService : IDisposable
     private bool _canStart;
     private bool _canCancel;
     private bool _canOpenReport;
-    private bool _canOpenReportFolder;
     private bool _reportIsSnapshot;
     private bool _classRegistered;
     private bool _iconAdded;
@@ -71,8 +69,6 @@ public sealed class TrayIconService : IDisposable
 
     public event EventHandler? OpenReportRequested;
 
-    public event EventHandler? OpenReportFolderRequested;
-
     public bool IsAvailable => _iconAdded;
 
     public void UpdateStatus(ShellStatusSnapshot status)
@@ -105,13 +101,11 @@ public sealed class TrayIconService : IDisposable
         bool canStart,
         bool canCancel,
         bool canOpenReport,
-        bool canOpenReportFolder,
         bool reportIsSnapshot = false)
     {
         _canStart = canStart;
         _canCancel = canCancel;
         _canOpenReport = canOpenReport;
-        _canOpenReportFolder = canOpenReportFolder;
         _reportIsSnapshot = reportIsSnapshot;
     }
 
@@ -300,7 +294,6 @@ public sealed class TrayIconService : IDisposable
             // A history snapshot changes which report these commands target, so
             // the labels must not keep claiming "latest".
             AppendCommand(menu, WmAppCommandOpenReport, _reportIsSnapshot ? "打开选中报告" : "打开最新报告", _canOpenReport);
-            AppendCommand(menu, WmAppCommandOpenReportFolder, _reportIsSnapshot ? "打开选中报告目录" : "打开报告目录", _canOpenReportFolder);
             AppendMenu(menu, MenuFlags.Separator, 0, null);
             AppendMenu(menu, MenuFlags.String, WmAppCommandExit, "退出");
 
@@ -331,10 +324,6 @@ public sealed class TrayIconService : IDisposable
             else if (command == WmAppCommandOpenReport)
             {
                 OpenReportRequested?.Invoke(this, EventArgs.Empty);
-            }
-            else if (command == WmAppCommandOpenReportFolder)
-            {
-                OpenReportFolderRequested?.Invoke(this, EventArgs.Empty);
             }
             else if (command == WmAppCommandExit)
             {
