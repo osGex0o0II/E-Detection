@@ -504,7 +504,9 @@ public sealed class SettingsSourceContractTests
         Assert.DoesNotContain("AboutHealthSummary", navigation);
         Assert.DoesNotContain("AboutDiagnosticsCard", navigation);
         Assert.DoesNotContain("\"AboutTechnicalInfoSection\" =>", navigation);
-        Assert.Contains("channel.IsAdvancedExpanded = true;", navigation);
+        Assert.Contains("channel.IsExpanded = true;", navigation);
+        Assert.DoesNotContain("IsAdvancedExpanded", navigation);
+        Assert.DoesNotContain("new(\"高级设置\"", search);
         Assert.Contains("ExpandAllForSearch", search);
         Assert.Contains("TargetName: \"PushChannelList\", ExpandAllForSearch: true", search);
     }

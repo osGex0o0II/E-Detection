@@ -218,12 +218,11 @@ public sealed partial class SettingsView
         if (entry.ExpandAllForSearch && ViewModel is { } viewModel)
         {
             // Push-channel editors live inside a data template.  Search for a
-            // channel-level field must open the row and its 高级设置 expander;
-            // otherwise the focused control would still be collapsed.
+            // channel-level field must open the row; priority and group are
+            // directly visible inside the editor.
             foreach (var channel in viewModel.PushChannels)
             {
                 channel.IsExpanded = true;
-                channel.IsAdvancedExpanded = true;
             }
         }
 

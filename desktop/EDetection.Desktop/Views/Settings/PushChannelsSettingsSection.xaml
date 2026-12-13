@@ -196,51 +196,37 @@
                                     <!--
                                         Secondary options are provider-specific:
                                         ntfy has only a priority and Bark has only
-                                        a group.  Two separate expanders keep the
-                                        hidden provider's field out of the visual
-                                        tree instead of filling one generic bucket
-                                        with mutually exclusive controls.
+                                        a group.  They stay directly visible so a
+                                        persisted value is never hidden behind an
+                                        expander that search or a failed test would
+                                        have to open first.
                                     -->
-                                    <Expander x:Name="NtfyAdvancedExpander"
-                                              Visibility="{Binding NtfyVisibility}"
-                                              Header="{Binding NtfyAdvancedHeader}"
-                                              IsExpanded="{Binding IsAdvancedExpanded, Mode=TwoWay}"
-                                              HorizontalAlignment="Stretch"
-                                              HorizontalContentAlignment="Stretch"
-                                              AutomationProperties.Name="{Binding NtfyAdvancedHeader}">
-                                        <StackPanel Spacing="8">
-                                            <TextBlock Text="{Binding NtfyAdvancedDescription}"
-                                                       Style="{StaticResource PushChannelFieldLabelStyle}" />
-                                            <ComboBox SelectedIndex="{Binding PriorityIndex, Mode=TwoWay}"
-                                                      HorizontalAlignment="Stretch"
-                                                      AutomationProperties.Name="ntfy 优先级"
-                                                      AutomationProperties.HelpText="选择通知的提醒级别；默认使用“默认”。">
-                                                <ComboBoxItem Content="最低" />
-                                                <ComboBoxItem Content="低" />
-                                                <ComboBoxItem Content="默认" />
-                                                <ComboBoxItem Content="高" />
-                                                <ComboBoxItem Content="紧急" />
-                                            </ComboBox>
-                                        </StackPanel>
-                                    </Expander>
-                                    <Expander x:Name="BarkAdvancedExpander"
-                                              Visibility="{Binding BarkVisibility}"
-                                              Header="{Binding BarkAdvancedHeader}"
-                                              IsExpanded="{Binding IsAdvancedExpanded, Mode=TwoWay}"
-                                              HorizontalAlignment="Stretch"
-                                              HorizontalContentAlignment="Stretch"
-                                              AutomationProperties.Name="{Binding BarkAdvancedHeader}">
-                                        <StackPanel Spacing="8">
-                                            <TextBlock Text="{Binding BarkAdvancedDescription}"
-                                                       Style="{StaticResource PushChannelFieldLabelStyle}" />
-                                            <TextBox Text="{Binding Group, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
-                                                     MaxLength="128"
-                                                     HorizontalAlignment="Stretch"
-                                                     AutomationProperties.Name="Bark 分组"
-                                                     AutomationProperties.HelpText="用于在 Bark 客户端中归类通知。"
-                                                     PlaceholderText="E-Detection" />
-                                        </StackPanel>
-                                    </Expander>
+                                    <StackPanel Visibility="{Binding NtfyVisibility}" Spacing="3">
+                                        <TextBlock Text="优先级设置" Style="{StaticResource PushChannelFieldLabelStyle}" />
+                                        <ComboBox SelectedIndex="{Binding PriorityIndex, Mode=TwoWay}"
+                                                  HorizontalAlignment="Stretch"
+                                                  AutomationProperties.Name="ntfy 优先级"
+                                                  AutomationProperties.HelpText="选择通知的提醒级别；默认使用“默认”。">
+                                            <ComboBoxItem Content="最低" />
+                                            <ComboBoxItem Content="低" />
+                                            <ComboBoxItem Content="默认" />
+                                            <ComboBoxItem Content="高" />
+                                            <ComboBoxItem Content="紧急" />
+                                        </ComboBox>
+                                        <TextBlock Text="只影响通知在 ntfy 客户端中的提醒级别，不影响发送结果。"
+                                                   Style="{StaticResource PushChannelFieldLabelStyle}" />
+                                    </StackPanel>
+                                    <StackPanel Visibility="{Binding BarkVisibility}" Spacing="3">
+                                        <TextBlock Text="分组设置" Style="{StaticResource PushChannelFieldLabelStyle}" />
+                                        <TextBox Text="{Binding Group, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                                                 MaxLength="128"
+                                                 HorizontalAlignment="Stretch"
+                                                 AutomationProperties.Name="Bark 分组"
+                                                 AutomationProperties.HelpText="用于在 Bark 客户端中归类通知。"
+                                                 PlaceholderText="E-Detection" />
+                                        <TextBlock Text="用于在 Bark 客户端中归类通知；留空时使用服务端默认分组。"
+                                                   Style="{StaticResource PushChannelFieldLabelStyle}" />
+                                    </StackPanel>
 
                                     <StackPanel Spacing="3">
                                         <TextBlock Text="{Binding SecretLabel}" Style="{StaticResource PushChannelFieldLabelStyle}" />

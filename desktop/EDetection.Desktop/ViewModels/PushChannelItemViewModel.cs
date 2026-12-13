@@ -26,7 +26,6 @@ public partial class PushChannelItemViewModel : ObservableObject
         HasSecret = hasSecret;
         SecretStatusText = hasSecret ? "已保存在本应用" : "尚未保存";
         IsExpanded = false;
-        IsAdvancedExpanded = false;
     }
 
     public string Id { get; }
@@ -65,11 +64,6 @@ public partial class PushChannelItemViewModel : ObservableObject
     [ObservableProperty]
     public partial bool IsExpanded { get; set; }
 
-    // Per-editor disclosure state.  Deliberately not persisted: a restart
-    // returns every channel editor to its compact first layer.
-    [ObservableProperty]
-    public partial bool IsAdvancedExpanded { get; set; }
-
     [ObservableProperty]
     public partial string PendingSecret { get; set; } = "";
 
@@ -96,19 +90,6 @@ public partial class PushChannelItemViewModel : ObservableObject
         _ when IsBarkProvider => "Bark",
         _ => string.IsNullOrWhiteSpace(Provider) ? "未知" : Provider,
     };
-
-    // Each provider has a different secondary option, so the disclosure is
-    // labelled and described per provider instead of using one generic
-    // "advanced" bucket that shows unrelated fields.
-    public string NtfyAdvancedHeader => "高级设置（ntfy 优先级）";
-
-    public string BarkAdvancedHeader => "高级设置（Bark 分组）";
-
-    public string NtfyAdvancedDescription =>
-        "优先级只影响 ntfy 通知在客户端中的提醒级别，不影响发送成功或失败。";
-
-    public string BarkAdvancedDescription =>
-        $"分组用于在 Bark 客户端中归类通知；留空时由服务端使用默认分组，最多 {PushChannelPolicy.MaxGroupLength} 个字符。";
 
     public string DisplayName =>
         string.IsNullOrWhiteSpace(Name) ? "未命名渠道" : Name.Trim();
@@ -212,33 +193,6 @@ public partial class PushChannelItemViewModel : ObservableObject
     public Visibility DuplicateHintVisibility => string.IsNullOrEmpty(_duplicateHintText)
         ? Visibility.Collapsed
         : Visibility.Visible;
-
-    /// <summary>
-    /// Advanced fields are normally constrained by the editors, but a
-    /// hand-edited settings file can still produce an out-of-range priority or
-    /// oversized group.  The section uses this to open and focus 高级设置
-    /// before a test fails with an unrelated network-looking error.
-    /// </summary>
-    public bool TryGetAdvancedValidationError(out string fieldName, out string message)
-    {
-        if (IsNtfyProvider && PriorityIndex is < 0 or > 4)
-        {
-            fieldName = "ntfy 优先级";
-            message = "ntfy 优先级无效";
-            return true;
-        }
-
-        if (IsBarkProvider && (Group ?? "").Length > PushChannelPolicy.MaxGroupLength)
-        {
-            fieldName = "Bark 分组";
-            message = $"Bark 分组不能超过 {PushChannelPolicy.MaxGroupLength} 个字符";
-            return true;
-        }
-
-        fieldName = "";
-        message = "";
-        return false;
-    }
 
     public void RefreshSecret(bool hasSecret)
     {

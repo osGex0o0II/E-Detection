@@ -224,13 +224,6 @@ public partial class MainViewModel
             return;
         }
 
-        if (item.TryGetAdvancedValidationError(out _, out var advancedError))
-        {
-            item.IsAdvancedExpanded = true;
-            item.TestStatus.Fail(advancedError);
-            return;
-        }
-
         item.TestStatus.Run($"正在发送 {item.ProviderDisplayName} 测试推送…");
         var request = new DesktopNotificationRequest(
             DesktopNotificationKind.Success,

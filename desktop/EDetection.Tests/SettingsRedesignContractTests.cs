@@ -86,23 +86,29 @@ public sealed class SettingsRedesignContractTests
     }
 
     [Fact]
-    public void PushChannelsHaveUniqueNamesAndAdvancedSettings()
+    public void PushChannelsHaveUniqueNamesAndDirectPriorityAndGroupFields()
     {
         var xaml = ReadSource("desktop/EDetection.Desktop/Views/Settings/PushChannelsSettingsSection.xaml");
         var model = ReadSource("desktop/EDetection.Desktop.Core/Models/PushChannelSettings.cs");
         var viewModel = ReadSource("desktop/EDetection.Desktop/ViewModels/MainViewModel.PushChannels.cs");
         var item = ReadSource("desktop/EDetection.Desktop/ViewModels/PushChannelItemViewModel.cs");
 
-        Assert.Contains("x:Name=\"NtfyAdvancedExpander\"", xaml);
-        Assert.Contains("x:Name=\"BarkAdvancedExpander\"", xaml);
-        Assert.DoesNotContain("x:Name=\"PushChannelAdvancedExpander\"", xaml);
-        Assert.Contains("Header=\"{Binding NtfyAdvancedHeader}\"", xaml);
-        Assert.Contains("Header=\"{Binding BarkAdvancedHeader}\"", xaml);
-        Assert.Contains("Text=\"{Binding NtfyAdvancedDescription}\"", xaml);
-        Assert.Contains("Text=\"{Binding BarkAdvancedDescription}\"", xaml);
-        Assert.Contains("IsExpanded=\"{Binding IsAdvancedExpanded, Mode=TwoWay}\"", xaml);
+        Assert.DoesNotContain("<Expander", xaml);
+        Assert.DoesNotContain("NtfyAdvancedExpander", xaml);
+        Assert.DoesNotContain("BarkAdvancedExpander", xaml);
+        Assert.DoesNotContain("IsAdvancedExpanded", xaml);
+        Assert.DoesNotContain("NtfyAdvancedHeader", xaml);
+        Assert.DoesNotContain("BarkAdvancedHeader", xaml);
+        Assert.Contains("Text=\"优先级设置\"", xaml);
+        Assert.Contains("Text=\"分组设置\"", xaml);
+        Assert.Contains("SelectedIndex=\"{Binding PriorityIndex, Mode=TwoWay}\"", xaml);
+        Assert.Contains("Text=\"{Binding Group, Mode=TwoWay, UpdateSourceTrigger=LostFocus}\"", xaml);
         Assert.Contains("AutomationProperties.Name=\"ntfy 优先级\"", xaml);
         Assert.Contains("AutomationProperties.Name=\"Bark 分组\"", xaml);
+        Assert.Contains("MaxLength=\"128\"", xaml);
+        Assert.Contains("PlaceholderText=\"E-Detection\"", xaml);
+        Assert.Contains("Visibility=\"{Binding NtfyVisibility}\"", xaml);
+        Assert.Contains("Visibility=\"{Binding BarkVisibility}\"", xaml);
         Assert.DoesNotContain("Header=\"高级设置\"", xaml);
         Assert.DoesNotContain("PushPolicyDescription", xaml);
         Assert.DoesNotContain("可添加多个 ntfy 或 Bark 渠道", xaml);
@@ -117,12 +123,12 @@ public sealed class SettingsRedesignContractTests
         Assert.Contains("已添加推送渠道", viewModel);
         Assert.Contains("已删除推送渠道", viewModel);
         Assert.Contains("已自动改为", viewModel);
-        Assert.Contains("IsAdvancedExpanded", item);
-        Assert.Contains("NtfyAdvancedHeader", item);
-        Assert.Contains("BarkAdvancedHeader", item);
-        Assert.Contains("TryGetAdvancedValidationError", item);
-        Assert.Contains("IsNtfyProvider && PriorityIndex", item);
-        Assert.Contains("IsBarkProvider && (Group", item);
+        Assert.DoesNotContain("IsAdvancedExpanded", item);
+        Assert.DoesNotContain("NtfyAdvancedHeader", item);
+        Assert.DoesNotContain("BarkAdvancedHeader", item);
+        Assert.DoesNotContain("TryGetAdvancedValidationError", item);
+        Assert.Contains("PriorityIndex", item);
+        Assert.Contains("Group", item);
     }
 
     [Fact]
@@ -159,7 +165,7 @@ public sealed class SettingsRedesignContractTests
     }
 
     [Fact]
-    public void SearchTargetsTheAdvancedPushAndAboutActions()
+    public void SearchTargetsThePushFieldsAndAboutActions()
     {
         var search = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.Search.cs");
         var navigation = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.Navigation.cs");
@@ -167,20 +173,24 @@ public sealed class SettingsRedesignContractTests
         foreach (var entry in new[]
                  {
                      "new(\"推送渠道名称\"",
-                     "new(\"高级设置\"",
                      "new(\"ntfy 优先级\"",
                      "new(\"Bark 分组\"",
                      "new(\"项目地址\"",
+                     "new(\"技术信息\"",
                  })
         {
             Assert.Contains(entry, search);
         }
 
+        Assert.DoesNotContain("new(\"高级设置\"", search);
+        Assert.DoesNotContain("NtfyAdvanced", search);
+        Assert.DoesNotContain("BarkAdvanced", search);
         Assert.Contains(
-            "TargetName: \"AboutCheckForUpdatesButton\"",
+            "TargetName: \"AboutTechnicalInfoSection\"",
             search);
         Assert.Contains("ExpandAllForSearch: true", search);
-        Assert.Contains("channel.IsAdvancedExpanded = true;", navigation);
+        Assert.Contains("channel.IsExpanded = true;", navigation);
+        Assert.DoesNotContain("IsAdvancedExpanded", navigation);
     }
 
     private static string ReadSource(string relativePath)

@@ -502,9 +502,6 @@ foreach ($required in @(
     'new("添加推送渠道"',
     'new("推送策略"',
     'new("推送渠道名称"',
-    'new("高级设置"',
-    'new("ntfy 高级设置"',
-    'new("Bark 高级设置"',
     'new("ntfy 推送"',
     'new("ntfy 优先级"',
     'new("Bark 推送"',
@@ -549,8 +546,9 @@ if ($settingsSearch -match 'AboutDiagnosticsExpander') {
 }
 if ($settingsNavigation -notmatch 'is Expander plainExpander' -or
     $settingsNavigation -notmatch 'plainExpander\.IsExpanded = true;' -or
-    $settingsNavigation -notmatch 'channel\.IsAdvancedExpanded = true;') {
-    throw "Settings smoke: the shared expander fallback or advanced-search expansion is missing."
+    $settingsNavigation -notmatch 'channel\.IsExpanded = true;' -or
+    $settingsNavigation -match 'IsAdvancedExpanded') {
+    throw "Settings smoke: the shared expander fallback or push-editor search expansion is missing."
 }
 
 if ($settingsXaml -notmatch 'HorizontalScrollMode="Disabled"' -or
@@ -624,13 +622,12 @@ foreach ($required in @(
     'Content="首个成功后停止"',
     'Content="首个失败后停止"',
     'PasswordBox Password="{Binding PendingSecret, Mode=TwoWay}"',
-    'x:Name="NtfyAdvancedExpander"',
-    'x:Name="BarkAdvancedExpander"',
-    'Header="{Binding NtfyAdvancedHeader}"',
-    'Header="{Binding BarkAdvancedHeader}"',
-    'Text="{Binding NtfyAdvancedDescription}"',
-    'Text="{Binding BarkAdvancedDescription}"',
-    'IsExpanded="{Binding IsAdvancedExpanded, Mode=TwoWay}"',
+    'Text="优先级设置"',
+    'Text="分组设置"',
+    'SelectedIndex="{Binding PriorityIndex, Mode=TwoWay}"',
+    'Text="{Binding Group, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"',
+    'MaxLength="128"',
+    'PlaceholderText="E-Detection"',
     'AutomationProperties.Name="ntfy 优先级"',
     'AutomationProperties.Name="Bark 分组"',
     'Click="DeleteChannel_Click"',
@@ -645,10 +642,11 @@ foreach ($required in @(
 if ($pushChannelsXaml -match 'EnableNtfyNotifications|EnableBarkNotifications|NtfyServerUrl|BarkServerUrl' -or
     $pushChannelsXaml -match 'PushPolicyDescription' -or
     $pushChannelsXaml -match '可添加多个 ntfy 或 Bark 渠道' -or
-    $pushChannelsXaml -match 'x:Name="PushChannelAdvancedExpander"' -or
+    $pushChannelsXaml -match '<Expander' -or
+    $pushChannelsXaml -match 'IsAdvancedExpanded' -or
     $pushChannelsXaml -match 'Header="高级设置"' -or
     $settingsXaml -match 'x:Name="NtfyEnableCard"|x:Name="BarkEnableCard"|x:Name="NtfySettingsExpander"|x:Name="BarkSettingsExpander"') {
-    throw "Settings smoke: the fixed ntfy/Bark cards, generic advanced bucket and redundant push copy must stay removed."
+    throw "Settings smoke: the fixed ntfy/Bark cards, advanced expanders and redundant push copy must stay removed."
 }
 
 if (![string]::IsNullOrWhiteSpace($PackagePath) -and [string]::IsNullOrWhiteSpace($AppPath)) {
@@ -2995,15 +2993,15 @@ try {
     }
     $pushStatusName = $pushStatusElement.Current.Name
 
-    # The advanced disclosure is provider-specific: an ntfy editor exposes a
-    # priority, not a Bark group (and vice versa).  Open it here so the smoke
-    # captures both the header text and the only field it contains.
-    $ntfyAdvancedHeader = Wait-ForAutomationName $mainWindow.Handle "高级设置（ntfy 优先级）" $WaitSeconds
-    [void](Expand-AutomationElement $mainWindow.Handle "高级设置（ntfy 优先级）" $WaitSeconds)
-    Start-Sleep -Milliseconds 300
+    # The provider-specific field is directly visible in the editor: an ntfy
+    # row exposes a priority and never a Bark group (and vice versa).
+    $ntfyPriorityLabel = Wait-ForAutomationName $mainWindow.Handle "优先级设置" $WaitSeconds
     $ntfyPriorityControl = Wait-ForAutomationName $mainWindow.Handle "ntfy 优先级" $WaitSeconds
     Bring-AutomationElementIntoView $mainWindow.Handle "ntfy 优先级" $WaitSeconds | Out-Null
-    $settingsScreenshots["PushAdvancedNtfy"] = (Save-WindowScreenshot $mainWindow.Handle $outputFull "settings-push-advanced-ntfy" $screenshotTimestamp).Path
+    if ($null -ne (Find-AutomationElementByIdOrNull $mainWindow.Handle "NtfyAdvancedExpander" 1)) {
+        throw "Settings smoke: the ntfy advanced expander must stay removed."
+    }
+    $settingsScreenshots["PushFieldsNtfy"] = (Save-WindowScreenshot $mainWindow.Handle $outputFull "settings-push-fields-ntfy" $screenshotTimestamp).Path
 
     # Exercise the row actions: test a disabled channel (inline failure without
     # network), enable it, move it above the first channel, and delete the
@@ -3041,12 +3039,13 @@ try {
     $barkEditorExpand = Get-AutomationElementById $mainWindow.Handle "PushChannelExpand_smoke-bark-1" $WaitSeconds
     $barkEditorExpand.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
     Start-Sleep -Milliseconds 400
-    $barkAdvancedHeader = Wait-ForAutomationName $mainWindow.Handle "高级设置（Bark 分组）" $WaitSeconds
-    [void](Expand-AutomationElement $mainWindow.Handle "高级设置（Bark 分组）" $WaitSeconds)
-    Start-Sleep -Milliseconds 300
+    $barkGroupLabel = Wait-ForAutomationName $mainWindow.Handle "分组设置" $WaitSeconds
     $barkGroupControl = Wait-ForAutomationName $mainWindow.Handle "Bark 分组" $WaitSeconds
     Bring-AutomationElementIntoView $mainWindow.Handle "Bark 分组" $WaitSeconds | Out-Null
-    $settingsScreenshots["PushAdvancedBark"] = (Save-WindowScreenshot $mainWindow.Handle $outputFull "settings-push-advanced-bark" $screenshotTimestamp).Path
+    if ($null -ne (Find-AutomationElementByIdOrNull $mainWindow.Handle "BarkAdvancedExpander" 1)) {
+        throw "Settings smoke: the Bark advanced expander must stay removed."
+    }
+    $settingsScreenshots["PushFieldsBark"] = (Save-WindowScreenshot $mainWindow.Handle $outputFull "settings-push-fields-bark" $screenshotTimestamp).Path
 
     # Capture the header geometry before the overlay appears.  The page-level
     # bar must not move the title, poem or navigation when it opens.
@@ -3705,9 +3704,9 @@ try {
         NtfyTopicControl = $ntfyTopicControl
         NtfyTestButton = $ntfyTestButton
         NtfyStatusName = $pushStatusName
-        NtfyAdvancedHeader = $ntfyAdvancedHeader
+        NtfyPriorityLabel = $ntfyPriorityLabel
         NtfyPriorityControl = $ntfyPriorityControl
-        BarkAdvancedHeader = $barkAdvancedHeader
+        BarkGroupLabel = $barkGroupLabel
         BarkGroupControl = $barkGroupControl
         PushChannelActionsVerified = $pushChannelActionsVerified
         PushChannelOrderChanged = $pushChannelOrderChanged

@@ -252,46 +252,7 @@ public sealed partial class PushChannelsSettingsSection : UserControl
             return;
         }
 
-        if (item.TryGetAdvancedValidationError(out var fieldName, out var message))
-        {
-            // The advanced values are the only inputs hidden by the expander.
-            // Open and focus the offending field before reporting the error so
-            // the user does not hunt through a collapsed section.
-            item.IsAdvancedExpanded = true;
-            item.TestStatus.Fail(message);
-            DispatcherQueue.TryEnqueue(() =>
-            {
-                DispatcherQueue.TryEnqueue(() => FocusAdvancedField(item, fieldName));
-            });
-            return;
-        }
-
         await viewModel.SendTestPushChannelAsync(item);
-    }
-
-    private void FocusAdvancedField(PushChannelItemViewModel item, string fieldName)
-    {
-        var row = FindDescendants<Border>(PushChannelList).FirstOrDefault(border =>
-            string.Equals(
-                Microsoft.UI.Xaml.Automation.AutomationProperties.GetAutomationId(border),
-                item.RowAutomationId,
-                StringComparison.Ordinal));
-        if (row is null)
-        {
-            return;
-        }
-
-        foreach (var control in FindDescendants<Control>(row))
-        {
-            if (string.Equals(
-                    Microsoft.UI.Xaml.Automation.AutomationProperties.GetName(control),
-                    fieldName,
-                    StringComparison.Ordinal)
-                && control.Focus(FocusState.Programmatic))
-            {
-                return;
-            }
-        }
     }
 
     private static PushChannelItemViewModel? GetItem(object sender) =>
