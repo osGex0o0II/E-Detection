@@ -38,9 +38,6 @@ public sealed partial class AboutViewModel : ObservableObject
     public partial string CommitText { get; set; } = PendingValue;
 
     [ObservableProperty]
-    public partial string ConfigurationText { get; set; } = PendingValue;
-
-    [ObservableProperty]
     public partial string BuildDateText { get; set; } = PendingValue;
 
     [ObservableProperty]
@@ -68,13 +65,7 @@ public sealed partial class AboutViewModel : ObservableObject
     public partial string Architecture { get; set; } = PendingValue;
 
     [ObservableProperty]
-    public partial string ProcessArchitectureText { get; set; } = PendingValue;
-
-    [ObservableProperty]
     public partial string InstallMode { get; set; } = PendingValue;
-
-    [ObservableProperty]
-    public partial string TechnicalDetails { get; set; } = PendingValue;
 
     public bool IsLoaded => _isLoaded;
 
@@ -109,9 +100,11 @@ public sealed partial class AboutViewModel : ObservableObject
         }
         catch
         {
+            // Show the unknown fallback immediately, but leave the loaded flag
+            // clear so re-entering About retries the system queries instead of
+            // pinning the page to 未知 for the rest of the session.
             ApplyUnavailable();
             _hasAppliedData = true;
-            _isLoaded = true;
         }
         finally
         {
@@ -123,18 +116,11 @@ public sealed partial class AboutViewModel : ObservableObject
         }
     }
 
-    public void Refresh()
-    {
-        _isLoaded = false;
-        _ = EnsureLoadedAsync();
-    }
-
     private void Apply(SystemInfoSnapshot snapshot)
     {
         var build = snapshot.Build;
         ProductVersion = build.ProductVersion;
         CommitText = build.ShortCommit;
-        ConfigurationText = build.Configuration;
         BuildDateText = build.BuildDate;
         RuntimeText = build.Runtime;
         OsName = snapshot.OsName;
@@ -144,16 +130,13 @@ public sealed partial class AboutViewModel : ObservableObject
         CpuCores = snapshot.CpuCores;
         Memory = snapshot.Memory;
         Architecture = snapshot.Architecture;
-        ProcessArchitectureText = build.ProcessArchitecture;
         InstallMode = snapshot.InstallMode;
-        TechnicalDetails = snapshot.TechnicalDetails;
     }
 
     private void ApplyUnavailable()
     {
         ProductVersion = Unknown;
         CommitText = Unknown;
-        ConfigurationText = Unknown;
         BuildDateText = Unknown;
         RuntimeText = Unknown;
         OsName = Unknown;
@@ -163,8 +146,6 @@ public sealed partial class AboutViewModel : ObservableObject
         CpuCores = Unknown;
         Memory = Unknown;
         Architecture = Unknown;
-        ProcessArchitectureText = Unknown;
         InstallMode = Unknown;
-        TechnicalDetails = Unknown;
     }
 }

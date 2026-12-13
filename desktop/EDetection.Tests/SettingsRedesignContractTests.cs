@@ -132,19 +132,18 @@ public sealed class SettingsRedesignContractTests
         var code = ReadSource("desktop/EDetection.Desktop/Views/Settings/AboutSettingsSection.xaml.cs");
         var appInfo = Regex.Match(
             xaml,
-            @"<TextBlock Text=""应用信息""[\s\S]*?<TextBlock Text=""状态与诊断""").Value;
-        var diagnostics = Regex.Match(
-            xaml,
-            @"<Border x:Name=""AboutDiagnosticsCard""[\s\S]*?<TextBlock Text=""系统与硬件""").Value;
+            @"<TextBlock Text=""应用信息""[\s\S]*?<TextBlock Text=""系统与硬件""").Value;
         var actions = Regex.Match(
             xaml,
             @"<Grid x:Name=""AboutProjectActions""[\s\S]*?</Grid>").Value;
 
         Assert.NotEmpty(appInfo);
-        Assert.NotEmpty(diagnostics);
         Assert.NotEmpty(actions);
         Assert.Contains("x:Name=\"AboutTechnicalInfoSection\"", appInfo);
-        Assert.DoesNotContain("x:Name=\"AboutTechnicalInfoSection\"", diagnostics);
+        Assert.DoesNotContain("状态与诊断", xaml);
+        Assert.DoesNotContain("AboutDiagnosticsCard", xaml);
+        Assert.DoesNotContain("AboutHealthGrid", xaml);
+        Assert.Contains("Grid.SetColumnSpan(AboutRuntimeCell, 2);", code);
 
         Assert.Contains("x:Key=\"AboutActionButtonStyle\"", xaml);
         Assert.Equal(2, Regex.Matches(actions, "Style=\"{StaticResource AboutActionButtonStyle}\"").Count);

@@ -574,7 +574,6 @@ public partial class MainViewModel
         try
         {
             _startup.SetEnabled(value);
-            RefreshDesktopHealth();
             SavePreferenceSettings();
         }
         catch (Exception ex)
@@ -588,14 +587,12 @@ public partial class MainViewModel
             var startupStatus = _startup.GetStatus();
             AutoStartOnSignIn = startupStatus.IsEnabled;
             _syncingStartupPreference = false;
-            RefreshDesktopHealth();
             SavePreferenceSettings();
         }
     }
 
     partial void OnEnableDesktopNotificationsChanged(bool value)
     {
-        RefreshDesktopHealth();
         SavePreferenceSettings();
     }
 

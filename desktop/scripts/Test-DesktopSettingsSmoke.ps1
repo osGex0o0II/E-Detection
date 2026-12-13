@@ -372,9 +372,6 @@ if ($aboutXaml -notmatch 'x:Name="AboutCheckForUpdatesButton"' -or
     $aboutXaml -notmatch 'AutomationProperties\.AutomationId="UpdateCheckStatus"' -or
     $aboutXaml -notmatch 'x:Name="AboutRepositoryLink"' -or
     $aboutXaml -notmatch 'Click="OpenProjectAddress_Click"' -or
-    $aboutXaml -notmatch 'x:Name="AboutConnectivityCheckButton"' -or
-    $aboutXaml -notmatch 'AutomationProperties\.AutomationId="PoetryConnectivityStatus"' -or
-    $aboutXaml -notmatch 'AutomationProperties\.AutomationId="GitHubConnectivityStatus"' -or
     $aboutXaml -notmatch '完成后只打开所在文件夹，不会自动运行安装器' -or
     $aboutXaml -match '检查并下载更新' -or
     $aboutXaml -match '当前安装包未签名' -or
@@ -383,7 +380,7 @@ if ($aboutXaml -notmatch 'x:Name="AboutCheckForUpdatesButton"' -or
     $aboutXaml -match '链接与更新' -or
     $aboutXaml -match '问题反馈' -or
     $aboutXaml -match '打开发布页面') {
-    throw "Settings smoke: About must own the GitHub project actions, connectivity checks and one confirmed update action without the legacy links card."
+    throw "Settings smoke: About must own the GitHub project actions and one confirmed update action without the legacy links card."
 }
 if ($aboutXaml -notmatch '<Viewbox Width="20" Height="20" Stretch="Uniform">' -or
     $aboutXaml -notmatch '<Path Width="24"' -or
@@ -391,13 +388,12 @@ if ($aboutXaml -notmatch '<Viewbox Width="20" Height="20" Stretch="Uniform">' -o
     $aboutXaml -match '<PathIcon' -or
     $aboutXaml -match 'AboutDiagnosticsExpander' -or
     $aboutXaml -match 'AboutTechnicalInfoExpander' -or
-    $aboutXaml -notmatch 'x:Name="AboutDiagnosticsCard"' -or
-    $aboutXaml -notmatch 'x:Name="AboutHealthGrid"' -or
-    $aboutXaml -notmatch 'x:Name="AboutTechnicalInfoSection"' -or
-    $aboutXaml -notmatch 'AutomationProperties\.AutomationId="AboutHealthSummary"' -or
-    $aboutXaml -notmatch 'AutomationProperties\.AutomationId="AboutRefreshDiagnosticsButton"' -or
-    $aboutXaml -notmatch 'AutomationProperties\.AutomationId="AboutCopyDiagnosticsButton"') {
-    throw "Settings smoke: About must use the official GitHub mark and one merged diagnostics card without expanders."
+    $aboutXaml -match '状态与诊断' -or
+    $aboutXaml -match 'AboutDiagnosticsCard' -or
+    $aboutXaml -match 'AboutHealthGrid' -or
+    $aboutXaml -match 'AboutConnectivityCheckButton' -or
+    $aboutXaml -notmatch 'x:Name="AboutTechnicalInfoSection"') {
+    throw "Settings smoke: About must use the official GitHub mark, keep technical information, and drop the removed diagnostics/connectivity card."
 }
 $projectActions = [regex]::Match(
     $aboutXaml,
@@ -514,7 +510,6 @@ foreach ($required in @(
     'new("Bark 推送"',
     'new("Bark 分组"',
     'new("检查更新"',
-    'new("连接检测"',
     'new("生成 Excel 报告"',
     'new("重置设置"',
     'new("清除已保存的密钥"',
@@ -526,8 +521,7 @@ foreach ($required in @(
     'new("构建信息"',
     'new("项目地址"',
     'new("安装方式"',
-    'new("技术信息"',
-    'new("诊断"'
+    'new("技术信息"'
 )) {
     if ($settingsSearch -notmatch [regex]::Escape($required)) {
         throw "Settings smoke: the settings search index is missing '$required'."
@@ -541,9 +535,7 @@ foreach ($forbidden in @('new("获取更新"', 'new("更新状态"', 'new("更�
 foreach ($required in @(
     'TargetName: "AddPushChannelToolbarButton"',
     'TargetName: "AboutRepositoryLink"',
-    'TargetName: "AboutConnectivityCheckButton"',
-    'TargetName: "AboutDiagnosticsCard"',
-    'TargetName: "AboutHealthSummary"',
+    'TargetName: "AboutTechnicalInfoSection"',
     'TargetName: "AboutCheckForUpdatesButton"',
     'TargetName: "PushChannelList", ExpandAllForSearch: true',
     'ExpandSearchEntryContainers(entry);'
@@ -3292,28 +3284,24 @@ try {
             throw "Settings smoke: About $($entry.Key) value is '$($entry.Value)'."
         }
     }
-    $aboutHealthSummary = Get-AutomationElementById $mainWindow.Handle "AboutHealthSummary" $WaitSeconds
-    $aboutHealthSummaryName = $aboutHealthSummary.Current.Name
-    if ([string]::IsNullOrWhiteSpace($aboutHealthSummaryName)) {
-        throw "Settings smoke: the About health summary is empty."
-    }
-    foreach ($removedExpanderId in @("AboutDiagnosticsExpander", "AboutTechnicalInfoExpander")) {
-        if ($null -ne (Find-AutomationElementByIdOrNull $mainWindow.Handle $removedExpanderId 1)) {
-            throw "Settings smoke: the removed About expander '$removedExpanderId' is still present."
+    foreach ($removedAboutId in @(
+        "AboutDiagnosticsCard",
+        "AboutHealthSummary",
+        "AboutRefreshDiagnosticsButton",
+        "AboutCopyDiagnosticsButton",
+        "AboutConnectivityCheckButton",
+        "PoetryConnectivityStatus",
+        "GitHubConnectivityStatus",
+        "AboutDiagnosticsExpander",
+        "AboutTechnicalInfoExpander"
+    )) {
+        if ($null -ne (Find-AutomationElementByIdOrNull $mainWindow.Handle $removedAboutId 1)) {
+            throw "Settings smoke: the removed About diagnostics element '$removedAboutId' is still present."
         }
     }
-    $aboutConnectivityButton = Wait-ForAutomationName $mainWindow.Handle "检测连接" $WaitSeconds
-    $aboutConnectivityButtonName = $aboutConnectivityButton.Current.Name
-    $poetryConnectivityStatus = Get-AutomationElementById $mainWindow.Handle "PoetryConnectivityStatus" $WaitSeconds
-    $githubConnectivityStatus = Get-AutomationElementById $mainWindow.Handle "GitHubConnectivityStatus" $WaitSeconds
-    if ($poetryConnectivityStatus.Current.Name -ne "诗词服务连接状态" -or
-        $githubConnectivityStatus.Current.Name -ne "GitHub 连接状态") {
-        throw "Settings smoke: About connectivity rows are named '$($poetryConnectivityStatus.Current.Name)' / '$($githubConnectivityStatus.Current.Name)'."
+    if ($null -ne (Get-SettingsSurfaceElementByName $mainWindow.Handle "状态与诊断")) {
+        throw "Settings smoke: the removed 状态与诊断 section is still present."
     }
-    $refreshAboutDiagnosticsElement = Get-AutomationElementById $mainWindow.Handle "AboutRefreshDiagnosticsButton" $WaitSeconds
-    $refreshAboutDiagnosticsButton = $refreshAboutDiagnosticsElement.Current.Name
-    $refreshAboutDiagnosticsElement.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
-    Start-Sleep -Milliseconds 800
     try {
         $settingsScrollElement = Get-AutomationElementById $mainWindow.Handle "SettingsScroll" $WaitSeconds
         $settingsScrollPattern = [System.Windows.Automation.ScrollPattern]$settingsScrollElement.GetCurrentPattern(
@@ -3368,50 +3356,6 @@ try {
     $clearSavedSecretsButton = $clearSavedSecretsElement.Current.Name
     if (!$settingsResetVisible -or !$secretsVisibleInAbout) {
         throw "Settings smoke: 维护与安全 in About must expose reset and secret cleanup (reset=$settingsResetVisible, secrets=$secretsVisibleInAbout)."
-    }
-    $copyDiagnosticsElement = Get-AutomationElementByNameAndControlType $mainWindow.Handle "复制诊断信息" "ControlType.Button" $WaitSeconds
-    Bring-AutomationElementIntoView $mainWindow.Handle "复制诊断信息" $WaitSeconds | Out-Null
-    Start-Sleep -Milliseconds 300
-    $copyDiagnosticsElement.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
-    Start-Sleep -Milliseconds 900
-    $aboutClipboardText = ""
-    try {
-        $aboutClipboardText = (Get-Clipboard -Raw).Trim()
-    }
-    catch {
-    }
-    $aboutCopyVerified = $false
-    $aboutCopyClipboardSkipped = $false
-    if ([string]::IsNullOrWhiteSpace($aboutClipboardText)) {
-        if ($interactiveDesktopUnavailable) {
-            # A locked/headless desktop rejects clipboard reads; the command
-            # and text composition are covered by xUnit.
-            $aboutCopyClipboardSkipped = $true
-            Write-Warning "Skipping clipboard-content verification because the session is locked or headless."
-        }
-        else {
-            throw "Settings smoke: 复制诊断信息 produced an empty clipboard."
-        }
-    }
-    else {
-        foreach ($required in @('操作系统:', '处理器:', '内存:', '系统架构:', '安装方式:', '构建:', '桌面健康', '检测功能:', '应用文件:')) {
-            if ($aboutClipboardText -notmatch [regex]::Escape($required)) {
-                throw "Settings smoke: 复制诊断信息 is missing '$required' from the About page snapshot."
-            }
-        }
-        if ($aboutClipboardText -match '检测功能: 检测功能(\r|\n|$)') {
-            throw "Settings smoke: About diagnostics printed the duplicated label '检测功能: 检测功能'."
-        }
-        if ($aboutClipboardText -notmatch '检测功能: 检测功能可用') {
-            throw "Settings smoke: About diagnostics must describe the detector as 检测功能可用."
-        }
-        if ($aboutClipboardText -match '应用文件: .*不完整') {
-            throw "Settings smoke: a development or complete package was reported as 应用文件不完整."
-        }
-        if ($aboutClipboardText -match '[A-Za-z]:\\') {
-            throw "Settings smoke: 复制诊断信息 leaked a local path."
-        }
-        $aboutCopyVerified = $true
     }
     $settingsScreenshots["About"] = (Save-WindowScreenshot $mainWindow.Handle $outputFull "settings-about" $screenshotTimestamp).Path
 
@@ -3772,13 +3716,10 @@ try {
         CheckUpdatesButton = $checkUpdatesButtonName
         UpdateCheckStatusName = $updateCheckStatusName
         AboutRepositoryLink = $aboutRepositoryLinkName
-        AboutConnectivityButton = $aboutConnectivityButtonName
         RemovedShortcutSettingsPersisted = @($removedShortcutSettings | Where-Object { $settingsJson.PSObject.Properties.Name -contains $_ })
         SettingsVersion = $settingsJson.SettingsVersion
         SkipStartupIntegrationMutation = [bool]$SkipStartupIntegrationMutation
         ThemeIndex = $ThemeIndex
-        AboutDiagnosticsCard = $aboutHealthSummaryName
-        RefreshAboutDiagnosticsButton = $refreshAboutDiagnosticsButton
         AboutTechnicalInfoVisible = $aboutTechnicalInfoVisible
         AboutPageTitle = $aboutPageTitle
         AboutVersionText = $aboutVersionText
@@ -3832,8 +3773,6 @@ try {
         DesktopNotificationStatusVisible = $desktopNotificationStatusVisible
         DesktopNotificationStatusText = $desktopNotificationStatusText
         AboutClipboardText = $aboutClipboardText
-        AboutCopyVerified = $aboutCopyVerified
-        AboutCopyClipboardSkipped = $aboutCopyClipboardSkipped
         AboutMaintenanceSection = $aboutMaintenanceSection.Current.Name
         SettingsClosedBySearchEscape = $settingsClosedBySearchEscape
         FocusRestoredAfterSearchEscape = $focusRestoredAfterSearchEscape

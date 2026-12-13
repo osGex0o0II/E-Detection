@@ -137,8 +137,7 @@ WinUI 3 壳只负责界面与系统集成：
 - `Models/DetectionConfigSettingsComparer`：逐项比较 16 个检测参数（double 使用 `==`，NaN 与 NaN 视为相等，-0 与 0 视为相等），用于检测设置的脏状态判断，避免 JSON 序列化归一化造成误报。
 - `ViewModels/MainViewModel*.cs`：命令、属性、设置持久化、报告文本、运行事件编排。
 - `Composition/AppHost.cs`：WinUI 壳的 DI 组合根。
-- `Services/DesktopHealthService.cs`：应用、通知、启动集成、设置存储与包健康状态；`Desktop.Core/Services/DesktopPackageHealth.cs` 区分开发输出与发布包，开发构建不把缺失的发布脚本误报为安装损坏。
-- `Services/SecureCredentialService.cs`：应用内 DPAPI 密钥文件封装；`Core/Services/FileSecretVault.cs` 负责原子读写、大小限制与损坏隔离。
+- `Services/SecureCredentialService.cs`：应用内 DPAPI 密钥文件封装；`Core/Services/FileSecretVault.cs` 负责原子读写、大小限制与损坏隔离；`Core/Services/DesktopPackageHealth.cs` 继续为安装器/包健康检查区分开发输出与发布包。
 
 ### 窗口与响应式布局
 
@@ -152,8 +151,8 @@ WinUI 3 壳只负责界面与系统集成：
 
 ### 设置分类与动效
 
-- 设置 section 保持单一持久实例，分属 6 个缓存面板：检测（阈值/规则）、报告（报告/记录/数据与清理）、通用（窗口/外观）、通知、智能助手、关于。维护诊断不占独立设置 section，集中在“关于”的“诊断”展开区；“重置设置”与“清除已保存的密钥”位于“关于 > 维护与安全”，报告历史清空只保留工作台“报告历史”标签入口。
-- “关于”数据懒加载：`SystemInfoService` 只在首次显示该分类时读取 Windows 版本/UBR、CPU 名称、`GlobalMemoryStatusEx` 内存与 `RuntimeInformation` 架构；构建信息优先来自发布包的 `release-info.txt`（提交、配置、日期），开发构建回退到程序集元数据与本地 `.git`。任一项失败显示“未知”；首次加载显示占位骨架，避免文字从“读取中…”跳到实际值。主“应用信息”卡只显示应用版本与安装方式；“技术信息”是始终可见的普通区块，只显示提交、构建日期与运行时，不再折叠，也不显示构建配置或应用进程架构。`复制诊断信息` 合并桌面健康、系统/构建快照与运行诊断并统一脱敏；工作台失败面板的 `复制状态详情` 只复制运行/报告诊断，避免粘贴整页硬件信息。页面不读取或显示用户名、设备名、IP、MAC 或序列号；安装路径与完整提交只放在“技术信息”区块。
+- 设置 section 保持单一持久实例，分属 6 个缓存面板：检测（阈值/规则）、报告（报告/记录/数据与清理）、通用（窗口/外观）、通知、智能助手、关于。“关于”只保留应用信息、系统与硬件、维护与安全三块；“重置设置”与“清除已保存的密钥”位于“关于 > 维护与安全”，报告历史清空只保留工作台“报告历史”标签入口。
+- “关于”数据懒加载：`SystemInfoService` 只在首次显示该分类时读取 Windows 版本/UBR、CPU 名称、`GlobalMemoryStatusEx` 内存与 `RuntimeInformation` 架构；构建信息优先来自发布包的 `release-info.txt`（提交、配置、日期），开发构建回退到程序集元数据与本地 `.git`。任一项失败显示“未知”，首次加载失败后保留 `_hasAppliedData` 但不置 `_isLoaded`，下次进入“关于”会重试。首次加载显示占位骨架，避免文字从“读取中…”跳到实际值。主“应用信息”卡只显示应用版本与安装方式；“技术信息”是右列始终可见的普通区块，只显示提交、构建日期与运行时，不再折叠，也不显示构建配置或应用进程架构。状态与诊断卡（健康 InfoBar、健康网格、连接检测、刷新/复制诊断按钮）已删除，`DesktopHealthViewModel`、`DesktopHealthPolicy`、`DesktopHealthSnapshot`、`DesktopHealthService` 与 `ConnectivityProbeService` 不再存在；工作台失败面板的 `复制状态详情` 仍只复制运行/报告诊断。页面不读取或显示用户名、设备名、IP、MAC 或序列号；安装路径与完整提交只放在“技术信息”区块。
 - “数据与清理”只保留清空运行记录；重置设置与清除已保存密钥位于“关于 > 维护与安全”，报告历史清空只在工作台“报告历史”标签，每项保留独立确认。独立“应用更新”页已删除：关于页只有一个“检查更新”按钮与 `UpdateCheckStatus` inline 状态，不再提供发布页面链接。手动检查发现新版本后先弹出确认对话框（当前版本、发布日期、安装包大小、更新内容摘要与提示，默认焦点“取消”）；只有点击“更新”才选择下载源、下载、校验并打开所在文件夹，不会自动运行安装器。
 - 更新信任根固定为官方 GitHub Release 元数据：`api.github.com` 6 秒超时、ETag 条件请求与 15 秒总预算；API 不可达或 403/429 限流时只回退一次官方 `releases/latest` 302 与 Atom 源，不循环重试，也不用第三方元数据触发下载。官方元数据和 ETag 缓存在 `%LOCALAPPDATA%\E-Detection\Desktop\update-cache.json`，最多 24 小时。下载 URL 从官方 `browser_download_url` 派生到 `gh-proxy.com`、`gh-proxy.org/v4`、`ghfast.top`、`ghproxy.net` 等镜像；HEAD 健康检查 2 秒（2xx、非 HTML、Content-Length 与官方 size 一致），成功缓存 10 分钟、失败 2 分钟，镜像优先、官方最后。旧 `SelectedUpdateChannelIndex`、`UpdateFeedUrl` 只做一次重写清理，不再影响行为；旧 `EnableUpdateChecks=false` 会一次性映射为关闭新的自动检查。
 - 下载只接受精确的 `EDetection-Setup-win-x64.exe`，`Content-Length` 必须等于官方 size，必须有官方 `digest` 或官方 `.sha256.txt`；手动 HTTPS 重定向最多 5 跳且禁止 userinfo，先写 `.download` 临时文件，SHA-256 通过后再原子移动。资产未标记 `immutable`、缺少摘要或未签名等细节只写入运行记录；用户状态只显示“发布信息缺少完整性信息”“更新下载失败”等通用结果，成功时动态显示“完整性通过，发布者未验证”并打开文件夹，不显示固定签名说明。`UpdateTrustPolicy.DescribePublisher` 预留 Authenticode 固定证书校验。
@@ -188,12 +187,11 @@ services.AddSingleton<IStartupIntegrationProvider>(
         new RegistryRunStartupIntegrationProvider()));
 services.AddDesktopCore();
 services.AddInfrastructure();
-services.AddSingleton<DesktopHealthService>();
 services.AddSingleton<MainViewModel>();
 services.AddSingleton<MainWindow>();
 ```
 
-`AddDesktopCore()` 注册设置、报告、运行状态与可选网络服务；`AddInfrastructure()` 注册 `IDetectionBackendService` 的原生实现。`AppHost` 另外注册凭据存储、启动集成、健康检查与 UI 对象。
+`AddDesktopCore()` 注册设置、报告、运行状态与可选网络服务；`AddInfrastructure()` 注册 `IDetectionBackendService` 的原生实现。`AppHost` 另外注册凭据存储、启动集成与 UI 对象。
 
 所有服务均为单例。`MainViewModel` 目前通过 `DetectionBackendServiceFactory.CreateDefault()` 创建检测后端；容器中的 `IDetectionBackendService` 与工厂返回同一实现，便于组合根测试与无界面替换。
 

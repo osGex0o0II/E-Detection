@@ -32,7 +32,6 @@ public static class AppHost
                 new RegistryRunStartupIntegrationProvider()));
         services.AddDesktopCore();
         services.AddInfrastructure();
-        services.AddSingleton<DesktopHealthService>();
         services.AddSingleton<MainViewModel>();
         services.AddSingleton<MainWindow>();
         return builder.Build();

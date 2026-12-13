@@ -135,19 +135,8 @@ public sealed partial class SettingsView
         SettingsSearchBox.Focus(FocusState.Programmatic);
     }
 
-    private DependencyObject? FindFocusTarget(string elementName)
-    {
-        // The merged About diagnostics card is a Border and its health
-        // summary is an InfoBar; neither reliably accepts focus.  Send focus
-        // to a real action in the same card while NavigateToElementByName
-        // still scrolls the requested section into view.
-        var focusName = elementName switch
-        {
-            "AboutHealthSummary" or "AboutDiagnosticsCard" => "AboutRefreshDiagnosticsButton",
-            _ => elementName,
-        };
-        return FindSearchTarget(focusName) ?? FindSearchTarget(elementName);
-    }
+    private DependencyObject? FindFocusTarget(string elementName) =>
+        FindSearchTarget(elementName);
 
     private static bool TryFocus(Control control) =>
         control.IsEnabled

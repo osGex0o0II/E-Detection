@@ -60,15 +60,9 @@ public sealed partial class AboutSettingsSection : UserControl
                 AboutRuntimeCell,
             ],
             singleColumn);
-        ApplyGridColumns(
-            AboutHealthGrid,
-            [
-                AboutHealthNotificationCell,
-                AboutHealthStartupCell,
-                AboutHealthPackageCell,
-                AboutHealthInstallCell,
-            ],
-            singleColumn);
+        // The build row fills both columns; leaving 运行时 in a half-width cell
+        // would reserve an empty block at the bottom right of the card.
+        Grid.SetColumnSpan(AboutRuntimeCell, 2);
         ApplyGridColumns(
             AboutHardwareGrid,
             [

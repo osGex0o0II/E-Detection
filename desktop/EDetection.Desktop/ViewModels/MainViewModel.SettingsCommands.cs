@@ -145,14 +145,6 @@ public partial class MainViewModel
     }
 
     [RelayCommand]
-    private void RefreshAboutDiagnostics()
-    {
-        RefreshDiagnostics();
-        RefreshDesktopHealth();
-        About.Refresh();
-    }
-
-    [RelayCommand]
     private void CopyRunDiagnostics()
     {
         // The workbench failure panel needs run/report state, not the full
@@ -189,66 +181,6 @@ public partial class MainViewModel
         }
     }
 
-    [RelayCommand]
-    private async Task CopyAboutDiagnosticsAsync()
-    {
-        // Copy what the About page shows, not only the live run diagnostics.
-        // The About snapshot is lazy, so wait for it before composing text.
-        await About.EnsureLoadedAsync();
-        var text = string.Join(Environment.NewLine,
-        [
-            "诊断信息: 已脱敏本机路径和凭据",
-            $"检查时间: {DateTime.Now:yyyy-MM-dd HH:mm:ss}",
-            "",
-            "应用与构建",
-            $"版本: {About.ProductVersion}",
-            $"构建: {About.CommitText}",
-            $"配置: {About.ConfigurationText}",
-            $"构建日期: {About.BuildDateText}",
-            $"运行时: {About.RuntimeText}",
-            "",
-            "技术详情",
-            About.TechnicalDetails,
-            "",
-            "桌面健康",
-            $"状态摘要: {DesktopHealth.SummaryText}",
-            $"系统通知: {DesktopHealth.NotificationText}",
-            $"登录自启动: {DesktopHealth.StartupText}",
-            $"设置保存: {DesktopHealth.SettingsText}",
-            $"应用文件: {DesktopHealth.PackageText}",
-            $"检测功能: {DesktopHealth.BackendText}",
-            $"安装状态: {DesktopHealth.InstallText}",
-            "",
-            "系统与硬件",
-            $"操作系统: {About.OsName}",
-            $"系统版本: {About.OsVersionText}",
-            $"系统内部版本: {About.OsBuildText}",
-            $"处理器: {About.CpuName}",
-            $"逻辑处理器: {About.CpuCores}",
-            $"内存: {About.Memory}",
-            $"系统架构: {About.Architecture}",
-            $"应用进程架构: {About.ProcessArchitectureText}",
-            $"安装方式: {About.InstallMode}",
-            "",
-            Diagnostics.BuildClipboardText(includeHeader: false),
-        ]);
-        try
-        {
-            CopyTextToClipboard(DiagnosticsRedactor.Redact(text));
-            AddLog("状态检查", "已复制脱敏诊断信息。");
-            ShowSettingsFeedback("诊断信息已复制。", InfoBarSeverity.Success);
-        }
-        catch (Exception ex) when (ex is System.Runtime.InteropServices.COMException
-                                   or InvalidOperationException
-                                   or UnauthorizedAccessException)
-        {
-            // Clipboard access can fail while the workstation is locked.
-            // Keep the command from crashing the shell and tell the user.
-            ShowSettingsFeedback("复制诊断信息失败，请解锁桌面后重试。", InfoBarSeverity.Warning);
-            AddLog("状态检查提醒", "复制诊断信息失败。");
-        }
-    }
-
     [RelayCommand(CanExecute = nameof(CanEditRunConfiguration))]
     private void ResetSettingsToDefaults()
     {
@@ -272,7 +204,6 @@ public partial class MainViewModel
 
         NotifyDetectionConfigSessionChanged();
         var preferencesSaved = SaveSettings();
-        RefreshDesktopHealth();
         RefreshLocalDiagnostics();
         AppearanceChanged?.Invoke(this, EventArgs.Empty);
         if (thresholdsSaved && preferencesSaved)

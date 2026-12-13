@@ -28,8 +28,8 @@ public sealed class AboutSettingsSourceTests
             Assert.Contains($"{{Binding {binding}}}", xaml);
         }
 
-        // The visible layer no longer repeats build configuration or the
-        // technical details paragraph; the copy command still keeps both.
+        // Build configuration and the technical details paragraph stay out of
+        // the About surface and its removed copy command.
         Assert.DoesNotContain("{Binding About.ConfigurationText}", xaml);
         Assert.DoesNotContain("{Binding About.TechnicalDetails}", xaml);
         Assert.DoesNotContain("AboutTechnicalDetailsText", xaml);
@@ -98,30 +98,34 @@ public sealed class AboutSettingsSourceTests
     }
 
     [Fact]
-    public void AboutDiagnosticsCardKeepsTheExpectedAutomationNames()
+    public void AboutDropsTheStatusAndDiagnosticsCardAndConnectionChecks()
     {
         var xaml = ReadSource("desktop/EDetection.Desktop/Views/Settings/AboutSettingsSection.xaml");
         var commands = ReadSource("desktop/EDetection.Desktop/ViewModels/MainViewModel.SettingsCommands.cs");
+        var navigation = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.Navigation.cs");
+        var search = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.Search.cs");
 
-        Assert.Contains("x:Name=\"AboutDiagnosticsCard\"", xaml);
-        Assert.Contains("AutomationProperties.AutomationId=\"AboutHealthSummary\"", xaml);
-        Assert.Contains("AutomationProperties.AutomationId=\"AboutRefreshDiagnosticsButton\"", xaml);
-        Assert.Contains("AutomationProperties.AutomationId=\"AboutCopyDiagnosticsButton\"", xaml);
-        Assert.DoesNotContain("AboutDiagnosticsExpander", xaml);
-        Assert.DoesNotContain("AboutTechnicalInfoExpander", xaml);
-        Assert.Contains("Command=\"{Binding RefreshAboutDiagnosticsCommand}\"", xaml);
-        Assert.Contains("AutomationProperties.Name=\"刷新诊断\"", xaml);
-        Assert.Contains("Command=\"{Binding CopyAboutDiagnosticsCommand}\"", xaml);
-        Assert.Contains("AutomationProperties.Name=\"复制诊断信息\"", xaml);
-        Assert.Contains("Command=\"{Binding CheckConnectivityCommand}\"", xaml);
-        Assert.Contains("x:Name=\"AboutConnectivityCheckButton\"", xaml);
-        Assert.Contains("AutomationProperties.AutomationId=\"PoetryConnectivityStatus\"", xaml);
-        Assert.Contains("AutomationProperties.Name=\"诗词服务连接状态\"", xaml);
-        Assert.Contains("AutomationProperties.AutomationId=\"GitHubConnectivityStatus\"", xaml);
-        Assert.Contains("AutomationProperties.Name=\"GitHub 连接状态\"", xaml);
-        Assert.Contains("private void RefreshAboutDiagnostics()", commands);
-        Assert.Contains("RefreshDesktopHealth();", commands);
-        Assert.Contains("About.Refresh();", commands);
+        Assert.DoesNotContain("状态与诊断", xaml);
+        Assert.DoesNotContain("AboutDiagnosticsCard", xaml);
+        Assert.DoesNotContain("AboutHealthGrid", xaml);
+        Assert.DoesNotContain("AboutHealthSummary", xaml);
+        Assert.DoesNotContain("AboutRefreshDiagnosticsButton", xaml);
+        Assert.DoesNotContain("AboutCopyDiagnosticsButton", xaml);
+        Assert.DoesNotContain("AboutConnectivityCheckButton", xaml);
+        Assert.DoesNotContain("PoetryConnectivityStatus", xaml);
+        Assert.DoesNotContain("GitHubConnectivityStatus", xaml);
+        Assert.DoesNotContain("RefreshAboutDiagnosticsCommand", xaml);
+        Assert.DoesNotContain("CopyAboutDiagnosticsCommand", xaml);
+        Assert.DoesNotContain("CheckConnectivityCommand", xaml);
+
+        Assert.DoesNotContain("RefreshAboutDiagnostics", commands);
+        Assert.DoesNotContain("CopyAboutDiagnostics", commands);
+        Assert.DoesNotContain("DesktopHealth", commands);
+        Assert.DoesNotContain("AboutDiagnosticsCard", navigation);
+        Assert.DoesNotContain("AboutHealthSummary", navigation);
+        Assert.DoesNotContain("new(\"诊断\"", search);
+        Assert.DoesNotContain("new(\"应用状态\"", search);
+        Assert.DoesNotContain("new(\"连接检测\"", search);
     }
 
     [Fact]
@@ -158,39 +162,6 @@ public sealed class AboutSettingsSourceTests
         Assert.DoesNotContain("AboutConfigurationCell", technical);
         Assert.DoesNotContain("AboutProcessArchitectureCell", technical);
         Assert.DoesNotContain("Visibility=\"Collapsed\"", technical);
-    }
-
-    [Fact]
-    public void AboutDiagnosticsShowOnlyTheFourImportantHealthRowsAndTheInfoBar()
-    {
-        var xaml = ReadSource("desktop/EDetection.Desktop/Views/Settings/AboutSettingsSection.xaml");
-        var diagnostics = Regex.Match(
-            xaml,
-            @"<Border x:Name=""AboutDiagnosticsCard""[\s\S]*?</Border>").Value;
-
-        Assert.NotEmpty(diagnostics);
-        foreach (var binding in new[]
-                 {
-                     "DesktopHealth.SummaryText",
-                     "DesktopHealth.NotificationText",
-                     "DesktopHealth.StartupText",
-                     "DesktopHealth.PackageText",
-                     "DesktopHealth.InstallText",
-                 })
-        {
-            Assert.Contains($"{{Binding {binding}}}", diagnostics);
-        }
-
-        Assert.DoesNotContain("DesktopHealth.SettingsText", diagnostics);
-        Assert.DoesNotContain("DesktopHealth.BackendText", diagnostics);
-        Assert.DoesNotContain("DiagnosticActionText", diagnostics);
-        Assert.Contains("x:Name=\"AboutHealthGrid\"", diagnostics);
-        Assert.Contains("Title=\"应用状态\"", diagnostics);
-        Assert.Contains("IsOpen=\"True\"", diagnostics);
-        Assert.Contains("IsClosable=\"False\"", diagnostics);
-        Assert.Contains("Severity=\"{Binding DesktopHealth.Severity}\"", diagnostics);
-        Assert.Contains("Text=\"连接状态\"", xaml);
-        Assert.Contains("Text=\"检测连接\"", xaml);
     }
 
     [Fact]
@@ -233,7 +204,8 @@ public sealed class AboutSettingsSourceTests
         Assert.Contains("AboutProjectActions.ColumnDefinitions[1].Width", codeBehind);
         Assert.DoesNotContain("Orientation.Vertical", codeBehind);
         Assert.Contains("ApplyGridColumns(", codeBehind);
-        Assert.Contains("AboutHealthGrid,", codeBehind);
+        Assert.Contains("Grid.SetColumnSpan(AboutRuntimeCell, 2);", codeBehind);
+        Assert.DoesNotContain("AboutHealthGrid", codeBehind);
         Assert.DoesNotContain("ApplyLinksGrid", codeBehind);
         Assert.Contains("AboutSection.EnsureLoaded();", responsive);
         Assert.Contains("Registry.LocalMachine", service);
@@ -283,6 +255,14 @@ public sealed class AboutSettingsSourceTests
         Assert.Contains("LoadingVisibility", viewModel);
         Assert.Contains("ContentVisibility", viewModel);
         Assert.Contains("_hasAppliedData = true;", viewModel);
+        // A failed first load shows 未知 but must retry the next time the
+        // category is entered instead of pinning _isLoaded for the session.
+        var catchBlock = Regex.Match(
+            viewModel,
+            @"catch\s*\{[\s\S]*?\}",
+            RegexOptions.Singleline).Value;
+        Assert.Contains("_hasAppliedData = true;", catchBlock);
+        Assert.DoesNotContain("_isLoaded = true;", catchBlock);
     }
 
     [Fact]
@@ -328,7 +308,7 @@ public sealed class AboutSettingsSourceTests
         Assert.DoesNotMatch(@"\bWidth=""\d+""", content);
         Assert.DoesNotMatch(@"\bHeight=""\d+""", content);
         Assert.True(
-            Regex.Matches(xaml, "TextWrapping=\"WrapWholeWords\"").Count >= 18,
+            Regex.Matches(xaml, "TextWrapping=\"WrapWholeWords\"").Count >= 12,
             "About text rows must wrap at 200% text scaling.");
     }
 

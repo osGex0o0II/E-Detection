@@ -74,7 +74,6 @@ public partial class MainViewModel
         UpdateSourceSelector? updateSources = null,
         UpdateDownloadService? updateDownload = null,
         PoetryStatusService? poetryStatus = null,
-        DesktopHealthService? desktopHealth = null,
         ReportSummaryComposer? reportSummaryComposer = null)
     {
         _settings = settings;
@@ -103,10 +102,6 @@ public partial class MainViewModel
         RunTelemetry = new RunTelemetryViewModel(runTelemetry);
         RuntimeLogs = new RuntimeLogViewModel(runtimeLogs);
         ReportHistory = new ReportHistoryViewModel(reportHistory);
-        DesktopHealth = new DesktopHealthViewModel(
-            desktopHealth ?? new DesktopHealthService(),
-            _startup,
-            _settings);
         var saved = _settings.Load();
         InputDirectory = saved.InputDirectory;
         OutputDirectory = saved.OutputDirectory;
@@ -156,9 +151,6 @@ public partial class MainViewModel
         RunTelemetry.PropertyChanged += RunTelemetry_PropertyChanged;
         RuntimeLogs.PropertyChanged += RuntimeLogs_PropertyChanged;
         RefreshLocalDiagnostics();
-        RefreshDesktopHealth();
-        PoetryConnectivityStatus.Reset("尚未检测");
-        GitHubConnectivityStatus.Reset("尚未检测");
         InitializeDetectionAutoSave();
 
         _settingsLoaded = true;
@@ -477,8 +469,6 @@ public partial class MainViewModel
     public event EventHandler? AppearanceChanged;
 
     public event EventHandler<DesktopNotificationRequest>? DesktopNotificationRequested;
-
-    public DesktopHealthViewModel DesktopHealth { get; }
 
     public DiagnosticsViewModel Diagnostics { get; }
 

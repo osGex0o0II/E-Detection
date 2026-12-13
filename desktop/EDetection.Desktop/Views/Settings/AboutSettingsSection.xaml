@@ -142,7 +142,10 @@
                                            TextWrapping="WrapWholeWords"
                                            AutomationProperties.AutomationId="AboutBuildDateText" />
                             </StackPanel>
-                            <StackPanel x:Name="AboutRuntimeCell" Grid.Row="1" Spacing="2">
+                            <StackPanel x:Name="AboutRuntimeCell"
+                                        Grid.Row="1"
+                                        Grid.ColumnSpan="2"
+                                        Spacing="2">
                                 <TextBlock Text="运行时" Style="{StaticResource TableHeaderTextStyle}" />
                                 <TextBlock Text="{Binding About.RuntimeText}"
                                            TextWrapping="WrapWholeWords"
@@ -217,107 +220,6 @@
                                                        AutomationProperties.Name="更新检查状态" />
                     </StackPanel>
                 </Grid>
-            </Border>
-
-            <TextBlock Text="状态与诊断" Style="{StaticResource SectionTitleTextStyle}" TextWrapping="Wrap" />
-            <Border x:Name="AboutDiagnosticsCard" Style="{StaticResource SettingsGroupStyle}">
-                <StackPanel Padding="16" Spacing="12">
-                    <Grid ColumnSpacing="8">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <InfoBar IsOpen="True"
-                                 IsClosable="False"
-                                 Title="应用状态"
-                                 Message="{Binding DesktopHealth.SummaryText}"
-                                 Severity="{Binding DesktopHealth.Severity}"
-                                 AutomationProperties.AutomationId="AboutHealthSummary"
-                                 AutomationProperties.Name="{Binding DesktopHealth.SummaryText}"
-                                 AutomationProperties.LiveSetting="Polite" />
-                        <StackPanel Grid.Column="1"
-                                    Orientation="Horizontal"
-                                    Spacing="4"
-                                    VerticalAlignment="Top">
-                            <Button Command="{Binding RefreshAboutDiagnosticsCommand}"
-                                    Style="{StaticResource UtilityIconButtonStyle}"
-                                    AutomationProperties.AutomationId="AboutRefreshDiagnosticsButton"
-                                    AutomationProperties.Name="刷新诊断"
-                                    ToolTipService.ToolTip="重新检查应用、通知、启动与检测状态">
-                                <FontIcon Glyph="&#xE72C;" FontSize="14" IsTextScaleFactorEnabled="False" />
-                            </Button>
-                            <Button Command="{Binding CopyAboutDiagnosticsCommand}"
-                                    Style="{StaticResource UtilityIconButtonStyle}"
-                                    AutomationProperties.AutomationId="AboutCopyDiagnosticsButton"
-                                    AutomationProperties.Name="复制诊断信息"
-                                    ToolTipService.ToolTip="复制已脱敏的诊断信息">
-                                <FontIcon Glyph="&#xE8C8;" FontSize="14" IsTextScaleFactorEnabled="False" />
-                            </Button>
-                        </StackPanel>
-                    </Grid>
-
-                    <Grid x:Name="AboutHealthGrid" ColumnSpacing="16" RowSpacing="10">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="Auto" />
-                        </Grid.RowDefinitions>
-                        <StackPanel x:Name="AboutHealthNotificationCell" Spacing="2">
-                            <TextBlock Text="系统通知" Style="{StaticResource TableHeaderTextStyle}" />
-                            <TextBlock Text="{Binding DesktopHealth.NotificationText}"
-                                       TextWrapping="WrapWholeWords"
-                                       AutomationProperties.AutomationId="AboutHealthNotificationText" />
-                        </StackPanel>
-                        <StackPanel x:Name="AboutHealthStartupCell" Grid.Column="1" Spacing="2">
-                            <TextBlock Text="登录自启动" Style="{StaticResource TableHeaderTextStyle}" />
-                            <TextBlock Text="{Binding DesktopHealth.StartupText}"
-                                       TextWrapping="WrapWholeWords"
-                                       AutomationProperties.AutomationId="AboutHealthStartupText" />
-                        </StackPanel>
-                        <StackPanel x:Name="AboutHealthPackageCell" Grid.Row="1" Spacing="2">
-                            <TextBlock Text="应用文件" Style="{StaticResource TableHeaderTextStyle}" />
-                            <TextBlock Text="{Binding DesktopHealth.PackageText}"
-                                       TextWrapping="WrapWholeWords"
-                                       AutomationProperties.AutomationId="AboutHealthPackageText" />
-                        </StackPanel>
-                        <StackPanel x:Name="AboutHealthInstallCell" Grid.Row="1" Grid.Column="1" Spacing="2">
-                            <TextBlock Text="安装状态" Style="{StaticResource TableHeaderTextStyle}" />
-                            <TextBlock Text="{Binding DesktopHealth.InstallText}"
-                                       TextWrapping="WrapWholeWords"
-                                       AutomationProperties.AutomationId="AboutHealthInstallText" />
-                        </StackPanel>
-                    </Grid>
-
-                    <Border Height="1" Background="{ThemeResource SettingsRowDividerBrush}" />
-
-                    <TextBlock Text="连接状态" Style="{StaticResource TableHeaderTextStyle}" />
-                    <Button x:Name="AboutConnectivityCheckButton"
-                            Command="{Binding CheckConnectivityCommand}"
-                            HorizontalAlignment="Left"
-                            AutomationProperties.AutomationId="AboutConnectivityCheckButton"
-                            AutomationProperties.Name="检测连接"
-                            ToolTipService.ToolTip="检测诗词服务与 GitHub 是否可访问">
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <FontIcon Glyph="&#xE768;" FontSize="14" IsTextScaleFactorEnabled="False" />
-                            <TextBlock Text="检测连接" TextWrapping="WrapWholeWords" />
-                        </StackPanel>
-                    </Button>
-                    <StackPanel Spacing="6">
-                        <localControls:InlineStatusRow IsBusy="{Binding PoetryConnectivityStatus.IsBusy}"
-                                                       Text="{Binding PoetryConnectivityStatus.Text}"
-                                                       Status="{Binding PoetryConnectivityStatus.State}"
-                                                       AutomationProperties.AutomationId="PoetryConnectivityStatus"
-                                                       AutomationProperties.Name="诗词服务连接状态" />
-                        <localControls:InlineStatusRow IsBusy="{Binding GitHubConnectivityStatus.IsBusy}"
-                                                       Text="{Binding GitHubConnectivityStatus.Text}"
-                                                       Status="{Binding GitHubConnectivityStatus.State}"
-                                                       AutomationProperties.AutomationId="GitHubConnectivityStatus"
-                                                       AutomationProperties.Name="GitHub 连接状态" />
-                    </StackPanel>
-                </StackPanel>
             </Border>
 
             <TextBlock Text="系统与硬件" Style="{StaticResource SectionTitleTextStyle}" TextWrapping="Wrap" />

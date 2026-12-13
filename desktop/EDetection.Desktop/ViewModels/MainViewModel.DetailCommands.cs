@@ -114,9 +114,6 @@ public partial class MainViewModel
         AddLog("状态检查", "检测功能已就绪。");
     }
 
-    [RelayCommand]
-    private void RefreshDesktopHealth() => DesktopHealth.Refresh();
-
     private void RefreshLocalDiagnostics()
     {
         var snapshot = _diagnostics.BuildLocalSnapshot(BuildDiagnosticsRequest());

@@ -380,7 +380,7 @@ public sealed class SettingsSourceContractTests
         Assert.DoesNotContain("AboutIssuesLink", about);
         Assert.DoesNotContain("AboutReleasesLink", about);
         Assert.DoesNotContain("https://github.com/osGex0o0II/E-Detection/releases", about);
-        Assert.Contains("x:Name=\"AboutConnectivityCheckButton\"", about);
+        Assert.DoesNotContain("x:Name=\"AboutConnectivityCheckButton\"", about);
         Assert.DoesNotContain("ShowAboutDialog", window);
         Assert.DoesNotContain("AboutRequested", window);
     }
@@ -495,13 +495,14 @@ public sealed class SettingsSourceContractTests
             search,
             StringComparison.Ordinal);
         Assert.DoesNotContain("AboutDiagnosticsExpander", search);
-        Assert.Contains("TargetName: \"AboutDiagnosticsCard\"", search);
-        Assert.Contains("TargetName: \"AboutHealthSummary\"", search);
+        Assert.DoesNotContain("AboutDiagnosticsCard", search);
+        Assert.DoesNotContain("AboutHealthSummary", search);
         Assert.Contains("is Expander plainExpander", navigation);
         Assert.Contains("plainExpander.IsExpanded = true;", navigation);
         Assert.Contains("FindSearchTargetCore(\"AddPushChannelButton\")", navigation);
         Assert.Contains("ExpandSearchEntryContainers(entry);", search);
-        Assert.Contains("\"AboutHealthSummary\" or \"AboutDiagnosticsCard\" => \"AboutRefreshDiagnosticsButton\"", navigation);
+        Assert.DoesNotContain("AboutHealthSummary", navigation);
+        Assert.DoesNotContain("AboutDiagnosticsCard", navigation);
         Assert.DoesNotContain("\"AboutTechnicalInfoSection\" =>", navigation);
         Assert.Contains("channel.IsAdvancedExpanded = true;", navigation);
         Assert.Contains("ExpandAllForSearch", search);
@@ -904,41 +905,7 @@ public sealed class SettingsSourceContractTests
     }
 
     [Fact]
-    public void AboutCopyIncludesDesktopHealthAndSystemSnapshot()
-    {
-        var commands = ReadSource("desktop/EDetection.Desktop/ViewModels/MainViewModel.SettingsCommands.cs");
-        var copy = Regex.Match(
-            commands,
-            @"private async Task CopyAboutDiagnosticsAsync\(\)[\s\S]*?AddLog\(""状态检查"", ""已复制脱敏诊断信息。""\);",
-            RegexOptions.Singleline).Value;
-
-        Assert.NotEmpty(copy);
-        Assert.Contains("await About.EnsureLoadedAsync();", copy);
-        foreach (var required in new[]
-                 {
-                     "DesktopHealth.SummaryText",
-                     "DesktopHealth.NotificationText",
-                     "DesktopHealth.StartupText",
-                     "DesktopHealth.SettingsText",
-                     "DesktopHealth.PackageText",
-                     "DesktopHealth.BackendText",
-                     "About.OsName",
-                     "About.CpuName",
-                     "About.Memory",
-                     "About.Architecture",
-                     "About.InstallMode",
-                     "About.CommitText",
-                     "About.TechnicalDetails",
-                     "DiagnosticsRedactor.Redact",
-                     "Diagnostics.BuildClipboardText(includeHeader: false)",
-                 })
-        {
-            Assert.Contains(required, copy);
-        }
-    }
-
-    [Fact]
-    public void RunAndAboutDiagnosticsUseSeparateCommands()
+    public void RunDiagnosticsIsTheOnlyDiagnosticsCopyAction()
     {
         var commands = ReadSource("desktop/EDetection.Desktop/ViewModels/MainViewModel.SettingsCommands.cs");
         var workbench = ReadSource("desktop/EDetection.Desktop/Views/DetectionWorkbenchView.xaml");
@@ -948,33 +915,19 @@ public sealed class SettingsSourceContractTests
         Assert.Contains("private void CopyRunDiagnostics()", commands);
         Assert.Contains("Diagnostics.BuildClipboardText(includeHeader: false)", commands);
         Assert.DoesNotContain("Diagnostics.BuildClipboardText()", commands);
-        Assert.DoesNotContain("About.EnsureLoadedAsync()", Regex.Match(
-            commands,
-            @"private void CopyRunDiagnostics\(\)[\s\S]*?private async Task CopyAboutDiagnosticsAsync",
-            RegexOptions.Singleline).Value);
+        Assert.DoesNotContain("CopyAboutDiagnostics", commands);
+        Assert.DoesNotContain("About.EnsureLoadedAsync()", commands);
         Assert.Contains("Command=\"{Binding CopyRunDiagnosticsCommand}\"", workbench);
         Assert.DoesNotContain("Command=\"{Binding CopyRunDiagnosticsCommand}\"", runSetup);
-        Assert.Contains("Command=\"{Binding CopyAboutDiagnosticsCommand}\"", about);
+        Assert.DoesNotContain("Command=\"{Binding CopyAboutDiagnosticsCommand}\"", about);
         Assert.DoesNotContain("Command=\"{Binding CopyDiagnosticsCommand}\"", workbench + runSetup + about);
     }
 
     [Fact]
-    public void AboutHealthDescribesDetectorAvailabilityAndDevelopmentPackages()
+    public void DesktopPackageHealthRemainsIndependentOfTheRemovedAboutHealthSurface()
     {
-        var health = ReadSource("desktop/EDetection.Desktop/Services/DesktopHealthService.cs");
-        var healthPolicy = ReadSource("desktop/EDetection.Desktop.Core/Services/DesktopHealthPolicy.cs");
         var packageHealth = ReadSource("desktop/EDetection.Desktop.Core/Services/DesktopPackageHealth.cs");
 
-        Assert.Contains("检测功能可用", health);
-        Assert.DoesNotContain("const string backendText = \"检测功能\";", health);
-        Assert.Contains("系统通知被应用配置关闭", health);
-        Assert.Contains("系统通知状态异常", health);
-        Assert.Contains("有 {attentionCount} 项需要检查", healthPolicy);
-        Assert.Contains("settingsText,", health);
-        Assert.Contains("backendText,", health);
-        Assert.DoesNotContain("(\"设置保存\", settingsText)", health);
-        Assert.Contains("? \"已保存\"", ReadSource("desktop/EDetection.Desktop.Core/Services/SettingsService.cs"));
-        Assert.Contains(": \"尚未保存\"", ReadSource("desktop/EDetection.Desktop.Core/Services/SettingsService.cs"));
         Assert.Contains("开发版运行（未检查发布附加文件）", packageHealth);
         Assert.Contains("应用文件不完整，请重新安装", packageHealth);
         Assert.Contains("EDetection.runtimeconfig.dev.json", packageHealth);
@@ -1013,7 +966,6 @@ public sealed class SettingsSourceContractTests
                      "添加推送渠道",
                      "推送策略",
                      "检查更新",
-                     "连接检测",
                      "生成 Excel 报告",
                      "重置设置",
                      "清除已保存的密钥",
@@ -1112,42 +1064,31 @@ public sealed class SettingsSourceContractTests
         Assert.DoesNotContain("AboutReleasesLink", search);
         Assert.Contains("new(\"项目地址\", \"关于\"", search);
         Assert.Contains("TargetName: \"AboutRepositoryLink\"", search);
-        Assert.Contains("new(\"连接检测\", \"关于\"", search);
-        Assert.Contains("TargetName: \"AboutConnectivityCheckButton\"", search);
+        Assert.DoesNotContain("new(\"连接检测\", \"关于\"", search);
         Assert.DoesNotContain("AboutDiagnosticsExpander", search);
-        Assert.Contains("TargetName: \"AboutDiagnosticsCard\"", search);
+        Assert.DoesNotContain("AboutDiagnosticsCard", search);
         Assert.Contains(
-            "new(\"技术信息\", \"关于\", \"技术 构建 版本 运行时 架构 提交 commit\", \"AboutSection\", TargetName: \"AboutCheckForUpdatesButton\")",
+            "new(\"技术信息\", \"关于\", \"技术 构建 版本 运行时 架构 提交 commit\", \"AboutSection\", TargetName: \"AboutTechnicalInfoSection\")",
             search,
             StringComparison.Ordinal);
     }
 
     [Fact]
-    public void AboutStatusCardReplacesTheTwoExpandersAndKeepsTechnicalInfoVisible()
+    public void AboutSurfacesOnlyApplicationHardwareAndMaintenanceSections()
     {
         var about = ReadSource("desktop/EDetection.Desktop/Views/Settings/AboutSettingsSection.xaml");
-        var diagnostics = Regex.Match(
-            about,
-            @"<Border x:Name=""AboutDiagnosticsCard""[\s\S]*?<TextBlock Text=""系统与硬件""").Value;
+        var settings = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.xaml");
 
         Assert.DoesNotContain("AboutDiagnosticsExpander", about);
         Assert.DoesNotContain("AboutTechnicalInfoExpander", about);
-        Assert.NotEmpty(diagnostics);
-        foreach (var visible in new[]
-                 {
-                     "DesktopHealth.NotificationText",
-                     "DesktopHealth.StartupText",
-                     "DesktopHealth.PackageText",
-                     "DesktopHealth.InstallText",
-                 })
-        {
-            Assert.Contains($"{{Binding {visible}}}", diagnostics);
-        }
+        Assert.DoesNotContain("状态与诊断", about);
+        Assert.DoesNotContain("AboutDiagnosticsCard", about);
+        Assert.DoesNotContain("AboutHealthGrid", about);
 
-        // Technical information moved to the right column of 应用信息.
+        // Technical information stays in the right column of 应用信息.
         var applicationInfo = Regex.Match(
             about,
-            @"<TextBlock Text=""应用信息""[\s\S]*?<TextBlock Text=""状态与诊断""").Value;
+            @"<TextBlock Text=""应用信息""[\s\S]*?<TextBlock Text=""系统与硬件""").Value;
         Assert.Contains("x:Name=\"AboutTechnicalInfoSection\"", applicationInfo);
         foreach (var technical in new[]
                  {
@@ -1157,59 +1098,17 @@ public sealed class SettingsSourceContractTests
                  })
         {
             Assert.Contains($"{{Binding {technical}}}", applicationInfo);
-            Assert.DoesNotContain($"{{Binding {technical}}}", diagnostics);
         }
 
-        Assert.DoesNotContain("x:Name=\"AboutTechnicalInfoSection\"", diagnostics);
-        Assert.Contains("x:Name=\"AboutHealthGrid\"", diagnostics);
-        Assert.Contains("AutomationProperties.AutomationId=\"AboutRefreshDiagnosticsButton\"", diagnostics);
-        Assert.Contains("AutomationProperties.AutomationId=\"AboutCopyDiagnosticsButton\"", diagnostics);
-        Assert.Contains("AutomationProperties.AutomationId=\"AboutHealthSummary\"", diagnostics);
-        Assert.DoesNotContain("DesktopHealth.SettingsText", diagnostics);
-        Assert.DoesNotContain("DesktopHealth.BackendText", diagnostics);
-        Assert.DoesNotContain("About.ConfigurationText", diagnostics);
-        Assert.Contains("ToolTipService.ToolTip=\"重新检查应用、通知、启动与检测状态\"", diagnostics);
-        Assert.Contains("ToolTipService.ToolTip=\"复制已脱敏的诊断信息\"", diagnostics);
-    }
+        Assert.Contains("x:Name=\"AboutRuntimeCell\"", applicationInfo);
+        Assert.Contains("Grid.ColumnSpan=\"2\"", applicationInfo);
 
-    [Fact]
-    public void ConnectivityChecksAreWiredToIndependentInlineStatusRows()
-    {
-        var statuses = ReadSource("desktop/EDetection.Desktop/ViewModels/MainViewModel.Statuses.cs");
-        var main = ReadSource("desktop/EDetection.Desktop/ViewModels/MainViewModel.cs");
-        var connectivity = ReadSource("desktop/EDetection.Desktop/ViewModels/MainViewModel.Connectivity.cs");
-        var about = ReadSource("desktop/EDetection.Desktop/Views/Settings/AboutSettingsSection.xaml");
-        var probe = ReadSource("desktop/EDetection.Desktop.Core/Services/ConnectivityProbeService.cs");
-
-        Assert.Contains("public InlineOperationStatus PoetryConnectivityStatus { get; } = new();", statuses);
-        Assert.Contains("public InlineOperationStatus GitHubConnectivityStatus { get; } = new();", statuses);
-        Assert.Contains("PoetryConnectivityStatus.Reset(\"尚未检测\");", main);
-        Assert.Contains("GitHubConnectivityStatus.Reset(\"尚未检测\");", main);
-
-        Assert.Contains("public const string ProjectHomeUrl = \"https://github.com/osGex0o0II/E-Detection\";", connectivity);
-        Assert.Contains("[RelayCommand(CanExecute = nameof(CanCheckConnectivity))]", connectivity);
-        Assert.Contains("private bool CanCheckConnectivity() => !IsCheckingConnectivity;", connectivity);
-        Assert.Contains("CheckConnectivityCommand.NotifyCanExecuteChanged();", connectivity);
-        Assert.Contains("if (IsCheckingConnectivity)", connectivity);
-        Assert.Contains("Task.WhenAll(", connectivity);
-        Assert.Contains("_poetryStatus.GetRandomOutcomeAsync(", connectivity);
-        Assert.Contains("_connectivityProbe.ProbeAsync(", connectivity);
-        Assert.Contains("TimeSpan.FromSeconds(5)", connectivity);
-        Assert.Contains("诗词服务连接正常 · {stopwatch.ElapsedMilliseconds} ms", connectivity);
-        Assert.Contains("GitHub 连接正常 · {result.LatencyMilliseconds ?? 0} ms", connectivity);
-        Assert.Contains("PoetryConnectivityStatus.Fail(\"诗词服务连接失败\");", connectivity);
-        Assert.Contains("GitHubConnectivityStatus.Fail(\"GitHub 连接失败\");", connectivity);
-        Assert.Contains("AddLog(\"连接检测\"", connectivity);
-
-        Assert.Contains("x:Name=\"AboutConnectivityCheckButton\"", about);
-        Assert.Contains("Command=\"{Binding CheckConnectivityCommand}\"", about);
-        Assert.Contains("AutomationProperties.AutomationId=\"PoetryConnectivityStatus\"", about);
-        Assert.Contains("AutomationProperties.AutomationId=\"GitHubConnectivityStatus\"", about);
-
-        Assert.Contains("HttpCompletionOption.ResponseHeadersRead", probe);
-        Assert.Contains("AllowAutoRedirect = true", probe);
-        Assert.Contains("DefaultTimeout = TimeSpan.FromSeconds(5)", probe);
-        Assert.Contains("public sealed record ConnectivityProbeResult(", probe);
+        // The remaining order is 应用信息 -> 系统与硬件 -> 维护与安全.
+        var appIndex = settings.IndexOf("x:Name=\"AboutSection\"", StringComparison.Ordinal);
+        var maintenanceIndex = settings.IndexOf("x:Name=\"AboutMaintenanceSection\"", StringComparison.Ordinal);
+        Assert.True(appIndex >= 0 && maintenanceIndex > appIndex);
+        Assert.Contains("Text=\"系统与硬件\"", about);
+        Assert.Contains("Text=\"维护与安全\"", settings);
     }
 
     [Fact]
