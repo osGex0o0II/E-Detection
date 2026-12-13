@@ -18,8 +18,11 @@ public sealed class PushChannelCredentialContractTests
         Assert.Contains("NtfyTokenResource", vault);
         Assert.Contains("BarkDeviceKeyResource", vault);
         Assert.Contains("ClearAllPushChannelSecrets", vault);
-        Assert.Contains("_vault.RetrieveAll()", vault);
-        Assert.Contains("_vault.Remove(credential)", vault);
+        Assert.Contains("FileSecretVault", vault);
+        Assert.Contains("_vault.EnumerateResources()", vault);
+        Assert.Contains("_vault.ClearAll()", vault);
+        Assert.DoesNotContain("Windows.Security.Credentials", vault);
+        Assert.DoesNotContain("PasswordVault", vault);
         Assert.Contains("GetPushChannelSecret(string channelId, PushCredentialSlot slot)", abstractions);
         Assert.Contains("SavePushChannelSecret(string channelId, PushCredentialSlot slot, string secret)", abstractions);
         Assert.Contains("ClearPushChannelSecret(string channelId, PushCredentialSlot slot)", abstractions);

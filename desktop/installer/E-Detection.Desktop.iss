@@ -78,6 +78,16 @@ Type: filesandordirs; Name: "{app}\python-wheelhouse"; Check: ShouldCleanExistin
 Type: filesandordirs; Name: "{app}\Styles"; Check: ShouldCleanExistingProductDirectory
 Type: filesandordirs; Name: "{app}\Views"; Check: ShouldCleanExistingProductDirectory
 
+; Application secrets live only in the per-user settings directory.  Normal
+; uninstall deletes that store (and the migration marker) but preserves
+; settings.json, reports and logs.  Uninstall-Desktop.ps1 performs the same
+; cleanup and also removes legacy Credential Locker entries.
+[UninstallDelete]
+Type: files; Name: "{localappdata}\E-Detection\Desktop\secrets.dat"
+Type: files; Name: "{localappdata}\E-Detection\Desktop\secrets.migrated"
+Type: files; Name: "{localappdata}\E-Detection\Desktop\secrets.dat.*.tmp"
+Type: files; Name: "{localappdata}\E-Detection\Desktop\secrets.dat.corrupt-*"
+
 [Icons]
 Name: "{group}\EDetection"; Filename: "{app}\{#AppExeName}"; WorkingDir: "{app}"; IconFilename: "{app}\Assets\Icons\app.ico"
 Name: "{autodesktop}\EDetection"; Filename: "{app}\{#AppExeName}"; WorkingDir: "{app}"; IconFilename: "{app}\Assets\Icons\app.ico"; Tasks: desktopicon

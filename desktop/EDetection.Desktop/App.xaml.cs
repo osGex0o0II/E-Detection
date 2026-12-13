@@ -45,6 +45,9 @@ public partial class App : Application
 
             var host = AppHost.Build();
             _host = host;
+            // Migrate old Credential Locker entries once, before any view model
+            // reads a secret.  Failure keeps the old entries for the next run.
+            host.Services.GetRequiredService<LegacyCredentialMigrator>().MigrateIfNeeded();
             var savedSettings = host.Services.GetRequiredService<SettingsService>().Load();
             var startMinimized = StartupLaunchPolicy.ShouldStartHidden(
                 commandLineStartupMinimized,

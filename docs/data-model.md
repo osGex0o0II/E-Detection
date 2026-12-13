@@ -377,18 +377,22 @@ $env:EDETECTION_NATIVE_PARITY_TRACE = "<本地随机密钥>"
 - 仅当旧路径返回 404 时，才改用 `{base}/api/v1/poems/random`；403、429、5xx 与其他错误不重试第二路径。某个 base URL 的 v1 请求成功后，服务实例会缓存该 URL，后续直接使用 v1。
 - 旧路径与 v1 各有一个独立的 8 秒请求预算；最终 URL 仍必须为 HTTPS 或本机地址。
 
-### 密钥：Windows Credential Locker
+### 密钥：应用内 DPAPI 文件
 
-`SecureCredentialService` 使用 `Windows.Security.Credentials.PasswordVault`，用户名固定为 `default`，资源名如下：
+`SecureCredentialService` 使用 `FileSecretVault`，文件固定在 `%LOCALAPPDATA%\E-Detection\Desktop\secrets.dat`（与 `settings.json` 同一目录，遵循 `EDETECTION_DESKTOP_SETTINGS_DIR` 覆盖）。外层 JSON 为 `{ "v": 1, "alg": "dpapi-currentuser", "data": "BASE64..." }`，`data` 是 DPAPI `CurrentUser` 加密后的资源字典；资源名如下：
 
 | 敏感项 | 资源名 | 读取/保存 |
 | --- | --- | --- |
-| LLM API Key | `E-Detection.Desktop.LLM.ApiKey` | `GetLlmApiKey` / `SaveLlmApiKey` / `ClearLlmApiKey` |
+| LLM API Key | `E-Detection.Desktop.LLM.ApiKey` 或 `.LLM.ApiKey.<slot>` | `GetLlmApiKey` / `SaveLlmApiKey` / `ClearLlmApiKey` |
 | ntfy Token（旧版兼容） | `E-Detection.Desktop.Ntfy.Token` | `GetNtfyToken` / `SaveNtfyToken` / `ClearNtfyToken` |
 | Bark 设备 Key（旧版兼容） | `E-Detection.Desktop.Bark.DeviceKey` | `GetBarkDeviceKey` / `SaveBarkDeviceKey` / `ClearBarkDeviceKey` |
 | 推送渠道密钥 | `E-Detection.Desktop.PushChannel.<channelId>` | `GetPushChannelSecret` / `SavePushChannelSecret` / `ClearPushChannelSecret` |
 
-`legacy-ntfy` / `legacy-bark` 渠道直接读写原 ntfy/Bark 资源，升级后无需复制密钥。删除渠道时凭据维护会清除并复查 `HasPushChannelSecret`；Credential Locker 失败会重试 3 次，仍失败则写入启动诊断并在设置页提示，不静默留下孤儿条目。空字符串不保存；读取失败返回空字符串；UI 仅显示“已保存到 Windows 凭据管理器”或“尚未保存”。密钥不写入 `settings.json`、日志或诊断快照。
+`legacy-ntfy` / `legacy-bark` 渠道直接读写原 ntfy/Bark 资源，升级后无需复制密钥。删除渠道时凭据维护会清除并复查 `HasPushChannelSecret`。空字符串不保存；读取失败返回空字符串；UI 仅显示“已保存在本应用”或“尚未保存”。密钥不写入 `settings.json`、日志或诊断快照，日志只记录资源名与错误码。
+
+写入使用临时文件 `secrets.dat.<guid>.tmp`、`Flush(true)` 与 `File.Replace`/`File.Move` 原子替换，读写锁保护进程内访问；文件上限 256 KiB、单密钥上限 16 KiB。损坏的 JSON/版本/长度会重命名为 `secrets.dat.corrupt-*` 并按空存储继续；DPAPI 不可用或跨用户解密失败抛可读错误且保留原文件。
+
+首次启动若既无 `secrets.dat` 也无 `secrets.migrated`，会枚举旧 `PasswordVault` 中 `E-Detection.Desktop.*` 资源，批量写入并读回校验后逐条删除旧资源并写 marker；失败时保留旧资源且不写 marker，下次重试。marker 存在但文件不存在时绝不重新导入。`清除已保存的密钥` 删除整个 `secrets.dat`（保留 marker）；卸载脚本与 Inno `[UninstallDelete]` 删除 `secrets.dat`、临时/损坏文件与 marker，但保留 `settings.json`、报告和日志。
 
 ### 检测阈值：`DetectionConfigSettings`
 

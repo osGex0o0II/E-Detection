@@ -1,23 +1,31 @@
 using EDetection.Desktop.Models;
-using Windows.Security.Credentials;
 
 namespace EDetection.Desktop.Services;
 
+/// <summary>
+/// Application credential facade.  Every secret is stored in the app-local
+/// DPAPI file (<see cref="FileSecretVault"/>); Windows Credential Locker is no
+/// longer used, so uninstalling the app removes the only copy of its secrets.
+/// Slot and resource names stay unchanged so existing LLM and push-channel
+/// semantics survive the move.
+/// </summary>
 public sealed class SecureCredentialService : IAppCredentialStore
 {
     private const string ResourcePrefix = "E-Detection.Desktop";
     private const string NtfyTokenResource = $"{ResourcePrefix}.Ntfy.Token";
     private const string BarkDeviceKeyResource = $"{ResourcePrefix}.Bark.DeviceKey";
     private const string PushChannelResourcePrefix = $"{ResourcePrefix}.PushChannel.";
-    private const string DefaultUserName = "default";
 
-    private readonly PasswordVault _vault = new();
+    private readonly FileSecretVault _vault;
     private readonly LlmCredentialStore _llmCredentials;
 
-    public SecureCredentialService()
+    public SecureCredentialService(FileSecretVault? vault = null)
     {
-        _llmCredentials = new LlmCredentialStore(new PasswordVaultLlmCredentialVault(_vault));
+        _vault = vault ?? new FileSecretVault();
+        _llmCredentials = new LlmCredentialStore(_vault);
     }
+
+    public FileSecretVault Vault => _vault;
 
     public string NtfyTokenStatusText => BuildStatusText(NtfyTokenResource, "ntfy 访问密钥");
 
@@ -45,9 +53,38 @@ public sealed class SecureCredentialService : IAppCredentialStore
 
     public void MigrateLegacyLlmApiKey(string slot) => _llmCredentials.MigrateLegacy(slot);
 
-    public bool HasAnySavedSecret() => _llmCredentials.HasAnySavedSecret();
+    /// <summary>
+    /// True when any assistant, push-channel or legacy ntfy/Bark resource is
+    /// present.  Enumerating the dictionary also catches entries for channels
+    /// that were removed by hand from settings.json.
+    /// </summary>
+    public bool HasAnySavedSecret()
+    {
+        if (_llmCredentials.HasAnySavedSecret()
+            || HasSecret(NtfyTokenResource)
+            || HasSecret(BarkDeviceKeyResource))
+        {
+            return true;
+        }
 
-    public void ClearAllSavedSecrets() => _llmCredentials.ClearAllSavedSecrets();
+        try
+        {
+            return _vault.EnumerateResources().Any(IsPushChannelResource);
+        }
+        catch (SecretVaultException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Deletes the entire app-local secrets file, including assistant keys and
+    /// the legacy push resources.  The migration marker is intentionally kept.
+    /// </summary>
+    public void ClearAllSavedSecrets()
+    {
+        _vault.ClearAll();
+    }
 
     public string GetNtfyToken() => GetSecret(NtfyTokenResource);
 
@@ -74,28 +111,13 @@ public sealed class SecureCredentialService : IAppCredentialStore
     /// </summary>
     public void ClearAllPushChannelSecrets()
     {
-        List<PasswordCredential> credentials;
-        try
+        foreach (var resource in _vault.EnumerateResources().Where(IsPushChannelResource))
         {
-            credentials = _vault.RetrieveAll().ToList();
-        }
-        catch
-        {
-            return;
-        }
-
-        foreach (var credential in credentials)
-        {
-            if (!IsPushChannelResource(credential.Resource))
-            {
-                continue;
-            }
-
-            RemoveCredentialWithRetry(credential);
-            if (HasSecret(credential.Resource))
+            _vault.Remove(resource);
+            if (HasSecret(resource))
             {
                 StartupDiagnostics.Write(
-                    $"Push-channel credential cleanup could not remove resource '{credential.Resource}'; it may remain in Windows Credential Locker.");
+                    $"Push-channel credential cleanup could not remove resource '{resource}'.");
             }
         }
     }
@@ -109,7 +131,7 @@ public sealed class SecureCredentialService : IAppCredentialStore
         string channelId,
         PushCredentialSlot slot)
     {
-        // Migrated channels address the original vault entries directly, so a
+        // Migrated channels address the original resource names directly, so a
         // user who already saved a token keeps it after upgrading.
         if (string.Equals(channelId, "legacy-ntfy", StringComparison.Ordinal))
         {
@@ -121,10 +143,6 @@ public sealed class SecureCredentialService : IAppCredentialStore
             return BarkDeviceKeyResource;
         }
 
-        // Channel ids come from generated GUIDs or explicit settings values;
-        // keep the resource path stable and alphanumeric so PasswordVault
-        // cannot reject it.  Primary is the only slot today, but the suffix
-        // documents the resource shape if another slot is added.
         var safeId = new string((channelId ?? "")
             .Where(character => char.IsAsciiLetterOrDigit(character) || character is '-' or '_')
             .Take(64)
@@ -141,17 +159,16 @@ public sealed class SecureCredentialService : IAppCredentialStore
 
     private string BuildStatusText(string resource, string label) =>
         HasSecret(resource)
-            ? $"{label} 已保存到 Windows 凭据管理器"
+            ? $"{label} 已保存在本应用"
             : $"{label} 尚未保存";
 
     private bool HasSecret(string resource)
     {
         try
         {
-            _vault.Retrieve(resource, DefaultUserName);
-            return true;
+            return _vault.Has(resource);
         }
-        catch
+        catch (SecretVaultException)
         {
             return false;
         }
@@ -164,142 +181,20 @@ public sealed class SecureCredentialService : IAppCredentialStore
             return;
         }
 
-        ClearSecret(resource);
-        _vault.Add(new PasswordCredential(resource, DefaultUserName, secret));
+        _vault.Save(resource, secret);
     }
 
     private string GetSecret(string resource)
     {
         try
         {
-            var credential = _vault.Retrieve(resource, DefaultUserName);
-            credential.RetrievePassword();
-            return credential.Password;
+            return _vault.Get(resource);
         }
-        catch
+        catch (SecretVaultException)
         {
             return "";
         }
     }
 
-    private void ClearSecret(string resource)
-    {
-        for (var attempt = 0; attempt < 3; attempt++)
-        {
-            if (!HasSecret(resource))
-            {
-                return;
-            }
-
-            try
-            {
-                _vault.Remove(_vault.Retrieve(resource, DefaultUserName));
-            }
-            catch
-            {
-                // A missing entry is success; a transient vault failure is
-                // retried below.  Never swallow the final failure silently.
-            }
-
-            if (!HasSecret(resource))
-            {
-                return;
-            }
-        }
-
-        StartupDiagnostics.Write(
-            $"Credential cleanup could not remove resource '{resource}'; it may remain in Windows Credential Locker.");
-    }
-
-    private void RemoveCredentialWithRetry(PasswordCredential credential)
-    {
-        for (var attempt = 0; attempt < 3; attempt++)
-        {
-            try
-            {
-                _vault.Remove(credential);
-                return;
-            }
-            catch
-            {
-                if (!HasSecret(credential.Resource))
-                {
-                    return;
-                }
-
-                try
-                {
-                    credential = _vault.Retrieve(credential.Resource, credential.UserName);
-                }
-                catch
-                {
-                    return;
-                }
-            }
-        }
-    }
-
-    private sealed class PasswordVaultLlmCredentialVault(PasswordVault vault) : ILlmCredentialVault
-    {
-        public IReadOnlyList<string> EnumerateResources()
-        {
-            try
-            {
-                return vault.RetrieveAll()
-                    .Select(credential => credential.Resource)
-                    .Distinct(StringComparer.Ordinal)
-                    .ToArray();
-            }
-            catch
-            {
-                return [];
-            }
-        }
-
-        public string Get(string resource)
-        {
-            try
-            {
-                var credential = vault.Retrieve(resource, DefaultUserName);
-                credential.RetrievePassword();
-                return credential.Password;
-            }
-            catch
-            {
-                return "";
-            }
-        }
-
-        public bool Has(string resource)
-        {
-            try
-            {
-                vault.Retrieve(resource, DefaultUserName);
-                return true;
-            }
-            catch
-            {
-                return false;
-            }
-        }
-
-        public void Save(string resource, string secret)
-        {
-            Remove(resource);
-            vault.Add(new PasswordCredential(resource, DefaultUserName, secret));
-        }
-
-        public void Remove(string resource)
-        {
-            try
-            {
-                vault.Remove(vault.Retrieve(resource, DefaultUserName));
-            }
-            catch
-            {
-                // Missing entries are already removed; core retries verified
-                // failures with the readable-state check.
-            }
-        }
-    }
+    private void ClearSecret(string resource) => _vault.Remove(resource);
 }

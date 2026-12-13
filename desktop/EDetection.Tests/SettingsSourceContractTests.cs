@@ -188,8 +188,8 @@ public sealed class SettingsSourceContractTests
         Assert.Contains("AutomationProperties.Name=\"清除已保存的密钥\"", xaml);
         Assert.Contains("ClearAllSavedSecretsCommand", actions);
         Assert.Contains("_credentials.ClearAllSavedSecrets();", commands);
-        Assert.Contains("_credentials.ClearNtfyToken();", commands);
-        Assert.Contains("_credentials.ClearBarkDeviceKey();", commands);
+        Assert.DoesNotContain("_credentials.ClearNtfyToken();", commands);
+        Assert.DoesNotContain("_credentials.ClearBarkDeviceKey();", commands);
     }
 
     [Fact]
@@ -292,7 +292,7 @@ public sealed class SettingsSourceContractTests
         Assert.Contains("AutomationProperties.AutomationId=\"SettingsNav_About\"", footer);
         Assert.Contains("Glyph=\"&#xE946;\"", footer);
         Assert.Contains("x:Name=\"AboutCategoryPanel\"", xaml);
-        foreach (var title in new[] { "关于", "电脑配置", "构建信息", "仓库地址" })
+        foreach (var title in new[] { "关于", "电脑配置", "构建信息", "项目地址" })
         {
             Assert.Contains($"new(\"{title}\", \"关于\"", search);
         }
@@ -369,8 +369,14 @@ public sealed class SettingsSourceContractTests
         Assert.Contains("Command=\"{Binding CheckForUpdatesCommand}\"", about);
         Assert.Contains("AutomationProperties.Name=\"检查更新\"", about);
         Assert.Contains("AutomationProperties.AutomationId=\"UpdateCheckStatus\"", about);
-        Assert.Contains("NavigateUri=\"https://github.com/osGex0o0II/E-Detection\"", about);
+        Assert.Contains("Click=\"OpenProjectAddress_Click\"", about);
         Assert.Contains("x:Name=\"AboutRepositoryLink\"", about);
+        Assert.Contains(
+            "Launcher.LaunchUriAsync(uri)",
+            ReadSource("desktop/EDetection.Desktop/Views/Settings/AboutSettingsSection.xaml.cs"));
+        Assert.Contains(
+            "public const string RepositoryUrl = \"https://github.com/osGex0o0II/E-Detection\"",
+            ReadSource("desktop/EDetection.Desktop/ViewModels/AboutViewModel.cs"));
         Assert.DoesNotContain("AboutIssuesLink", about);
         Assert.DoesNotContain("AboutReleasesLink", about);
         Assert.DoesNotContain("https://github.com/osGex0o0II/E-Detection/releases", about);
@@ -496,7 +502,10 @@ public sealed class SettingsSourceContractTests
         Assert.Contains("FindSearchTargetCore(\"AddPushChannelButton\")", navigation);
         Assert.Contains("ExpandSearchEntryContainers(entry);", search);
         Assert.Contains("\"AboutHealthSummary\" or \"AboutDiagnosticsCard\" => \"AboutRefreshDiagnosticsButton\"", navigation);
-        Assert.Contains("\"AboutTechnicalInfoSection\" => \"AboutCopyDiagnosticsButton\"", navigation);
+        Assert.DoesNotContain("\"AboutTechnicalInfoSection\" =>", navigation);
+        Assert.Contains("channel.IsAdvancedExpanded = true;", navigation);
+        Assert.Contains("ExpandAllForSearch", search);
+        Assert.Contains("TargetName: \"PushChannelList\", ExpandAllForSearch: true", search);
     }
 
     [Fact]
@@ -1096,13 +1105,16 @@ public sealed class SettingsSourceContractTests
 
         Assert.DoesNotContain("new(\"发布版本\"", search);
         Assert.DoesNotContain("AboutReleasesLink", search);
-        Assert.Contains("new(\"仓库地址\", \"关于\"", search);
+        Assert.Contains("new(\"项目地址\", \"关于\"", search);
         Assert.Contains("TargetName: \"AboutRepositoryLink\"", search);
         Assert.Contains("new(\"连接检测\", \"关于\"", search);
         Assert.Contains("TargetName: \"AboutConnectivityCheckButton\"", search);
         Assert.DoesNotContain("AboutDiagnosticsExpander", search);
         Assert.Contains("TargetName: \"AboutDiagnosticsCard\"", search);
-        Assert.Contains("TargetName: \"AboutTechnicalInfoSection\"", search);
+        Assert.Contains(
+            "new(\"技术信息\", \"关于\", \"技术 构建 版本 运行时 架构 提交 commit\", \"AboutSection\", TargetName: \"AboutCheckForUpdatesButton\")",
+            search,
+            StringComparison.Ordinal);
     }
 
     [Fact]
@@ -1122,16 +1134,29 @@ public sealed class SettingsSourceContractTests
                      "DesktopHealth.StartupText",
                      "DesktopHealth.PackageText",
                      "DesktopHealth.InstallText",
-                     "About.CommitText",
-                     "About.BuildDateText",
-                     "About.RuntimeText",
                  })
         {
             Assert.Contains($"{{Binding {visible}}}", diagnostics);
         }
 
+        // Technical information moved to the right column of 应用信息.
+        var applicationInfo = Regex.Match(
+            about,
+            @"<TextBlock Text=""应用信息""[\s\S]*?<TextBlock Text=""状态与诊断""").Value;
+        Assert.Contains("x:Name=\"AboutTechnicalInfoSection\"", applicationInfo);
+        foreach (var technical in new[]
+                 {
+                     "About.CommitText",
+                     "About.BuildDateText",
+                     "About.RuntimeText",
+                 })
+        {
+            Assert.Contains($"{{Binding {technical}}}", applicationInfo);
+            Assert.DoesNotContain($"{{Binding {technical}}}", diagnostics);
+        }
+
+        Assert.DoesNotContain("x:Name=\"AboutTechnicalInfoSection\"", diagnostics);
         Assert.Contains("x:Name=\"AboutHealthGrid\"", diagnostics);
-        Assert.Contains("x:Name=\"AboutTechnicalInfoSection\"", diagnostics);
         Assert.Contains("AutomationProperties.AutomationId=\"AboutRefreshDiagnosticsButton\"", diagnostics);
         Assert.Contains("AutomationProperties.AutomationId=\"AboutCopyDiagnosticsButton\"", diagnostics);
         Assert.Contains("AutomationProperties.AutomationId=\"AboutHealthSummary\"", diagnostics);

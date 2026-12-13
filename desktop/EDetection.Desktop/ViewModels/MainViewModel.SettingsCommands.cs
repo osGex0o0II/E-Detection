@@ -348,10 +348,11 @@ public partial class MainViewModel
     {
         try
         {
+            // The app-local store is one file; deleting it also removes the
+            // legacy ntfy/Bark and per-channel resources.  Do not follow with
+            // per-resource clears, which would recreate an empty file.
             _credentials.ClearAllSavedSecrets();
-            _credentials.ClearNtfyToken();
-            _credentials.ClearBarkDeviceKey();
-            ClearAllPushChannelSecrets();
+            PendingLlmApiKey = "";
             RefreshSecureCredentialStatus();
             if (HasAnySavedSecret)
             {
@@ -359,7 +360,6 @@ public partial class MainViewModel
                 return;
             }
 
-            PendingLlmApiKey = "";
             ShowSettingsFeedback("已清除保存的密钥。", InfoBarSeverity.Success);
             AddLog("安全", "已清除保存的智能助手与推送渠道密钥。");
         }
@@ -397,7 +397,7 @@ public partial class MainViewModel
                 && !request.ForwardToRemoteNotifications
                 && string.Equals(request.Title, "E-Detection 桌面通知", StringComparison.Ordinal))
             {
-                DesktopNotificationTestStatus.Succeed("桌面通知测试已发送");
+                DesktopNotificationTestStatus.Succeed("已发送测试通知");
             }
 
             return;
@@ -438,7 +438,7 @@ public partial class MainViewModel
             save(value);
             clearInput();
             RefreshSecureCredentialStatus();
-            ShowSettingsFeedback("访问密钥已保存到 Windows 凭据管理器。", InfoBarSeverity.Success);
+            ShowSettingsFeedback("访问密钥已保存在本应用。", InfoBarSeverity.Success);
         }
         catch (Exception ex)
         {
@@ -473,7 +473,7 @@ public partial class MainViewModel
         var slot = CurrentLlmCredentialSlot;
         HasLlmApiKey = _credentials.HasLlmApiKey(slot);
         LlmApiKeyStatusText = HasLlmApiKey
-            ? "已保存到 Windows 凭据管理器"
+            ? "已保存在本应用"
             : "尚未保存";
         HasAnySavedLlmApiKey = _credentials.HasAnySavedSecret();
         RefreshPushChannelSecretStatuses();

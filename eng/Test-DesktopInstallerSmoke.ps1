@@ -384,6 +384,17 @@ try {
         InstallerSmokeMarker = $settingsMarker
     } | ConvertTo-Json | Set-Content -Path $settingsPath -Encoding UTF8
 
+    # Secrets live beside settings.json.  Uninstall must remove the store and
+    # marker while leaving settings/report files untouched.
+    $secretStorePath = Join-Path $settingsDirectory "secrets.dat"
+    $secretMarkerPath = Join-Path $settingsDirectory "secrets.migrated"
+    $secretTempPath = Join-Path $settingsDirectory "secrets.dat.deadbeef.tmp"
+    $secretCorruptPath = Join-Path $settingsDirectory "secrets.dat.corrupt-20260101-abc"
+    Set-Content -LiteralPath $secretStorePath -Value "encrypted-placeholder" -Encoding UTF8
+    Set-Content -LiteralPath $secretMarkerPath -Value "migrated" -Encoding UTF8
+    Set-Content -LiteralPath $secretTempPath -Value "temporary" -Encoding UTF8
+    Set-Content -LiteralPath $secretCorruptPath -Value "damaged" -Encoding UTF8
+
     Invoke-Native `
         -FilePath $installerFull `
         -Arguments @(
@@ -538,6 +549,12 @@ try {
     $settingsAfterUninstall = Get-Content -Path $settingsPath -Raw | ConvertFrom-Json
     if ($settingsAfterUninstall.InstallerUpdateSmokeMarker -ne $settingsMarker) {
         throw "Installer smoke failed: default uninstall changed preserved user settings."
+    }
+
+    foreach ($secretArtifact in @($secretStorePath, $secretMarkerPath, $secretTempPath, $secretCorruptPath)) {
+        if (Test-Path -LiteralPath $secretArtifact) {
+            throw "Installer smoke failed: default uninstall left saved application secrets at $secretArtifact."
+        }
     }
 
     $runKeyAfterUninstall = Get-Item -Path $runKey -ErrorAction SilentlyContinue

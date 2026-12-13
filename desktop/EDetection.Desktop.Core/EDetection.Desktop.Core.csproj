@@ -16,4 +16,13 @@
     <ProjectReference Include="..\EDetection.Domain\EDetection.Domain.csproj" />
     <ProjectReference Include="..\EDetection.NativeCore\EDetection.NativeCore.csproj" />
   </ItemGroup>
+
+  <ItemGroup>
+    <!--
+      DPAPI CurrentUser is the only confidentiality boundary for the app-local
+      secret file.  It is unavailable on non-Windows hosts, where the vault
+      reports a readable error instead of writing a plaintext fallback.
+    -->
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" />
+  </ItemGroup>
 </Project>

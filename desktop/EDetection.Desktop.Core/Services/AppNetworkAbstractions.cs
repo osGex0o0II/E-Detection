@@ -37,8 +37,8 @@ public interface ILlmAssistantSettings
     string LlmModel { get; }
 }
 
-// Secrets live in the Windows credential locker, which is a WinRT API and stays
-// in the shell project.  Consumers only ever read.
+// Secrets live in the app-local DPAPI file store in this assembly.  The shell
+// facade and tests see only this read/save/clear contract.
 //
 // Push channel secrets use one vault resource per channel id.  The legacy
 // ntfy/Bark resources stay readable so migrated channels keep working without

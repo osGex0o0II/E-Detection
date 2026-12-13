@@ -115,7 +115,7 @@ public sealed class LlmAssistantUiContractTests
         Assert.Contains("_credentials.HasLlmApiKey(slot);", refresh);
         Assert.Contains("MigrateLegacyLlmApiKeyForCurrentEndpoint", assistant);
         Assert.Contains("MigrateLegacyLlmApiKeyForCurrentEndpoint();", ReadSource("desktop/EDetection.Desktop/ViewModels/MainViewModel.cs"));
-        Assert.Contains("已保存到 Windows 凭据管理器", refresh);
+        Assert.Contains("已保存在本应用", refresh);
         Assert.Contains("尚未保存", refresh);
         Assert.Contains("_credentials.HasAnySavedSecret()", refresh);
     }

@@ -65,6 +65,52 @@ function Remove-EmptyDirectories([string]$Path) {
     }
 }
 
+function Remove-SavedSecrets {
+    # Secrets now live only in %LOCALAPPDATA%\E-Detection\Desktop\secrets.dat,
+    # so uninstalling must delete that file (and its migration marker) while
+    # preserving settings.json, reports and logs.  Old Credential Locker
+    # entries from upgraded installs are removed here as well.
+    $secretPaths = @(
+        (Join-Path $settingsDirectory "secrets.dat"),
+        (Join-Path $settingsDirectory "secrets.migrated")
+    )
+
+    if (Test-Path $settingsDirectory) {
+        $secretPaths += @(
+            Get-ChildItem -LiteralPath $settingsDirectory -Filter "secrets.dat.*.tmp" -File -Force -ErrorAction SilentlyContinue |
+                ForEach-Object { $_.FullName }
+            Get-ChildItem -LiteralPath $settingsDirectory -Filter "secrets.dat.corrupt-*" -File -Force -ErrorAction SilentlyContinue |
+                ForEach-Object { $_.FullName }
+        )
+    }
+
+    foreach ($secretPath in $secretPaths) {
+        if (Test-Path -LiteralPath $secretPath) {
+            if ($PSCmdlet.ShouldProcess($secretPath, "Remove saved application secret")) {
+                Remove-Item -LiteralPath $secretPath -Force
+            }
+        }
+    }
+
+    try {
+        # Windows PowerShell can activate WinRT types directly.  PowerShell 7
+        # builds without WinRT support throw and are ignored; the secrets file
+        # is the only store used by current versions.
+        $null = [Windows.Security.Credentials.PasswordVault, Windows.Security.Credentials, ContentType = WindowsRuntime]
+        $credentialVault = [Windows.Security.Credentials.PasswordVault]::new()
+        foreach ($credential in $credentialVault.RetrieveAll()) {
+            if ($credential.Resource.StartsWith("E-Detection.Desktop", [System.StringComparison]::OrdinalIgnoreCase)) {
+                if ($PSCmdlet.ShouldProcess($credential.Resource, "Remove legacy Windows credential")) {
+                    $credentialVault.Remove($credential)
+                }
+            }
+        }
+    }
+    catch {
+        # No legacy locker or no WinRT projection; nothing else to clean.
+    }
+}
+
 function Remove-InstalledFiles([string]$Path) {
     if (!(Test-Path $Path)) {
         return
@@ -118,6 +164,7 @@ $startupEntryName = "EDetection"
 $startupTaskName = "EDetection Autostart"
 $settingsDirectory = Join-Path $env:LOCALAPPDATA "E-Detection\Desktop"
 Assert-SafeInstallDirectory $installFull
+Remove-SavedSecrets
 
 function Get-StartupTaskXml {
     $output = & schtasks.exe /Query /TN $startupTaskName /XML 2>$null
@@ -342,6 +389,13 @@ if (!$WhatIfPreference) {
 
     if ($RemoveSettings -and (Test-Path $settingsDirectory)) {
         $remaining += $settingsDirectory
+    }
+
+    foreach ($secretName in @("secrets.dat", "secrets.migrated")) {
+        $secretPath = Join-Path $settingsDirectory $secretName
+        if (Test-Path -LiteralPath $secretPath) {
+            $remaining += $secretPath
+        }
     }
 
     if ($remaining.Count -gt 0) {

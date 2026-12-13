@@ -18,7 +18,7 @@
 - `NativeCore` 不引用 WinUI；`Domain`、`Desktop.Core` 保持 UI-free。
 - 行级规则统一由 `DetectionRowRulePipeline` 执行，顺序为电压 → 电流 → 有功 → 功率因数 → 温度；冻结检测随后运行。
 - 规则或报告格式变更前，核对 [数据模型](data-model.md) 并补测试。
-- 用户密钥存于 Windows Credential Locker，不写入 `settings.json`。
+- 用户密钥存于 `%LOCALAPPDATA%\E-Detection\Desktop\secrets.dat`（DPAPI CurrentUser），不写入 `settings.json`；卸载会删除该文件与迁移 marker。
 - 报告先写临时文件，校验后移动到目标名；安装与卸载脚本需保留路径安全检查。
 
 ## 注意事项

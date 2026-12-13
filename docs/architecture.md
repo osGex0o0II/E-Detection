@@ -138,7 +138,7 @@ WinUI 3 壳只负责界面与系统集成：
 - `ViewModels/MainViewModel*.cs`：命令、属性、设置持久化、报告文本、运行事件编排。
 - `Composition/AppHost.cs`：WinUI 壳的 DI 组合根。
 - `Services/DesktopHealthService.cs`：应用、通知、启动集成、设置存储与包健康状态；`Desktop.Core/Services/DesktopPackageHealth.cs` 区分开发输出与发布包，开发构建不把缺失的发布脚本误报为安装损坏。
-- `Services/SecureCredentialService.cs`：Windows Credential Locker 封装。
+- `Services/SecureCredentialService.cs`：应用内 DPAPI 密钥文件封装；`Core/Services/FileSecretVault.cs` 负责原子读写、大小限制与损坏隔离。
 
 ### 窗口与响应式布局
 

@@ -19,7 +19,11 @@ public static class AppHost
         builder.Logging.ClearProviders();
 
         var services = builder.Services;
-        services.AddSingleton<SecureCredentialService>();
+        services.AddSingleton<FileSecretVault>();
+        services.AddSingleton<LegacyCredentialMigrator>();
+        services.AddSingleton<SecureCredentialService>(
+            provider => new SecureCredentialService(
+                provider.GetRequiredService<FileSecretVault>()));
         services.AddSingleton<IAppCredentialStore>(
             provider => provider.GetRequiredService<SecureCredentialService>());
         services.AddSingleton<IStartupIntegrationProvider>(

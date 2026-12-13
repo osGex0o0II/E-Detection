@@ -72,6 +72,9 @@ $requiredLiterals = @(
     @{ Text = 'Uninstall-Desktop.ps1"" -InstallDirectory ""{app}"" -CleanupOnly -Quiet'; Message = "UninstallRun must invoke cleanup-only desktop uninstall script." },
     @{ Text = 'Flags: runhidden waituntilterminated'; Message = "UninstallRun must wait for cleanup to finish." },
     @{ Text = 'RunOnceId: "CleanupUserStartupEntries"'; Message = "UninstallRun must be idempotent." },
+    @{ Text = "[UninstallDelete]"; Message = "UninstallDelete must cover the app-local secrets file." },
+    @{ Text = 'Type: files; Name: "{localappdata}\E-Detection\Desktop\secrets.dat"'; Message = "Uninstall must delete the app-local secret store." },
+    @{ Text = 'Type: files; Name: "{localappdata}\E-Detection\Desktop\secrets.migrated"'; Message = "Uninstall must delete the secret migration marker." },
     @{ Text = "function IsUnsafeInstallDirectory"; Message = "Unsafe install directory guard is required." },
     @{ Text = "function LooksLikeExistingProductDirectory"; Message = "Installer must distinguish product directories from user folders." },
     @{ Text = "function IsInstallDirectoryAllowed"; Message = "Non-product install directory guard is required." },
@@ -212,6 +215,15 @@ $uninstallScriptPath = Join-Path $scriptDir "..\desktop\scripts\Uninstall-Deskto
 $uninstallScript = Get-Content -LiteralPath $uninstallScriptPath -Raw
 Assert-ContainsLiteral $uninstallScript '[switch]$RemoveSettings' "Uninstall-Desktop.ps1 must expose -RemoveSettings."
 Assert-ContainsLiteral $uninstallScript 'Remove-Item -LiteralPath $settingsDirectory -Recurse -Force' "Uninstall-Desktop.ps1 must delete the settings directory when -RemoveSettings is set."
+Assert-ContainsLiteral $uninstallScript 'function Remove-SavedSecrets' "Uninstall-Desktop.ps1 must own secret-store cleanup."
+Assert-ContainsLiteral $uninstallScript 'secrets.dat' "Uninstall-Desktop.ps1 must delete secrets.dat."
+Assert-ContainsLiteral $uninstallScript 'secrets.migrated' "Uninstall-Desktop.ps1 must delete the secret migration marker."
+Assert-ContainsLiteral $uninstallScript 'secrets.dat.corrupt-*' "Uninstall-Desktop.ps1 must clean quarantined secret files."
+Assert-ContainsLiteral $uninstallScript 'Windows.Security.Credentials.PasswordVault' "Uninstall-Desktop.ps1 must clean legacy Credential Locker entries."
+Assert-MatchesRegex `
+    $uninstallScript `
+    '(?ms)Assert-SafeInstallDirectory \$installFull\s*\r?\nRemove-SavedSecrets' `
+    "Secret cleanup must run for normal and -CleanupOnly uninstalls."
 $uninstallDelegationPattern = 'if\s*\(Invoke-InnoUninstallerIfAvailable\)\s*\{[\s\S]*?\$RemoveSettings[\s\S]*?Remove-Item -LiteralPath \$settingsDirectory'
 Assert-MatchesRegex `
     $uninstallScript `

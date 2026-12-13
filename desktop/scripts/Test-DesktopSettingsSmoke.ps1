@@ -365,6 +365,7 @@ if ($aboutXaml -notmatch 'x:Name="AboutCheckForUpdatesButton"' -or
     $aboutXaml -notmatch 'AutomationProperties\.Name="检查更新"' -or
     $aboutXaml -notmatch 'AutomationProperties\.AutomationId="UpdateCheckStatus"' -or
     $aboutXaml -notmatch 'x:Name="AboutRepositoryLink"' -or
+    $aboutXaml -notmatch 'Click="OpenProjectAddress_Click"' -or
     $aboutXaml -notmatch 'x:Name="AboutConnectivityCheckButton"' -or
     $aboutXaml -notmatch 'AutomationProperties\.AutomationId="PoetryConnectivityStatus"' -or
     $aboutXaml -notmatch 'AutomationProperties\.AutomationId="GitHubConnectivityStatus"' -or
@@ -394,9 +395,11 @@ if ($aboutXaml -notmatch '<Viewbox Width="20" Height="20" Stretch="Uniform">' -o
 }
 $projectActions = [regex]::Match(
     $aboutXaml,
-    '<StackPanel x:Name="AboutProjectActions"[\s\S]*?</StackPanel>').Value
-if ($projectActions -notmatch 'Orientation="Vertical"') {
-    throw "Settings smoke: About project actions must stack vertically."
+    '<Grid x:Name="AboutProjectActions"[\s\S]*?</Grid>').Value
+if ($aboutXaml -notmatch 'x:Key="AboutActionButtonStyle"' -or
+    ([regex]::Matches($projectActions, 'Style="\{StaticResource AboutActionButtonStyle\}"')).Count -ne 2 -or
+    $projectActions -match 'Orientation="Vertical"') {
+    throw "Settings smoke: About project actions must be two equal peer buttons."
 }
 if ($aboutXaml -match 'OpenUpdateFeedButton' -or
     $aboutXaml -match 'UpdateFeedRow' -or
@@ -496,8 +499,12 @@ foreach ($required in @(
     'new("消息推送"',
     'new("添加推送渠道"',
     'new("推送策略"',
+    'new("推送渠道名称"',
+    'new("高级设置"',
     'new("ntfy 推送"',
+    'new("ntfy 优先级"',
     'new("Bark 推送"',
+    'new("Bark 分组"',
     'new("检查更新"',
     'new("连接检测"',
     'new("生成 Excel 报告"',
@@ -509,7 +516,7 @@ foreach ($required in @(
     'new("关于"',
     'new("电脑配置"',
     'new("构建信息"',
-    'new("仓库地址"',
+    'new("项目地址"',
     'new("安装方式"',
     'new("技术信息"',
     'new("诊断"'
@@ -529,7 +536,8 @@ foreach ($required in @(
     'TargetName: "AboutConnectivityCheckButton"',
     'TargetName: "AboutDiagnosticsCard"',
     'TargetName: "AboutHealthSummary"',
-    'TargetName: "AboutTechnicalInfoSection"',
+    'TargetName: "AboutCheckForUpdatesButton"',
+    'TargetName: "PushChannelList", ExpandAllForSearch: true',
     'ExpandSearchEntryContainers(entry);'
 )) {
     if ($settingsSearch -notmatch [regex]::Escape($required)) {
@@ -540,13 +548,38 @@ if ($settingsSearch -match 'AboutDiagnosticsExpander') {
     throw "Settings smoke: About diagnostics no longer use an expander search target."
 }
 if ($settingsNavigation -notmatch 'is Expander plainExpander' -or
-    $settingsNavigation -notmatch 'plainExpander\.IsExpanded = true;') {
-    throw "Settings smoke: the shared expander fallback is missing."
+    $settingsNavigation -notmatch 'plainExpander\.IsExpanded = true;' -or
+    $settingsNavigation -notmatch 'channel\.IsAdvancedExpanded = true;') {
+    throw "Settings smoke: the shared expander fallback or advanced-search expansion is missing."
 }
 
 if ($settingsXaml -notmatch 'HorizontalScrollMode="Disabled"' -or
     $settingsXaml -notmatch 'x:Name="SettingsContentStack" MinWidth="0"') {
     throw "Settings smoke: the settings content must not scroll horizontally."
+}
+$settingsHeaderBand = [regex]::Match(
+    $settingsXaml,
+    '<Border x:Name="SettingsHeaderBand"[\s\S]*?</Border>').Value
+$settingsFeedback = [regex]::Match(
+    $settingsXaml,
+    '<InfoBar x:Name="SettingsFeedbackBar"[\s\S]*?/>').Value
+if ($settingsFeedback -notmatch 'Grid.Row="1"' -or
+    $settingsFeedback -notmatch 'Grid.ColumnSpan="3"' -or
+    $settingsFeedback -notmatch 'HorizontalAlignment="Right"' -or
+    $settingsFeedback -notmatch 'MaxWidth="560"' -or
+    $settingsFeedback -match 'Canvas.ZIndex' -or
+    $settingsHeaderBand -notmatch 'SettingsFeedbackBar') {
+    throw "Settings smoke: page feedback must live inside the header band and never overlay navigation."
+}
+$desktopNotificationCard = [regex]::Match(
+    $settingsXaml,
+    '<controls:SettingsCard x:Name="DesktopNotificationCard"[\s\S]*?</controls:SettingsCard>').Value
+if (([regex]::Matches($settingsXaml, 'x:Name="DesktopNotificationCard"')).Count -ne 1 -or
+    $settingsXaml -match 'Header="桌面通知测试"' -or
+    $desktopNotificationCard -notmatch 'x:Name="DesktopNotificationActionGrid"' -or
+    ([regex]::Matches($desktopNotificationCard, '<ColumnDefinition ')).Count -ne 4 -or
+    $desktopNotificationCard -notmatch 'CollapseWhenIdle="True"') {
+    throw "Settings smoke: desktop notifications must use one compact four-column card."
 }
 if ($settingsResponsive -match 'StartupActionGrid|UpdateActionGrid') {
     throw "Settings smoke: responsive grids must not reference removed action grids."
@@ -571,6 +604,11 @@ foreach ($required in @(
     'Content="首个成功后停止"',
     'Content="首个失败后停止"',
     'PasswordBox Password="{Binding PendingSecret, Mode=TwoWay}"',
+    'x:Name="PushChannelAdvancedExpander"',
+    'Header="高级设置"',
+    'IsExpanded="{Binding IsAdvancedExpanded, Mode=TwoWay}"',
+    'AutomationProperties.Name="ntfy 优先级"',
+    'AutomationProperties.Name="Bark 分组"',
     'Click="DeleteChannel_Click"',
     'Click="MoveUp_Click"',
     'Click="MoveDown_Click"',
@@ -581,8 +619,10 @@ foreach ($required in @(
     }
 }
 if ($pushChannelsXaml -match 'EnableNtfyNotifications|EnableBarkNotifications|NtfyServerUrl|BarkServerUrl' -or
+    $pushChannelsXaml -match 'PushPolicyDescription' -or
+    $pushChannelsXaml -match '可添加多个 ntfy 或 Bark 渠道' -or
     $settingsXaml -match 'x:Name="NtfyEnableCard"|x:Name="BarkEnableCard"|x:Name="NtfySettingsExpander"|x:Name="BarkSettingsExpander"') {
-    throw "Settings smoke: the fixed ntfy/Bark cards must stay removed."
+    throw "Settings smoke: the fixed ntfy/Bark cards and redundant push copy must stay removed."
 }
 
 if (![string]::IsNullOrWhiteSpace($PackagePath) -and [string]::IsNullOrWhiteSpace($AppPath)) {
@@ -2682,6 +2722,21 @@ try {
     }
     $detectionInvalidRejected = $true
 
+    # Warning feedback is transient: 12 seconds for warnings, then it must
+    # disappear without any navigation or close click.
+    Start-Sleep -Seconds 13
+    $feedbackAutoDismissed = $false
+    try {
+        $expiredFeedbackElement = Get-AutomationElementById $mainWindow.Handle "SettingsFeedbackBar" 1
+        $feedbackAutoDismissed = $expiredFeedbackElement.Current.IsOffscreen
+    }
+    catch {
+        $feedbackAutoDismissed = $true
+    }
+    if (!$feedbackAutoDismissed) {
+        throw "Settings smoke: warning feedback did not auto-dismiss."
+    }
+
     if (!(Set-DetectionNumberBoxValue $mainWindow.Handle "电压下限" "354")) {
         throw "Settings smoke: could not restore the voltage-min value."
     }
@@ -2967,7 +3022,7 @@ try {
 
     # Test feedback stays inline; the page-level InfoBar belongs to page-level
     # actions such as Apply and must not duplicate the test result.
-    Bring-AutomationElementIntoView $mainWindow.Handle "桌面通知测试" $WaitSeconds | Out-Null
+    Bring-AutomationElementIntoView $mainWindow.Handle "桌面通知" $WaitSeconds | Out-Null
     Start-Sleep -Milliseconds 300
     try {
         $desktopNotificationToggleElement = Get-AutomationElementByNameAndControlType $mainWindow.Handle "桌面通知" "ControlType.CheckBox" 2
@@ -3028,7 +3083,7 @@ try {
         throw "Settings smoke: assistant status row is named '$($llmStatusElement.Current.Name)'."
     }
     $llmKeyStatusElement = Get-AutomationElementById $mainWindow.Handle "LlmApiKeyStatusText" $WaitSeconds
-    if ($llmKeyStatusElement.Current.Name -notin @("已保存到 Windows 凭据管理器", "尚未保存")) {
+    if ($llmKeyStatusElement.Current.Name -notin @("已保存在本应用", "尚未保存")) {
         throw "Settings smoke: assistant key status is '$($llmKeyStatusElement.Current.Name)'."
     }
     $llmStatusName = $llmStatusElement.Current.Name
@@ -3064,8 +3119,8 @@ try {
     $updateCheckStatusName = $updateCheckStatusElement.Current.Name
     $aboutRepositoryLink = Get-AutomationElementById $mainWindow.Handle "AboutRepositoryLink" $WaitSeconds
     $aboutRepositoryLinkName = $aboutRepositoryLink.Current.Name
-    if ($aboutRepositoryLinkName -ne "打开项目仓库") {
-        throw "Settings smoke: About repository link is named '$aboutRepositoryLinkName'."
+    if ($aboutRepositoryLinkName -ne "打开项目地址") {
+        throw "Settings smoke: About project-address action is named '$aboutRepositoryLinkName'."
     }
     if ($null -ne (Get-SettingsSurfaceElementByName $mainWindow.Handle "获取更新")) {
         throw "Settings smoke: the separate update download action must stay removed."
@@ -3153,7 +3208,7 @@ try {
         }
     }
     if (!$aboutTechnicalInfoVisible) {
-        throw "Settings smoke: technical information must be visible in the merged diagnostics card."
+        throw "Settings smoke: technical information must stay visible beside the application identity."
     }
     $aboutExpanderCount = ([regex]::Matches($aboutXaml, '<Expander ')).Count
     if ($aboutExpanderCount -ne 0) {
@@ -3593,6 +3648,7 @@ try {
         LogLimitControl = $logLimitControl
         DetectionAutoSaveSucceeded = $detectionAutoSaveSucceeded
         DetectionInvalidRejected = $detectionInvalidRejected
+        FeedbackAutoDismissed = $feedbackAutoDismissed
         DetectionRestored = $detectionRestored
         AppliedVoltageMin = $appliedVoltageMin
         DetectorDisabledWhileRunning = $detectorDisabledWhileRunning
