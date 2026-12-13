@@ -5,26 +5,42 @@ namespace EDetection.Tests;
 public sealed class SettingsRedesignContractTests
 {
     [Fact]
-    public void FeedbackIsPinnedToTheHeaderBandWithAutoDismiss()
+    public void FeedbackUsesAZeroMeasureOverlayBelowTheHeader()
     {
         var xaml = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.xaml");
         var feedback = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.Feedback.cs");
         var properties = ReadSource("desktop/EDetection.Desktop/ViewModels/MainViewModel.Properties.cs");
+        var behind = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.xaml.cs");
 
         var header = Regex.Match(
             xaml,
             @"<Border x:Name=""SettingsHeaderBand""[\s\S]*?</Border>").Value;
+        var layer = Regex.Match(
+            xaml,
+            @"<Canvas x:Name=""SettingsFeedbackLayer""[\s\S]*?</Canvas>").Value;
         var infoBar = Regex.Match(
             xaml,
             @"<InfoBar x:Name=""SettingsFeedbackBar""[\s\S]*?/>").Value;
 
         Assert.NotEmpty(header);
+        Assert.NotEmpty(layer);
         Assert.NotEmpty(infoBar);
-        Assert.Contains(infoBar, header, StringComparison.Ordinal);
-        Assert.Contains("Grid.Row=\"1\"", infoBar);
-        Assert.Contains("Grid.ColumnSpan=\"3\"", infoBar);
-        Assert.Contains("HorizontalAlignment=\"Right\"", infoBar);
-        Assert.DoesNotContain("Canvas.ZIndex", infoBar);
+        Assert.DoesNotContain("SettingsFeedbackBar", header);
+        Assert.Contains(infoBar, layer, StringComparison.Ordinal);
+        Assert.Contains("Grid.Row=\"1\"", layer);
+        Assert.Contains("HorizontalAlignment=\"Left\"", infoBar);
+        Assert.Contains("VerticalAlignment=\"Top\"", infoBar);
+        Assert.DoesNotContain("Grid.Row=\"1\"", infoBar);
+        Assert.DoesNotContain("Grid.ColumnSpan=\"3\"", infoBar);
+
+        // The overlay must never become a measured header row, and the code
+        // must position it with Canvas attached properties at runtime.
+        Assert.Contains("SizeChanged=\"SettingsPageBody_SizeChanged\"", xaml);
+        Assert.Contains("UpdateFeedbackOverlayPlacement", feedback);
+        Assert.Contains("Canvas.SetLeft(", feedback);
+        Assert.Contains("Canvas.SetTop(", feedback);
+        Assert.Contains("SettingsPageBody.ActualWidth", feedback);
+        Assert.Contains("DismissSettingsFeedback();", behind);
 
         Assert.Contains("TimeSpan.FromSeconds(8)", feedback);
         Assert.Contains("TimeSpan.FromSeconds(12)", feedback);
@@ -77,11 +93,17 @@ public sealed class SettingsRedesignContractTests
         var viewModel = ReadSource("desktop/EDetection.Desktop/ViewModels/MainViewModel.PushChannels.cs");
         var item = ReadSource("desktop/EDetection.Desktop/ViewModels/PushChannelItemViewModel.cs");
 
-        Assert.Contains("x:Name=\"PushChannelAdvancedExpander\"", xaml);
-        Assert.Contains("Header=\"高级设置\"", xaml);
+        Assert.Contains("x:Name=\"NtfyAdvancedExpander\"", xaml);
+        Assert.Contains("x:Name=\"BarkAdvancedExpander\"", xaml);
+        Assert.DoesNotContain("x:Name=\"PushChannelAdvancedExpander\"", xaml);
+        Assert.Contains("Header=\"{Binding NtfyAdvancedHeader}\"", xaml);
+        Assert.Contains("Header=\"{Binding BarkAdvancedHeader}\"", xaml);
+        Assert.Contains("Text=\"{Binding NtfyAdvancedDescription}\"", xaml);
+        Assert.Contains("Text=\"{Binding BarkAdvancedDescription}\"", xaml);
         Assert.Contains("IsExpanded=\"{Binding IsAdvancedExpanded, Mode=TwoWay}\"", xaml);
         Assert.Contains("AutomationProperties.Name=\"ntfy 优先级\"", xaml);
         Assert.Contains("AutomationProperties.Name=\"Bark 分组\"", xaml);
+        Assert.DoesNotContain("Header=\"高级设置\"", xaml);
         Assert.DoesNotContain("PushPolicyDescription", xaml);
         Assert.DoesNotContain("可添加多个 ntfy 或 Bark 渠道", xaml);
         Assert.DoesNotContain("添加 ntfy 或 Bark 渠道后", xaml);
@@ -93,8 +115,14 @@ public sealed class SettingsRedesignContractTests
         Assert.Contains("GetUniqueName(", viewModel);
         Assert.Contains("_normalizingPushChannelName", viewModel);
         Assert.Contains("已添加推送渠道", viewModel);
+        Assert.Contains("已删除推送渠道", viewModel);
+        Assert.Contains("已自动改为", viewModel);
         Assert.Contains("IsAdvancedExpanded", item);
+        Assert.Contains("NtfyAdvancedHeader", item);
+        Assert.Contains("BarkAdvancedHeader", item);
         Assert.Contains("TryGetAdvancedValidationError", item);
+        Assert.Contains("IsNtfyProvider && PriorityIndex", item);
+        Assert.Contains("IsBarkProvider && (Group", item);
     }
 
     [Fact]

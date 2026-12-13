@@ -26,25 +26,22 @@ public sealed partial class SettingsView
             return;
         }
 
-        // Switching categories is a save boundary.  A failed validation keeps
-        // the dirty state and must keep its feedback visible after the swap.
+        // Switching categories is a save boundary.  Close the previous
+        // category's transient message first; a failed validation then reports
+        // a *new* page message that must remain visible in the new category.
         CommitPendingTextEdits();
         CommitPendingDetectionEdits();
-        var flushed = ViewModel?.FlushDetectionConfig() ?? true;
         ShowCategory(sectionName);
-        if (!flushed)
-        {
-            ViewModel?.ReopenSettingsFeedback();
-        }
+        ViewModel?.FlushDetectionConfig();
     }
 
     private void SelectCategoryBySection(string sectionName)
     {
         // Search navigation and restored-category selection bypass
-        // SelectionChanged, so they are save boundaries too.
+        // SelectionChanged, so they are save boundaries too.  Close the old
+        // message before flushing so only a newly produced failure is shown.
         CommitPendingTextEdits();
         CommitPendingDetectionEdits();
-        var flushed = ViewModel?.FlushDetectionConfig() ?? true;
         var categorySectionName = GetCategorySectionName(sectionName);
         foreach (var item in EnumerateNavigationItems())
         {
@@ -55,11 +52,7 @@ public sealed partial class SettingsView
                 SettingsNavigation.SelectedItem = item;
                 _suppressCategoryScroll = false;
                 ShowCategory(categorySectionName);
-                if (!flushed)
-                {
-                    ViewModel?.ReopenSettingsFeedback();
-                }
-
+                ViewModel?.FlushDetectionConfig();
                 return;
             }
         }

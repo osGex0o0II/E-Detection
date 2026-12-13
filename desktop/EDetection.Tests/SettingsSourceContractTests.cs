@@ -887,11 +887,16 @@ public sealed class SettingsSourceContractTests
     {
         var commands = ReadSource("desktop/EDetection.Desktop/ViewModels/MainViewModel.SettingsCommands.cs");
         var xaml = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.xaml");
+        var navigation = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.Navigation.cs");
+        var properties = ReadSource("desktop/EDetection.Desktop/ViewModels/MainViewModel.SettingsPersistence.cs");
 
         Assert.DoesNotContain("ShowSettingsFeedback($\"LLM 连接测试", commands);
         Assert.DoesNotContain("ShowSettingsFeedback(\"已发送桌面通知测试", commands);
         Assert.DoesNotContain("ShowSettingsFeedback(\"测试推送已发送", commands);
         Assert.DoesNotContain("ShowSettingsFeedback($\"测试推送失败", commands);
+        Assert.DoesNotContain("ShowSettingsFeedback(\"已打开 Windows 通知设置。\"", commands);
+        Assert.DoesNotContain("ReopenSettingsFeedback", navigation);
+        Assert.DoesNotContain("ReopenSettingsFeedback", properties);
         Assert.Contains("DesktopNotificationTestStatus.Succeed(", commands);
         Assert.Contains("LlmConnectionStatus.Fail(", commands);
         Assert.Contains("AutomationProperties.AutomationId=\"DesktopNotificationTestStatus\"", xaml);

@@ -507,6 +507,8 @@ foreach ($required in @(
     'new("推送策略"',
     'new("推送渠道名称"',
     'new("高级设置"',
+    'new("ntfy 高级设置"',
+    'new("Bark 高级设置"',
     'new("ntfy 推送"',
     'new("ntfy 优先级"',
     'new("Bark 推送"',
@@ -566,16 +568,24 @@ if ($settingsXaml -notmatch 'HorizontalScrollMode="Disabled"' -or
 $settingsHeaderBand = [regex]::Match(
     $settingsXaml,
     '<Border x:Name="SettingsHeaderBand"[\s\S]*?</Border>').Value
+$settingsFeedbackLayer = [regex]::Match(
+    $settingsXaml,
+    '<Canvas x:Name="SettingsFeedbackLayer"[\s\S]*?</Canvas>').Value
 $settingsFeedback = [regex]::Match(
     $settingsXaml,
     '<InfoBar x:Name="SettingsFeedbackBar"[\s\S]*?/>').Value
-if ($settingsFeedback -notmatch 'Grid.Row="1"' -or
-    $settingsFeedback -notmatch 'Grid.ColumnSpan="3"' -or
-    $settingsFeedback -notmatch 'HorizontalAlignment="Right"' -or
-    $settingsFeedback -notmatch 'MaxWidth="560"' -or
-    $settingsFeedback -match 'Canvas.ZIndex' -or
-    $settingsHeaderBand -notmatch 'SettingsFeedbackBar') {
-    throw "Settings smoke: page feedback must live inside the header band and never overlay navigation."
+$settingsFeedbackCode = Get-Content -LiteralPath (Join-Path $repoRoot "desktop\EDetection.Desktop\Views\SettingsView.Feedback.cs") -Raw
+if ($settingsFeedback -notmatch 'HorizontalAlignment="Left"' -or
+    $settingsFeedback -notmatch 'VerticalAlignment="Top"' -or
+    $settingsFeedback -match 'Grid.ColumnSpan="3"' -or
+    $settingsFeedbackLayer -notmatch 'Grid.Row="1"' -or
+    $settingsHeaderBand -match 'SettingsFeedbackBar' -or
+    $settingsFeedbackCode -notmatch 'Canvas.SetLeft\(' -or
+    $settingsFeedbackCode -notmatch 'Canvas.SetTop\(' -or
+    $settingsFeedbackCode -notmatch 'SettingsPageBody.ActualWidth' -or
+    $settingsCode -notmatch 'DismissSettingsFeedback\(\);' -or
+    $settingsNavigation -match 'ReopenSettingsFeedback') {
+    throw "Settings smoke: page feedback must be a zero-measure overlay below the header and must not replay old messages."
 }
 $desktopNotificationCard = [regex]::Match(
     $settingsXaml,
@@ -622,8 +632,12 @@ foreach ($required in @(
     'Content="首个成功后停止"',
     'Content="首个失败后停止"',
     'PasswordBox Password="{Binding PendingSecret, Mode=TwoWay}"',
-    'x:Name="PushChannelAdvancedExpander"',
-    'Header="高级设置"',
+    'x:Name="NtfyAdvancedExpander"',
+    'x:Name="BarkAdvancedExpander"',
+    'Header="{Binding NtfyAdvancedHeader}"',
+    'Header="{Binding BarkAdvancedHeader}"',
+    'Text="{Binding NtfyAdvancedDescription}"',
+    'Text="{Binding BarkAdvancedDescription}"',
     'IsExpanded="{Binding IsAdvancedExpanded, Mode=TwoWay}"',
     'AutomationProperties.Name="ntfy 优先级"',
     'AutomationProperties.Name="Bark 分组"',
@@ -639,8 +653,10 @@ foreach ($required in @(
 if ($pushChannelsXaml -match 'EnableNtfyNotifications|EnableBarkNotifications|NtfyServerUrl|BarkServerUrl' -or
     $pushChannelsXaml -match 'PushPolicyDescription' -or
     $pushChannelsXaml -match '可添加多个 ntfy 或 Bark 渠道' -or
+    $pushChannelsXaml -match 'x:Name="PushChannelAdvancedExpander"' -or
+    $pushChannelsXaml -match 'Header="高级设置"' -or
     $settingsXaml -match 'x:Name="NtfyEnableCard"|x:Name="BarkEnableCard"|x:Name="NtfySettingsExpander"|x:Name="BarkSettingsExpander"') {
-    throw "Settings smoke: the fixed ntfy/Bark cards and redundant push copy must stay removed."
+    throw "Settings smoke: the fixed ntfy/Bark cards, generic advanced bucket and redundant push copy must stay removed."
 }
 
 if (![string]::IsNullOrWhiteSpace($PackagePath) -and [string]::IsNullOrWhiteSpace($AppPath)) {
@@ -2099,7 +2115,7 @@ try {
         CloseToTrayOnClose = $true
         StartMinimizedToTray = $false
         AutoStartOnSignIn = $false
-        EnableDesktopNotifications = $false
+        EnableDesktopNotifications = $true
         EnableLlmAssistant = $true
         LlmEndpoint = "https://api.example.test/v1/chat/completions"
         LlmModel = "example-model"
@@ -2987,6 +3003,16 @@ try {
     }
     $pushStatusName = $pushStatusElement.Current.Name
 
+    # The advanced disclosure is provider-specific: an ntfy editor exposes a
+    # priority, not a Bark group (and vice versa).  Open it here so the smoke
+    # captures both the header text and the only field it contains.
+    $ntfyAdvancedHeader = Wait-ForAutomationName $mainWindow.Handle "高级设置（ntfy 优先级）" $WaitSeconds
+    [void](Expand-AutomationElement $mainWindow.Handle "高级设置（ntfy 优先级）" $WaitSeconds)
+    Start-Sleep -Milliseconds 300
+    $ntfyPriorityControl = Wait-ForAutomationName $mainWindow.Handle "ntfy 优先级" $WaitSeconds
+    Bring-AutomationElementIntoView $mainWindow.Handle "ntfy 优先级" $WaitSeconds | Out-Null
+    $settingsScreenshots["PushAdvancedNtfy"] = (Save-WindowScreenshot $mainWindow.Handle $outputFull "settings-push-advanced-ntfy" $screenshotTimestamp).Path
+
     # Exercise the row actions: test a disabled channel (inline failure without
     # network), enable it, move it above the first channel, and delete the
     # unused Bark backup while confirming the row disappears.
@@ -3020,6 +3046,21 @@ try {
         throw "Settings smoke: moving the second push channel up did not persist the new order."
     }
 
+    $barkEditorExpand = Get-AutomationElementById $mainWindow.Handle "PushChannelExpand_smoke-bark-1" $WaitSeconds
+    $barkEditorExpand.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    Start-Sleep -Milliseconds 400
+    $barkAdvancedHeader = Wait-ForAutomationName $mainWindow.Handle "高级设置（Bark 分组）" $WaitSeconds
+    [void](Expand-AutomationElement $mainWindow.Handle "高级设置（Bark 分组）" $WaitSeconds)
+    Start-Sleep -Milliseconds 300
+    $barkGroupControl = Wait-ForAutomationName $mainWindow.Handle "Bark 分组" $WaitSeconds
+    Bring-AutomationElementIntoView $mainWindow.Handle "Bark 分组" $WaitSeconds | Out-Null
+    $settingsScreenshots["PushAdvancedBark"] = (Save-WindowScreenshot $mainWindow.Handle $outputFull "settings-push-advanced-bark" $screenshotTimestamp).Path
+
+    # Capture the header geometry before the overlay appears.  The page-level
+    # bar must not move the title, poem or navigation when it opens.
+    $settingsTitleBoundsBeforeFeedback = (Get-AutomationElementById $mainWindow.Handle "SettingsPageTitle" $WaitSeconds).Current.BoundingRectangle
+    $notificationsNavigationBounds = (Wait-ForAutomationName $mainWindow.Handle "通知" $WaitSeconds).Current.BoundingRectangle
+
     $deleteBackupButton = Get-AutomationElementById $mainWindow.Handle "PushChannelDelete_smoke-bark-2" $WaitSeconds
     $deleteBackupButton.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
     Start-Sleep -Milliseconds 600
@@ -3037,6 +3078,63 @@ try {
     }
     $pushChannelActionsVerified = $true
     $settingsScreenshots["Notifications"] = (Save-WindowScreenshot $mainWindow.Handle $outputFull "settings-notifications" $screenshotTimestamp).Path
+
+    # Deleting the backup channel reports a page-level confirmation.  Use that
+    # live message to verify that switching categories closes it and that
+    # returning does not replay it; this was the old ReopenSettingsFeedback bug.
+    $deleteFeedbackVisible = $false
+    try {
+        $deleteFeedbackElement = Get-AutomationElementById $mainWindow.Handle "SettingsFeedbackBar" $WaitSeconds
+        $deleteFeedbackVisible = Test-ElementOnScreen $deleteFeedbackElement $clientScreenRect
+    }
+    catch {
+    }
+    if (!$deleteFeedbackVisible) {
+        throw "Settings smoke: deleting a channel did not report a visible page confirmation."
+    }
+
+    $settingsTitleBoundsAfterFeedback = (Get-AutomationElementById $mainWindow.Handle "SettingsPageTitle" $WaitSeconds).Current.BoundingRectangle
+    $deleteFeedbackBounds = $deleteFeedbackElement.Current.BoundingRectangle
+    $settingsPoetryBoundsAfterFeedback = (Get-PoetryHeaderSnapshot $mainWindow.Handle "SettingsHeaderPoetry" -RequireSource).LineBounds
+    $titleMoved = [Math]::Abs($settingsTitleBoundsAfterFeedback.Top - $settingsTitleBoundsBeforeFeedback.Top) -gt 1 -or
+        [Math]::Abs($settingsTitleBoundsAfterFeedback.Height - $settingsTitleBoundsBeforeFeedback.Height) -gt 1
+    $poetryMoved = [Math]::Abs($settingsPoetryBoundsAfterFeedback.Top - $settingsPoetrySnapshot.LineBounds.Top) -gt 1
+    if ($titleMoved -or $poetryMoved) {
+        throw "Settings smoke: the page feedback overlay changed the header layout (title moved=$titleMoved, poetry moved=$poetryMoved)."
+    }
+    if ($deleteFeedbackBounds.Top -lt $settingsTitleBoundsAfterFeedback.Bottom - 1) {
+        throw "Settings smoke: page feedback must sit below the page title/poem header."
+    }
+    if ($deleteFeedbackBounds.Left -lt $notificationsNavigationBounds.Right - 1) {
+        throw "Settings smoke: page feedback must not cover the navigation rail."
+    }
+
+    Select-SettingsCategory $mainWindow.Handle "常规"
+    Start-Sleep -Milliseconds 700
+    $deleteFeedbackClosedOnCategorySwitch = $false
+    try {
+        $feedbackAfterCategorySwitch = Get-AutomationElementById $mainWindow.Handle "SettingsFeedbackBar" 1
+        $deleteFeedbackClosedOnCategorySwitch = $feedbackAfterCategorySwitch.Current.IsOffscreen
+    }
+    catch {
+        $deleteFeedbackClosedOnCategorySwitch = $true
+    }
+    if (!$deleteFeedbackClosedOnCategorySwitch) {
+        throw "Settings smoke: page feedback stayed open after switching categories."
+    }
+    Select-SettingsCategory $mainWindow.Handle "通知"
+    Start-Sleep -Milliseconds 700
+    $deleteFeedbackStayedClosedOnReturn = $false
+    try {
+        $feedbackAfterCategoryReturn = Get-AutomationElementById $mainWindow.Handle "SettingsFeedbackBar" 1
+        $deleteFeedbackStayedClosedOnReturn = $feedbackAfterCategoryReturn.Current.IsOffscreen
+    }
+    catch {
+        $deleteFeedbackStayedClosedOnReturn = $true
+    }
+    if (!$deleteFeedbackStayedClosedOnReturn) {
+        throw "Settings smoke: returning to a category replayed the previous page feedback."
+    }
 
     # Test feedback stays inline; the page-level InfoBar belongs to page-level
     # actions such as Apply and must not duplicate the test result.
@@ -3663,6 +3761,10 @@ try {
         NtfyTopicControl = $ntfyTopicControl
         NtfyTestButton = $ntfyTestButton
         NtfyStatusName = $pushStatusName
+        NtfyAdvancedHeader = $ntfyAdvancedHeader
+        NtfyPriorityControl = $ntfyPriorityControl
+        BarkAdvancedHeader = $barkAdvancedHeader
+        BarkGroupControl = $barkGroupControl
         PushChannelActionsVerified = $pushChannelActionsVerified
         PushChannelOrderChanged = $pushChannelOrderChanged
         PushChannelEnabled = $secondNtfyEnabled
@@ -3718,6 +3820,12 @@ try {
         SettingsSearchNavigationFocus = $settingsSearchNavigationFocus
         SettingsFeedbackVisibleBeforeNavigation = $settingsFeedbackVisible
         SettingsFeedbackClearedOnNavigation = $settingsFeedbackClearedOnNavigation
+        DeleteFeedbackVisibleAfterDelete = $deleteFeedbackVisible
+        DeleteFeedbackClosedOnCategorySwitch = $deleteFeedbackClosedOnCategorySwitch
+        DeleteFeedbackStayedClosedOnReturn = $deleteFeedbackStayedClosedOnReturn
+        FeedbackOverlayKeptHeaderGeometry = -not ($titleMoved -or $poetryMoved)
+        FeedbackOverlayBelowHeader = $deleteFeedbackBounds.Top -ge $settingsTitleBoundsAfterFeedback.Bottom
+        FeedbackOverlayClearedNavigation = $deleteFeedbackBounds.Left -ge $notificationsNavigationBounds.Right
         WorkbenchAccessibleNames = $workbenchAccessibleNames
         ReportHistoryE2E = $reportHistoryE2E
         SettingsResetVisible = $settingsResetVisible

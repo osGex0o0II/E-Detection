@@ -10,6 +10,11 @@ public sealed partial class SettingsView
 {
     private static readonly TimeSpan InformationalFeedbackDuration = TimeSpan.FromSeconds(8);
     private static readonly TimeSpan WarningFeedbackDuration = TimeSpan.FromSeconds(12);
+    private const double FeedbackOverlayWideMaxWidth = 560;
+    private const double FeedbackOverlayCompactMaxWidth = 360;
+    private const double FeedbackOverlayWideMargin = 24;
+    private const double FeedbackOverlayCompactMargin = 12;
+    private const double FeedbackOverlayTop = 8;
 
     private DispatcherQueueTimer? _settingsFeedbackTimer;
     private MainViewModel? _settingsFeedbackViewModel;
@@ -32,15 +37,22 @@ public sealed partial class SettingsView
     }
 
     /// <summary>
-    /// Reopening the settings page must not leave a previously paused message
-    /// on screen forever; the display boundary restarts the remaining duration
-    /// from the full interval.
+    /// Re-entering Settings is not a reason to replay an old message.  The
+    /// shell keeps this page alive, so an earlier action result could otherwise
+    /// survive on the workbench and reappear when the page is shown again.
     /// </summary>
-    private void ResumeSettingsFeedbackTimer()
+    private void DismissSettingsFeedback()
     {
-        if (ViewModel?.IsSettingsFeedbackOpen == true)
+        StopSettingsFeedbackTimer();
+        _settingsFeedbackPointerOver = false;
+        _settingsFeedbackHasFocus = false;
+        if (_settingsFeedbackViewModel is { } viewModel)
         {
-            StartSettingsFeedbackTimer();
+            viewModel.IsSettingsFeedbackOpen = false;
+        }
+        else if (ViewModel is { } pageViewModel)
+        {
+            pageViewModel.IsSettingsFeedbackOpen = false;
         }
     }
 
@@ -86,14 +98,50 @@ public sealed partial class SettingsView
 
     private void UpdateFeedbackVisibility()
     {
-        // InfoBar already collapses its content, but its configured Margin still
-        // participated in the header grid's measurement in the compact layout.
-        // Collapsing the whole control keeps the settings title/poem aligned
-        // with the workbench header while no message is displayed.
+        // The InfoBar is already collapsed by IsOpen, but collapsing the whole
+        // control also keeps the overlay's automation peer out of the tree.
         SettingsFeedbackBar.Visibility = _settingsFeedbackViewModel?.IsSettingsFeedbackOpen == true
             ? Visibility.Visible
             : Visibility.Collapsed;
+        UpdateFeedbackOverlayPlacement();
     }
+
+    /// <summary>
+    /// Keeps the overlay below the header and right-aligned over the content
+    /// column.  The Canvas never measures its children into the page, so
+    /// opening a message cannot change the header, navigation rail or scroll
+    /// content layout.  Width is capped and reflowed before the window minimum
+    /// so the bar always wraps inside the page.
+    /// </summary>
+    private void UpdateFeedbackOverlayPlacement()
+    {
+        if (SettingsFeedbackLayer is null || SettingsFeedbackBar is null)
+        {
+            return;
+        }
+
+        var compact = _compactHeight == true;
+        var margin = compact ? FeedbackOverlayCompactMargin : FeedbackOverlayWideMargin;
+        var availableWidth = SettingsPageBody.ActualWidth;
+        if (availableWidth <= 0)
+        {
+            availableWidth = SettingsRoot.ActualWidth;
+        }
+
+        var maxWidth = compact ? FeedbackOverlayCompactMaxWidth : FeedbackOverlayWideMaxWidth;
+        var width = availableWidth > margin * 2
+            ? Math.Min(maxWidth, availableWidth - margin * 2)
+            : maxWidth;
+        SettingsFeedbackBar.Width = width;
+        SettingsFeedbackBar.MaxWidth = maxWidth;
+        Canvas.SetLeft(
+            SettingsFeedbackBar,
+            Math.Max(margin, availableWidth - margin - width));
+        Canvas.SetTop(SettingsFeedbackBar, compact ? 4 : FeedbackOverlayTop);
+    }
+
+    private void SettingsPageBody_SizeChanged(object sender, SizeChangedEventArgs e) =>
+        UpdateFeedbackOverlayPlacement();
 
     private void SettingsFeedbackViewModel_PropertyChanged(object? sender, PropertyChangedEventArgs e)
     {

@@ -124,6 +124,7 @@ public partial class MainViewModel
         RefreshSecureCredentialStatus();
         if (credentialCleared && !secretStillPresent)
         {
+            ShowSettingsFeedback($"已删除推送渠道“{item.DisplayName}”。", InfoBarSeverity.Success);
             AddLog("消息推送", $"已删除推送渠道 {item.DisplayName}，相关密钥已清除。");
             return;
         }
@@ -295,6 +296,13 @@ public partial class MainViewModel
                 {
                     _normalizingPushChannelName = false;
                 }
+
+                // The corrected value is easy to miss while focus is still in
+                // the text box, so confirm the automatic change once per edit.
+                ShowSettingsFeedback(
+                    $"渠道名称不能重复，已自动改为“{unique}”。",
+                    InfoBarSeverity.Informational);
+                AddLog("消息推送", $"推送渠道重名，已自动改为 {unique}。");
             }
         }
 

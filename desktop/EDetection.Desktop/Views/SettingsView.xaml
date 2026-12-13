@@ -18,10 +18,6 @@
                 BorderThickness="0,1,0,1"
                 Padding="24,8">
             <Grid x:Name="SettingsHeaderLayout" ColumnSpacing="16">
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="*" />
-                    <RowDefinition Height="Auto" />
-                </Grid.RowDefinitions>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
@@ -45,31 +41,6 @@
                                                 HorizontalAlignment="Center"
                                                 Visibility="Collapsed"
                                                 AutomationProperties.AutomationId="SettingsHeaderPoetry" />
-                <!--
-                    Transient page feedback lives inside the header band so it
-                    can never cover the navigation rail, title or poem.  It
-                    occupies its own Auto row and disappears on a timer; a
-                    closed InfoBar therefore costs no extra height.
-                -->
-                <InfoBar x:Name="SettingsFeedbackBar"
-                         Grid.Row="1"
-                         Grid.ColumnSpan="3"
-                         IsOpen="{Binding IsSettingsFeedbackOpen, Mode=TwoWay}"
-                         Message="{Binding SettingsFeedbackText}"
-                         Severity="{Binding SettingsFeedbackSeverity}"
-                         IsIconVisible="True"
-                         IsClosable="True"
-                         MaxWidth="560"
-                         Margin="0,4,0,0"
-                         HorizontalAlignment="Right"
-                         VerticalAlignment="Center"
-                         Visibility="Collapsed"
-                         PointerEntered="SettingsFeedbackBar_PointerEntered"
-                         PointerExited="SettingsFeedbackBar_PointerExited"
-                         GotFocus="SettingsFeedbackBar_GotFocus"
-                         LostFocus="SettingsFeedbackBar_LostFocus"
-                         AutomationProperties.AutomationId="SettingsFeedbackBar"
-                         AutomationProperties.LiveSetting="Polite" />
             </Grid>
         </Border>
         <!--
@@ -80,7 +51,7 @@
             provides its own title and back action, so the pane toggle,
             settings item and back button are all hidden.
         -->
-        <Grid x:Name="SettingsPageBody" Grid.Row="1">
+        <Grid x:Name="SettingsPageBody" Grid.Row="1" SizeChanged="SettingsPageBody_SizeChanged">
             <NavigationView x:Name="SettingsNavigation"
                         Margin="24,16,24,0"
                         PaneDisplayMode="Left"
@@ -724,6 +695,37 @@
                     </ScrollViewer>
             </NavigationView.Content>
         </NavigationView>
+        <!--
+            Page feedback is intentionally an overlay instead of an inline
+            InfoBar row.  Microsoft Learn documents InfoBar as inline content
+            that takes layout space, and warns that appearing/disappearing
+            bars can reflow and confuse the page:
+            https://learn.microsoft.com/windows/apps/design/controls/infobar
+            A Canvas has zero desired size, so this layer never changes the
+            header, navigation rail or scroll content measurements.  It is
+            anchored below the header and right-aligned over the content
+            column, never over the navigation rail, title or poem.
+        -->
+        <Canvas x:Name="SettingsFeedbackLayer"
+                Grid.Row="1"
+                AutomationProperties.AutomationId="SettingsFeedbackLayer">
+            <InfoBar x:Name="SettingsFeedbackBar"
+                     IsOpen="{Binding IsSettingsFeedbackOpen, Mode=TwoWay}"
+                     Message="{Binding SettingsFeedbackText}"
+                     Severity="{Binding SettingsFeedbackSeverity}"
+                     IsIconVisible="True"
+                     IsClosable="True"
+                     MaxWidth="560"
+                     HorizontalAlignment="Left"
+                     VerticalAlignment="Top"
+                     Visibility="Collapsed"
+                     PointerEntered="SettingsFeedbackBar_PointerEntered"
+                     PointerExited="SettingsFeedbackBar_PointerExited"
+                     GotFocus="SettingsFeedbackBar_GotFocus"
+                     LostFocus="SettingsFeedbackBar_LostFocus"
+                     AutomationProperties.AutomationId="SettingsFeedbackBar"
+                     AutomationProperties.LiveSetting="Polite" />
+        </Canvas>
         </Grid>
     </Grid>
 </UserControl>

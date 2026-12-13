@@ -53,9 +53,11 @@ public partial class MainViewModel
 
         if (string.IsNullOrWhiteSpace(_activeDetectionConfigPath))
         {
+            // The workbench failure panel already explains the blocked start;
+            // do not also queue a Settings-page message that would surface
+            // later as a stale notification.
             LastFailureText = "当前检测设置尚未通过校验。请先导入有效的检测设置。";
             StatusText = RunStatusText.Blocked;
-            ShowSettingsFeedback(LastFailureText, InfoBarSeverity.Warning);
             return;
         }
 

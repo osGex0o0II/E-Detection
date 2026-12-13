@@ -37,6 +37,7 @@ public sealed partial class SettingsView
             ? new Thickness(0, 0, 12, 24)
             : new Thickness(0, 0, 16, 24);
         SettingsFeedbackBar.MaxWidth = compact ? 360 : 560;
+        UpdateFeedbackOverlayPlacement();
         ApplySectionTitleFontSize(compact);
         ApplySettingsCardPadding(compact);
         PushChannelsSection.SetCompactHeight(compact);

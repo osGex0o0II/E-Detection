@@ -305,15 +305,6 @@ public partial class MainViewModel
         IsSettingsFeedbackOpen = true;
     }
 
-    public void ReopenSettingsFeedback()
-    {
-        if (!string.IsNullOrWhiteSpace(SettingsFeedbackText))
-        {
-            SettingsFeedbackVersion++;
-            IsSettingsFeedbackOpen = true;
-        }
-    }
-
     public void SaveWindowPlacement(
         int left,
         int top,

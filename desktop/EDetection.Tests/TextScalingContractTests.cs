@@ -289,31 +289,36 @@ public sealed class TextScalingContractTests
     }
 
     [Fact]
-    public void SettingsFeedbackLivesInTheHeaderBandAndNeverCoversNavigation()
+    public void SettingsFeedbackUsesANonMeasuringOverlayBelowTheHeader()
     {
         var xaml = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.xaml");
         var feedback = Regex.Match(
             xaml,
             @"<InfoBar x:Name=""SettingsFeedbackBar""[\s\S]*?/>").Value;
+        var layer = Regex.Match(
+            xaml,
+            @"<Canvas x:Name=""SettingsFeedbackLayer""[\s\S]*?</Canvas>").Value;
         var header = Regex.Match(
             xaml,
             @"<Border x:Name=""SettingsHeaderBand""[\s\S]*?</Grid>\s*</Border>").Value;
 
         Assert.NotEmpty(feedback);
+        Assert.NotEmpty(layer);
         Assert.NotEmpty(header);
-        Assert.Contains(feedback, header, StringComparison.Ordinal);
-        Assert.Contains("Grid.Row=\"1\"", feedback);
-        Assert.Contains("Grid.ColumnSpan=\"3\"", feedback);
-        Assert.Contains("HorizontalAlignment=\"Right\"", feedback);
+        Assert.DoesNotContain(feedback, header, StringComparison.Ordinal);
+        Assert.Contains(feedback, layer, StringComparison.Ordinal);
+        Assert.Contains("Grid.Row=\"1\"", layer);
+        Assert.Contains("HorizontalAlignment=\"Left\"", feedback);
         Assert.Contains("MaxWidth=\"560\"", feedback);
-        Assert.DoesNotContain("Canvas.ZIndex", feedback);
-        Assert.DoesNotContain("Grid.Row=\"2\"", feedback);
 
-        // The navigation lives in the second root row; the feedback must not be
-        // a sibling that can overlay its rail.
+        // The overlay lives after the navigation so it can paint above the
+        // content column, but it is a zero-measure Canvas anchored to the far
+        // right and never covers the navigation rail or the header.
         var navigationIndex = xaml.IndexOf("x:Name=\"SettingsNavigation\"", StringComparison.Ordinal);
-        var feedbackIndex = xaml.IndexOf("x:Name=\"SettingsFeedbackBar\"", StringComparison.Ordinal);
-        Assert.True(feedbackIndex < navigationIndex);
+        var layerIndex = xaml.IndexOf("x:Name=\"SettingsFeedbackLayer\"", StringComparison.Ordinal);
+        Assert.True(layerIndex > navigationIndex);
+        Assert.Contains("Canvas.SetLeft(", ReadSource(
+            "desktop/EDetection.Desktop/Views/SettingsView.Feedback.cs"));
     }
 
     [Fact]
@@ -331,12 +336,26 @@ public sealed class TextScalingContractTests
             "desktop/EDetection.Desktop/Views/SettingsView.xaml"));
         Assert.Contains("LostFocus=\"SettingsFeedbackBar_LostFocus\"", ReadSource(
             "desktop/EDetection.Desktop/Views/SettingsView.xaml"));
-        Assert.Contains("ResumeSettingsFeedbackTimer();", ReadSource(
+        Assert.Contains("DismissSettingsFeedback();", ReadSource(
             "desktop/EDetection.Desktop/Views/SettingsView.xaml.cs"));
         Assert.Contains("DisposeSettingsFeedback();", ReadSource(
             "desktop/EDetection.Desktop/Views/SettingsView.xaml.cs"));
         Assert.Contains("public partial int SettingsFeedbackVersion", properties);
         Assert.Contains("SettingsFeedbackVersion++;", persistence);
+    }
+
+    [Fact]
+    public void InlineStatusIconsShareOneCenteredSixteenDipContainer()
+    {
+        var row = ReadSource("desktop/EDetection.Desktop/Controls/InlineStatusRow.xaml");
+
+        Assert.Contains("<Grid Width=\"16\"", row);
+        Assert.Contains("Height=\"16\"", row);
+        Assert.Contains("UseLayoutRounding=\"True\"", row);
+        Assert.Contains("FontSize=\"12\"", row);
+        Assert.Contains("TextWrapping=\"WrapWholeWords\"", row);
+        Assert.DoesNotContain("VerticalAlignment=\"Top\"", row);
+        Assert.Equal(4, Regex.Matches(row, "VerticalAlignment=\"Center\"").Count);
     }
 
     [Fact]

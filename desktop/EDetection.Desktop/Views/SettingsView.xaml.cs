@@ -70,6 +70,7 @@ public sealed partial class SettingsView : UserControl
         // Reopening settings used to snap back to the first category and scroll
         // top, which lost the user's place.  Keep the last category unless a
         // caller explicitly asks for a section.
+        DismissSettingsFeedback();
         var targetSection = string.IsNullOrWhiteSpace(initialSectionName)
             ? _lastCategorySectionName
             : initialSectionName;
@@ -88,7 +89,6 @@ public sealed partial class SettingsView : UserControl
             // applied at 200% text.
             UpdateResponsiveLayout();
             NavigateToSectionByName(targetSection);
-            ResumeSettingsFeedbackTimer();
         });
     }
 

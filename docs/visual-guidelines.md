@@ -31,6 +31,9 @@ Logo 使用深灰色数据波形和红色检测点，透明背景，不采用白
 - 设置页固定在标题栏下方的页头左侧显示“设置”，右侧显示诗句与出处；工作台状态带与设置页头共用 `PoetryStatusView`（同一图标、SemiBold 诗句、12 DIP 次要色来源、90/110 ms 交叉淡化）和同一两行几何：宽屏内边距 24,8、紧凑高度 12,4，页头/状态带最小高度 56 DIP，诗词在页头中央列居中且 `MaxWidth=420`。两页统一在 `EnablePoetryStatus && !IsRunning && 未缩放有效宽度 >= 900 DIP` 时显示，设置页不再按 720 DIP 视口宽度把诗词下移；580 DIP 高度两处仍保留诗句与来源行，200% 文本两处同时隐藏。页面切换只改变可见表面，不推进诗词队列。`EnablePoetryStatus=false` 时整块隐藏，诗词不进入 LiveSetting。
 - 页面与设置分类切换使用轻量 Fluent 动效：工作台/设置页主体 10 DIP 垂直入场、6 DIP 退出，透明度 250 ms 入场 / 167 ms 退出，两页交叉淡化，不出现空白帧；共享标题、诗词与页头完全不位移。设置分类使用 `EntranceThemeTransition`（`FromVerticalOffset=10`、`IsStaggeringEnabled=False`），工作台标签使用 8 DIP/167 ms 同类入场。动画使用平台 decelerate 曲线，不做弹跳/过冲；系统“减少动画”时移除过渡并直接进入终态。
 - 检测设置不再有“应用”按钮或手动保存提示：编辑后 450 ms 防抖自动保存，连续输入最多 2 s；页面顶部状态行只显示“检测设置已自动保存”或“检测设置修改将在停止输入后自动保存”，失败错误进入页面 FeedbackBar。
+- 设置页的状态反馈是右上浮层，不占页头/内容测量：`SettingsFeedbackLayer` 是零期望尺寸的 `Canvas`，`InfoBar` 锚定在页头下方的内容列右侧，避开导航栏、标题和诗词；信息 8 s、警告/错误 12 s 自动关闭，悬停或键盘焦点暂停，关闭按钮保留，`AutomationProperties.LiveSetting="Polite"` 只播报文本。导航/搜索切换和重新进入设置页会关闭旧消息，不再调用 `ReopenSettingsFeedback()`。这是对 WinUI 默认内联 InfoBar 的有意适配：Microsoft Learn 明确 InfoBar 默认参与布局且出现/消失会造成重排，因此这里用零测量浮层承载同一语义控件，并保留非阻塞、可关闭和自动消失行为（[InfoBar 指南](https://learn.microsoft.com/windows/apps/design/controls/infobar)）。测试连接、发送测试通知、发送测试推送这类已有 `InlineStatusRow` 的结果只在行内表达，不重复页级通知；导入/导出、重置、复制诊断、密钥保存/清除、推送渠道增删/自动改名、校验失败和外部打开失败等非显而易见结果才使用页级反馈。
+- 推送渠道的“高级设置”按渠道拆成两个互斥的 `Expander`：ntfy 只显示优先级及说明，Bark 只显示分组及说明；标题、自动化名称和帮助文本由 `PushChannelItemViewModel` 按 provider 提供，首层仍保留必填的服务地址、主题/密钥。无效的高级字段会在发送测试前自动展开对应 expander 并聚焦字段；默认折叠，200% 文本下沿用单列布局（[Expander 指南](https://learn.microsoft.com/windows/apps/develop/ui/controls/expander)）。
+- 内联状态行（`InlineStatusRow`）的进度环和成功/失败图标共用一个 16 × 16 DIP 容器并垂直居中，12 DIP 文本也垂直居中；`UseLayoutRounding` 避免半像素偏移，`MinHeight` 与自动换行保证 200% 文本和多行结果不裁切。图标只作为 Raw 视觉，状态文本保留 Polite 实时区域。
 - 窗口背景提供 `Mica`、`Mica Alt`、`Acrylic` 单个下拉框，不标注“推荐”；不可用项禁用，可见小字只说明“不可用项会自动回退为纯色背景”，系统支持、透明效果、节电模式与高对比度的完整原因放在 HelpText。
 
 ## 颜色

@@ -180,7 +180,11 @@ public partial class MainViewModel
                                    or InvalidOperationException
                                    or UnauthorizedAccessException)
         {
-            ShowSettingsFeedback("复制运行诊断失败，请解锁桌面后重试。", InfoBarSeverity.Warning);
+            // The command lives on the workbench, so report there rather than
+            // in the hidden Settings page's transient bar.
+            RunSetupFeedbackText = "复制运行诊断失败，请解锁桌面后重试。";
+            RunSetupFeedbackSeverity = InfoBarSeverity.Warning;
+            IsRunSetupFeedbackOpen = true;
             AddLog("状态检查提醒", "复制运行诊断失败。");
         }
     }
@@ -232,6 +236,7 @@ public partial class MainViewModel
         {
             CopyTextToClipboard(DiagnosticsRedactor.Redact(text));
             AddLog("状态检查", "已复制脱敏诊断信息。");
+            ShowSettingsFeedback("诊断信息已复制。", InfoBarSeverity.Success);
         }
         catch (Exception ex) when (ex is System.Runtime.InteropServices.COMException
                                    or InvalidOperationException
@@ -418,7 +423,6 @@ public partial class MainViewModel
             return;
         }
 
-        ShowSettingsFeedback("已打开 Windows 通知设置。", InfoBarSeverity.Informational);
         AddLog("桌面通知", "已打开 Windows 通知设置。");
     }
 
