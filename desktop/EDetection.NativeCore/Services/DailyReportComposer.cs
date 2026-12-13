@@ -6,13 +6,64 @@ namespace EDetection.NativeCore.Services;
 
 /// <summary>
 /// One row of the daily device report: one device and one calendar day.
+/// The first five properties keep the original A-D contract while the E-L
+/// properties add identity, quality and metric context for the professional
+/// workbook.  The explicit constructor preserves the old five-argument shape.
 /// </summary>
-public sealed record DailyReportRow(
-    string Device,
-    DateTime? Date,
-    string Conclusion,
-    string Summary,
-    string Severity);
+public sealed record DailyReportRow
+{
+    public DailyReportRow(
+        string device,
+        DateTime? date,
+        string conclusion,
+        string summary,
+        string severity)
+    {
+        Device = device;
+        Date = date;
+        Conclusion = conclusion;
+        Summary = summary;
+        Severity = severity;
+    }
+
+    public string Device { get; init; }
+
+    public DateTime? Date { get; init; }
+
+    public string Conclusion { get; init; }
+
+    public string Summary { get; init; }
+
+    public string Severity { get; init; }
+
+    public string DeviceId { get; init; } = "";
+
+    public string Location { get; init; } = "";
+
+    public int AnomalyCount { get; init; }
+
+    public string AnomalyTimeRange { get; init; } = "—";
+
+    public string DataQuality { get; init; } = DailyReportComposer.DataQualityNormal;
+
+    public string KeyMetrics { get; init; } = "—";
+
+    public string SourceFiles { get; init; } = "";
+
+    public string FriendlyDevice { get; init; } = "";
+
+    public string DeviceKey { get; init; } = "";
+
+    public IReadOnlyList<ReportMetricSummary> Metrics { get; init; } = [];
+
+    public IReadOnlyList<string> SourceFilePaths { get; init; } = [];
+
+    public IReadOnlyList<string> SourceFileNames { get; init; } = [];
+
+    public DateTime? FirstAnomalyAt { get; init; }
+
+    public DateTime? LastAnomalyAt { get; init; }
+}
 
 /// <summary>
 /// Pure aggregator for the daily device report.  It never invents device-days:
@@ -25,6 +76,9 @@ public static partial class DailyReportComposer
     public const string FaultConclusion = "故障";
     public const string NormalSummary = "—";
     public const string FaultSummaryFallback = "电气异常";
+    public const string DataQualityNormal = "正常";
+    public const string DataQualityAnomaly = "异常";
+    public const string DataQualityIncomplete = "数据不完整";
 
     private const string RootBuilding = "根目录";
     private const string UnnamedDevice = "未命名设备";
@@ -32,6 +86,13 @@ public static partial class DailyReportComposer
     public static IReadOnlyList<DailyReportRow> Compose(
         IEnumerable<NativeReportFileRow> files,
         IEnumerable<ReportDetailPreview> details,
+        CancellationToken cancellationToken = default) =>
+        Compose(files, details, inputRoot: null, cancellationToken);
+
+    public static IReadOnlyList<DailyReportRow> Compose(
+        IEnumerable<NativeReportFileRow> files,
+        IEnumerable<ReportDetailPreview> details,
+        string? inputRoot,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(files);
@@ -48,22 +109,37 @@ public static partial class DailyReportComposer
                 continue;
             }
 
-            var device = BuildDeviceDisplayName(file.Building, file.Transformer);
+            var deviceId = string.IsNullOrWhiteSpace(file.DeviceId)
+                ? BuildDeviceId(file.Transformer, file.RelativePath)
+                : file.DeviceId;
+            var device = BuildDeviceDisplayName(
+                file.Building,
+                file.Transformer,
+                file.RelativePath);
+            var deviceKey = BuildDeviceAggregationKey(
+                file.Building,
+                file.Transformer,
+                file.RelativePath);
             var date = ParseReportDate(file.Date);
             // The display name is intentionally user friendly and can collapse
             // 1TM1/1TM2 into "1号变压器" or every unrecognised file into
             // "未命名设备".  The aggregation key therefore uses the stable
             // source identity instead of the display name.
-            var key = BuildDayKey(
-                BuildDeviceIdentity(file.Building, file.Transformer, file.RelativePath),
-                date);
+            var key = BuildDayKey(deviceKey, date);
             if (!days.TryGetValue(key, out var day))
             {
-                day = new DayAccumulator(key, device, date);
+                day = new DayAccumulator(
+                    key,
+                    deviceKey,
+                    device,
+                    deviceId,
+                    BuildFriendlyDeviceName(file.Building, file.Transformer),
+                    date,
+                    inputRoot);
                 days.Add(key, day);
             }
 
-            day.AddFileStatus(file.Status);
+            day.AddFile(file);
 
             var path = NormalizePath(file.RelativePath);
             if (path.Length > 0)
@@ -105,13 +181,45 @@ public static partial class DailyReportComposer
             .ThenBy(static row => row.Date ?? DateTime.MaxValue)
             .ThenBy(static row => row.Conclusion == FaultConclusion ? 0 : 1)
             .ThenByDescending(static row => SeverityRank(row.Severity))
+            .ThenBy(static row => row.DeviceId, StringComparer.Ordinal)
             .ThenBy(static row => row.Device, StringComparer.Ordinal)
             .ToList();
     }
 
+    /// <summary>
+    /// Raw device id first.  The friendly alias is only appended when the
+    /// caller supplies one explicitly (for example "4号变压器（1TM4）").
+    /// </summary>
     public static string BuildDeviceDisplayName(
         string? building,
-        string? transformer)
+        string? transformer,
+        string? relativePath = null,
+        string? alias = null) =>
+        LocationDisplayFormatter.FormatDevice(
+            BuildDeviceId(transformer, relativePath),
+            alias);
+
+    public static string BuildDeviceId(string? transformer, string? relativePath)
+    {
+        var rawTransformer = (transformer ?? "").Trim();
+        if (TransformerPattern().IsMatch(rawTransformer))
+        {
+            return rawTransformer;
+        }
+
+        var stem = GetFileStem(relativePath);
+        var withoutDates = DateFragmentPattern()
+            .Replace(stem, "")
+            .Trim(' ', '_', '-');
+        if (withoutDates.Length > 0)
+        {
+            return withoutDates;
+        }
+
+        return rawTransformer.Length > 0 ? rawTransformer : UnnamedDevice;
+    }
+
+    public static string BuildFriendlyDeviceName(string? building, string? transformer)
     {
         var rawTransformer = (transformer ?? "").Trim();
         var transformerMatch = TransformerPattern().Match(rawTransformer);
@@ -120,16 +228,53 @@ public static partial class DailyReportComposer
             : rawTransformer.Contains("充电桩", StringComparison.Ordinal)
                 ? rawTransformer
                 : UnnamedDevice;
-
-        // Inputs may fall back to the file stem when no device token exists.
-        // Keeping that stem would leak filenames into the report, so anything
-        // that is not a numbered transformer or a charging pile is explicitly
-        // unnamed instead.
         var rawBuilding = (building ?? "").Trim();
         return rawBuilding.Length == 0
                || string.Equals(rawBuilding, RootBuilding, StringComparison.Ordinal)
             ? device
             : $"{rawBuilding}·{device}";
+    }
+
+    /// <summary>
+    /// Stable aggregation identity for one device.  Numbered transformers keep
+    /// their raw token (1TM1 and 1TM2 are different devices even though both
+    /// display as 1号变压器); every other input falls back to the date-free
+    /// file stem, which separates two charging piles or two unknown files
+    /// sharing a day.  Files that represent the same device keep the same
+    /// token, so multiple CSVs still merge into one device-day.
+    /// </summary>
+    public static string BuildDeviceAggregationKey(
+        string? building,
+        string? transformer,
+        string? relativePath)
+    {
+        var normalizedBuilding = NormalizeIdentityToken(building, RootBuilding);
+        var rawTransformer = (transformer ?? "").Trim();
+        string deviceIdentity;
+        if (TransformerPattern().IsMatch(rawTransformer))
+        {
+            deviceIdentity = NormalizeIdentityToken(rawTransformer);
+        }
+        else
+        {
+            var directory = GetRelativeDirectory(relativePath);
+            var stem = GetFileStem(relativePath);
+            var withoutDates = DateFragmentPattern().Replace(stem, "");
+            var sourceIdentity = NormalizeIdentityToken(withoutDates);
+            if (sourceIdentity.Length == 0)
+            {
+                sourceIdentity = NormalizeIdentityToken(rawTransformer);
+            }
+
+            // Non-numbered devices (charging piles, unrecognised files) have
+            // no unique token in Transformer.  The date-free stem separates
+            // 充电桩A/B and the directory separates two same-named piles that
+            // live in different subfolders of one building.
+            deviceIdentity =
+                $"{NormalizeIdentityToken(directory)}\u001e{sourceIdentity}";
+        }
+
+        return $"{normalizedBuilding}\u001e{deviceIdentity}";
     }
 
     public static DateTime? ParseReportDate(string? value)
@@ -172,14 +317,14 @@ public static partial class DailyReportComposer
             return true;
         }
 
-        var device = BuildDeviceDisplayName(detail.Building, detail.Transformer);
+        var deviceId = BuildDeviceId(detail.Transformer, detail.RelativePath);
         var date = ParseReportDate(detail.Date);
         DayAccumulator? uniqueCandidate = null;
         var candidateCount = 0;
         foreach (var candidate in days.Values)
         {
             if (candidate.Date == date
-                && string.Equals(candidate.Device, device, StringComparison.Ordinal))
+                && string.Equals(candidate.DeviceId, deviceId, StringComparison.Ordinal))
             {
                 candidateCount++;
                 uniqueCandidate = candidate;
@@ -198,48 +343,6 @@ public static partial class DailyReportComposer
 
     private static string BuildDayKey(string deviceIdentity, DateTime? date) =>
         $"{deviceIdentity}\u001f{date?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? UnknownDate}";
-
-    /// <summary>
-    /// Stable aggregation identity for one device.  Numbered transformers keep
-    /// their raw token (1TM1 and 1TM2 are different devices even though both
-    /// display as 1号变压器); every other input falls back to the date-free
-    /// file stem, which separates two charging piles or two unknown files
-    /// sharing a day.  Files that represent the same device keep the same
-    /// token, so multiple CSVs still merge into one device-day.
-    /// </summary>
-    private static string BuildDeviceIdentity(
-        string? building,
-        string? transformer,
-        string? relativePath)
-    {
-        var normalizedBuilding = NormalizeIdentityToken(building, RootBuilding);
-        var rawTransformer = (transformer ?? "").Trim();
-        string deviceIdentity;
-        if (TransformerPattern().IsMatch(rawTransformer))
-        {
-            deviceIdentity = NormalizeIdentityToken(rawTransformer);
-        }
-        else
-        {
-            var directory = GetRelativeDirectory(relativePath);
-            var stem = GetFileStem(relativePath);
-            var withoutDates = DateFragmentPattern().Replace(stem, "");
-            var sourceIdentity = NormalizeIdentityToken(withoutDates);
-            if (sourceIdentity.Length == 0)
-            {
-                sourceIdentity = NormalizeIdentityToken(rawTransformer);
-            }
-
-            // Non-numbered devices (charging piles, unrecognised files) have
-            // no unique token in Transformer.  The date-free stem separates
-            // 充电桩A/B and the directory separates two same-named piles that
-            // live in different subfolders of one building.
-            deviceIdentity =
-                $"{NormalizeIdentityToken(directory)}\u001e{sourceIdentity}";
-        }
-
-        return $"{normalizedBuilding}\u001e{deviceIdentity}";
-    }
 
     private static string NormalizeIdentityToken(string? value, string? rootValue = null)
     {
@@ -415,6 +518,66 @@ public static partial class DailyReportComposer
     private static string SeverityLabel(int rank) =>
         rank >= 3 ? "高" : rank == 2 ? "中" : "低";
 
+    private static string BuildKeyMetrics(IReadOnlyList<ReportMetricSummary> metrics)
+    {
+        var parts = metrics
+            .Where(static metric => metric.SampleCount > 0)
+            .Take(5)
+            .Select(static metric =>
+            {
+                var unit = metric.Unit is ReportMetricCatalog.UnknownValue or ReportMetricCatalog.SourceUnit
+                    ? metric.Unit == ReportMetricCatalog.SourceUnit
+                        ? "（源单位）"
+                        : ""
+                    : $" {metric.Unit}";
+                return $"{metric.Name} {ReportMetricCatalog.FormatNumber(metric.Minimum)}/"
+                       + $"{ReportMetricCatalog.FormatNumber(metric.Average)}/"
+                       + $"{ReportMetricCatalog.FormatNumber(metric.Maximum)}{unit}";
+            })
+            .ToList();
+        return parts.Count > 0 ? string.Join("；", parts) : "—";
+    }
+
+    private static string BuildTimeRange(IReadOnlyList<string> times)
+    {
+        var normalized = times
+            .Select(ReportMetricCatalog.NormalizeTime)
+            .Where(static time => time.Length > 0)
+            .Distinct(StringComparer.Ordinal)
+            .Order(StringComparer.Ordinal)
+            .ToList();
+        return normalized.Count switch
+        {
+            0 => "—",
+            1 => normalized[0],
+            _ => $"{normalized[0]}–{normalized[^1]}",
+        };
+    }
+
+    private static DateTime? BuildDetailDateTime(ReportDetailPreview detail, DateTime? fallbackDate)
+    {
+        var date = ParseReportDate(detail.Date) ?? fallbackDate;
+        if (!date.HasValue)
+        {
+            return null;
+        }
+
+        var time = ReportMetricCatalog.NormalizeTime(detail.Time);
+        if (time.Length == 0)
+        {
+            return date.Value;
+        }
+
+        return DateTime.TryParseExact(
+            time,
+            "HH:mm",
+            CultureInfo.InvariantCulture,
+            DateTimeStyles.None,
+            out var parsed)
+            ? date.Value.Add(parsed.TimeOfDay)
+            : date.Value;
+    }
+
     [GeneratedRegex(
         @"^(?<number>\d+)\s*TM[a-zA-Z]*\d*$",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
@@ -439,25 +602,46 @@ public static partial class DailyReportComposer
 
     private sealed class DayAccumulator
     {
+        private readonly List<NativeReportFileRow> _files = [];
         private readonly List<ReportDetailPreview> _details = [];
         private bool _hasAnomalyFile;
 
-        public DayAccumulator(string key, string device, DateTime? date)
+        public DayAccumulator(
+            string key,
+            string deviceKey,
+            string device,
+            string deviceId,
+            string friendlyDevice,
+            DateTime? date,
+            string? inputRoot)
         {
             Key = key;
+            DeviceKey = deviceKey;
             Device = device;
+            DeviceId = deviceId;
+            FriendlyDevice = friendlyDevice;
             Date = date;
+            InputRoot = inputRoot;
         }
 
         public string Key { get; }
 
+        public string DeviceKey { get; }
+
         public string Device { get; }
+
+        public string DeviceId { get; }
+
+        public string FriendlyDevice { get; }
 
         public DateTime? Date { get; }
 
-        public void AddFileStatus(string? status)
+        public string? InputRoot { get; }
+
+        public void AddFile(NativeReportFileRow file)
         {
-            if (string.Equals(status, "anomaly", StringComparison.OrdinalIgnoreCase))
+            _files.Add(file);
+            if (string.Equals(file.Status, "anomaly", StringComparison.OrdinalIgnoreCase))
             {
                 _hasAnomalyFile = true;
             }
@@ -468,9 +652,76 @@ public static partial class DailyReportComposer
         public DailyReportRow ToRow()
         {
             var isFault = _hasAnomalyFile || _details.Count > 0;
+            var metrics = AggregateMetrics();
+            var sourcePaths = _files
+                .Select(static file => NormalizePath(file.RelativePath))
+                .Where(static path => path.Length > 0)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+            var sourceNames = _files
+                .Select(static file => (file.SourceFile ?? "").Trim())
+                .Where(static name => name.Length > 0)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+            var location = _files
+                .Select(static file => (file.Location ?? "").Trim())
+                .FirstOrDefault(static value => value.Length > 0);
+            if (string.IsNullOrWhiteSpace(location))
+            {
+                var first = _files.FirstOrDefault();
+                location = LocationDisplayFormatter.FormatLocation(
+                    InputRoot,
+                    sourcePaths.FirstOrDefault(),
+                    DeviceId,
+                    first?.Building);
+            }
+
+            var sourceFiles = sourcePaths.Count > 0
+                ? string.Join("；", sourcePaths)
+                : string.Join("；", sourceNames);
+            var timeRange = BuildTimeRange(
+                _details.Select(static detail => detail.Time ?? "").ToList());
+            var firstAnomaly = _details
+                .Select(detail => BuildDetailDateTime(detail, Date))
+                .Where(static value => value.HasValue)
+                .Min();
+            var lastAnomaly = _details
+                .Select(detail => BuildDetailDateTime(detail, Date))
+                .Where(static value => value.HasValue)
+                .Max();
+            var dataQuality = isFault
+                ? DataQualityAnomaly
+                : metrics.Count == 0
+                    || metrics.Any(static metric => metric.InvalidCount > 0 || metric.MissingCount > 0)
+                    ? DataQualityIncomplete
+                    : DataQualityNormal;
+            var anomalyCount = _details.Count > 0
+                ? _details.Count
+                : _files.Sum(static file => Math.Max(file.AnomalyCount, 0));
+            if (isFault && anomalyCount == 0)
+            {
+                anomalyCount = 1;
+            }
+
             if (!isFault)
             {
-                return new DailyReportRow(Device, Date, NormalConclusion, NormalSummary, "");
+                return new DailyReportRow(Device, Date, NormalConclusion, NormalSummary, "")
+                {
+                    DeviceId = DeviceId,
+                    Location = location,
+                    AnomalyCount = 0,
+                    AnomalyTimeRange = "—",
+                    DataQuality = dataQuality,
+                    KeyMetrics = BuildKeyMetrics(metrics),
+                    SourceFiles = sourceFiles,
+                    FriendlyDevice = FriendlyDevice,
+                    DeviceKey = DeviceKey,
+                    Metrics = metrics,
+                    SourceFilePaths = sourcePaths,
+                    SourceFileNames = sourceNames,
+                    FirstAnomalyAt = null,
+                    LastAnomalyAt = null,
+                };
             }
 
             var entries = MergeEntries();
@@ -483,7 +734,55 @@ public static partial class DailyReportComposer
                     "；",
                     entries.Select(static entry =>
                         $"{SeverityLabel(entry.SeverityRankValue)}｜{entry.Type}（{entry.Point}）"));
-            return new DailyReportRow(Device, Date, FaultConclusion, summary, SeverityLabel(severityRank));
+            return new DailyReportRow(
+                Device,
+                Date,
+                FaultConclusion,
+                summary,
+                SeverityLabel(severityRank))
+            {
+                DeviceId = DeviceId,
+                Location = location,
+                AnomalyCount = anomalyCount,
+                AnomalyTimeRange = timeRange,
+                DataQuality = dataQuality,
+                KeyMetrics = BuildKeyMetrics(metrics),
+                SourceFiles = sourceFiles,
+                FriendlyDevice = FriendlyDevice,
+                DeviceKey = DeviceKey,
+                Metrics = metrics,
+                SourceFilePaths = sourcePaths,
+                SourceFileNames = sourceNames,
+                FirstAnomalyAt = firstAnomaly,
+                LastAnomalyAt = lastAnomaly,
+            };
+        }
+
+        private List<ReportMetricSummary> AggregateMetrics()
+        {
+            var metrics = new List<ReportMetricSummary>();
+            foreach (var group in _files
+                         .SelectMany(static file => file.Metrics ?? [])
+                         .GroupBy(static metric => metric.Name, StringComparer.Ordinal))
+            {
+                var sourceFiles = string.Join(
+                    "；",
+                    group
+                        .Select(static metric => metric.SourceFile)
+                        .Where(static file => !string.IsNullOrWhiteSpace(file))
+                        .Distinct(StringComparer.Ordinal));
+                var aggregate = ReportMetricCatalog.Aggregate(group, "");
+                if (aggregate is not null)
+                {
+                    metrics.Add(aggregate with { SourceFile = sourceFiles });
+                }
+            }
+
+            var order = ReportMetricCatalog.OrderedMetricNames(
+                metrics.Select(static metric => metric.Name));
+            return order
+                .Select(name => metrics.First(metric => string.Equals(metric.Name, name, StringComparison.Ordinal)))
+                .ToList();
         }
 
         private List<SummaryEntry> MergeEntries()

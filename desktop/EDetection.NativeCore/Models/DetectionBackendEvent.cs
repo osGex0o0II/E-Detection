@@ -88,6 +88,21 @@ public sealed class DetectionBackendEvent
     [JsonPropertyName("detail_preview_count")]
     public int? DetailPreviewCount { get; set; }
 
+    [JsonPropertyName("report_number")]
+    public string? ReportNumber { get; set; }
+
+    [JsonPropertyName("device_days")]
+    public int? DeviceDays { get; set; }
+
+    [JsonPropertyName("abnormal_device_count")]
+    public int? AbnormalDeviceCount { get; set; }
+
+    [JsonPropertyName("detail_count")]
+    public int? DetailCount { get; set; }
+
+    [JsonPropertyName("overall_conclusion")]
+    public string? OverallConclusion { get; set; }
+
     [JsonPropertyName("detail_preview")]
     public List<ReportDetailPreview>? DetailPreview { get; set; }
 

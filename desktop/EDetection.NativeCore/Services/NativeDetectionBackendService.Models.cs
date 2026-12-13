@@ -55,7 +55,9 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
         IReadOnlyList<string> AnomalyTypes,
         IReadOnlyDictionary<string, double> FreezeCoreValues,
         IReadOnlyDictionary<string, double> FreezeAuxValues,
-        IReadOnlyDictionary<string, double> ReportValues);
+        IReadOnlyDictionary<string, double> ReportValues,
+        IReadOnlyDictionary<string, ReportValueState>? ReportValueStates = null,
+        int SourceLine = 0);
 
     private sealed record NativeFileAnalysis(
         string Status,
@@ -64,22 +66,32 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
         string AnomalyTypes = "",
         NativeSensorStatusRow? SensorStatus = null,
         IReadOnlyList<ReportDetailPreview>? DetailPreview = null,
-        NativeParityTrace? ParityTrace = null)
+        NativeParityTrace? ParityTrace = null,
+        IReadOnlyList<ReportMetricSummary>? Metrics = null,
+        int DataRowCount = 0)
     {
         public NativeSensorStatusRow SensorStatus { get; } = SensorStatus ?? NativeSensorStatusRow.Empty;
 
         public IReadOnlyList<ReportDetailPreview> DetailPreview { get; } = DetailPreview ?? [];
 
+        public IReadOnlyList<ReportMetricSummary> Metrics { get; } = Metrics ?? [];
+
+        public int DataRowCount { get; } = DataRowCount;
+
         public static NativeFileAnalysis Normal(
             string fileName,
             IReadOnlyList<string>? sensorMissing = null,
             NativeSensorStatusRow? sensorStatus = null,
-            NativeParityTrace? parityTrace = null) =>
+            NativeParityTrace? parityTrace = null,
+            IReadOnlyList<ReportMetricSummary>? metrics = null,
+            int dataRowCount = 0) =>
             new(
                 "normal",
                 $"正常 {fileName}{BuildMissingSuffix(sensorMissing)}",
                 SensorStatus: sensorStatus,
-                ParityTrace: parityTrace);
+                ParityTrace: parityTrace,
+                Metrics: metrics,
+                DataRowCount: dataRowCount);
 
         public static NativeFileAnalysis Anomaly(
             string fileName,
@@ -88,7 +100,9 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
             IReadOnlyList<string>? sensorMissing = null,
             NativeSensorStatusRow? sensorStatus = null,
             IReadOnlyList<ReportDetailPreview>? detailPreview = null,
-            NativeParityTrace? parityTrace = null) =>
+            NativeParityTrace? parityTrace = null,
+            IReadOnlyList<ReportMetricSummary>? metrics = null,
+            int dataRowCount = 0) =>
             new(
                 "anomaly",
                 $"异常 {fileName}: {anomalyCount} 条{BuildMissingSuffix(sensorMissing)} [{anomalyTypes}]",
@@ -96,7 +110,9 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
                 anomalyTypes,
                 sensorStatus,
                 detailPreview,
-                parityTrace);
+                parityTrace,
+                metrics,
+                dataRowCount);
 
         public static NativeFileAnalysis Skipped(string message) =>
             new("skipped", message);
@@ -146,4 +162,10 @@ public sealed record NativeReportFileRow(
     string Building,
     string Transformer,
     string Date,
-    string Status);
+    string Status,
+    string DeviceId = "",
+    string Location = "",
+    int AnomalyCount = 0,
+    string AnomalyTypes = "",
+    int DataRowCount = 0,
+    IReadOnlyList<ReportMetricSummary>? Metrics = null);

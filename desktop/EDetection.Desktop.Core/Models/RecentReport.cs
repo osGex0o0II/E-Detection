@@ -43,6 +43,16 @@ public sealed class RecentReport : INotifyPropertyChanged
 
     public List<ReportDetailPreview> DetailPreview { get; set; } = [];
 
+    public string ReportNumber { get; set; } = "";
+
+    public int DeviceDays { get; set; }
+
+    public int AbnormalDeviceCount { get; set; }
+
+    public int DetailCount { get; set; }
+
+    public string OverallConclusion { get; set; } = "";
+
     [JsonIgnore]
     public bool IsLatest
     {
