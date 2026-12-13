@@ -197,8 +197,11 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
             .GroupBy(
                 static detail => new
                 {
-                    Building = string.IsNullOrWhiteSpace(detail.Building) ? "根目录" : detail.Building,
-                    DevicePath = DevicePathFromRelativePath(detail.RelativePath),
+                    BusinessLocation = LocationDisplayFormatter.FormatBusinessLocation(
+                        detail.SourceFile,
+                        detail.RelativePath,
+                        detail.Building,
+                        detail.Transformer),
                     Transformer = string.IsNullOrWhiteSpace(detail.Transformer) ? "未知" : detail.Transformer,
                 })
             .Select(group =>
@@ -220,8 +223,9 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
                         : "低";
                 return new ReportDeviceSummary
                 {
-                    Building = group.Key.Building,
-                    DevicePath = group.Key.DevicePath,
+                    Building = group.Key.BusinessLocation,
+                    DevicePath = group.Key.BusinessLocation,
+                    BusinessLocation = group.Key.BusinessLocation,
                     Transformer = group.Key.Transformer,
                     AnomalyRecords = group.Count(),
                     MainIssueTypes = string.Join("；", issueTypes),

@@ -228,11 +228,11 @@ public sealed partial class DetailRangeComposer
         {
             DeviceKey = ResolveDeviceKey(detail),
             Device = LocationDisplayFormatter.FormatDevice(detail.Transformer),
-            LocationText = LocationDisplayFormatter.FormatLocation(
-                inputDirectory,
+            LocationText = LocationDisplayFormatter.FormatBusinessDevice(
+                detail.SourceFile,
                 detail.RelativePath,
-                detail.Transformer,
-                detail.Building),
+                detail.Building,
+                detail.Transformer),
             RelativeDirectory = relativeDirectory,
             IssueKey = ResolveIssueKey(detail),
             IssueText = detail.IssueText,
@@ -313,10 +313,11 @@ public sealed partial class DetailRangeComposer
 
     private static string ResolveDeviceKey(ReportDetailPreview detail)
     {
-        var directory = LocationDisplayFormatter.FormatRelativeDirectory(
+        var directory = LocationDisplayFormatter.FormatBusinessLocation(
+            detail.SourceFile,
             detail.RelativePath,
             detail.Building,
-            maxSegments: int.MaxValue);
+            detail.Transformer);
         directory = NormalizeIdentityToken(directory);
         var raw = (detail.Transformer ?? "").Trim();
         if (raw.Length == 0)
@@ -402,34 +403,8 @@ public sealed partial class DetailRangeComposer
                 : null;
     }
 
-    private static TimeSpan? TryParseTime(string? value)
-    {
-        var text = (value ?? "").Trim();
-        if (text is "" or "-")
-        {
-            return null;
-        }
-
-        if (text.All(char.IsAsciiDigit)
-            && text.Length <= 2
-            && int.TryParse(text, out var hour)
-            && hour is >= 0 and <= 23)
-        {
-            return TimeSpan.FromHours(hour);
-        }
-
-        var match = HourMinutePattern().Match(text);
-        if (match.Success
-            && int.TryParse(match.Groups["hour"].Value, out var parsedHour)
-            && int.TryParse(match.Groups["minute"].Value, out var minute)
-            && parsedHour is >= 0 and <= 23
-            && minute is >= 0 and <= 59)
-        {
-            return new TimeSpan(parsedHour, minute, 0);
-        }
-
-        return null;
-    }
+    private static TimeSpan? TryParseTime(string? value) =>
+        TimeDisplayFormatter.TryParse(value, out var time) ? time : null;
 
     private static int SeverityRank(string? severity) => severity switch
     {
@@ -456,9 +431,6 @@ public sealed partial class DetailRangeComposer
             ? parsed
             : double.PositiveInfinity;
     }
-
-    [GeneratedRegex(@"^(?<hour>\d{1,2}):(?<minute>\d{2})(?::\d{2})?$", RegexOptions.CultureInvariant)]
-    private static partial Regex HourMinutePattern();
 
     [GeneratedRegex(@"-?\d+(?:\.\d+)?", RegexOptions.CultureInvariant)]
     private static partial Regex NumericPattern();

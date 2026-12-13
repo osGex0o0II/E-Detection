@@ -44,17 +44,12 @@ public sealed class ReportDetailPreview
     public Dictionary<string, double> ReportValues { get; set; } = [];
 
     [JsonIgnore]
-    public string LocationText
-    {
-        get
-        {
-            var device = EDetection.NativeCore.Services.LocationDisplayFormatter.FormatDevice(Transformer);
-            var directory = EDetection.NativeCore.Services.LocationDisplayFormatter.FormatRelativeDirectory(
-                RelativePath,
-                Building);
-            return string.IsNullOrWhiteSpace(directory) ? device : $"{directory} · {device}";
-        }
-    }
+    public string LocationText =>
+        EDetection.NativeCore.Services.LocationDisplayFormatter.FormatBusinessDevice(
+            SourceFile,
+            RelativePath,
+            Building,
+            Transformer);
 
     [JsonIgnore]
     public string TimeText
@@ -77,31 +72,8 @@ public sealed class ReportDetailPreview
         return text is "" or "日期未知" or "-" ? "" : text;
     }
 
-    private static string NormalizeTimeText(string? value)
-    {
-        var text = value?.Trim() ?? "";
-        if (text is "" or "-")
-        {
-            return "";
-        }
-
-        if (text.All(char.IsAsciiDigit) && text.Length <= 2 && int.TryParse(text, out var hour) && hour is >= 0 and <= 23)
-        {
-            return $"{hour:00}:00";
-        }
-
-        var match = System.Text.RegularExpressions.Regex.Match(
-            text,
-            @"^(?<hour>\d{1,2}):(?<minute>\d{2})(?::\d{2})?$");
-        if (match.Success
-            && int.TryParse(match.Groups["hour"].Value, out var parsedHour)
-            && parsedHour is >= 0 and <= 23)
-        {
-            return $"{parsedHour:00}:{match.Groups["minute"].Value}";
-        }
-
-        return text;
-    }
+    private static string NormalizeTimeText(string? value) =>
+        EDetection.NativeCore.Services.TimeDisplayFormatter.Format(value);
 
     [JsonIgnore]
     public string IssueText

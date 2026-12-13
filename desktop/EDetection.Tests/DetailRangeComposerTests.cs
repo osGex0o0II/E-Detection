@@ -18,7 +18,7 @@ public sealed class DetailRangeComposerTests
         var group = Assert.Single(groups);
         Assert.Equal(6, group.OccurrenceCount);
         Assert.Equal("08:00–13:00", group.ClockRangeText);
-        Assert.Equal("电力监控系统临时文件夹（顶层） · 1TM4", group.LocationText);
+        Assert.Equal("数据中心 - 1TM4", group.LocationText);
     }
 
     [Fact]
@@ -112,21 +112,38 @@ public sealed class DetailRangeComposerTests
     {
         var details = new[]
         {
-            Detail("1TM4", "电压过低", "2026-11-16", "8", "1号配电房/08.csv"),
-            Detail("1TM4", "电压过低", "2026-11-16", "9", "1号配电房/09.csv"),
-            Detail("1TM4", "电压过低", "2026-11-16", "10", "1号配电房/10.csv"),
-            Detail("1TM4", "电压过低", "2026-11-16", "11", "1号配电房/11.csv"),
-            Detail("1TM4", "电压过低", "2026-11-16", "12", "1号配电房/12.csv"),
-            Detail("1TM4", "电压过低", "2026-11-16", "13", "1号配电房/13.csv"),
+            Detail("1TM4", "电压过低", "2026-11-16", "8", "数据中心/1号配电房/08.csv"),
+            Detail("1TM4", "电压过低", "2026-11-16", "9", "数据中心/1号配电房/09.csv"),
+            Detail("1TM4", "电压过低", "2026-11-16", "10", "数据中心/1号配电房/10.csv"),
+            Detail("1TM4", "电压过低", "2026-11-16", "11", "数据中心/1号配电房/11.csv"),
+            Detail("1TM4", "电压过低", "2026-11-16", "12", "数据中心/1号配电房/12.csv"),
+            Detail("1TM4", "电压过低", "2026-11-16", "13", "数据中心/1号配电房/13.csv"),
         };
 
         var group = Assert.Single(_composer.Compose(details, @"D:\data\数据中心"));
 
         Assert.Equal(6, group.OccurrenceCount);
-        Assert.Equal("数据中心/1号配电房 · 1TM4", group.LocationText);
+        Assert.Equal("数据中心/1号配电房 - 1TM4", group.LocationText);
         Assert.Equal(6, group.SourceFiles.Count);
         Assert.Contains("等 6 个文件", group.SourceFileText);
         Assert.Equal("08:00–13:00", group.ClockRangeText);
+    }
+
+    [Fact]
+    public void ChineseHourCellsAreParsedAndMergeIntoOneRange()
+    {
+        var details = new[]
+        {
+            Detail("1TM4", "电压过低", "2026-11-16", "8时"),
+            Detail("1TM4", "电压过低", "2026-11-16", "9时"),
+            Detail("1TM4", "电压过低", "2026-11-16", "10时30分"),
+        };
+
+        var group = Assert.Single(_composer.Compose(details));
+
+        Assert.Equal("08:00–10:30", group.ClockRangeText);
+        Assert.Equal(3, group.OccurrenceCount);
+        Assert.Contains("08:00–10:30 · 3 次", group.TimeAndCountText, StringComparison.Ordinal);
     }
 
     private static List<ReportDetailPreview> BuildHours(
@@ -152,6 +169,7 @@ public sealed class DetailRangeComposerTests
             Building = "根目录",
             Transformer = device,
             RelativePath = string.IsNullOrWhiteSpace(relativePath) ? $"{date}.csv" : relativePath,
+            SourceFile = $"数据中心{device}变压器运行日报_{date}.csv",
             Date = date,
             Time = time,
             Severity = "中",

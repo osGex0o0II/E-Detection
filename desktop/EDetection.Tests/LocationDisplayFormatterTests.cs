@@ -97,4 +97,53 @@ public sealed class LocationDisplayFormatterTests
         Assert.Equal("1TM4", summary.Title);
         Assert.DoesNotContain("根目录", summary.Subtitle, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void TopLevelFileUsesTheBusinessPrefixInsteadOfTheSourceFileName()
+    {
+        const string sourceFile = "数据中心1TM4变压器运行日报_2026_12_12.csv";
+
+        Assert.Equal(
+            "数据中心",
+            LocationDisplayFormatter.FormatBusinessLocation(
+                sourceFile,
+                sourceFile,
+                "根目录",
+                "1TM4"));
+        Assert.Equal(
+            "数据中心 - 1TM4",
+            LocationDisplayFormatter.FormatBusinessDevice(
+                sourceFile,
+                sourceFile,
+                "根目录",
+                "1TM4"));
+    }
+
+    [Fact]
+    public void NestedFileUsesItsRelativeDirectoryAndTheHyphenIdentity()
+    {
+        Assert.Equal(
+            "数据中心/1号配电房 - 1TM4",
+            LocationDisplayFormatter.FormatBusinessDevice(
+                "1TM4.csv",
+                "数据中心/1号配电房/1TM4.csv",
+                "根目录",
+                "1TM4"));
+    }
+
+    [Fact]
+    public void DeviceSummaryCanShowBusinessLocationAndDevice()
+    {
+        var summary = new ReportDeviceSummary
+        {
+            Building = "数据中心",
+            BusinessLocation = "数据中心",
+            Transformer = "1TM4",
+            Priority = "高",
+            HighestSeverity = "高",
+            AnomalyRecords = 3,
+        };
+
+        Assert.Equal("数据中心 - 1TM4", summary.Title);
+    }
 }

@@ -12,6 +12,12 @@ public sealed class ReportDetailPreviewModelTests
     [InlineData("2026-11-16", "7:30", "2026-11-16 07:30")]
     [InlineData("2026-11-16", "7:30:45", "2026-11-16 07:30")]
     [InlineData("2026-11-16", "13:05", "2026-11-16 13:05")]
+    [InlineData("2026-11-16", "8时", "2026-11-16 08:00")]
+    [InlineData("2026-11-16", "0时", "2026-11-16 00:00")]
+    [InlineData("2026-11-16", "23时", "2026-11-16 23:00")]
+    [InlineData("2026-11-16", "8时30分", "2026-11-16 08:30")]
+    [InlineData("2026-11-16", "8点", "2026-11-16 08:00")]
+    [InlineData("2026-11-16", "8点05分", "2026-11-16 08:05")]
     public void TimeText_NormalizesHourCellsToClockText(string date, string time, string expected)
     {
         var detail = new ReportDetailPreview { Date = date, Time = time };

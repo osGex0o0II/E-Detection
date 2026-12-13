@@ -13,6 +13,9 @@ public sealed class ReportDeviceSummary
     [JsonPropertyName("transformer")]
     public string Transformer { get; set; } = "";
 
+    [JsonPropertyName("business_location")]
+    public string BusinessLocation { get; set; } = "";
+
     [JsonPropertyName("anomaly_records")]
     public int AnomalyRecords { get; set; }
 
@@ -26,7 +29,22 @@ public sealed class ReportDeviceSummary
     public string Priority { get; set; } = "";
 
     [JsonIgnore]
-    public string Title => EDetection.NativeCore.Services.LocationDisplayFormatter.FormatDevice(Transformer);
+    public string Title
+    {
+        get
+        {
+            var location = (BusinessLocation ?? "").Trim();
+            if (location.Length == 0
+                && !string.IsNullOrWhiteSpace(Building)
+                && !string.Equals(Building, "根目录", StringComparison.Ordinal))
+            {
+                location = Building.Trim();
+            }
+
+            var device = EDetection.NativeCore.Services.LocationDisplayFormatter.FormatDevice(Transformer);
+            return location.Length == 0 ? device : $"{location} - {device}";
+        }
+    }
 
     [JsonIgnore]
     public string Subtitle => $"{Priority} · {HighestSeverity} · {AnomalyRecords} 条";

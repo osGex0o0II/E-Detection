@@ -1,4 +1,5 @@
 using System.IO;
+using System.Text.RegularExpressions;
 
 namespace EDetection.NativeCore.Services;
 
@@ -9,7 +10,7 @@ namespace EDetection.NativeCore.Services;
 /// from the input folder's leaf name, at most two relative subdirectory
 /// segments and the raw device id.
 /// </summary>
-public static class LocationDisplayFormatter
+public static partial class LocationDisplayFormatter
 {
     public const string TopLevelSuffix = "（顶层）";
     public const string UnknownRoot = "输入目录";
@@ -91,6 +92,102 @@ public static class LocationDisplayFormatter
             ? $"{root}{TopLevelSuffix} · {device}"
             : $"{root}/{directory} · {device}";
     }
+
+    /// <summary>
+    /// Business location for one source file.  A nested file uses its relative
+    /// folder; a top-level file falls back to the location prefix carried by the
+    /// file name (for example "数据中心1TM4变压器..." gives "数据中心").  The
+    /// native "根目录" marker and absolute paths are never shown.
+    /// </summary>
+    public static string FormatBusinessLocation(
+        string? sourceFile,
+        string? relativePath,
+        string? building,
+        string? deviceRawId)
+    {
+        var directory = FormatRelativeDirectory(relativePath);
+        if (directory.Length > 0)
+        {
+            return directory;
+        }
+
+        var prefix = ExtractBusinessPrefix(sourceFile, deviceRawId);
+        if (prefix.Length > 0)
+        {
+            return prefix;
+        }
+
+        var fallback = SanitizeToken(building);
+        return string.Equals(fallback, NativeRootMarker, StringComparison.Ordinal)
+            ? ""
+            : fallback;
+    }
+
+    /// <summary>
+    /// Complete business identity in the form "数据中心 - 1TM4".  The source
+    /// file name remains secondary information and is not used as the device.
+    /// </summary>
+    public static string FormatBusinessDevice(
+        string? sourceFile,
+        string? relativePath,
+        string? building,
+        string? deviceRawId,
+        string? deviceAlias = null)
+    {
+        var location = FormatBusinessLocation(sourceFile, relativePath, building, deviceRawId);
+        var device = FormatDevice(deviceRawId, deviceAlias);
+        return location.Length == 0 ? device : $"{location} - {device}";
+    }
+
+    private static string ExtractBusinessPrefix(string? sourceFile, string? deviceRawId)
+    {
+        var fileName = FormatFileName(sourceFile);
+        var stem = Path.GetFileNameWithoutExtension(fileName);
+        if (string.IsNullOrWhiteSpace(stem))
+        {
+            return "";
+        }
+
+        var device = SanitizeToken(deviceRawId);
+        var index = device.Length == 0
+            ? -1
+            : stem.IndexOf(device, StringComparison.OrdinalIgnoreCase);
+        if (index <= 0)
+        {
+            var match = TransformerPattern().Match(stem);
+            if (match.Success)
+            {
+                index = match.Index;
+            }
+        }
+
+        if (index <= 0)
+        {
+            return "";
+        }
+
+        var prefix = LeadingDatePattern().Replace(stem[..index], "");
+        return prefix.Trim().TrimEnd(
+            '-',
+            '_',
+            ' ',
+            '—',
+            '·',
+            '.',
+            '、',
+            ',',
+            '，',
+            ':',
+            '：',
+            '/',
+            '\\');
+    }
+
+    [GeneratedRegex("(\\d+TM[a-zA-Z]*\\d*|充电桩)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex TransformerPattern();
+
+    [GeneratedRegex("^\\d{4}[_\\-]?\\d{2}[_\\-]?\\d{2}[_\\-\\s]*", RegexOptions.CultureInvariant)]
+    private static partial Regex LeadingDatePattern();
 
     /// <summary>File name only; relative paths stay relative.</summary>
     public static string FormatFileName(string? relativePath, string? fallbackName = null)
