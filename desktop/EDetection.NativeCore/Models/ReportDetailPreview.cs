@@ -43,13 +43,6 @@ public sealed class ReportDetailPreview
     [JsonIgnore]
     public Dictionary<string, double> ReportValues { get; set; } = [];
 
-    /// <summary>
-    /// 1-based line number in the source CSV for row-level findings; 0 for
-    /// file-level findings such as offline or sensor status.
-    /// </summary>
-    [JsonIgnore]
-    public int SourceLine { get; set; }
-
     [JsonIgnore]
     public string LocationText
     {

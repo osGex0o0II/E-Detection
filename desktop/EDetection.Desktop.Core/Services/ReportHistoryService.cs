@@ -86,11 +86,6 @@ public sealed class ReportHistoryService
         };
         item.DetailPreviewCount = context.DetailPreviewCount;
         item.DetailPreview = context.DetailPreview.ToList();
-        item.ReportNumber = evt?.ReportNumber ?? item.ReportNumber;
-        item.DeviceDays = evt?.DeviceDays ?? item.DeviceDays;
-        item.AbnormalDeviceCount = evt?.AbnormalDeviceCount ?? item.AbnormalDeviceCount;
-        item.DetailCount = evt?.DetailCount ?? item.DetailCount;
-        item.OverallConclusion = evt?.OverallConclusion ?? item.OverallConclusion;
 
         foreach (var report in reports)
         {

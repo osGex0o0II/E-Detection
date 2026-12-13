@@ -21,8 +21,7 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
         string issueValue,
         string? time = null,
         IReadOnlyDictionary<string, double>? reportValues = null,
-        string? date = null,
-        int sourceLine = 0) =>
+        string? date = null) =>
         new()
         {
             Building = location.Building,
@@ -36,7 +35,6 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
             IssueDetail = issueDetail,
             IssueValue = issueValue,
             RecommendedAction = RecommendedActionForIssueType(issueType),
-            SourceLine = sourceLine,
             ReportValues = reportValues is null
                 ? []
                 : reportValues.ToDictionary(static pair => pair.Key, static pair => pair.Value, StringComparer.Ordinal),

@@ -86,7 +86,6 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
         IReadOnlyList<ReportDetailPreview> reportDetails = [];
         DetectionBackendEvent? reportSummary = null;
         string? reportPath = null;
-        NativeReportResult? reportWritten = null;
 
         progress.Report(new DetectionBackendEvent
         {
@@ -151,26 +150,13 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
 
                 AddSensorStatusRow(sensorStatusRows, analysis.SensorStatus);
                 AddDetailPreview(detailPreview, analysis.DetailPreview, relativePath);
-                var deviceId = DailyReportComposer.BuildDeviceId(
-                    location.Transformer,
-                    relativePath);
                 reportFileRows.Add(new NativeReportFileRow(
                     fileName,
                     relativePath,
                     location.Building,
                     location.Transformer,
                     reportDate,
-                    analysis.Status,
-                    deviceId,
-                    LocationDisplayFormatter.FormatLocation(
-                        inputRoot,
-                        relativePath,
-                        deviceId,
-                        location.Building),
-                    analysis.AnomalyCount,
-                    analysis.AnomalyTypes,
-                    analysis.DataRowCount,
-                    analysis.Metrics));
+                    analysis.Status));
             }
 
             progress.Report(new DetectionBackendEvent
@@ -249,31 +235,11 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
         {
             try
             {
-                var reportGeneratedAt = DateTimeOffset.Now;
-                var reportTimestamp = reportGeneratedAt.LocalDateTime;
-                var reportNumber = BuildReportNumber(reportTimestamp);
-                var reportPathCandidate = GetUniqueReportPath(outputRoot, reportTimestamp);
-                var context = new ReportRunContext(
-                    inputRoot,
-                    files.Count,
-                    normalFiles + anomalyFiles,
-                    normalFiles,
-                    anomalyFiles,
-                    skippedFiles,
-                    anomalyRecords,
-                    startedAt,
-                    reportGeneratedAt,
-                    reportNumber,
-                    reportPathCandidate,
-                    ToRuleOptions(config),
-                    ProfessionalReportComposer.MethodName);
-                var result = WriteNativeExcelReport(
-                    context,
+                reportPath = WriteNativeExcelReport(
+                    outputRoot,
                     reportFileRows,
                     reportDetails,
                     cancellationToken);
-                reportPath = result.ReportPath;
-                reportWritten = result;
             }
             catch (Exception ex) when (ex is IOException
                                        or UnauthorizedAccessException
@@ -295,12 +261,6 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
                 EventName = "report_written",
                 ReportPath = reportPath,
                 AnomalyRecords = anomalyRecords,
-                ReportNumber = reportWritten?.ReportNumber,
-                DeviceCount = reportWritten?.DeviceCount,
-                DeviceDays = reportWritten?.DeviceDayCount,
-                AbnormalDeviceCount = reportWritten?.AbnormalDeviceCount,
-                DetailCount = reportWritten?.DetailCount,
-                OverallConclusion = reportWritten?.OverallConclusion,
             });
         }
 
@@ -318,11 +278,6 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
             ReportPath = reportPath,
             DurationSeconds = (DateTimeOffset.UtcNow - startedAt).TotalSeconds,
             GeneratedAt = generatedAt,
-            ReportNumber = reportWritten?.ReportNumber,
-            DeviceDays = reportWritten?.DeviceDayCount,
-            AbnormalDeviceCount = reportWritten?.AbnormalDeviceCount,
-            DetailCount = reportWritten?.DetailCount,
-            OverallConclusion = reportWritten?.OverallConclusion,
         });
         return 0;
     }

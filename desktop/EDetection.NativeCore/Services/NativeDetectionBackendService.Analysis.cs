@@ -158,24 +158,15 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
             static _ => new NativeSensorColumnState(),
             StringComparer.Ordinal);
         var ruleOptions = ToRuleOptions(config);
-        var reportColumnGroups = voltageColumnGroups
-            .Concat(currentColumnGroups)
-            .Concat(activePowerColumnGroups)
-            .Concat(powerFactorColumnGroups)
-            .Concat(reactivePowerColumnGroups)
-            .Concat(temperatureColumnGroups)
-            .ToList();
         var dataRows = 0;
-        for (var lineIndex = 1; lineIndex < lines.Count; lineIndex++)
+        foreach (var line in lines.Skip(1))
         {
-            var line = lines[lineIndex];
             cancellationToken.ThrowIfCancellationRequested();
             if (string.IsNullOrWhiteSpace(line))
             {
                 continue;
             }
 
-            var sourceLine = lineIndex + 1;
             var cells = SplitCsvLine(line);
             if (matchedTimeHeader && timeIndex < cells.Count && IsStatisticsTailRow(cells[timeIndex]))
             {
@@ -228,18 +219,8 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
                 rowPowerFactorValues,
                 rowTemperatureValues,
                 BuildRowNumericValues(cells, reactivePowerColumnGroups));
-            var reportValueStates = BuildReportValueStates(cells, reportColumnGroups);
-            rowAnalyses.Add(new NativeRowAnalysis(
-                rowTime,
-                rowTypes,
-                rowFreezeCoreValues,
-                rowFreezeAuxValues,
-                reportValues,
-                reportValueStates,
-                sourceLine));
+            rowAnalyses.Add(new NativeRowAnalysis(rowTime, rowTypes, rowFreezeCoreValues, rowFreezeAuxValues, reportValues));
         }
-
-        var reportMetrics = BuildReportMetricSummaries(rowAnalyses, fileName, ruleOptions);
 
         var freezeRows = rowAnalyses
             .Select(static row => new FreezeDetectionRow(row.FreezeCoreValues, row.FreezeAuxValues))
@@ -276,8 +257,7 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
                     BuildCompactIssueValue(reportableRowTypes, rowAnalyses[rowIndex]),
                     rowAnalyses[rowIndex].Time,
                     rowAnalyses[rowIndex].ReportValues,
-                    reportDate,
-                    rowAnalyses[rowIndex].SourceLine));
+                    reportDate));
                 anomalyRows++;
                 continue;
             }
@@ -297,8 +277,7 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
                     BuildIssueValue(type, rowAnalyses[rowIndex], config),
                     rowAnalyses[rowIndex].Time,
                     rowAnalyses[rowIndex].ReportValues,
-                    reportDate,
-                    rowAnalyses[rowIndex].SourceLine));
+                    reportDate));
             }
 
             anomalyRows++;
@@ -377,9 +356,7 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
                     rawRowLabels,
                     reportableRowLabels,
                     anomalyTypeDetails,
-                    "设备离线"),
-                reportMetrics,
-                dataRows);
+                    "设备离线"));
         }
 
         if (sensorFaults.Count > 0)
@@ -426,126 +403,8 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
                 sensorMissing,
                 sensorStatus,
                 detailPreview,
-                parityTrace,
-                reportMetrics,
-                dataRows)
-            : NativeFileAnalysis.Normal(
-                fileName,
-                sensorMissing,
-                sensorStatus,
-                parityTrace,
-                reportMetrics,
-                dataRows);
-    }
-
-    private static IReadOnlyDictionary<string, ReportValueState> BuildReportValueStates(
-        IReadOnlyList<string> cells,
-        IReadOnlyList<NativeColumnGroup> columnGroups)
-    {
-        var states = new Dictionary<string, ReportValueState>(StringComparer.Ordinal);
-        foreach (var group in columnGroups)
-        {
-            var hasValueCell = false;
-            var hasValidValue = false;
-            foreach (var index in group.Indexes)
-            {
-                if (index >= cells.Count || string.IsNullOrWhiteSpace(cells[index]))
-                {
-                    continue;
-                }
-
-                hasValueCell = true;
-                if (TryParseDouble(cells[index], out var value) && !IsInvalidValue(value))
-                {
-                    hasValidValue = true;
-                    break;
-                }
-            }
-
-            states[group.Name] = hasValidValue
-                ? ReportValueState.Valid
-                : hasValueCell
-                    ? ReportValueState.Invalid
-                    : ReportValueState.Missing;
-        }
-
-        return states;
-    }
-
-    private static IReadOnlyList<ReportMetricSummary> BuildReportMetricSummaries(
-        IReadOnlyList<NativeRowAnalysis> rows,
-        string sourceFile,
-        DetectionRuleOptions rules)
-    {
-        var names = ReportMetricCatalog.OrderedMetricNames(
-            rows.SelectMany(static row => row.ReportValueStates?.Keys ?? [])
-                .Distinct(StringComparer.Ordinal));
-        var summaries = new List<ReportMetricSummary>();
-        foreach (var name in names)
-        {
-            var (lower, upper) = ReportMetricCatalog.ResolveThresholds(name, rules);
-            var values = new List<(double Value, string Time)>();
-            var invalidCount = 0;
-            var missingCount = 0;
-            var outOfRangeCount = 0;
-            foreach (var row in rows)
-            {
-                var state = row.ReportValueStates is not null
-                            && row.ReportValueStates.TryGetValue(name, out var rowState)
-                    ? rowState
-                    : ReportValueState.Missing;
-                if (state == ReportValueState.Valid
-                    && row.ReportValues.TryGetValue(name, out var value))
-                {
-                    values.Add((value, row.Time));
-                    if ((lower.HasValue && value < lower.Value)
-                        || (upper.HasValue && value > upper.Value))
-                    {
-                        outOfRangeCount++;
-                    }
-                }
-                else if (state == ReportValueState.Invalid)
-                {
-                    invalidCount++;
-                }
-                else
-                {
-                    missingCount++;
-                }
-            }
-
-            if (values.Count == 0 && invalidCount == 0 && missingCount == 0)
-            {
-                continue;
-            }
-
-            var minimum = values.Count > 0 ? values.Min(static item => item.Value) : (double?)null;
-            var maximum = values.Count > 0 ? values.Max(static item => item.Value) : (double?)null;
-            var average = values.Count > 0 ? values.Average(static item => item.Value) : (double?)null;
-            var times = values
-                .Select(static item => ReportMetricCatalog.NormalizeTime(item.Time))
-                .Where(static time => time.Length > 0)
-                .ToList();
-            var firstTime = times.Count > 0 ? times.Min(StringComparer.Ordinal) ?? "" : "";
-            var lastTime = times.Count > 0 ? times.Max(StringComparer.Ordinal) ?? "" : ""; summaries.Add(new ReportMetricSummary(
-                name,
-                ReportMetricCatalog.ResolveUnit(name),
-                minimum,
-                average,
-                maximum,
-                values.Count,
-                invalidCount,
-                missingCount,
-                outOfRangeCount,
-                lower,
-                upper,
-                firstTime,
-                lastTime,
-                ReportMetricCatalog.EvaluateVerdict(minimum, maximum, lower, upper),
-                sourceFile));
-        }
-
-        return summaries;
+                parityTrace)
+            : NativeFileAnalysis.Normal(fileName, sensorMissing, sensorStatus, parityTrace);
     }
 
 }
