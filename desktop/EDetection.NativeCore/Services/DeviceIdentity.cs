@@ -27,9 +27,16 @@ public static partial class DeviceIdentity
         string? transformer)
     {
         var raw = Normalize(transformer);
+        var businessLocation = Normalize(LocationDisplayFormatter.FormatBusinessLocation(
+            sourceFile,
+            relativePath,
+            building,
+            transformer));
         if (IsNumberedTransformer(raw))
         {
-            return raw;
+            return businessLocation.Length == 0
+                ? raw
+                : $"{businessLocation}{FieldSeparator}{raw}";
         }
 
         var directory = NormalizeDirectory(relativePath);

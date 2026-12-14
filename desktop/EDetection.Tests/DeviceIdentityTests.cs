@@ -19,9 +19,28 @@ public sealed class DeviceIdentityTests
             "根目录",
             "1TM2");
 
-        Assert.Equal("1TM1", identity1);
-        Assert.Equal("1TM2", identity2);
+        Assert.Contains("1TM1", identity1, StringComparison.Ordinal);
+        Assert.Contains("1TM2", identity2, StringComparison.Ordinal);
         Assert.NotEqual(identity1, identity2);
+    }
+
+    [Fact]
+    public void SameTransformerInDifferentBusinessLocationsStaysSeparate()
+    {
+        var dataCenter = DeviceIdentity.Resolve(
+            "数据中心1TM4变压器运行日报_2026_12_12.csv",
+            "数据中心1TM4变压器运行日报_2026_12_12.csv",
+            "根目录",
+            "1TM4");
+        var office = DeviceIdentity.Resolve(
+            "综合楼1TM4变压器运行日报_2026_12_12.csv",
+            "综合楼1TM4变压器运行日报_2026_12_12.csv",
+            "根目录",
+            "1TM4");
+
+        Assert.Contains("数据中心", dataCenter, StringComparison.Ordinal);
+        Assert.Contains("综合楼", office, StringComparison.Ordinal);
+        Assert.NotEqual(dataCenter, office);
     }
 
     [Fact]
