@@ -526,6 +526,7 @@ public partial class MainViewModel
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CancelButtonText))]
     [NotifyPropertyChangedFor(nameof(WorkbenchStatusBadgeText))]
+    [NotifyPropertyChangedFor(nameof(WorkbenchStatusBadgeVisibility))]
     [NotifyCanExecuteChangedFor(nameof(CancelCommand))]
     public partial bool IsRunCompleting { get; set; }
 

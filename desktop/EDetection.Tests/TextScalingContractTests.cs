@@ -236,8 +236,8 @@ public sealed class TextScalingContractTests
         // line is never folded away by height; it stays with the poem.
         Assert.Contains("width / GetTextScaleFactor()", shell);
         Assert.Contains("CompactShellWidth - PoetryVisibilityHysteresisDip", shell);
-        Assert.Contains("ViewModel is not { EnablePoetryStatus: true } viewModel", shell);
-        Assert.Contains("|| viewModel.IsRunning", shell);
+        Assert.Contains("ViewModel is not { EnablePoetryStatus: true }", shell);
+        Assert.DoesNotContain("|| viewModel.IsRunning", shell);
         Assert.Contains("PoetryPanel.SetPresent(showPoetry, animationsEnabled);", shell);
         Assert.Contains("ShellSettings.SetPoetryStatusVisibility(showPoetry, animationsEnabled);", shell);
         Assert.Contains("PoetryPanel.ShowSource = true;", shell);
@@ -268,7 +268,7 @@ public sealed class TextScalingContractTests
         Assert.Contains("AutomationProperties.AutomationId=\"RunTelemetryProgressBar\"", workbench);
         Assert.DoesNotContain("StatusProgressVisibility", workbench);
         Assert.DoesNotContain("WorkbenchProgressText", workbench);
-        Assert.Contains("MinHeight=\"20\"", workbench);
+        Assert.DoesNotContain("MinHeight=\"20\"", workbench);
         Assert.Contains("HorizontalAlignment=\"Stretch\"", workbench);
         Assert.DoesNotContain(" Width=\"160\"", workbench);
         Assert.DoesNotContain("ApplyTelemetryLayout", behind);

@@ -54,7 +54,7 @@ public sealed class RunTelemetrySourceContractTests
         Assert.Contains("AutomationProperties.AutomationId=\"RunTelemetryProgressPercentText\"", xaml);
         Assert.Contains("Text=\"{Binding TelemetryProgressPercentText}\"", xaml);
         Assert.Contains("AutomationProperties.AutomationId=\"RunTelemetryProgressBar\"", xaml);
-        Assert.Contains("MinHeight=\"20\"", xaml);
+        Assert.DoesNotContain("MinHeight=\"20\"", xaml);
         Assert.Contains("HorizontalAlignment=\"Stretch\"", xaml);
         Assert.DoesNotContain(" Width=\"160\"", xaml);
         Assert.DoesNotContain("StatusProgressVisibility", xaml);
@@ -94,6 +94,9 @@ public sealed class RunTelemetrySourceContractTests
         Assert.Contains("StatusBalanceColumn.Width = showPoetry", shellCode);
         Assert.Contains("StatusPoetryColumn.Width = new GridLength(0);", shellCode);
         Assert.Contains("Grid.SetColumn(PoetryPanel, 1);", shellCode);
+        Assert.Contains("StatusTextPanel.Visibility = showPoetry && ViewModel?.IsRunning == true", shellCode);
+        Assert.Contains("ViewModel?.RotatePoetryForPageChange();", shellCode);
+        Assert.DoesNotContain("\"汇总中\"", viewModel);
     }
 
     [Fact]

@@ -179,6 +179,7 @@ try {
     $sawRunningFrame = $false
     $sawCompletedFrame = $false
     $runningProgressVisible = $false
+    $runningPoetryVisible = $false
     $runningStatusTextWidthDip = 0.0
     $topBandConvergenceChecked = $false
     $frameDeadline = (Get-Date).AddSeconds($WaitSeconds)
@@ -186,6 +187,7 @@ try {
         $progressBar = Find-AutomationIdElement -RootHandle $mainWindow.Handle -AutomationId "RunTelemetryProgressBar"
         $progressDetail = Find-AutomationIdElement -RootHandle $mainWindow.Handle -AutomationId "RunTelemetryProgressDetailText"
         $topStatus = Find-AutomationIdElement -RootHandle $mainWindow.Handle -AutomationId "StatusBandStatusText"
+        $topPoetry = Find-AutomationIdElement -RootHandle $mainWindow.Handle -AutomationId "StatusBandPoetry"
 
         $progressDetailText = if ($null -ne $progressDetail) { $progressDetail.Current.Name } else { "" }
         $topStatusText = if ($null -ne $topStatus) { $topStatus.Current.Name } else { "" }
@@ -196,6 +198,8 @@ try {
             # text while the run is active, not only in the final frame.
             $runningProgressVisible = $null -ne $progressDetail `
                 -and !$progressDetail.Current.IsOffscreen
+            $runningPoetryVisible = $null -ne $topPoetry `
+                -and !$topPoetry.Current.IsOffscreen
         }
 
         if ($sawRunningFrame -and !$topBandConvergenceChecked) {
@@ -216,16 +220,24 @@ try {
                 throw "The running top status band still exposes the removed run context line."
             }
 
-            # With the poem folded for the run, the balance column must be 0
-            # and the status text must keep the majority of the width at
-            # 920 DIP / 200% text (the layout smoke requires >= 60%).
-            if ($null -eq $topStatus) {
-                throw "The running top status text is missing."
+            # While running, wide layouts replace the transient status text
+            # and badge with the poem; compact layouts keep the status text
+            # because they have no poem column.  Either way "汇总中" is gone.
+            $runningStatusVisible = $null -ne $topStatus -and !$topStatus.Current.IsOffscreen
+            $runningBadge = Find-AutomationIdElement -RootHandle $mainWindow.Handle -AutomationId "StatusBandStatusBadge"
+            $runningBadgeText = if ($null -ne $runningBadge) { $runningBadge.Current.Name } else { "" }
+            if ($runningBadgeText -eq "汇总中") {
+                throw "The running top status band still exposes the removed '汇总中' badge."
+            }
+            if (!$runningStatusVisible -and !$runningPoetryVisible) {
+                throw "The running status band exposed neither the poem nor the compact status text."
             }
 
-            $runningStatusTextWidthDip = $topStatus.Current.BoundingRectangle.Width / $scale
-            if ($runningStatusTextWidthDip -lt ($clientWidthDip * 0.6)) {
-                throw "The running status text is only $([Math]::Round($runningStatusTextWidthDip, 1)) DIP wide at a $([Math]::Round($clientWidthDip, 1)) DIP client width; the folded poem column still consumes space."
+            if ($runningStatusVisible) {
+                $runningStatusTextWidthDip = $topStatus.Current.BoundingRectangle.Width / $scale
+                if ($runningStatusTextWidthDip -lt ($clientWidthDip * 0.6)) {
+                    throw "The running compact status text is only $([Math]::Round($runningStatusTextWidthDip, 1)) DIP wide at a $([Math]::Round($clientWidthDip, 1)) DIP client width; the folded poem column still consumes space."
+                }
             }
         }
 
@@ -395,6 +407,7 @@ try {
         SawCompletingFrame = $sawCompletingFrame
         SawRunningFrame = $sawRunningFrame
         RunningProgressVisible = $runningProgressVisible
+        RunningPoetryVisible = $runningPoetryVisible
         RunningStatusTextWidthDip = [Math]::Round($runningStatusTextWidthDip, 1)
         ClientWidthDip = [Math]::Round($clientWidthDip, 1)
         TelemetryCollapsed = $false

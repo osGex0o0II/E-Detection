@@ -86,11 +86,11 @@ public sealed class PoetryCacheServiceTests
     }
 
     [Fact]
-    public void Enqueue_KeepsAtMostFiveEntries()
+    public void Enqueue_KeepsAtMostMaxEntries()
     {
         using var temp = new TempDirectory();
         var cache = Load(temp);
-        for (var index = 0; index < 6; index++)
+        for (var index = 0; index < PoetryCacheService.MaxEntries + 1; index++)
         {
             cache.Enqueue(Poem(index.ToString()), FetchedAt.AddMinutes(index));
         }
@@ -99,10 +99,20 @@ public sealed class PoetryCacheServiceTests
 
         Assert.Equal(PoetryCacheService.MaxEntries, entries.Count);
         Assert.DoesNotContain(entries, entry => entry.Text == "0");
-        Assert.Equal("5", entries[^1].Text);
+        Assert.Equal(
+            PoetryCacheService.MaxEntries.ToString(),
+            entries[^1].Text);
         Assert.Equal(
             entries.Select(entry => entry.Text),
             new PoetryCacheService(temp.Path).Load(CacheKey).Select(entry => entry.Text));
+    }
+
+    [Fact]
+    public void CacheTarget_KeepsEnoughLinesForSeveralPageSwitches()
+    {
+        Assert.Equal(10, PoetryCacheService.MaxEntries);
+        Assert.Equal(5, PoetryCacheService.PrefetchTarget);
+        Assert.True(PoetryCacheService.PrefetchTarget < PoetryCacheService.MaxEntries);
     }
 
     [Fact]

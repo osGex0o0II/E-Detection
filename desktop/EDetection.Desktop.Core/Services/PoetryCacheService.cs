@@ -15,8 +15,8 @@ namespace EDetection.Desktop.Services;
 public sealed class PoetryCacheService
 {
     public const int CurrentVersion = 2;
-    public const int MaxEntries = 5;
-    public const int PrefetchTarget = 3;
+    public const int MaxEntries = 10;
+    public const int PrefetchTarget = 5;
     public const string FileName = "poetry-cache.json";
 
     private static readonly JsonSerializerOptions JsonOptions = new()

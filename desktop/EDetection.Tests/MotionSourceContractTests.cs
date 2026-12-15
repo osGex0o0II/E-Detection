@@ -199,7 +199,7 @@ public sealed class MotionSourceContractTests
     }
 
     [Fact]
-    public void PageSwitches_DoNotRotateThePoetryQueue()
+    public void PageSwitchesRotateThePoetryQueueWithoutHiddenPeriodSemantics()
     {
         var shell = ReadSource("desktop/EDetection.Desktop/Views/AppShellView.xaml.cs");
         var mainWindow = ReadSource("desktop/EDetection.Desktop/MainWindow.xaml.cs");
@@ -211,6 +211,10 @@ public sealed class MotionSourceContractTests
         Assert.True(showSettingsStart >= 0 && openSectionStart > showSettingsStart);
         Assert.True(showWorkbenchStart > openSectionStart && prepareExitStart > showWorkbenchStart);
 
+        // Real page switches show a fresh line, but they still must not be
+        // treated as hidden-period rotations that consume the tray path.
+        Assert.Contains("RotatePoetryForPageChange", shell[showSettingsStart..openSectionStart]);
+        Assert.Contains("RotatePoetryForPageChange", shell[showWorkbenchStart..prepareExitStart]);
         Assert.DoesNotContain("SetPoetryPanelVisibility", shell[showSettingsStart..openSectionStart]);
         Assert.DoesNotContain("ApplyPendingPoetryStatusWhileHidden", shell[showSettingsStart..openSectionStart]);
         Assert.DoesNotContain("SetPoetryPanelVisibility", shell[showWorkbenchStart..prepareExitStart]);
@@ -380,8 +384,8 @@ public sealed class MotionSourceContractTests
         Assert.Contains("private readonly UISettings _uiSettings = new();", shell);
         Assert.Contains("width / GetTextScaleFactor()", shell);
         Assert.Contains("CompactShellWidth - PoetryVisibilityHysteresisDip", shell);
-        Assert.Contains("ViewModel is not { EnablePoetryStatus: true } viewModel", shell);
-        Assert.Contains("|| viewModel.IsRunning", shell);
+        Assert.Contains("ViewModel is not { EnablePoetryStatus: true }", shell);
+        Assert.DoesNotContain("|| viewModel.IsRunning", shell);
         Assert.Contains("var showPoetry = ShouldShowPoetry(width);", shell);
         Assert.Contains("if (_lastShowPoetry == showPoetry)", shell);
         Assert.Contains("ViewModel?.SetPoetrySurfaceVisible(showPoetry);", shell);
@@ -392,6 +396,9 @@ public sealed class MotionSourceContractTests
         Assert.Contains("StatusPoetryColumn.Width = showPoetry", shell);
         Assert.Contains("StatusBalanceColumn.Width = showPoetry", shell);
         Assert.Contains("Grid.SetColumn(PoetryPanel, 1);", shell);
+        Assert.Contains("StatusTextPanel.Visibility = showPoetry && ViewModel?.IsRunning == true", shell);
+        Assert.Contains("ViewModel?.RotatePoetryForPageChange();", shell);
+        Assert.Contains("StatusTextPanel.Visibility = Visibility.Visible;", shell);
         Assert.DoesNotContain("StatusProgressColumn", shellXaml + shell);
         Assert.DoesNotContain("Grid.SetColumn(ProgressPanel, 2);", shell);
         Assert.DoesNotContain("StatusPoetryColumn.Width = new GridLength(1.4, GridUnitType.Star);", shell);
@@ -419,12 +426,13 @@ public sealed class MotionSourceContractTests
         Assert.Contains("StatusBalanceColumn.Width = showPoetry", shell);
         Assert.Contains("? new GridLength(1, GridUnitType.Star)", shell);
 
-        // Hidden states (running, completion hand-off, disabled or narrow
-        // width) are all folded before the column decision, so the status
-        // text keeps at least 60% of a 920 DIP / 200% window.
-        Assert.Contains("|| viewModel.IsRunning", shell);
+        // Wide/running: the poem replaces the transient status text/counters
+        // while keeping the same centered balance; compact/narrow keeps the
+        // status text because there is no poem column.
+        Assert.DoesNotContain("|| viewModel.IsRunning", shell);
         Assert.Contains("|| width < CompactShellWidth", shell);
-        Assert.Contains("if (ViewModel is not { EnablePoetryStatus: true } viewModel", shell);
+        Assert.Contains("ViewModel is not { EnablePoetryStatus: true }", shell);
+        Assert.Contains("StatusTextPanel.Visibility = showPoetry && ViewModel?.IsRunning == true", shell);
     }
 
     [Fact]

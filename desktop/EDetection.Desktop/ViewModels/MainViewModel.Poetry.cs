@@ -17,26 +17,46 @@ public sealed partial class MainViewModel
     private bool _poetryStartupSettled;
     private bool _isPoetryRefreshShutdown;
 
-    // A poem that the status band folded away (running, compact/narrow width,
-    // or a tray-hidden window) must not advance its queue behind the user's
-    // back.  The shell reports window-hidden periods separately through
-    // SetPoetryPanelVisibility, which is allowed to rotate the queue while it
-    // is off-screen; the surface flag is presentation-only.
+    // A poem that the status band folded away (compact/narrow width or a
+    // tray-hidden window) must not advance its queue behind the user's back.
+    // The poem stays visible while a detection run is in progress, so running
+    // is deliberately not part of this visibility decision.  The shell reports
+    // window-hidden periods separately through SetPoetryPanelVisibility, which
+    // is allowed to rotate the queue while it is off-screen; the surface flag
+    // is presentation-only.
     public bool IsPoetryPanelEffectivelyVisible =>
         _isPoetryPanelVisible
         && _isPoetrySurfaceVisible
-        && EnablePoetryStatus
-        && !IsRunning;
+        && EnablePoetryStatus;
 
     /// <summary>
     /// Reports whether the shell currently presents the poem surface.
-    /// Running, completion hand-off, compact/narrow layouts and the folded
-    /// status band all clear it.  Unlike
+    /// Compact/narrow layouts and the folded status band clear it.  Unlike
     /// <see cref="SetPoetryPanelVisibility"/> this only records presentation:
     /// it must never rotate or consume the poem queue.
     /// </summary>
     internal void SetPoetrySurfaceVisible(bool visible) =>
         _isPoetrySurfaceVisible = visible;
+
+    /// <summary>
+    /// Gives every real page switch a fresh line so moving between the
+    /// workbench and Settings (or reopening the window) feels alive instead of
+    /// pinning one couplet for the whole session.  Prefetching is kicked off
+    /// afterwards so the cache refills for the next transition without
+    /// blocking the new page.
+    /// </summary>
+    internal void RotatePoetryForPageChange()
+    {
+        if (!_settingsLoaded || !EnablePoetryStatus || _isPoetryRefreshShutdown)
+        {
+            return;
+        }
+
+        if (ApplyNextQueuedPoetry(allowFallback: true))
+        {
+            _ = PrefetchPoetryStatusAsync();
+        }
+    }
 
     /// <summary>
     /// Raised when a settings-driven fetch (language or service URL) finished

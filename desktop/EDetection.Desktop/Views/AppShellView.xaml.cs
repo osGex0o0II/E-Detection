@@ -291,9 +291,10 @@ public sealed partial class AppShellView : UserControl
         _workbenchExitTimer.Stop();
         _settingsExitTimer.Stop();
         CancelPoetryFade();
-        // The Settings header hosts the same poem as the workbench.  Page
-        // switches only move which surface is visible; they must never count
-        // as a hidden period that advances the poetry queue.
+        // Every real page switch rotates the poem so the shared header shows a
+        // fresh line on the incoming surface.  Both the workbench and Settings
+        // headers bind to the same view-model state.
+        ViewModel?.RotatePoetryForPageChange();
         ApplyPoetryStatusVisibility(Root.ActualWidth);
         SettingsTitleBarButton.Visibility = Visibility.Collapsed;
         SettingsBackButton.Visibility = Visibility.Visible;
@@ -374,6 +375,7 @@ public sealed partial class AppShellView : UserControl
         _workbenchExitTimer.Stop();
         _settingsExitTimer.Stop();
         CancelPoetryFade();
+        ViewModel?.RotatePoetryForPageChange();
         // Leaving Settings is a save boundary: debounced detector edits, text
         // still sitting in a NumberBox editor and plain text fields are flushed
         // before the workbench becomes interactive again.
@@ -589,8 +591,7 @@ public sealed partial class AppShellView : UserControl
     /// </summary>
     private bool ShouldShowPoetry(double width)
     {
-        if (ViewModel is not { EnablePoetryStatus: true } viewModel
-            || viewModel.IsRunning
+        if (ViewModel is not { EnablePoetryStatus: true }
             || width < CompactShellWidth)
         {
             return false;
@@ -688,6 +689,7 @@ public sealed partial class AppShellView : UserControl
 
             Grid.SetColumn(StatusTextPanel, 0);
             Grid.SetColumn(PoetryPanel, 1);
+            StatusTextPanel.Visibility = Visibility.Visible;
 
             SetupColumn.Width = new GridLength(1, GridUnitType.Star);
             WorkbenchColumn.Width = new GridLength(1, GridUnitType.Star);
@@ -729,6 +731,13 @@ public sealed partial class AppShellView : UserControl
         Grid.SetColumn(StatusTextPanel, 0);
         Grid.SetColumn(PoetryPanel, 1);
         Grid.SetColumnSpan(PoetryPanel, 1);
+        // While a run is in flight the poem is the status band's only content:
+        // the transient "正在完成 / 汇总中" counters were duplicating the
+        // workbench and squeezing the poem out of the centre.  Compact layouts
+        // have no poem column, so they keep the status text there.
+        StatusTextPanel.Visibility = showPoetry && ViewModel?.IsRunning == true
+            ? Visibility.Collapsed
+            : Visibility.Visible;
 
         // Grow the setup rail with the window but keep it compact enough for
         // the workbench metrics; the ratio only applies between the clamps.

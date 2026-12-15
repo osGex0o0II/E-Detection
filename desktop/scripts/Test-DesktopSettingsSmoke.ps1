@@ -1273,9 +1273,20 @@ function Test-PoetrySnapshotMatches(
 
     foreach ($pair in $boundsPairs) {
         $tolerance = 1.0 * $Scale
-        if ([Math]::Abs($pair.Left.X - $pair.Right.X) -gt $tolerance -or
+        # Page switches now rotate the poem text, so the two snapshots may
+        # contain lines of different lengths.  Center and vertical position
+        # must still coincide; width equality only applies to the same text.
+        $leftCenter = $pair.Left.X + ($pair.Left.Width / 2)
+        $rightCenter = $pair.Right.X + ($pair.Right.Width / 2)
+        if ($pair.Name -eq 'line') {
+            $sameText = $Left.Text -eq $Right.Text
+        }
+        else {
+            $sameText = $Left.SourceText -eq $Right.SourceText
+        }
+        if ([Math]::Abs($leftCenter - $rightCenter) -gt $tolerance -or
             [Math]::Abs($pair.Left.Y - $pair.Right.Y) -gt $tolerance -or
-            [Math]::Abs($pair.Left.Width - $pair.Right.Width) -gt $tolerance) {
+            ($sameText -and [Math]::Abs($pair.Left.Width - $pair.Right.Width) -gt $tolerance)) {
             Write-Host "Poetry geometry mismatch ($($pair.Name)): left=$($pair.Left.X),$($pair.Left.Y),$($pair.Left.Width); right=$($pair.Right.X),$($pair.Right.Y),$($pair.Right.Width)"
             return $false
         }
@@ -2512,8 +2523,8 @@ try {
     if ($null -eq $settingsPoetrySnapshot.Line -or [string]::IsNullOrWhiteSpace($settingsPoetrySnapshot.Text)) {
         throw "Settings smoke: the Settings poem is not visible at $([Math]::Round($actualClientWidthDip, 1))x$([Math]::Round($actualClientHeightDip, 1)) DIP."
     }
-    if ($settingsPoetrySnapshot.Text -ne $poetryTextBaseline) {
-        throw "Settings smoke: opening Settings changed the poem text ('$poetryTextBaseline' -> '$($settingsPoetrySnapshot.Text)')."
+    if (($settingsPoetrySnapshot.Text -eq $poetryTextBaseline) -or [string]::IsNullOrWhiteSpace($settingsPoetrySnapshot.Text)) {
+        throw "Settings smoke: opening Settings did not rotate the poem text ('$poetryTextBaseline')."
     }
     if (!(Test-PoetrySnapshotMatches $homePoetrySnapshot $settingsPoetrySnapshot $scale -ExpectSource)) {
         throw "Settings smoke: the workbench and Settings poem headers do not share x/y/width within 1 DIP."
@@ -2545,9 +2556,18 @@ try {
         $poetryTextObservations.Add($cycleSettingsSnapshot.Text)
     }
 
-    $poetryTextStable = @($poetryTextObservations | Select-Object -Unique).Count -eq 1
-    if (!$poetryTextStable) {
-        throw "Settings smoke: page switches rotated the poem text ($($poetryTextObservations -join ' | '))."
+    # Every page switch consumes the next cached line (or the next built-in
+    # fallback), so each visible transition must show a different poem.
+    $poetryTextRotates = $true
+    for ($poetryIndex = 1; $poetryIndex -lt $poetryTextObservations.Count; $poetryIndex++) {
+        if ([string]::IsNullOrWhiteSpace($poetryTextObservations[$poetryIndex]) -or
+            $poetryTextObservations[$poetryIndex] -eq $poetryTextObservations[$poetryIndex - 1]) {
+            $poetryTextRotates = $false
+            break
+        }
+    }
+    if (!$poetryTextRotates) {
+        throw "Settings smoke: page switches did not rotate the poem text ($($poetryTextObservations -join ' | '))."
     }
 
     # The loop ends with Settings open; refresh the automation handles used by
@@ -3761,7 +3781,7 @@ try {
         SettingsPoetryVisible = $settingsPoetryVisible
         PoetryCompactHeight = [bool]$poetryCompactHeight
         PoetryText = $poetryTextBaseline
-        PoetryTextStableAcrossPageSwitches = $poetryTextStable
+        PoetryTextRotatesAcrossPageSwitches = $poetryTextRotates
         PoetryPageSwitchObservations = @($poetryTextObservations)
         WorkbenchPoetryBounds = $homePoetrySnapshot.HeaderBounds
         SettingsPoetryBounds = $settingsPoetrySnapshot.HeaderBounds

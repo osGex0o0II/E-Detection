@@ -319,7 +319,7 @@ public partial class MainViewModel
         ? "历史报告"
         : IsRunning
             ? IsRunCompleting
-                ? "汇总中"
+                ? ""
                 : string.IsNullOrWhiteSpace(CurrentFileText)
                     ? "准备中"
                     : CurrentFileText
@@ -329,7 +329,7 @@ public partial class MainViewModel
 
     public Visibility WorkbenchStatusBadgeVisibility =>
         SelectedReport is not null
-        || IsRunning
+        || (IsRunning && !string.IsNullOrWhiteSpace(WorkbenchStatusBadgeText))
         || (!string.IsNullOrWhiteSpace(ReportPath)
             && !RunStatusText.IsFailure(StatusText)
             && StatusText != RunStatusText.NoCsvFiles)
