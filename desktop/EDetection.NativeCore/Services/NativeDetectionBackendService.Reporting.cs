@@ -16,14 +16,35 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
         NativeDetectionConfig config,
         IReadOnlyList<ReportDetailPreview> reportDetails,
         IReadOnlyList<NativeSensorStatusRow> sensorRows,
+        string? reportFileNameTemplate,
+        TimeSpan elapsed,
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         Directory.CreateDirectory(outputRoot);
-        var reportPath = GetUniqueReportPath(outputRoot);
+        if (!ReportFileNamePolicy.TryResolveTemplate(
+                reportFileNameTemplate,
+                DateTime.Now,
+                elapsed,
+                out var reportBaseName,
+                out var templateError))
+        {
+            throw new ArgumentException(templateError ?? "报告文件名模板无效。");
+        }
+
+        var reportPath = ReportFileNamePolicy.BuildUniquePath(outputRoot, reportBaseName);
+        if (!ReportFileNamePolicy.IsFullPathWithinLimit(reportPath))
+        {
+            throw new ArgumentException("报告文件路径过长。");
+        }
+
         var temporaryPath = Path.Combine(
             outputRoot,
             $".{Path.GetFileName(reportPath)}.{Guid.NewGuid():N}.tmp");
+        if (!ReportFileNamePolicy.IsFullPathWithinLimit(temporaryPath))
+        {
+            throw new ArgumentException("报告临时文件路径过长。");
+        }
         try
         {
             using (var archive = ZipFile.Open(temporaryPath, ZipArchiveMode.Create))
@@ -157,27 +178,6 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
                                    or NotSupportedException)
         {
         }
-    }
-
-    private static string GetUniqueReportPath(string outputRoot)
-    {
-        var timestamp = DateTime.Now.ToString("yyyyMMdd_HHmmss", CultureInfo.InvariantCulture);
-        var path = Path.Combine(outputRoot, $"电气异常报告_{timestamp}.xlsx");
-        if (!File.Exists(path))
-        {
-            return path;
-        }
-
-        for (var index = 1; index < 100; index++)
-        {
-            var candidate = Path.Combine(outputRoot, $"电气异常报告_{timestamp}_{index}.xlsx");
-            if (!File.Exists(candidate))
-            {
-                return candidate;
-            }
-        }
-
-        return Path.Combine(outputRoot, $"电气异常报告_{timestamp}_{Guid.NewGuid():N}.xlsx");
     }
 
     private static void AddZipEntry(ZipArchive archive, string entryName, string content)

@@ -273,6 +273,7 @@ public sealed partial class MainViewModel
     private void ApplyPendingRunCompletion()
     {
         FlushPendingFileEvents();
+        CaptureRunCompletedAt();
         var evt = _pendingCompletionEvent;
         var action = _pendingCompletionAction;
         if (evt is null || action is null)

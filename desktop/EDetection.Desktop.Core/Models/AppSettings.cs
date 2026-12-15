@@ -14,6 +14,9 @@ public sealed class AppSettings
 
     public bool WriteReport { get; set; } = true;
 
+    public string ReportFileNameTemplate { get; set; } =
+        EDetection.NativeCore.Services.ReportFileNamePolicy.DefaultTemplate;
+
     public bool CloseToTrayOnClose { get; set; }
 
     public bool StartMinimizedToTray { get; set; }

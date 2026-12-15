@@ -344,6 +344,40 @@
                                                            Header="生成 Excel 报告"
                                                            Description="在主页面“检测输入”中设置。"
                                                            AutomationProperties.Name="生成 Excel 报告位置" />
+                                    <controls:SettingsCard x:Name="ReportFileNameTemplateCard"
+                                                           Header="报告文件名"
+                                                           Description="用于新生成的报告；历史报告保留原文件名。"
+                                                           AutomationProperties.Name="报告文件名模板">
+                                        <StackPanel Spacing="8"
+                                                    MaxWidth="420"
+                                                    HorizontalAlignment="Stretch">
+                                            <TextBox x:Name="ReportFileNameTemplateTextBox"
+                                                     MaxLength="120"
+                                                     Text="{Binding ReportFileNameTemplate, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                                                     IsEnabled="{Binding CanEditRunConfiguration}"
+                                                     PlaceholderText="电气异常报告_{date}_{time}"
+                                                     AutomationProperties.Name="报告文件名模板"
+                                                     AutomationProperties.AutomationId="ReportFileNameTemplateTextBox" />
+                                            <TextBlock Text="{Binding ReportFileNamePreview, Mode=OneWay}"
+                                                       FontSize="12"
+                                                       TextWrapping="WrapWholeWords"
+                                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                                       AutomationProperties.AutomationId="ReportFileNamePreview" />
+                                            <TextBlock Text="{Binding ReportFileNameErrorText, Mode=OneWay}"
+                                                       Visibility="{Binding ReportFileNameErrorVisibility, Mode=OneWay}"
+                                                       FontSize="12"
+                                                       TextWrapping="WrapWholeWords"
+                                                       Foreground="{ThemeResource SystemFillColorCautionBrush}"
+                                                       AutomationProperties.AutomationId="ReportFileNameError"
+                                                       AutomationProperties.LiveSetting="Polite" />
+                                            <Button Command="{Binding RestoreDefaultReportFileNameTemplateCommand}"
+                                                    IsEnabled="{Binding CanEditRunConfiguration}"
+                                                    HorizontalAlignment="Left"
+                                                    AutomationProperties.Name="恢复默认报告文件名模板"
+                                                    AutomationProperties.AutomationId="RestoreDefaultReportFileNameButton"
+                                                    Content="恢复默认" />
+                                        </StackPanel>
+                                    </controls:SettingsCard>
                                     <controls:SettingsCard x:Name="ReportHistoryLimitRow" Header="报告历史上限">
                                         <StackPanel Spacing="8">
                                             <ComboBox SelectedIndex="{Binding ReportHistory.SelectedRecentReportLimitIndex, Mode=TwoWay}" HorizontalAlignment="Right" MinWidth="140" AutomationProperties.Name="报告历史上限">

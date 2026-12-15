@@ -71,6 +71,22 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
         }
 
         var config = configResult.Config;
+        var reportFileNameTemplate = request.ReportFileNameTemplate
+            ?? ReportFileNamePolicy.DefaultTemplate;
+        if (request.WriteReport
+            && !ReportFileNamePolicy.TryValidateTemplate(
+                reportFileNameTemplate,
+                out var reportFileNameError))
+        {
+            progress.Report(new DetectionBackendEvent
+            {
+                EventName = "error",
+                ErrorType = nameof(ArgumentException),
+                Message = $"报告文件名模板无效: {reportFileNameError}",
+            });
+            return 1;
+        }
+
         var parityTraceKey = GetParityTraceKey();
         var files = EnumerateCsvFiles(inputRoot, cancellationToken);
         var generatedAt = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss");
@@ -234,6 +250,8 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
                     config,
                     reportDetails,
                     sensorStatusRows.Concat(skippedStatusRows).ToList(),
+                    reportFileNameTemplate,
+                    DateTimeOffset.UtcNow - startedAt,
                     cancellationToken);
             }
             catch (Exception ex) when (ex is IOException

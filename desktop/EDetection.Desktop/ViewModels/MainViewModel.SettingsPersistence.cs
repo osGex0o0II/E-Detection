@@ -75,6 +75,7 @@ public partial class MainViewModel
                 OutputDirectory = OutputDirectory,
                 ConfigPath = ConfigPath,
                 WriteReport = WriteReport,
+                ReportFileNameTemplate = _lastValidReportFileNameTemplate,
                 CloseToTrayOnClose = CloseToTrayOnClose,
                 StartMinimizedToTray = StartMinimizedToTray,
                 AutoStartOnSignIn = AutoStartOnSignIn,
@@ -131,6 +132,8 @@ public partial class MainViewModel
         OutputDirectory = defaults.OutputDirectory;
         ConfigPath = _detectionConfig.EnsureUserConfig(defaults.ConfigPath);
         WriteReport = defaults.WriteReport;
+        ReportFileNameTemplate = EDetection.NativeCore.Services.ReportFileNamePolicy.NormalizeOrDefault(
+            defaults.ReportFileNameTemplate);
         CloseToTrayOnClose = defaults.CloseToTrayOnClose;
         StartMinimizedToTray = defaults.StartMinimizedToTray;
         EnableDesktopNotifications = defaults.EnableDesktopNotifications;

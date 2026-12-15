@@ -187,6 +187,7 @@ public sealed partial class SettingsView
         new("详细异常输出", "检测", "规则 详细 异常 输出 报告 应用", "DetectionRulesSection", TargetName: "DetectionRulesSection"),
         new("数据恒定检测范围", "检测", "数据恒定 恒定 冻结 范围 线电压 Uab Ubc Uca 三相 无功 功率因数 测点", "DetectionRulesSection", TargetName: "FreezeConstantScopeCard"),
         new("报告设置", "报告与数据", "报告 excel 生成 关闭 write report 历史", "ReportsSection"),
+        new("报告文件名", "报告与数据", "报告 文件名 命名 模板 规则 前缀 后缀 日期 时间 用时 类型", "ReportsSection", TargetName: "ReportFileNameTemplateCard"),
         new("生成 Excel 报告", "报告与数据", "生成 excel 报告 开关 主页面 write report 关闭", "ReportsSection", TargetName: "WriteReportLocationRow"),
         new("报告历史上限", "报告与数据", "报告 历史 上限 保留 数量", "ReportsSection", TargetName: "ReportHistoryLimitRow"),
         new("运行记录", "报告与数据", "日志 运行记录 保留 清空", "LogsSection"),

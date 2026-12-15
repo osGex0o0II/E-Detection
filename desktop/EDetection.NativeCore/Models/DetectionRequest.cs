@@ -9,4 +9,6 @@ public sealed class DetectionRequest
     public string? ConfigPath { get; init; }
 
     public bool WriteReport { get; init; } = true;
+
+    public string? ReportFileNameTemplate { get; init; }
 }

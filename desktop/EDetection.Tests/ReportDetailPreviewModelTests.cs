@@ -81,6 +81,58 @@ public sealed class ReportDetailPreviewModelTests
         Assert.Equal("3 异常 · 1 异常文件 · 2/2 文件", completed.Summary);
     }
 
+    [Theory]
+    [InlineData(0.8, "800毫秒")]
+    [InlineData(0.001, "1毫秒")]
+    [InlineData(0.9999, "999毫秒")]
+    [InlineData(1.5, "1.5 秒")]
+    public void RecentReport_SubSecondDurationUsesMilliseconds(double seconds, string expected)
+    {
+        var report = new RecentReport
+        {
+            CreatedAt = "2026-12-15 14:30",
+            DurationSeconds = seconds,
+        };
+
+        Assert.Contains($"用时 {expected}", report.RunMetaText, StringComparison.Ordinal);
+        Assert.DoesNotContain("0.0 秒", report.RunMetaText, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    [InlineData(double.NaN)]
+    [InlineData(double.PositiveInfinity)]
+    public void RecentReport_InvalidDurationIsOmittedInsteadOfThrowing(double seconds)
+    {
+        var report = new RecentReport
+        {
+            CreatedAt = "2026-12-15 14:30",
+            SkippedFiles = 2,
+            DurationSeconds = seconds,
+        };
+
+        Assert.DoesNotContain("用时", report.RunMetaText, StringComparison.Ordinal);
+        Assert.Contains("跳过 2", report.RunMetaText, StringComparison.Ordinal);
+        Assert.False(report.RunMetaText.StartsWith(" · ", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void RecentReport_DetectionTimePrefersCompletedAtAndFallsBackToCreatedAt()
+    {
+        var completed = new RecentReport
+        {
+            CreatedAt = "2026-12-15 14:00",
+            CompletedAt = "2026-12-15 14:30:45",
+        };
+        var createdOnly = new RecentReport { CreatedAt = "2026-12-15 14:00" };
+        var missing = new RecentReport();
+
+        Assert.Equal("2026-12-15 14:30", completed.DetectionTimeText);
+        Assert.Equal("2026-12-15 14:00", createdOnly.DetectionTimeText);
+        Assert.Equal("检测时间未知", missing.DetectionTimeText);
+    }
+
     [Fact]
     public void RecentReport_IsLatest_RaisesStatusTextNotification()
     {

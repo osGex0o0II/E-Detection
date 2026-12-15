@@ -249,7 +249,7 @@ try {
             $sawCompletingFrame = $true
         }
 
-        if ($topStatusText -eq "检测完成") {
+        if ($topStatusText -match "^检测完成，检测时间 \d{4}-\d{2}-\d{2} \d{2}:\d{2}") {
             $sawCompletedFrame = $true
             break
         }
@@ -383,8 +383,12 @@ try {
         throw "Telemetry 2x2: the progress bar did not stretch across its cell ($([Math]::Round($barBounds.Width / $scale, 1)) DIP)."
     }
 
-    if ($finalTopStatusText -ne "检测完成") {
-        throw "Top status after completion was '$finalTopStatusText' instead of 检测完成."
+    if ($finalTopStatusText -notmatch "^检测完成，检测时间 \d{4}-\d{2}-\d{2} \d{2}:\d{2}$") {
+        throw "Top status after completion was '$finalTopStatusText'; expected '检测完成，检测时间 yyyy-MM-dd HH:mm'."
+    }
+
+    if ($badgeText -ne "") {
+        throw "WriteReport=false completion should not show a report badge, got '$badgeText'."
     }
 
     $resultPath = Join-Path $outputFull "run-completion-smoke-$timestamp.json"

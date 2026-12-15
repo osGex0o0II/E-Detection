@@ -62,6 +62,14 @@ public partial class MainViewModel
             return;
         }
 
+        if (!TryValidateReportFileNameTemplateForRun(out var reportFileNameError))
+        {
+            LastFailureText = $"报告文件名模板无效: {reportFileNameError}";
+            StatusText = RunStatusText.Blocked;
+            AddLog("设置提醒", LastFailureText);
+            return;
+        }
+
         var configPath = EnsureEffectiveConfigPath();
         ResetRunState();
         var request = new DetectionRequest
@@ -70,6 +78,7 @@ public partial class MainViewModel
             OutputDirectory = string.IsNullOrWhiteSpace(OutputDirectory) ? null : OutputDirectory,
             ConfigPath = configPath,
             WriteReport = WriteReport,
+            ReportFileNameTemplate = EffectiveReportFileNameTemplate,
         };
         StartRunTelemetry();
         IsRunning = true;
@@ -189,6 +198,7 @@ public partial class MainViewModel
             FlushPendingFileEvents();
             _pendingCompletionEvent = evt;
             _pendingCompletionAction = _runEvents.BuildAction(evt, BuildRunEventState());
+            CaptureRunCompletedAt();
             SetRunPhase(RunTelemetryPhase.Completing);
             IsRunCompleting = true;
             StatusText = RunStatusText.Completing;
@@ -446,6 +456,7 @@ public partial class MainViewModel
     {
         ClearCancelConfirmation();
         ResetRunTelemetrySession();
+        ClearRunCompletedAt();
         SelectedReport = null;
         ApplyRunSummarySnapshot(_runState.ResetSummary);
         ProgressPercent = 0;
@@ -574,6 +585,11 @@ public partial class MainViewModel
     {
         OnPropertyChanged(nameof(IsShowingReportSnapshot));
         OnPropertyChanged(nameof(WorkbenchStatusText));
+        OnPropertyChanged(nameof(WorkbenchStatusIconVisibility));
+        OnPropertyChanged(nameof(WorkbenchStatusAccessibilityText));
+        OnPropertyChanged(nameof(WorkbenchStatusToolTipText));
+        OnPropertyChanged(nameof(WorkbenchStatusBadgeText));
+        OnPropertyChanged(nameof(WorkbenchStatusBadgeVisibility));
         OnPropertyChanged(nameof(WorkbenchProgressPercent));
         OnPropertyChanged(nameof(WorkbenchProcessedSummary));
         OnPropertyChanged(nameof(WorkbenchAnomalyFiles));

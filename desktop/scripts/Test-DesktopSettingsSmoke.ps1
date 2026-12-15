@@ -2387,6 +2387,23 @@ try {
     }
 
     $reportHistoryItems = @(Get-ReportHistoryItems $mainWindow.Handle)
+    $reportHistoryVisibleText = @()
+    foreach ($historyItem in $reportHistoryItems) {
+        $historyTextElements = $historyItem.FindAll(
+            [System.Windows.Automation.TreeScope]::Descendants,
+            [System.Windows.Automation.Condition]::TrueCondition)
+        foreach ($historyTextElement in $historyTextElements) {
+            if (![string]::IsNullOrWhiteSpace($historyTextElement.Current.Name)) {
+                $reportHistoryVisibleText += $historyTextElement.Current.Name
+            }
+        }
+    }
+    if (($reportHistoryVisibleText -join "`n") -notmatch "800毫秒") {
+        throw "Settings smoke: a sub-second history duration did not render as '800毫秒'."
+    }
+    if (($reportHistoryVisibleText -join "`n") -match "0\.8 秒|0\.0 秒") {
+        throw "Settings smoke: sub-second history durations still used the old 0.x 秒 format."
+    }
     $availableReportItem = $reportHistoryItems | Where-Object {
         $_.Current.Name -like "*20260101*"
     } | Select-Object -First 1
@@ -2398,6 +2415,13 @@ try {
         [System.Windows.Automation.SelectionItemPattern]::Pattern)
     $reportSelection.Select()
     Start-Sleep -Milliseconds 400
+    $snapshotStatusElement = Get-AutomationElementById $mainWindow.Handle "StatusBandStatusText" 2
+    if ($snapshotStatusElement.Current.Name -notmatch "^历史报告快照，检测时间 2026-01-01 01:01$") {
+        throw "Settings smoke: history snapshot status was '$($snapshotStatusElement.Current.Name)'."
+    }
+    if ($null -ne (Find-AutomationElementByIdOrNull $mainWindow.Handle "StatusBandStatusBadge" 1)) {
+        throw "Settings smoke: history snapshot still exposes the removed history badge."
+    }
     $openSelectedReportElement = Get-AutomationElementById $mainWindow.Handle "OpenSelectedReportButton" $WaitSeconds
     $reuseSelectedReportElement = Get-AutomationElementById $mainWindow.Handle "ReuseSelectedReportButton" $WaitSeconds
     $removeSelectedReportElement = Get-AutomationElementById $mainWindow.Handle "RemoveSelectedReportButton" $WaitSeconds
@@ -2933,6 +2957,45 @@ try {
     if ($clearReportHistoryInSettings -or $clearSavedSecretsInReports -or $resetInReports) {
         throw "Settings smoke: duplicate report-history/reset/secret cleanup controls remain in the Reports category."
     }
+    $reportNameTemplateBox = Get-AutomationElementById $mainWindow.Handle "ReportFileNameTemplateTextBox" $WaitSeconds
+    $reportNamePreview = Get-AutomationElementById $mainWindow.Handle "ReportFileNamePreview" $WaitSeconds
+    if ([string]::IsNullOrWhiteSpace($reportNamePreview.Current.Name)) {
+        throw "Settings smoke: report file name preview is empty."
+    }
+    $reportNameBefore = (Get-Content -Path $settingsPath -Raw | ConvertFrom-Json).ReportFileNameTemplate
+    $reportNameFocusTarget = Get-AutomationElementByNameAndControlType $mainWindow.Handle "报告历史上限" "ControlType.ComboBox" $WaitSeconds
+    if ($reportNameTemplateBox.Current.IsEnabled) {
+        $reportNameValuePattern = [System.Windows.Automation.ValuePattern]$reportNameTemplateBox.GetCurrentPattern(
+            [System.Windows.Automation.ValuePattern]::Pattern)
+        $reportNameValuePattern.SetValue("非法/名称")
+        $reportNameFocusTarget.SetFocus()
+        Start-Sleep -Milliseconds 500
+        $reportNameError = Find-AutomationElementByIdOrNull $mainWindow.Handle "ReportFileNameError" 2
+        if ($null -eq $reportNameError -or $reportNameError.Current.IsOffscreen) {
+            throw "Settings smoke: invalid report file name template did not show an inline error."
+        }
+        $reportNameAfterInvalid = (Get-Content -Path $settingsPath -Raw | ConvertFrom-Json).ReportFileNameTemplate
+        if ($reportNameAfterInvalid -ne $reportNameBefore) {
+            throw "Settings smoke: invalid report file name template was persisted ('$reportNameAfterInvalid')."
+        }
+
+        $reportNameValuePattern.SetValue("检测_{date}_{time}")
+        $reportNameFocusTarget.SetFocus()
+        Start-Sleep -Milliseconds 700
+        $reportNameAfterValid = (Get-Content -Path $settingsPath -Raw | ConvertFrom-Json).ReportFileNameTemplate
+        if ($reportNameAfterValid -ne "检测_{date}_{time}") {
+            throw "Settings smoke: valid report file name template was not persisted ('$reportNameAfterValid')."
+        }
+
+        $restoreReportNameButton = Get-AutomationElementById $mainWindow.Handle "RestoreDefaultReportFileNameButton" 2
+        $restoreReportNameButton.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+        Start-Sleep -Milliseconds 700
+        $reportNameAfterRestore = (Get-Content -Path $settingsPath -Raw | ConvertFrom-Json).ReportFileNameTemplate
+        if ($reportNameAfterRestore -ne "电气异常报告_{date}_{time}") {
+            throw "Settings smoke: restoring the default report file name template failed ('$reportNameAfterRestore')."
+        }
+    }
+
     $settingsScreenshots["Reports"] = (Save-WindowScreenshot $mainWindow.Handle $outputFull "settings-reports" $screenshotTimestamp).Path
     $settingsScreenshots["DataCleanup"] = (Save-WindowScreenshot $mainWindow.Handle $outputFull "settings-data-cleanup" $screenshotTimestamp).Path
 

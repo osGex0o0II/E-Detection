@@ -139,16 +139,27 @@
                       ColumnSpacing="12"
                       VerticalAlignment="Center">
                     <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
-                    <TextBlock Text="{Binding WorkbenchStatusText}"
+                    <FontIcon Glyph="&#xE73E;"
+                              FontSize="14"
+                              IsTextScaleFactorEnabled="False"
+                              VerticalAlignment="Center"
+                              Visibility="{Binding WorkbenchStatusIconVisibility}"
+                              Foreground="{ThemeResource SystemFillColorSuccessBrush}"
+                              AutomationProperties.AccessibilityView="Raw"
+                              AutomationProperties.AutomationId="StatusBandStatusIcon" />
+                    <TextBlock Grid.Column="1"
+                               Text="{Binding WorkbenchStatusText}"
                                FontWeight="SemiBold"
                                TextTrimming="CharacterEllipsis"
-                               ToolTipService.ToolTip="{Binding WorkbenchStatusText}"
+                               ToolTipService.ToolTip="{Binding WorkbenchStatusToolTipText}"
+                               AutomationProperties.Name="{Binding WorkbenchStatusAccessibilityText}"
                                AutomationProperties.AutomationId="StatusBandStatusText"
                                AutomationProperties.LiveSetting="Polite" />
-                    <TextBlock Grid.Column="1"
+                    <TextBlock Grid.Column="2"
                                Text="{Binding WorkbenchStatusBadgeText}"
                                Visibility="{Binding WorkbenchStatusBadgeVisibility}"
                                MaxWidth="320"

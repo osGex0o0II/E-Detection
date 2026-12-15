@@ -1,5 +1,6 @@
 using System.Text.Json;
 using EDetection.Desktop.Models;
+using EDetection.NativeCore.Services;
 
 namespace EDetection.Desktop.Services;
 
@@ -147,6 +148,17 @@ public sealed class SettingsService
         if (settings.SelectedBackdropIndex != legacyBackdropIndex)
         {
             settings.SelectedBackdropIndex = legacyBackdropIndex;
+            changed = true;
+        }
+
+        var normalizedReportFileNameTemplate = ReportFileNamePolicy.NormalizeOrDefault(
+            settings.ReportFileNameTemplate);
+        if (!string.Equals(
+                normalizedReportFileNameTemplate,
+                settings.ReportFileNameTemplate,
+                StringComparison.Ordinal))
+        {
+            settings.ReportFileNameTemplate = normalizedReportFileNameTemplate;
             changed = true;
         }
 

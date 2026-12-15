@@ -59,7 +59,7 @@ public sealed class ReportHistoryService
             reports.Remove(existing);
         }
 
-        var now = DateTime.Now;
+        var now = context.CompletedAtLocal ?? DateTime.Now;
         var item = existing ?? new RecentReport();
         item.Path = path;
         item.CreatedAt = string.IsNullOrWhiteSpace(item.CreatedAt)

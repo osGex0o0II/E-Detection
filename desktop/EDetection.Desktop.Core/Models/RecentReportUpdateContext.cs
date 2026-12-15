@@ -13,4 +13,5 @@ public sealed record RecentReportUpdateContext(
     IReadOnlyList<ReportIssueType> TopIssueTypes,
     ReportSensorOverview SensorOverview,
     int DetailPreviewCount,
-    IReadOnlyList<ReportDetailPreview> DetailPreview);
+    IReadOnlyList<ReportDetailPreview> DetailPreview,
+    DateTime? CompletedAtLocal = null);

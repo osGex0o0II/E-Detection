@@ -1075,6 +1075,30 @@ public sealed class SettingsSourceContractTests
     }
 
     [Fact]
+    public void ReportFileNameTemplateCardUsesExistingSettingsControlsAndSearch()
+    {
+        var settings = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.xaml");
+        var search = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.Search.cs");
+
+        Assert.Contains("x:Name=\"ReportFileNameTemplateCard\"", settings);
+        Assert.Contains("Header=\"报告文件名\"", settings);
+        Assert.Contains("x:Name=\"ReportFileNameTemplateTextBox\"", settings);
+        Assert.Contains("MaxLength=\"120\"", settings);
+        Assert.Contains(
+            "Text=\"{Binding ReportFileNameTemplate, Mode=TwoWay, UpdateSourceTrigger=LostFocus}\"",
+            settings);
+        Assert.Contains("AutomationProperties.Name=\"报告文件名模板\"", settings);
+        Assert.Contains("AutomationProperties.AutomationId=\"ReportFileNameTemplateTextBox\"", settings);
+        Assert.Contains("AutomationProperties.AutomationId=\"ReportFileNamePreview\"", settings);
+        Assert.Contains("AutomationProperties.AutomationId=\"ReportFileNameError\"", settings);
+        Assert.Contains("RestoreDefaultReportFileNameTemplateCommand", settings);
+        Assert.Contains("MaxWidth=\"420\"", settings);
+        Assert.DoesNotContain(" Width=\"420\"", settings);
+        Assert.Contains("new(\"报告文件名\"", search);
+        Assert.Contains("TargetName: \"ReportFileNameTemplateCard\"", search);
+    }
+
+    [Fact]
     public void FreezeConstantScopeSelectorUsesTheLockedRuleEditorAndSearchIndex()
     {
         var rules = ReadSource("desktop/EDetection.Desktop/Views/Settings/DetectionRulesSettingsSection.xaml");

@@ -56,7 +56,7 @@ public sealed class WorkbenchInformationArchitectureTests
         Assert.Contains("public string TelemetryProgressPercentText =>", main);
         Assert.Contains("RunTelemetry.IsIndeterminate ? \"—\" : ProgressText;", main);
         Assert.Contains("SelectedReport is null && (IsRunning || ShouldShowCompletionActions)", main);
-        Assert.Contains("RunStatusText.NoCsvFiles", main);
+        Assert.Contains("StatusText == RunStatusText.Completed", main);
         Assert.DoesNotContain("CompletionActionTitleText", accessibility);
         Assert.DoesNotContain("CompletionActionBodyText", accessibility);
         Assert.DoesNotContain("检测完成，发现", accessibility);
@@ -64,6 +64,33 @@ public sealed class WorkbenchInformationArchitectureTests
         Assert.DoesNotContain("RunStatusText.Completed", policy);
         Assert.Contains("StatusText = RunStatusText.Running", runEvent);
         Assert.Contains("StatusText = RunStatusText.NoCsvFiles", runEvent);
+    }
+
+    [Fact]
+    public void TopStatusBandUsesACompletionIconAndDetectionTimeWithoutHistoryBadge()
+    {
+        var shell = ReadSource("desktop/EDetection.Desktop/Views/AppShellView.xaml");
+        var main = ReadSource("desktop/EDetection.Desktop/ViewModels/MainViewModel.cs");
+        var presentation = ReadSource("desktop/EDetection.Desktop/ViewModels/MainViewModel.RunPresentation.cs");
+        var recentReport = ReadSource("desktop/EDetection.Desktop.Core/Models/RecentReport.cs");
+        var properties = ReadSource("desktop/EDetection.Desktop/ViewModels/MainViewModel.Properties.cs")
+            .Replace("\r\n", "\n");
+
+        Assert.Contains("AutomationProperties.AutomationId=\"StatusBandStatusIcon\"", shell);
+        Assert.Contains("Glyph=\"&#xE73E;\"", shell);
+        Assert.Contains("Visibility=\"{Binding WorkbenchStatusIconVisibility}\"", shell);
+        Assert.Contains("AutomationProperties.Name=\"{Binding WorkbenchStatusAccessibilityText}\"", shell);
+        Assert.Contains("ToolTipService.ToolTip=\"{Binding WorkbenchStatusToolTipText}\"", shell);
+        Assert.Contains("report.DetectionTimeText", main);
+        Assert.Contains("历史报告快照，检测时间", main);
+        Assert.DoesNotContain("? \"历史报告\"", main);
+        Assert.Contains("检测完成，检测时间", main);
+        Assert.Contains("CaptureRunCompletedAt()", presentation);
+        Assert.Contains("DetectionTimeText", recentReport);
+        Assert.DoesNotContain("ToolTipService.ToolTip=\"{Binding WorkbenchStatusText}\"", shell);
+        Assert.Contains(
+            "WorkbenchStatusToolTipText))]\n    [NotifyPropertyChangedFor(nameof(WorkbenchStatusText))]",
+            properties);
     }
 
     [Fact]

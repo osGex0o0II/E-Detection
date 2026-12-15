@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Globalization;
 using System.Text.Json.Serialization;
 
 namespace EDetection.Desktop.Models;
@@ -91,10 +92,67 @@ public sealed class RecentReport : INotifyPropertyChanged
     {
         get
         {
-            var skipped = SkippedFiles > 0 ? $" · 跳过 {SkippedFiles}" : "";
-            var duration = DurationSeconds > 0 ? $" · 用时 {DurationSeconds:0.0} 秒" : "";
-            return $"{CreatedAtText}{skipped}{duration}";
+            var parts = new List<string>();
+            if (!string.IsNullOrWhiteSpace(CreatedAtText))
+            {
+                parts.Add(CreatedAtText.Trim());
+            }
+
+            if (SkippedFiles > 0)
+            {
+                parts.Add($"跳过 {SkippedFiles}");
+            }
+
+            if (FormatHistoryDuration(DurationSeconds) is { } duration)
+            {
+                parts.Add($"用时 {duration}");
+            }
+
+            return string.Join(" · ", parts);
         }
+    }
+
+    [JsonIgnore]
+    public string DetectionTimeText
+    {
+        get
+        {
+            var raw = CreatedAtText.Trim();
+            if (raw.Length == 0)
+            {
+                return "检测时间未知";
+            }
+
+            if (DateTime.TryParseExact(
+                    raw,
+                    ["yyyy-MM-dd HH:mm:ss", "yyyy-MM-dd HH:mm", "yyyy-MM-dd"],
+                    CultureInfo.InvariantCulture,
+                    DateTimeStyles.None,
+                    out var parsed))
+            {
+                return parsed.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
+            }
+
+            return raw;
+        }
+    }
+
+    private static string? FormatHistoryDuration(double seconds)
+    {
+        if (!double.IsFinite(seconds) || seconds <= 0)
+        {
+            return null;
+        }
+
+        if (seconds < 1)
+        {
+            var milliseconds = Math.Floor(seconds * 1000);
+            return milliseconds < 1
+                ? "1毫秒"
+                : $"{milliseconds.ToString("0", CultureInfo.InvariantCulture)}毫秒";
+        }
+
+        return $"{seconds.ToString("0.0", CultureInfo.InvariantCulture)} 秒";
     }
 
     [JsonIgnore]

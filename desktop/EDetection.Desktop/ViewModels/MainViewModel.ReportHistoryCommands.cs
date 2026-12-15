@@ -47,7 +47,8 @@ public partial class MainViewModel
                 SkippedRows = SensorSkippedRows,
             },
             DetailPreviewTotalCount,
-            DetailPreview.ToList());
+            DetailPreview.ToList(),
+            _runCompletedAtLocal);
 
     private bool CanOpenCurrentReport() =>
         !string.IsNullOrWhiteSpace(WorkbenchReportPath) && File.Exists(WorkbenchReportPath);

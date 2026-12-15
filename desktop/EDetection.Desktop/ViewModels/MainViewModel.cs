@@ -108,6 +108,8 @@ public partial class MainViewModel
         OutputDirectory = saved.OutputDirectory;
         InitializeDetectionConfig(saved.ConfigPath);
         WriteReport = saved.WriteReport;
+        ReportFileNameTemplate = EDetection.NativeCore.Services.ReportFileNamePolicy.NormalizeOrDefault(
+            saved.ReportFileNameTemplate);
         CloseToTrayOnClose = saved.CloseToTrayOnClose;
         StartMinimizedToTray = saved.StartMinimizedToTray;
         var startupStatus = _startup.GetStatus();
@@ -257,8 +259,25 @@ public partial class MainViewModel
     public bool IsShowingReportSnapshot => SelectedReport is not null;
 
     public string WorkbenchStatusText => SelectedReport is { } report
-        ? report.FileName
-        : StatusText;
+        ? report.DetectionTimeText
+        : ShouldShowCompletionActions && _runCompletedAtLocal is not null
+            ? FormatRunCompletedAt()
+            : StatusText;
+
+    public Visibility WorkbenchStatusIconVisibility =>
+        SelectedReport is not null || ShouldShowCompletionActions
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+
+    public string WorkbenchStatusAccessibilityText => SelectedReport is { } report
+        ? $"历史报告快照，检测时间 {report.DetectionTimeText}"
+        : ShouldShowCompletionActions
+            ? _runCompletedAtLocal is not null
+                ? $"检测完成，检测时间 {FormatRunCompletedAt()}"
+                : "检测完成"
+            : StatusText;
+
+    public string WorkbenchStatusToolTipText => WorkbenchStatusAccessibilityText;
 
     public double WorkbenchProgressPercent => SelectedReport is { TotalFiles: > 0 }
         ? 100
@@ -316,7 +335,7 @@ public partial class MainViewModel
                         : "报告操作";
 
     public string WorkbenchStatusBadgeText => SelectedReport is not null
-        ? "历史报告"
+        ? ""
         : IsRunning
             ? IsRunCompleting
                 ? ""
@@ -327,14 +346,28 @@ public partial class MainViewModel
                 ? "报告已生成"
                 : "";
 
-    public Visibility WorkbenchStatusBadgeVisibility =>
-        SelectedReport is not null
-        || (IsRunning && !string.IsNullOrWhiteSpace(WorkbenchStatusBadgeText))
-        || (!string.IsNullOrWhiteSpace(ReportPath)
-            && !RunStatusText.IsFailure(StatusText)
-            && StatusText != RunStatusText.NoCsvFiles)
-            ? Visibility.Visible
-            : Visibility.Collapsed;
+    public Visibility WorkbenchStatusBadgeVisibility
+    {
+        get
+        {
+            if (SelectedReport is not null)
+            {
+                return Visibility.Collapsed;
+            }
+
+            if (IsRunning)
+            {
+                return string.IsNullOrWhiteSpace(WorkbenchStatusBadgeText)
+                    ? Visibility.Collapsed
+                    : Visibility.Visible;
+            }
+
+            return !string.IsNullOrWhiteSpace(ReportPath)
+                && StatusText == RunStatusText.Completed
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+        }
+    }
 
     private RunSetupReadinessState RunSetupReadiness => new(
         IsDetectionConfigDirty,

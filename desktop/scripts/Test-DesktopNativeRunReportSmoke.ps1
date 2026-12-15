@@ -156,6 +156,7 @@ try {
         OutputDirectory = $reportDir
         ConfigPath = $configPath
         WriteReport = $true
+        ReportFileNameTemplate = "检测_{date}_{time}"
         CloseToTrayOnClose = $false
         StartMinimizedToTray = $false
         AutoStartOnSignIn = $false
@@ -190,7 +191,27 @@ try {
         [System.Windows.Forms.SendKeys]::SendWait('{F5}')
     }
 
-    $completionTitle = Wait-ForAutomationName $mainWindow.Handle "检测完成" $WaitSeconds
+    $statusCondition = New-Object System.Windows.Automation.PropertyCondition(
+        [System.Windows.Automation.AutomationElement]::AutomationIdProperty,
+        "StatusBandStatusText")
+    $statusRoot = [System.Windows.Automation.AutomationElement]::FromHandle($mainWindow.Handle)
+    $completionTitle = ""
+    $completionDeadline = (Get-Date).AddSeconds($WaitSeconds)
+    while ((Get-Date) -lt $completionDeadline) {
+        $statusElement = $statusRoot.FindFirst(
+            [System.Windows.Automation.TreeScope]::Descendants,
+            $statusCondition)
+        if ($null -ne $statusElement) {
+            $completionTitle = $statusElement.Current.Name
+            if ($completionTitle -match "^检测完成，检测时间 \d{4}-\d{2}-\d{2} \d{2}:\d{2}$") {
+                break
+            }
+        }
+        Start-Sleep -Milliseconds 200
+    }
+    if ($completionTitle -notmatch "^检测完成，检测时间 \d{4}-\d{2}-\d{2} \d{2}:\d{2}$") {
+        throw "Native run/report smoke failed: completion status was '$completionTitle'."
+    }
     $openReportAction = Wait-ForAutomationName $mainWindow.Handle "打开报告" $WaitSeconds
     $reportPath = Wait-ForReportFile $reportDir $WaitSeconds
 
@@ -199,8 +220,16 @@ try {
         throw "Native run/report smoke failed: WriteReport was '$($currentSettings.WriteReport)', expected 'True'."
     }
 
+    if ((Get-Item -LiteralPath $reportPath).Name -notmatch "^检测_\d{8}_\d{6}\.xlsx$") {
+        throw "Native run/report smoke failed: custom report name template was not applied to '$reportPath'."
+    }
+
     if ($currentSettings.RecentReports.Count -lt 1 -or $currentSettings.RecentReports[0].Path -ne $reportPath) {
         throw "Native run/report smoke failed: latest recent report did not match generated report '$reportPath'."
+    }
+
+    if ([string]::IsNullOrWhiteSpace($currentSettings.RecentReports[0].CompletedAt)) {
+        throw "Native run/report smoke failed: latest recent report has no CompletedAt timestamp."
     }
 
     $resultPath = Join-Path $outputFull "native-run-report-smoke-$timestamp.json"
