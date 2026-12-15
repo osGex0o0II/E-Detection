@@ -22,12 +22,6 @@ public sealed partial class RunTelemetryViewModel(
     [ObservableProperty]
     public partial bool IsIndeterminate { get; set; }
 
-    [ObservableProperty]
-    public partial bool ShowError { get; set; }
-
-    [ObservableProperty]
-    public partial bool ShowPaused { get; set; }
-
     public void Start()
     {
         CurrentFileText = "准备中";
@@ -82,7 +76,5 @@ public sealed partial class RunTelemetryViewModel(
         SpeedText = snapshot.SpeedText;
         ProgressDetailText = snapshot.ProgressDetailText;
         IsIndeterminate = snapshot.IsIndeterminate;
-        ShowError = snapshot.ShowError;
-        ShowPaused = snapshot.ShowPaused;
     }
 }

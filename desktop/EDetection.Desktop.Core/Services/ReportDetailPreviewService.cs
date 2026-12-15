@@ -103,12 +103,23 @@ public sealed partial class ReportDetailPreviewService
     {
         var issueTypes = details
             .Select(detail => detail.IssueType)
-            .Where(value => !string.IsNullOrWhiteSpace(value))
+            .Where(value => !string.IsNullOrWhiteSpace(value) && !IsAggregateIssueType(value))
             .Distinct(StringComparer.CurrentCultureIgnoreCase)
             .OrderBy(value => value)
             .ToList();
         issueTypes.Insert(0, AllIssueTypesFilter);
         return issueTypes!;
+    }
+
+    private static bool IsAggregateIssueType(string? value)
+    {
+        var token = (value ?? "").Trim();
+        if (token.Length < 3 || token[0] != '+' || !token.EndsWith("类", StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        return token.AsSpan(1, token.Length - 2).Trim().ToString().All(char.IsAsciiDigit);
     }
 
     private static int SeverityRank(string? severity) => severity switch

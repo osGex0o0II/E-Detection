@@ -305,7 +305,6 @@ public sealed partial class SettingsView
             "ReportsSection" => ReportsCategoryPanel,
             "WindowSection" => GeneralCategoryPanel,
             "NotificationsSection" => NotificationsCategoryPanel,
-            "LlmSection" => IntegrationsCategoryPanel,
             "UpdatesSection" or "AboutSection" => AboutCategoryPanel,
             _ => DetectionCategoryPanel,
         };

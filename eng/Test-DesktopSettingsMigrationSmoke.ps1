@@ -39,6 +39,7 @@ $linkedSources = @(
     'desktop\EDetection.Desktop.Core\Services\BackdropSupportPolicy.cs',
     'desktop\EDetection.Desktop.Core\Services\PoetryGenreCatalog.cs',
     'desktop\EDetection.Desktop.Core\Services\PoetryStatusService.cs',
+    'desktop\EDetection.Desktop.Core\Services\RunDurationFormatter.cs',
     'desktop\EDetection.Desktop.Core\Services\EndpointSecurity.cs'
 )
 $compileItems = ($linkedSources | ForEach-Object {
@@ -104,11 +105,13 @@ static void RunMigration(string settingsRoot)
           "ProxyAddress": "http://127.0.0.1:7890",
           "ProxyRequiresAuthentication": false,
           "ProxyUserName": "",
-          "UseProxyForLlm": true,
           "UseProxyForNotifications": true,
           "UseProxyForUpdates": true,
           "EnableUpdateChecks": false,
-          "UpdateFeedUrl": "https://github.com/osGex0o0II/E-Detection-OSS/releases/latest"
+          "UpdateFeedUrl": "https://github.com/osGex0o0II/E-Detection-OSS/releases/latest",
+          "EnableLlmAssistant": true,
+          "LlmEndpoint": "https://api.example.test/v1/chat/completions",
+          "LlmModel": "example-model"
         }
         """);
 
@@ -129,9 +132,11 @@ static void RunMigration(string settingsRoot)
                  "ProxyAddress",
                  "ProxyRequiresAuthentication",
                  "ProxyUserName",
-                 "UseProxyForLlm",
                  "UseProxyForNotifications",
                  "UseProxyForUpdates",
+                 "EnableLlmAssistant",
+                 "LlmEndpoint",
+                 "LlmModel",
              })
     {
         Assert(
@@ -139,8 +144,37 @@ static void RunMigration(string settingsRoot)
             $"The migrated settings file must drop the removed setting '{removed}'.");
     }
 
+    RunRemovedAssistantSettingsSmoke(settingsPath);
     RunPushChannelMigration(settingsPath);
     Console.WriteLine("PASS push-channels-migration");
+}
+
+static void RunRemovedAssistantSettingsSmoke(string settingsPath)
+{
+    File.WriteAllText(
+        settingsPath,
+        """
+        {
+          "SettingsVersion": 10,
+          "InputDirectory": "keep-this-directory",
+          "EnableLlmAssistant": true,
+          "LlmEndpoint": "https://api.example.test/v1/chat/completions",
+          "LlmModel": "example-model"
+        }
+        """);
+    var service = new SettingsService();
+    var loaded = service.Load();
+    Assert(loaded.InputDirectory == "keep-this-directory", "Old assistant settings must not block loading retained values.");
+    Assert(loaded.SettingsVersion == SettingsService.CurrentSettingsVersion, "Removed assistant settings must keep SettingsVersion at 10.");
+    service.Save(loaded);
+    using var persisted = JsonDocument.Parse(File.ReadAllText(settingsPath));
+    foreach (var removed in new[] { "EnableLlmAssistant", "LlmEndpoint", "LlmModel" })
+    {
+        Assert(
+            !persisted.RootElement.TryGetProperty(removed, out _),
+            $"The next save must drop the removed setting '{removed}'.");
+    }
+    Console.WriteLine("PASS removed-assistant-settings-ignored");
 }
 
 static void RunPushChannelMigration(string settingsPath)

@@ -44,6 +44,81 @@ public sealed class DeviceIdentityTests
     }
 
     [Fact]
+    public void NumberedTransformersInDeepDifferentDirectoriesStaySeparate()
+    {
+        var first = DeviceIdentity.Resolve(
+            "1TM4.csv",
+            "A/B/C/1TM4.csv",
+            "根目录",
+            "1TM4");
+        var second = DeviceIdentity.Resolve(
+            "1TM4.csv",
+            "A/B/D/1TM4.csv",
+            "根目录",
+            "1TM4");
+
+        Assert.Contains("A/B/C", first, StringComparison.Ordinal);
+        Assert.Contains("A/B/D", second, StringComparison.Ordinal);
+        Assert.NotEqual(first, second);
+    }
+
+    [Fact]
+    public void TopLevelDatedPrefixKeepsSameIdentityAcrossDays()
+    {
+        var first = DeviceIdentity.Resolve(
+            "数据中心_2026-07-12_1TM4变压器运行日报.csv",
+            "数据中心_2026-07-12_1TM4变压器运行日报.csv",
+            "根目录",
+            "1TM4");
+        var second = DeviceIdentity.Resolve(
+            "数据中心_2026-07-13_1TM4变压器运行日报.csv",
+            "数据中心_2026-07-13_1TM4变压器运行日报.csv",
+            "根目录",
+            "1TM4");
+
+        Assert.Equal(first, second);
+        Assert.Equal(
+            "数据中心 - 1TM4",
+            LocationDisplayFormatter.FormatBusinessDevice(
+                "数据中心_2026-07-12_1TM4变压器运行日报.csv",
+                "数据中心_2026-07-12_1TM4变压器运行日报.csv",
+                "根目录",
+                "1TM4"));
+    }
+
+    [Fact]
+    public void InvalidEightDigitSerialIsNotStrippedFromIdentity()
+    {
+        var first = DeviceIdentity.Resolve(
+            "00000001_高压柜.csv",
+            "00000001_高压柜.csv",
+            "根目录",
+            "00000001_高压柜");
+        var second = DeviceIdentity.Resolve(
+            "00000002_高压柜.csv",
+            "00000002_高压柜.csv",
+            "根目录",
+            "00000002_高压柜");
+
+        Assert.NotEqual(first, second);
+        Assert.Equal("00000001_高压柜", ReportDateText.StripDateTokens("00000001_高压柜"));
+        Assert.Equal("00000002_高压柜", ReportDateText.StripDateTokens("00000002_高压柜"));
+    }
+
+    [Theory]
+    [InlineData("20260712", "2026-07-13")]
+    [InlineData("2026_07_12", "2026/07/13")]
+    [InlineData("2026.07.12", "2026年7月13日")]
+    [InlineData("2026年7月12日", "20260713")]
+    public void StripDateTokensRemovesEveryValidDateSpellingAnywhere(string firstToken, string secondToken)
+    {
+        Assert.Equal(
+            ReportDateText.StripDateTokens($"数据中心_{firstToken}_1TM4"),
+            ReportDateText.StripDateTokens($"数据中心_{secondToken}_1TM4"));
+        Assert.Equal("数据中心_1TM4", ReportDateText.StripDateTokens($"数据中心_{firstToken}_1TM4"));
+    }
+
+    [Fact]
     public void ChargingPilesInTheSameFolderStaySeparate()
     {
         var pileA = DeviceIdentity.Resolve(
@@ -190,6 +265,22 @@ public sealed class DeviceIdentityTests
         Assert.Equal("1TM4", root.Title);
         Assert.Equal("1TM4", empty.Title);
         Assert.Equal("1号配电房 - 1TM4", nested.Title);
+
+        var legacyBuildingOnly = new ReportDeviceSummary
+        {
+            Building = "数据中心",
+            BusinessLocation = "",
+            Transformer = "1TM4",
+        };
+        var rootBuilding = new ReportDeviceSummary
+        {
+            Building = "根目录",
+            BusinessLocation = "根目录",
+            Transformer = "1TM4",
+        };
+
+        Assert.Equal("数据中心 - 1TM4", legacyBuildingOnly.Title);
+        Assert.Equal("1TM4", rootBuilding.Title);
     }
 
     [Fact]

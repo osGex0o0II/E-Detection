@@ -217,6 +217,62 @@ public sealed class DetailRangeComposerTests
     }
 
     [Fact]
+    public void UnknownDateKeepsNormalizedClockWithoutInventingADate()
+    {
+        var details = new[]
+        {
+            Detail("1TM4", "电压过低", "日期未知", "8"),
+            Detail("1TM4", "电压过低", "日期未知", "8"),
+        };
+
+        var groups = _composer.Compose(details);
+
+        Assert.Equal(2, groups.Count);
+        Assert.All(groups, group =>
+        {
+            Assert.Null(group.Start);
+            Assert.Equal("", group.DateText);
+            Assert.Equal("08:00", group.ClockRangeText);
+            Assert.Equal("08:00", group.TimeRangeText);
+            Assert.Equal("08:00 · 1 次", group.TimeAndCountText);
+        });
+    }
+
+    [Fact]
+    public void DescendingSortKeepsUnknownLastAndTiesStable()
+    {
+        var groups = new[]
+        {
+            Group("Beta", firstRowIndex: 1),
+            Group("Alpha", firstRowIndex: 2),
+            Group("", firstRowIndex: 3),
+            Group("Alpha", firstRowIndex: 4),
+        };
+
+        var ascending = _composer.Sort(groups, "device", descending: false);
+        var descending = _composer.Sort(groups, "device", descending: true);
+
+        Assert.Equal([2, 4, 1, 3], ascending.Select(group => group.FirstRowIndex));
+        Assert.Equal([1, 2, 4, 3], descending.Select(group => group.FirstRowIndex));
+    }
+
+    [Fact]
+    public void TimeSortKeepsUnknownLastAndSameTimestampRowsStable()
+    {
+        var knownA = Group("A", firstRowIndex: 1) with { Start = new DateTime(2026, 11, 16, 8, 0, 0) };
+        var knownB = Group("B", firstRowIndex: 2) with { Start = new DateTime(2026, 11, 16, 8, 0, 0) };
+        var knownC = Group("C", firstRowIndex: 3) with { Start = new DateTime(2026, 11, 16, 9, 0, 0) };
+        var unknown = Group("D", firstRowIndex: 4);
+        var groups = new[] { knownA, unknown, knownB, knownC };
+
+        var newestFirst = _composer.Sort(groups, "time", descending: false);
+        var oldestFirst = _composer.Sort(groups, "time", descending: true);
+
+        Assert.Equal([3, 1, 2, 4], newestFirst.Select(group => group.FirstRowIndex));
+        Assert.Equal([1, 2, 3, 4], oldestFirst.Select(group => group.FirstRowIndex));
+    }
+
+    [Fact]
     public void UnknownDeviceKeepsTheSameKeyAcrossDays()
     {
         var details = new[]
@@ -230,6 +286,14 @@ public sealed class DetailRangeComposerTests
         Assert.Equal(2, groups.Count);
         Assert.Equal(groups[0].DeviceKey, groups[1].DeviceKey);
     }
+
+    private static DetailRangeGroup Group(string device, int firstRowIndex) => new()
+    {
+        Device = device,
+        DeviceKey = device,
+        IssueKey = "电压过低",
+        FirstRowIndex = firstRowIndex,
+    };
 
     private static List<ReportDetailPreview> BuildHours(
         string device,

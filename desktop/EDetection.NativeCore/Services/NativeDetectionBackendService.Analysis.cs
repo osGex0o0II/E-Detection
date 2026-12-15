@@ -275,7 +275,9 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
                     rowAnalyses[rowIndex].Time,
                     rowAnalyses[rowIndex].ReportValues,
                     reportDate);
-                if (compactType.Contains("数据恒定", StringComparison.Ordinal))
+                preview.SourceIssueTypes = reportableRowTypes.ToList();
+                if (reportableRowTypes.Any(static type =>
+                        type.Contains("数据恒定", StringComparison.Ordinal)))
                 {
                     preview.ConstantColumns = freezeResults[rowIndex].ConstantColumns;
                 }
@@ -301,15 +303,19 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
                     rowAnalyses[rowIndex].Time,
                     rowAnalyses[rowIndex].ReportValues,
                     reportDate);
+                preview.SourceIssueTypes = SplitIssueTypes(type).ToList();
                 if (type.Contains("数据恒定", StringComparison.Ordinal))
                 {
                     preview.ConstantColumns = freezeResults[rowIndex].ConstantColumns;
                 }
 
                 detailPreview.Add(preview);
+                // detail_output=true expands one CSV row into one detail row
+                // per issue family/phase.  Count the published detail rows so
+                // the file count, overview, device summary and classification
+                // table all describe the same records.
+                anomalyRows++;
             }
-
-            anomalyRows++;
         }
 
         var offlineColumns = offlineInvalidCounts

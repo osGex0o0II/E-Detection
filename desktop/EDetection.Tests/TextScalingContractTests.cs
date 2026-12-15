@@ -43,6 +43,28 @@ public sealed class TextScalingContractTests
     }
 
     [Fact]
+    public void StackedDetailFiltersAndCardHeaderFillTheirGrid()
+    {
+        var xaml = ReadSource("desktop/EDetection.Desktop/Views/DetectionWorkbenchView.xaml");
+        var behind = ReadSource("desktop/EDetection.Desktop/Views/DetectionWorkbenchView.xaml.cs");
+
+        // Stacked filters put search on its own row across all columns and
+        // severity/type/clear in three independent columns on row 1.
+        Assert.Contains("x:Name=\"DetailFilterGrid\"", xaml);
+        Assert.Contains("Place(DetailSearchBox, 0, 0, 5);", behind);
+        Assert.Contains("Place(SeverityFilter, 1, 0);", behind);
+        Assert.Contains("Place(IssueTypeFilter, 1, 1);", behind);
+        Assert.Contains("Place(ClearDetailFiltersButton, 1, 2);", behind);
+        Assert.Contains("DetailSearchBox.MaxWidth = double.PositiveInfinity;", behind);
+
+        // Card header uses three equal star columns and fills each row with
+        // explicit spans instead of leaving the hidden value column blank.
+        Assert.Contains("Place(DetailHeaderValueButton, 0, 2);", behind);
+        Assert.Contains("Place(DetailHeaderRecommendationButton, 1, 1, 2);", behind);
+        Assert.Contains("Place(DetailHeaderDeviceButton, 1, 0, 3);", behind);
+    }
+
+    [Fact]
     public void DetailColumnsUseAutoWithMinimumWidthsAndTheActionRowStacks()
     {
         var xaml = ReadSource("desktop/EDetection.Desktop/Views/DetectionWorkbenchView.xaml");

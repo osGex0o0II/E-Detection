@@ -63,6 +63,42 @@ public sealed class PoetryRefreshPolicyTests
     }
 
     [Fact]
+    public void TryBeginCacheRefill_IsIndependentOfTheFifteenMinuteRefreshThrottle()
+    {
+        var policy = new PoetryRefreshPolicy(Initial);
+        policy.RecordSuccess(Start);
+
+        Assert.False(policy.TryBeginAttempt(Start.AddMinutes(1)));
+        Assert.True(policy.TryBeginCacheRefill(Start.AddMinutes(1)));
+
+        policy.RecordCacheRefill(Start.AddMinutes(1));
+        Assert.False(policy.TryBeginCacheRefill(Start.AddMinutes(1).AddSeconds(30)));
+        Assert.True(policy.TryBeginCacheRefill(Start.AddMinutes(2)));
+    }
+
+    [Fact]
+    public void TryBeginCacheRefill_RespectsRetryBackoff()
+    {
+        var policy = new PoetryRefreshPolicy(Initial);
+        policy.RecordFailure(HttpStatusCode.TooManyRequests, Start);
+
+        Assert.False(policy.TryBeginCacheRefill(Start.AddMinutes(4)));
+        Assert.True(policy.TryBeginCacheRefill(Start.AddMinutes(5)));
+    }
+
+    [Fact]
+    public void Configure_NewCacheKeyResetsCacheRefillCadence()
+    {
+        var policy = new PoetryRefreshPolicy(Initial);
+        policy.Configure("https://poetry.example|0");
+        policy.RecordCacheRefill(Start);
+
+        Assert.False(policy.TryBeginCacheRefill(Start.AddSeconds(30)));
+        Assert.True(policy.Configure("https://poetry.example|1"));
+        Assert.True(policy.TryBeginCacheRefill(Start.AddSeconds(30)));
+    }
+
+    [Fact]
     public void TryBeginAttempt_AllowsTheFirstFetchThenThrottlesForFifteenMinutes()
     {
         var policy = new PoetryRefreshPolicy(Initial);

@@ -120,6 +120,27 @@ public sealed class LocationDisplayFormatterTests
     }
 
     [Fact]
+    public void TopLevelBusinessPrefixStripsDateTokensAnywhereInThePrefix()
+    {
+        const string first = "数据中心_2026-07-12_1TM4变压器运行日报.csv";
+        const string second = "数据中心_2026年7月13日_1TM4变压器运行日报.csv";
+
+        Assert.Equal(
+            "数据中心 - 1TM4",
+            LocationDisplayFormatter.FormatBusinessDevice(first, first, "根目录", "1TM4"));
+        Assert.Equal(
+            "数据中心 - 1TM4",
+            LocationDisplayFormatter.FormatBusinessDevice(second, second, "根目录", "1TM4"));
+        Assert.Equal(
+            "00000001_数据中心",
+            LocationDisplayFormatter.FormatBusinessLocation(
+                "00000001_数据中心1TM4.csv",
+                "00000001_数据中心1TM4.csv",
+                "根目录",
+                "1TM4"));
+    }
+
+    [Fact]
     public void NestedFileUsesItsRelativeDirectoryAndTheHyphenIdentity()
     {
         Assert.Equal(

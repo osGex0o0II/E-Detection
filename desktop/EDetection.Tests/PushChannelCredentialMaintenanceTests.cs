@@ -150,8 +150,6 @@ public sealed class PushChannelCredentialMaintenanceTests
         public string GetBarkDeviceKey() =>
             GetPushChannelSecret("legacy-bark", PushCredentialSlot.Primary);
 
-        public string GetLlmApiKey() => "";
-
         public string GetPushChannelSecret(string channelId, PushCredentialSlot slot) =>
             _secrets.TryGetValue(Key(channelId, slot), out var secret) ? secret : "";
 

@@ -16,8 +16,7 @@ using Windows.ApplicationModel.DataTransfer;
 namespace EDetection.Desktop.ViewModels;
 
 public partial class MainViewModel
-    : ObservableObject,
-        ILlmAssistantSettings
+    : ObservableObject
 {
     private bool CanStart() =>
         !IsRunning
@@ -64,8 +63,14 @@ public partial class MainViewModel
 
         if (!TryValidateReportFileNameTemplateForRun(out var reportFileNameError))
         {
+            // A previous Cancelled/Failed run may have left its paused/error
+            // taskbar state, report snapshot or old report actions behind.
+            // Clear that run presentation before showing the blocked template
+            // error; keep the failure wording/status contract unchanged.
+            ResetRunState();
             LastFailureText = $"报告文件名模板无效: {reportFileNameError}";
             StatusText = RunStatusText.Blocked;
+            SetTaskbarProgress(TaskbarProgressKind.None, 0);
             AddLog("设置提醒", LastFailureText);
             return;
         }
@@ -101,10 +106,25 @@ public partial class MainViewModel
 
             if (exitCode != 0)
             {
+                var existingFailure = RunStatusText.IsFailure(StatusText)
+                    ? LastFailureText
+                    : null;
+                var hadSpecificFailure = !string.IsNullOrWhiteSpace(existingFailure)
+                    && !string.Equals(
+                        existingFailure,
+                        "暂无失败",
+                        StringComparison.Ordinal);
+                var failureText = RunEventService.ResolveExitFailureText(
+                    hadSpecificFailure ? existingFailure : null,
+                    exitCode);
                 StopRunTelemetry(_runStopwatch.Elapsed, RunTelemetryPhase.Failed);
                 RunTelemetry.ApplyCurrentFile(RunStatusText.Failed);
-                LastFailureText = $"检测功能退出码: {exitCode}";
-                AddLog("错误", LastFailureText);
+                LastFailureText = failureText;
+                if (!hadSpecificFailure)
+                {
+                    AddLog("错误", LastFailureText);
+                }
+
                 StatusText = RunStatusText.Failed;
                 SetTaskbarProgress(TaskbarProgressKind.Error, Math.Max(ProgressPercent, 100));
                 RequestDesktopNotification(
@@ -187,7 +207,10 @@ public partial class MainViewModel
     {
         if (evt.EventName == "run_completed")
         {
-            if (RunTelemetryPhasePolicy.IsFinal(_runPhase))
+            if (_runCompletionApplied
+                || _runPhase is RunTelemetryPhase.Completed
+                    or RunTelemetryPhase.Failed
+                    or RunTelemetryPhase.Cancelled)
             {
                 return;
             }
@@ -195,9 +218,22 @@ public partial class MainViewModel
             // The backend has finished.  Keep its completion payload until the
             // display hold elapsed so a sub-400 ms run still paints a working
             // frame; until then the UI says "正在完成", never "检测完成" early.
+            // Zero-file runs are different: they have no work to complete and
+            // end directly as Empty with no captured completion time.
             FlushPendingFileEvents();
+            var completionAction = _runEvents.BuildAction(evt, BuildRunEventState());
+            if (!RunDisplayTimingPolicy.ShouldHoldCompletion(
+                    _runPhase,
+                    evt.TotalFiles ?? TotalFiles))
+            {
+                ClearPendingCompletion();
+                _runCompletionApplied = true;
+                ApplyRunEventAction(completionAction, evt);
+                return;
+            }
+
             _pendingCompletionEvent = evt;
-            _pendingCompletionAction = _runEvents.BuildAction(evt, BuildRunEventState());
+            _pendingCompletionAction = completionAction;
             CaptureRunCompletedAt();
             SetRunPhase(RunTelemetryPhase.Completing);
             IsRunCompleting = true;
@@ -454,6 +490,7 @@ public partial class MainViewModel
 
     private void ResetRunState()
     {
+        _currentRunIdentity = Guid.NewGuid().ToString("N");
         ClearCancelConfirmation();
         ResetRunTelemetrySession();
         ClearRunCompletedAt();

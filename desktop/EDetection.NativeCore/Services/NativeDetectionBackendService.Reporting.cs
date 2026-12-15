@@ -32,19 +32,16 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
             throw new ArgumentException(templateError ?? "报告文件名模板无效。");
         }
 
-        var reportPath = ReportFileNamePolicy.BuildUniquePath(outputRoot, reportBaseName);
-        if (!ReportFileNamePolicy.IsFullPathWithinLimit(reportPath))
+        if (!ReportFileNamePolicy.TryBuildUniquePath(
+                outputRoot,
+                reportBaseName,
+                out var reportPath,
+                out var pathError))
         {
-            throw new ArgumentException("报告文件路径过长。");
+            throw new ArgumentException(pathError ?? "报告文件路径过长。");
         }
 
-        var temporaryPath = Path.Combine(
-            outputRoot,
-            $".{Path.GetFileName(reportPath)}.{Guid.NewGuid():N}.tmp");
-        if (!ReportFileNamePolicy.IsFullPathWithinLimit(temporaryPath))
-        {
-            throw new ArgumentException("报告临时文件路径过长。");
-        }
+        var temporaryPath = BuildTemporaryReportPath(outputRoot);
         try
         {
             using (var archive = ZipFile.Open(temporaryPath, ZipArchiveMode.Create))
@@ -92,7 +89,11 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
 
             ValidateWorkbookArchive(temporaryPath);
             cancellationToken.ThrowIfCancellationRequested();
-            File.Move(temporaryPath, reportPath);
+            reportPath = PublishReportFile(
+                temporaryPath,
+                outputRoot,
+                reportBaseName,
+                reportPath);
             return reportPath;
         }
         catch
@@ -100,6 +101,55 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
             TryDeleteFile(temporaryPath);
             throw;
         }
+    }
+
+    private static string BuildTemporaryReportPath(string outputRoot)
+    {
+        // Keep the temporary name independent of the final file name and short
+        // enough that a legal 259-char final path still has room to publish.
+        foreach (var prefix in new[] { ".ed-tmp-", ".t" })
+        {
+            var candidate = Path.Combine(outputRoot, $"{prefix}{Guid.NewGuid():N}.tmp");
+            if (ReportFileNamePolicy.IsFullPathWithinLimit(candidate))
+            {
+                return candidate;
+            }
+        }
+
+        throw new ArgumentException("报告临时文件路径过长。");
+    }
+
+    internal static string PublishReportFile(
+        string temporaryPath,
+        string outputRoot,
+        string baseName,
+        string initialPath)
+    {
+        var reportPath = initialPath;
+        for (var attempt = 0; attempt < 100; attempt++)
+        {
+            try
+            {
+                File.Move(temporaryPath, reportPath);
+                return reportPath;
+            }
+            catch (IOException) when (File.Exists(reportPath) || Directory.Exists(reportPath))
+            {
+                // Another process or app instance published the same name
+                // between BuildUniquePath and Move.  Pick the next free name
+                // and retry instead of failing a completed analysis.
+                if (!ReportFileNamePolicy.TryBuildUniquePath(
+                        outputRoot,
+                        baseName,
+                        out reportPath,
+                        out var error))
+                {
+                    throw new IOException(error ?? "报告文件路径过长。");
+                }
+            }
+        }
+
+        throw new IOException("报告文件重名冲突过多，无法写入。");
     }
 
     private static void ValidateWorkbookArchive(string path)
@@ -458,7 +508,7 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
 
     private static bool IsAffectedReportColumn(ReportDetailPreview detail, string column)
     {
-        var issueText = $"{detail.IssueType} {detail.IssueDetail}";
+        var issueText = $"{detail.IssueType} {detail.IssueDetail} {string.Join(" ", detail.SourceIssueTypes)}";
         if (!detail.ReportValues.ContainsKey(column))
         {
             return false;
@@ -636,7 +686,7 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
         return rows;
     }
 
-    private static IReadOnlyList<IReadOnlyList<object?>> BuildIssueRows(
+    internal static IReadOnlyList<IReadOnlyList<object?>> BuildIssueRows(
         IReadOnlyList<ReportDetailPreview> details,
         CancellationToken cancellationToken)
     {

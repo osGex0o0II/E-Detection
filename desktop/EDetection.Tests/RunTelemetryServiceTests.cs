@@ -16,8 +16,6 @@ public sealed class RunTelemetryServiceTests
         Assert.Equal("—", snapshot.SpeedText);
         Assert.Equal("准备中", snapshot.ProgressDetailText);
         Assert.True(snapshot.IsIndeterminate);
-        Assert.False(snapshot.ShowError);
-        Assert.False(snapshot.ShowPaused);
     }
 
     [Fact]
@@ -121,7 +119,7 @@ public sealed class RunTelemetryServiceTests
     }
 
     [Fact]
-    public void FailedShowsTheErrorFlagAndRetainedProgress()
+    public void FailedShowsTheErrorPhaseAndRetainedProgress()
     {
         var snapshot = Build(
             RunTelemetryPhase.Failed,
@@ -132,12 +130,11 @@ public sealed class RunTelemetryServiceTests
 
         Assert.Equal("检测失败 · 已处理 2/10", snapshot.ProgressDetailText);
         Assert.Equal("1秒", snapshot.ElapsedText);
-        Assert.True(snapshot.ShowError);
-        Assert.False(snapshot.ShowPaused);
+        Assert.False(snapshot.IsIndeterminate);
     }
 
     [Fact]
-    public void CancelledShowsThePausedFlagAndRetainedProgress()
+    public void CancelledShowsThePausedPhaseAndRetainedProgress()
     {
         var snapshot = Build(
             RunTelemetryPhase.Cancelled,
@@ -147,8 +144,7 @@ public sealed class RunTelemetryServiceTests
             progressPercent: 20);
 
         Assert.Equal("检测已取消 · 已处理 2/10", snapshot.ProgressDetailText);
-        Assert.True(snapshot.ShowPaused);
-        Assert.False(snapshot.ShowError);
+        Assert.False(snapshot.IsIndeterminate);
     }
 
     [Theory]

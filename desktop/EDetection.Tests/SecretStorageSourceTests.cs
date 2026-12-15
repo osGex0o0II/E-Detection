@@ -44,8 +44,9 @@ public sealed class SecretStorageSourceTests
             Assert.DoesNotContain("Windows 凭据管理器", source);
         }
 
+        Assert.Contains("已保存在本应用", service);
         Assert.Contains("已保存在本应用", pushItem);
-        Assert.Contains("已保存在本应用", commands);
+        Assert.Contains("已保存在本应用", pushCommands);
     }
 
     [Fact]
@@ -64,9 +65,37 @@ public sealed class SecretStorageSourceTests
         Assert.Contains("credential.Remove()", migration);
         Assert.Contains("PasswordVault", adapter);
         Assert.Contains("ILegacyCredentialSource", adapter);
+        Assert.Contains("FileSecretVault.IsLegacyLlmResource", adapter);
         Assert.Contains("MigrateIfNeeded()", app);
         Assert.Contains("AddSingleton<FileSecretVault>()", host);
         Assert.Contains("AddSingleton<LegacyCredentialMigrator>()", host);
+    }
+
+    [Fact]
+    public void LegacyLlmVaultCleanupOnlyTargetsTheRemovedAssistantPrefix()
+    {
+        var vault = ReadSource("desktop/EDetection.Desktop.Core/Services/FileSecretVault.cs");
+        var migration = ReadSource("desktop/EDetection.Desktop.Core/Services/LegacySecretMigration.cs");
+        var service = ReadSource("desktop/EDetection.Desktop/Services/SecureCredentialService.cs");
+
+        Assert.Contains("LegacyLlmResourcePrefix = \"E-Detection.Desktop.LLM.ApiKey\"", vault);
+        Assert.Contains("IsLegacyLlmResource", vault);
+        Assert.Contains("CleanupLegacyLlmCore", vault);
+        Assert.Contains("FileSecretVault.IsLegacyLlmResource", migration);
+        Assert.Contains("_vault.EnumerateResources()", service);
+        Assert.Contains("_vault.ClearAll()", service);
+        Assert.DoesNotContain("ClearLlmApiKey", service);
+    }
+
+    [Fact]
+    public void ClearSavedSecretsCopyAndTooltipShareTheWholeStoreScope()
+    {
+        var xaml = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.xaml");
+        var actions = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.Actions.cs");
+
+        Assert.Contains("删除全部已保存密钥", xaml);
+        Assert.Contains("ToolTipService.ToolTip=\"从本应用存储删除全部已保存密钥\"", xaml);
+        Assert.Contains("从本应用存储删除全部已保存密钥", actions);
     }
 
     [Fact]

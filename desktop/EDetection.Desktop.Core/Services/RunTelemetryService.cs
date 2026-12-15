@@ -25,26 +25,20 @@ public sealed class RunTelemetryService
             speedText,
             progressDetailText,
             IsIndeterminate: phase == RunTelemetryPhase.Preparing
-                || (phase == RunTelemetryPhase.Empty && isRunning),
-            ShowError: phase == RunTelemetryPhase.Failed,
-            ShowPaused: phase == RunTelemetryPhase.Cancelled);
+                || (phase == RunTelemetryPhase.Empty && isRunning));
     }
 
     public RunTelemetrySnapshot InitialSnapshot { get; } = new(
         RunDurationFormatter.Zero,
         "—",
         "准备中",
-        IsIndeterminate: true,
-        ShowError: false,
-        ShowPaused: false);
+        IsIndeterminate: true);
 
     public RunTelemetrySnapshot ResetSnapshot { get; } = new(
         RunDurationFormatter.Zero,
         "—",
         "尚未开始",
-        IsIndeterminate: false,
-        ShowError: false,
-        ShowPaused: false);
+        IsIndeterminate: false);
 
     private static string BuildSpeedText(
         TimeSpan elapsed,

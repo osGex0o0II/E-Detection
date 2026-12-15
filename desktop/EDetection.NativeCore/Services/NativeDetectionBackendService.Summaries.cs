@@ -330,7 +330,19 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
 
     private static IEnumerable<string> SplitIssueTypes(string? issueTypes) =>
         (issueTypes ?? "")
-            .Split([';', '；', '|'], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+            .Split([';', '；', '|'], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+            .Where(static issueType => !IsAggregateIssueToken(issueType));
+
+    internal static bool IsAggregateIssueToken(string? issueType)
+    {
+        var token = (issueType ?? "").Trim();
+        if (token.Length < 3 || token[0] != '+' || !token.EndsWith("类", StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        return token.AsSpan(1, token.Length - 2).Trim().ToString().All(char.IsAsciiDigit);
+    }
 
     private static string PriorityForSeverity(string severity) =>
         severity switch

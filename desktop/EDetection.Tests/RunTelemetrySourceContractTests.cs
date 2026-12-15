@@ -58,12 +58,29 @@ public sealed class RunTelemetrySourceContractTests
         Assert.Contains("HorizontalAlignment=\"Stretch\"", xaml);
         Assert.DoesNotContain(" Width=\"160\"", xaml);
         Assert.DoesNotContain("StatusProgressVisibility", xaml);
-        Assert.Contains("ShowError=\"{Binding RunTelemetry.ShowError}\"", xaml);
-        Assert.Contains("ShowPaused=\"{Binding RunTelemetry.ShowPaused}\"", xaml);
+        // Failed/cancelled runs collapse the telemetry card, so the old
+        // ProgressBar error/paused bindings were dead and were removed.
+        Assert.DoesNotContain("RunTelemetry.ShowError", xaml);
+        Assert.DoesNotContain("RunTelemetry.ShowPaused", xaml);
 
         var viewModel = ReadSource("desktop/EDetection.Desktop/ViewModels/MainViewModel.cs");
         Assert.Contains("public string TelemetryProgressPercentText =>", viewModel);
         Assert.Contains("RunTelemetry.IsIndeterminate ? \"—\" : ProgressText;", viewModel);
+        var properties = ReadSource("desktop/EDetection.Desktop/ViewModels/MainViewModel.Properties.cs");
+        var selectedReportStart = properties.IndexOf(
+            "public partial RecentReport? SelectedReport",
+            StringComparison.Ordinal);
+        Assert.True(selectedReportStart > 0);
+        var attributeStart = properties.LastIndexOf(
+            "[ObservableProperty]",
+            selectedReportStart,
+            StringComparison.Ordinal);
+        Assert.True(attributeStart > 0);
+        var selectedReportAttributes = properties[attributeStart..selectedReportStart];
+        Assert.Contains(
+            "[NotifyPropertyChangedFor(nameof(TelemetryProgressPercentText))]",
+            selectedReportAttributes);
+        Assert.Contains("历史报告快照，检测时间未知", viewModel);
     }
 
     [Fact]
@@ -117,6 +134,22 @@ public sealed class RunTelemetrySourceContractTests
         Assert.DoesNotContain("SaveSettings();", runStartBlock);
         Assert.Contains("DisposeRunTelemetryTimers();", lifecycle);
         Assert.Contains("CompleteRunAsync", runCommands);
+        Assert.Contains("RunDisplayTimingPolicy.ShouldHoldCompletion", telemetry);
+        Assert.Contains("captureCompletedAt: false", telemetry);
+        Assert.Contains("ResolveExitFailureText", runCommands);
+        Assert.Contains("SetTaskbarProgress(TaskbarProgressKind.None, 0);", runCommands);
+        var templateCheckStart = runCommands.IndexOf(
+            "TryValidateReportFileNameTemplateForRun",
+            StringComparison.Ordinal);
+        var requestStart = runCommands.IndexOf(
+            "var configPath = EnsureEffectiveConfigPath();",
+            templateCheckStart,
+            StringComparison.Ordinal);
+        Assert.True(templateCheckStart >= 0 && requestStart > templateCheckStart);
+        var templateFailure = runCommands[templateCheckStart..requestStart];
+        Assert.Contains("ResetRunState();", templateFailure);
+        Assert.Contains("SetTaskbarProgress(TaskbarProgressKind.None, 0);", templateFailure);
+        Assert.Contains("StatusText = RunStatusText.Blocked;", templateFailure);
     }
 
     [Fact]

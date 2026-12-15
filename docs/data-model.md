@@ -118,8 +118,8 @@ new EnumerationOptions
 | `Building` | 相对路径的第一段；文件直接在输入根目录时使用 `根目录`。 |
 | `Transformer` | 文件名中第一个匹配 `(\d+TM[a-zA-Z]*\d*\|充电桩)` 的值；没有匹配时使用文件名去掉扩展名。 |
 | `DevicePath` | 相对路径去掉文件名后的目录部分；没有目录、绝对路径、包含 `..` 或只有文件名时使用 `根目录`。 |
-| `Date` | 文件名中最后一个合法日期（`yyyyMMdd`、`yyyy-MM-dd`、`yyyy_MM_dd`）；文件名没有时取输入根目录路径中的最后一个合法日期；仍没有则为 `日期未知`。日报按此日期聚合，文件内跨午夜不拆分。 |
-| `Time` | 每行时间列原值；仅用于异常明细展示，设备日报不按时间拆分设备日。 |
+| `Date` | 文件名中最后一个合法日期（支持 `yyyyMMdd`、`yyyy-MM-dd`、`yyyy_MM_dd`、`yyyy/M/d`、`yyyy.MM.dd`、`yyyy年M月d日`，仅接受可解析的合法日期，8 位非法序列号不剥离）；文件名没有时取输入根目录路径中的最后一个合法日期；仍没有则为 `日期未知`。日报按此日期聚合，文件内跨午夜不拆分。 |
+| `Time` | 每行时间列；用于异常明细展示与区间分组，经 `TimeDisplayFormatter` 归一化（纯小时、`H:mm[:ss]`、`8时`/`8点`/`8时30分`、完整日期时间等）；无法解析时保留原始文本。设备日报不按时间拆分设备日。 |
 
 ## 检测请求
 
@@ -139,7 +139,7 @@ public sealed class DetectionRequest
 | `OutputDirectory` | `string?` | 否 | 报告目录；为空时使用输入目录。不会自动创建输入目录。 |
 | `ConfigPath` | `string?` | 否 | 阈值 JSON 路径；为空时使用内置默认值。 |
 | `WriteReport` | `bool` | 否 | 默认 `true`；为 `false` 时仍检测并发出事件，但不写 `.xlsx`。 |
-| `ReportFileNameTemplate` | `string?` | 否 | 报告文件名模板；为空时使用默认 `电气异常报告_{date}_{time}`；`WriteReport=true` 时非法模板在开始前返回错误。 |
+| `ReportFileNameTemplate` | `string?` | 否 | 报告文件名模板；为空或空白时使用默认 `电气异常报告_{date}_{time}`；支持 `{date}`/`{time}`/`{datetime}`/`{duration}` 等占位符。`WriteReport=true` 时按最大 `{duration}` 与输出目录最长路径预检，非法模板在开始前返回错误；写入使用短临时文件并处理并发重名。 |
 
 ## 运行事件
 
@@ -150,7 +150,7 @@ public sealed class DetectionRequest
 | 属性 | JSON 名 | 类型 | 说明 |
 | --- | --- | --- | --- |
 | `EventName` | `event` | `string` | `run_started`、`file_result`、`file_progress`、`report_summary`、`report_written`、`run_completed`、`error`。 |
-| `GeneratedAt` | `generated_at` | `string?` | 本地时间 `yyyy-MM-dd HH:mm:ss`。 |
+| `GeneratedAt` | `generated_at` | `string?` | 后端在枚举 CSV 后、分析前捕获的本地时间 `yyyy-MM-dd HH:mm:ss`；用于运行事件与工作簿生成时间，UI 完成时间与 `RecentReport.CompletedAt` 由 UI 收到 `run_completed` 时单独捕获。 |
 | `SourceFile` | `source_file` | `string?` | 文件名。 |
 | `RelativePath` | `relative_path` | `string?` | 相对于输入根目录的路径。 |
 | `Building` | `building` | `string?` | 建筑/第一级目录。 |
@@ -171,7 +171,7 @@ public sealed class DetectionRequest
 | `ProcessedFiles` | `processed_files` | `int?` | 已处理数（含跳过）。 |
 | `NormalFiles` | `normal_files` | `int?` | 正常文件数。 |
 | `AnomalyFiles` | `anomaly_files` | `int?` | 至少一条可报告异常的文件数。 |
-| `AnomalyRecords` | `anomaly_records` | `int?` | 文件级异常计数之和。 |
+| `AnomalyRecords` | `anomaly_records` | `int?` | 异常记录数；`detail_output=true` 时按展开后的明细条数计数，与 `report_summary`、设备汇总和分类统计口径一致。 |
 | `AnomalyCount` | `anomaly_count` | `int?` | 单文件异常计数。 |
 | `AnomalyTypes` | `anomaly_types` | `string?` | 单文件异常类型摘要；离线文件为“设备离线”。 |
 | `SkippedFiles` | `skipped_files` | `int?` | 高压、空文件、读取失败、列名歧义等跳过数。 |
@@ -237,8 +237,8 @@ $env:EDETECTION_NATIVE_PARITY_TRACE = "<本地随机密钥>"
 | `Transformer` | `transformer` | `string?` | 变压器或文件名主干。 |
 | `RelativePath` | `relative_path` | `string?` | 相对路径；为空时由外层补入。 |
 | `SourceFile` | `source_file` | `string?` | 来源文件名。 |
-| `Date` | `date` | `string?` | 文件名日期，其次输入根目录日期；仍无则为 `日期未知`。 |
-| `Time` | `time` | `string?` | 时间列原文；数字会通过 `FlexibleStringJsonConverter` 转成字符串。 |
+| `Date` | `date` | `string?` | 文件名中最后一个合法日期（`yyyyMMdd`、`yyyy-MM-dd`、`yyyy_MM_dd`、`yyyy/M/d`、`yyyy.MM.dd`、`yyyy年M月d日`），其次输入根目录日期；仅接受可解析的合法日期；仍无则为 `日期未知`。 |
+| `Time` | `time` | `string?` | 原始时间列（经 `TimeDisplayFormatter` 归一显示，如 `8时`、`8时30分`、`8:30`；数字由 `FlexibleStringJsonConverter` 转成字符串；未知日期但可解析时间仍显示时间，无法解析保留原文）。 |
 | `Severity` | `severity` | `string?` | `高`、`中`、`低`。 |
 | `IssueType` | `issue_type` | `string?` | 归一化异常类型。 |
 | `IssueDetail` | `issue_detail` | `string?` | 详细描述；可能包含相别、数值或偏差。 |
@@ -247,7 +247,7 @@ $env:EDETECTION_NATIVE_PARITY_TRACE = "<本地随机密钥>"
 | `ReportValues` | —（`JsonIgnore`） | `Dictionary<string,double>` | 报告用测点值，不进入事件 JSON。 |
 | `ConstantColumns` | —（`JsonIgnore`） | `IReadOnlyList<string>` | 该行 `数据恒定` 实际命中的测点列（线电压/无功/功率因数），供报告高亮按 scope 适配。 |
 
-只读属性：`LocationText`（相对子目录 · 设备 rawId，不含原生 `根目录` 或绝对路径）、`TimeText`（日期+时间或来源文件）、`IssueText`（去重合并后的类型·详情，原始字段不变）、`ValueText`（空值显示 `-`）；`Matches(query, severity, issueType)` 用于 UI 搜索与筛选，`ToClipboardText()` 生成多行文本。
+只读属性：`LocationText`（完整规范化业务位置 `-` 设备 rawId，如 `数据中心 - 1TM4`；旧数据 `BusinessLocation` 为空时回退非 `根目录` 的 `Building`，否则只显示设备）、`TimeText`（日期+归一化时间或来源文件）、`IssueText`（去重合并后的类型 · 详情，保留相别/数值/测点，不改分组/次数）、`ValueText`（空值显示 `-`）；`Matches(query, severity, issueType)` 用于 UI 搜索与筛选，`ToClipboardText()` 生成多行文本。
 
 ### `DetailRangeGroup`
 
@@ -279,7 +279,7 @@ $env:EDETECTION_NATIVE_PARITY_TRACE = "<本地随机密钥>"
 | `HighestSeverity` | `highest_severity` | `高`、`中`、`低`。 |
 | `Priority` | `priority` | `P1`（高）、`P2`（中）、`P3`（低）。 |
 
-设备按 `P1 → P2 → P3` 排序，同优先级按异常数降序。`Title` 为业务位置与设备 rawId（如 `数据中心 - 1TM4`），`Subtitle` 为 `优先级 · 最高等级 · 条数`；不再显示原生 `根目录` 或完整路径。工作台设备列表与工作簿 `设备汇总` 共用“业务位置 + rawId”分组，设备数、汇总行与首末时间是同一份数据。
+设备按 `P1 → P2 → P3` 排序，同优先级按异常数降序。`Title` 为业务位置与设备 rawId（如 `数据中心 - 1TM4`），`Subtitle` 为 `优先级 · 最高等级 · 条数`；不再显示原生 `根目录` 或完整路径。工作台设备列表与工作簿 `设备汇总` 共用完整规范化业务位置 + 设备身份（`DeviceIdentity`：编号变压器保留完整相对目录/文件名前缀，未知设备为去日期 stem + 完整目录；旧 JSON 的 `BusinessLocation` 为空时回退非 `根目录` 的 `Building`，否则只显示 rawId），设备数、汇总行与首末时间是同一份数据。
 
 ### `ReportIssueType`
 
@@ -303,7 +303,7 @@ $env:EDETECTION_NATIVE_PARITY_TRACE = "<本地随机密钥>"
 ### 报告文本与历史 DTO
 
 - `ReportSummaryContext` 是 `ReportSummaryComposer` 的无状态输入，包含目录、明细、高风险设备、Top 问题、文件/异常/跳过计数、设备数、传感器计数、耗时与报告路径。
-- `RecentReport` 保存报告历史：路径与时间（`Path`、`CreatedAt`、`CompletedAt`，后者优先取自 UI 收到 `run_completed` 时捕获的一次本地完成时间；输入与输出目录）、统计结果（文件、异常、跳过计数、耗时、设备数、高风险设备与主要异常类型）、展示数据（传感器总览、明细预览、`DetailPreviewCount`）及计算属性（`IsLatest`、文件名、`DetectionTimeText`（`CompletedAt` 优先回退 `CreatedAt`，格式 `yyyy-MM-dd HH:mm`，缺失为“检测时间未知”）、`RunMetaText`（小于 1 秒显示毫秒，如 `800毫秒`；`<=0`/非有限值省略；≥1 秒沿用 `0.0 秒`）与状态文本）。
+- `RecentReport` 保存报告历史：路径与时间（`Path`、`CreatedAt`、`CompletedAt`，后者优先取自 UI 收到 `run_completed` 时捕获的一次本地完成时间；输入与输出目录）、统计结果（文件、异常、跳过计数、耗时、设备数、高风险设备与主要异常类型）、展示数据（传感器总览、明细预览、`DetailPreviewCount`）及计算属性（`IsLatest`、文件名、`DetectionTimeText`（`CompletedAt` 合法时优先，否则回退合法 `CreatedAt`，非法值显示“检测时间未知”，格式 `yyyy-MM-dd HH:mm`）、`RunMetaText`（复用 `RunDurationFormatter`：小于 1 秒显示毫秒，如 `800毫秒`；`<=0`/非有限值省略；≥1 秒按秒/分/时规则显示）与状态文本）。
 - `ReportHistoryService` 按路径去重、插入到最前、按最近报告上限裁剪，并重新标记 `IsLatest`。
 
 ## 设置模型
@@ -318,14 +318,13 @@ $env:EDETECTION_NATIVE_PARITY_TRACE = "<本地随机密钥>"
 | 窗口/托盘 | `CloseToTrayOnClose`、`StartMinimizedToTray`、`AutoStartOnSignIn`、`WindowLeft`、`WindowTop`、`WindowWidth`、`WindowHeight`、`WindowPlacementVersion`（2=物理位置+DIP 尺寸+DPI，1=旧 DIP，0=旧物理像素）、`WindowPlacementDpi`、`IsWindowMaximized` |
 | 更新 | `AutomaticUpdateChecksEnabled`、`SelectedUpdateCheckIntervalIndex`（0=24h、1=3 天、2=7 天）、`LastUpdateCheckUtc`、`LastUpdateCheckVersion`、`LastNotifiedUpdateVersion`、`LastNotifiedUpdateUtc` |
 | 通知 | `EnableDesktopNotifications` |
-| LLM | `EnableLlmAssistant`、`LlmEndpoint`、`LlmModel` |
 | 外部推送 | `PushChannels`（最多 12 个渠道：Id、Provider、Name、Enabled、ServerUrl、Topic、PriorityIndex、Group、CredentialSlot）、`PushPolicy`（`all` / `stopOnSuccess` / `stopOnFailure`） |
 | 旧版推送兼容 | `EnableNtfyNotifications`、`NtfyServerUrl`、`NtfyTopic`、`SelectedNtfyPriorityIndex`（0–4）、`EnableBarkNotifications`、`BarkServerUrl`、`BarkGroup`；仅在 `PushChannels` 缺失时迁移为 `legacy-ntfy` / `legacy-bark` |
 | 日志/历史 | `SelectedLogRetentionIndex`（0–3）、`SelectedRecentReportLimitIndex`、`RecentReports` |
 | 外观 | `SelectedThemeIndex`（0–2）、`SelectedBackdropMaterial`（`Mica` / `Mica Alt` / `Acrylic`）、`SelectedBackdropIndex`（0–2，旧版兼容并双写） |
 | 诗词状态 | `EnablePoetryStatus`、`PoetryServiceUrl`、`SelectedPoetryLanguageIndex`（0–1）、`SelectedPoetryGenre`（空=随机，非空为内置体裁名，见下） |
 
-设置 JSON 仅保存非敏感值与 UI 选项索引；LLM API Key、ntfy Token、Bark 设备 Key 与推送渠道密钥不在其中。`PushChannels` 缺失时由旧 ntfy/Bark 字段生成 `legacy-ntfy` / `legacy-bark`，显式空数组表示用户已删除全部渠道；未知 provider 保留但禁用，非法条目跳过。`PushPolicy` 控制渠道之间的并发/顺序停止语义。`WriteReport` 只有一个用户入口（主页运行准备区），仍保存在本文件中并随 `DetectionRequest` 传给检测核心；设置页不再重复该开关。旧文件中的 `SelectedUpdateChannelIndex`、`UpdateFeedUrl` 与 `EnableUpdateChecks` 不再声明为设置属性；加载时检测到任一旧成员会请求一次重写，旧 `EnableUpdateChecks=false` 会映射到新的 `AutomaticUpdateChecksEnabled=false`，其余旧值不再影响检查或下载，下一次保存即删除旧成员，`SettingsVersion` 仍为 10。新增 `AutomaticUpdateChecksEnabled`、`SelectedUpdateCheckIntervalIndex`、`LastUpdateCheckUtc/Version`、`LastNotifiedUpdateVersion/Utc` 与 `WindowPlacementVersion`；窗口版本 2 保存物理位置、DIP 尺寸与 `WindowPlacementDpi`（96=100%），1 表示旧 DIP，0 表示旧物理像素。更新缓存位于同目录的 `update-cache.json`，只保存官方 API 元数据、发布说明摘要和 ETag，最多 24 小时；镜像 URL、凭据和密钥不会写入该文件。
+设置 JSON 仅保存非敏感值与 UI 选项索引；ntfy Token、Bark 设备 Key 与推送渠道密钥不在其中。`PushChannels` 缺失时由旧 ntfy/Bark 字段生成 `legacy-ntfy` / `legacy-bark`，显式空数组表示用户已删除全部渠道；未知 provider 保留但禁用，非法条目跳过。`PushPolicy` 控制渠道之间的并发/顺序停止语义。`WriteReport` 只有一个用户入口（主页运行准备区），仍保存在本文件中并随 `DetectionRequest` 传给检测核心；设置页不再重复该开关。旧文件中的 `SelectedUpdateChannelIndex`、`UpdateFeedUrl` 与 `EnableUpdateChecks` 不再声明为设置属性；加载时检测到任一旧成员会请求一次重写，旧 `EnableUpdateChecks=false` 会映射到新的 `AutomaticUpdateChecksEnabled=false`，其余旧值不再影响检查或下载，下一次保存即删除旧成员，`SettingsVersion` 仍为 10。旧文件中的 `EnableLlmAssistant`、`LlmEndpoint`、`LlmModel` 也不再声明，加载时按未知成员忽略，下一次保存即丢弃；旧密钥库中的 `E-Detection.Desktop.LLM.ApiKey*` 遗留资源在 `FileSecretVault` 加载时清理，旧 Credential Locker 中的 LLM 条目由 `LegacyCredentialMigrator` 重新枚举后删除且不导入，推送渠道的 ntfy/Bark/PushChannel 凭据与迁移 marker 完整保留。`SettingsVersion` 仍为 10。新增 `AutomaticUpdateChecksEnabled`、`SelectedUpdateCheckIntervalIndex`、`LastUpdateCheckUtc/Version`、`LastNotifiedUpdateVersion/Utc` 与 `WindowPlacementVersion`；窗口版本 2 保存物理位置、DIP 尺寸与 `WindowPlacementDpi`（96=100%），1 表示旧 DIP，0 表示旧物理像素。更新缓存位于同目录的 `update-cache.json`，只保存官方 API 元数据、发布说明摘要和 ETag，最多 24 小时；镜像 URL、凭据和密钥不会写入该文件。
 
 ```json
 {
@@ -377,7 +376,6 @@ $env:EDETECTION_NATIVE_PARITY_TRACE = "<本地随机密钥>"
 
 | 敏感项 | 资源名 | 读取/保存 |
 | --- | --- | --- |
-| LLM API Key | `E-Detection.Desktop.LLM.ApiKey` 或 `.LLM.ApiKey.<slot>` | `GetLlmApiKey` / `SaveLlmApiKey` / `ClearLlmApiKey` |
 | ntfy Token（旧版兼容） | `E-Detection.Desktop.Ntfy.Token` | `GetNtfyToken` / `SaveNtfyToken` / `ClearNtfyToken` |
 | Bark 设备 Key（旧版兼容） | `E-Detection.Desktop.Bark.DeviceKey` | `GetBarkDeviceKey` / `SaveBarkDeviceKey` / `ClearBarkDeviceKey` |
 | 推送渠道密钥 | `E-Detection.Desktop.PushChannel.<channelId>` | `GetPushChannelSecret` / `SavePushChannelSecret` / `ClearPushChannelSecret` |
@@ -386,7 +384,7 @@ $env:EDETECTION_NATIVE_PARITY_TRACE = "<本地随机密钥>"
 
 写入使用临时文件 `secrets.dat.<guid>.tmp`、`Flush(true)` 与 `File.Replace`/`File.Move` 原子替换，读写锁保护进程内访问；文件上限 256 KiB、单密钥上限 16 KiB。损坏的 JSON/版本/长度会重命名为 `secrets.dat.corrupt-*` 并按空存储继续；DPAPI 不可用或跨用户解密失败抛可读错误且保留原文件。
 
-首次启动若既无 `secrets.dat` 也无 `secrets.migrated`，会枚举旧 `PasswordVault` 中 `E-Detection.Desktop.*` 资源，批量写入并读回校验后逐条删除旧资源并写 marker；失败时保留旧资源且不写 marker，下次重试。marker 存在但文件不存在时绝不重新导入。`清除已保存的密钥` 删除整个 `secrets.dat`（保留 marker）；卸载脚本与 Inno `[UninstallDelete]` 删除 `secrets.dat`、临时/损坏文件与 marker，但保留 `settings.json`、报告和日志。
+首次启动若既无 `secrets.dat` 也无 `secrets.migrated`，会枚举旧 `PasswordVault` 中的推送渠道、ntfy 与 Bark 资源，批量写入并读回校验后逐条删除旧资源并写 marker；失败时保留旧资源且不写 marker，下次重试。marker 存在但文件不存在时绝不重新导入。`清除已保存的密钥` 删除整个 `secrets.dat`（保留 marker）；卸载脚本与 Inno `[UninstallDelete]` 删除 `secrets.dat`、临时/损坏文件与 marker，但保留 `settings.json`、报告和日志。
 
 ### 检测阈值：`DetectionConfigSettings`
 
@@ -422,7 +420,7 @@ $env:EDETECTION_NATIVE_PARITY_TRACE = "<本地随机密钥>"
 | --- | --- | --- |
 | 1 | `检测概览` | 运行指标与高风险设备 Top 10。 |
 | 2 | `异常明细` | 全部可报告异常及测点值。 |
-| 3 | `设备汇总` | 按业务位置/rawId 聚合设备。 |
+| 3 | `设备汇总` | 按完整规范化业务位置 + 设备身份（`DeviceIdentity`）聚合设备。 |
 | 4 | `异常分类统计` | 按问题类型、建筑、变压器计数。 |
 | 5 | `传感器状态` | 每个文件的离线、故障、未配置、跳过状态。 |
 | 6 | `检测配置` | 实际阈值、规则开关与运行信息。 |
@@ -467,7 +465,7 @@ $env:EDETECTION_NATIVE_PARITY_TRACE = "<本地随机密钥>"
 
 ### `设备汇总`
 
-列：`建筑`、`设备路径`、`变压器`、`异常记录数`、`主要异常类型`、`首次异常时间`、`末次异常时间`、`最高严重等级`、`建议优先级`。分组键为“业务位置 + rawId”，与工作台设备列表同一份数据。首次/末次异常时间取组内明细 `Date + Time` 解析后的最早/最晚；`日期未知`、空时间或不可解析时间不参与比较，也不会用裸小时或当前时间伪造，全部不可解析时留空。
+列：`建筑`、`设备路径`、`变压器`、`异常记录数`、`主要异常类型`、`首次异常时间`、`末次异常时间`、`最高严重等级`、`建议优先级`。分组键为完整规范化业务位置 + 设备身份（`DeviceIdentity`），与工作台设备列表同一份数据。首次/末次异常时间取组内明细 `Date + Time` 解析后的最早/最晚；`日期未知`、空时间或不可解析时间不参与比较，也不会用裸小时或当前时间伪造，全部不可解析时留空。
 
 ### `异常分类统计`
 
@@ -510,6 +508,7 @@ power_factor
 detail_output
 FREEZE_COUNT_THRESHOLD
 FREEZE_STD_THRESHOLD
+FREEZE_CONSTANT_SCOPE
 ```
 
 空行之后依次写入运行信息：
@@ -530,11 +529,11 @@ generated_at
 
 ### 发布安全
 
-- 临时文件名：`.{reportName}.{guid}.tmp`；成功校验后 `File.Move` 到最终名。
+- 临时文件名：`.ed-tmp-{guid}.tmp`（路径过长时使用 `.t{guid}.tmp`）；成功校验后 `File.Move` 到最终名，并发目标被占用时重新选择唯一路径。
 - 校验 11 个必需 ZIP 条目存在（`[Content_Types].xml`、`_rels/.rels`、`xl/workbook.xml`、`xl/_rels/workbook.xml.rels`、`xl/styles.xml`、`xl/worksheets/sheet1.xml`…`sheet6.xml`），且每个 XML 条目可被 `XDocument.Load` 解析；工作表名称与顺序固定为六表契约。
 - 失败时删除临时文件；不会留下最终名半成品。
-- 文本单元格做 XML 转义；以 `= + - @` 开头的文本加前导单引号；XML 1.0 非法控制字符丢弃，合法代理对保留。
-- 首行冻结（`A2`）、自动筛选、列宽按内容截断到 42；六表均无合并单元格。
+- 文本单元格使用 `inlineStr` 并做 XML 转义；不添加可见前导撇号，保留公式字符原样；XML 1.0 非法控制字符丢弃，合法代理对保留。
+- 首行冻结（`A2`）、数据表启用自动筛选（概览与检测配置不启用）、列宽按内容截断到 42；六表均无合并单元格。
 
 ## 规则管线数据模型
 

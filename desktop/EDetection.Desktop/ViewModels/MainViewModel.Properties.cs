@@ -16,8 +16,7 @@ using Windows.ApplicationModel.DataTransfer;
 namespace EDetection.Desktop.ViewModels;
 
 public partial class MainViewModel
-    : ObservableObject,
-        ILlmAssistantSettings
+    : ObservableObject
 {
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShellStatus))]
@@ -124,40 +123,8 @@ public partial class MainViewModel
     public partial bool EnableDesktopNotifications { get; set; } = true;
 
     [ObservableProperty]
-    public partial bool EnableLlmAssistant { get; set; }
-
-    [ObservableProperty]
-    public partial string LlmEndpoint { get; set; } = "";
-
-    [ObservableProperty]
-    public partial string LlmModel { get; set; } = "";
-
-    [ObservableProperty]
-    public partial string PendingLlmApiKey { get; set; } = "";
-
-    [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(ClearLlmApiKeyCommand))]
-    public partial string LlmApiKeyStatusText { get; set; } = "尚未保存";
-
-    [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(ClearLlmApiKeyCommand))]
     [NotifyCanExecuteChangedFor(nameof(ClearAllSavedSecretsCommand))]
-    public partial bool HasLlmApiKey { get; set; }
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasAnySavedSecret))]
-    [NotifyCanExecuteChangedFor(nameof(ClearAllSavedSecretsCommand))]
-    public partial bool HasAnySavedLlmApiKey { get; set; }
-
-    [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(TestLlmConnectionCommand))]
-    public partial bool IsTestingLlmConnection { get; set; }
-
-    /// <summary>
-    /// Drives the single cleanup entry for secrets kept outside settings.json.
-    /// The assistant flag enumerates every service slot plus the legacy entry.
-    /// </summary>
-    public bool HasAnySavedSecret => HasAnySavedLlmApiKey || HasPushChannelSecrets;
+    public partial bool HasAnySavedSecret { get; set; }
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(CheckForUpdatesCommand))]
@@ -283,6 +250,7 @@ public partial class MainViewModel
     [NotifyPropertyChangedFor(nameof(IsShowingReportSnapshot))]
     [NotifyPropertyChangedFor(nameof(WorkbenchStatusText))]
     [NotifyPropertyChangedFor(nameof(WorkbenchProgressPercent))]
+    [NotifyPropertyChangedFor(nameof(TelemetryProgressPercentText))]
     [NotifyPropertyChangedFor(nameof(WorkbenchProcessedSummary))]
     [NotifyPropertyChangedFor(nameof(WorkbenchAnomalyFiles))]
     [NotifyPropertyChangedFor(nameof(WorkbenchAnomalyRecords))]
@@ -581,8 +549,6 @@ public partial class MainViewModel
     {
         SavePreferenceSettings();
     }
-
-    partial void OnEnableLlmAssistantChanged(bool value) => SavePreferenceSettings();
 
     partial void OnWriteReportChanged(bool value)
     {

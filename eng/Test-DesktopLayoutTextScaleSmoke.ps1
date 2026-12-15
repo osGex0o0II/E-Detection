@@ -409,6 +409,14 @@ function Get-ElementBounds([System.Windows.Automation.AutomationElement]$Element
     }
 }
 
+function Test-BoundsOverlap($Left, $Right) {
+    $margin = 1
+    return ($Left.X + $Left.Width -gt $Right.X + $margin) `
+        -and ($Right.X + $Right.Width -gt $Left.X + $margin) `
+        -and ($Left.Y + $Left.Height -gt $Right.Y + $margin) `
+        -and ($Right.Y + $Right.Height -gt $Left.Y + $margin)
+}
+
 function Get-AutomationScrollState([System.Windows.Automation.AutomationElement]$Element) {
     if ($null -eq $Element) {
         return $null
@@ -916,13 +924,26 @@ try {
         $issueFilter = Wait-ForAutomationElement $handle "筛选异常类型" $WaitSeconds
     }
 
+    $clearDetailFiltersElement = Find-AutomationElementByIdOrNull $handle "ClearDetailFiltersButton" 2
+    if ($null -eq $clearDetailFiltersElement) {
+        $clearDetailFiltersElement = Wait-ForAutomationElement $handle "清除筛选" $WaitSeconds
+    }
     $severityFilterBounds = Get-ElementBounds $severityFilter
     $issueFilterBounds = Get-ElementBounds $issueFilter
+    $clearFilterBounds = Get-ElementBounds $clearDetailFiltersElement
     $detailFilterWrapped = $detailSearchBounds.Y + (8 * $scale) -lt $severityFilterBounds.Y `
-        -and [Math]::Abs($severityFilterBounds.Y - $issueFilterBounds.Y) -le (12 * $scale)
-    $detailFilterFits = ($detailSearchBounds.X + $detailSearchBounds.Width) -le ($workbenchRight + 1) `
+        -and [Math]::Abs($severityFilterBounds.Y - $issueFilterBounds.Y) -le (12 * $scale) `
+        -and [Math]::Abs($severityFilterBounds.Y - $clearFilterBounds.Y) -le (12 * $scale)
+    $detailFilterNoOverlap = -not (Test-BoundsOverlap $severityFilterBounds $issueFilterBounds) `
+        -and -not (Test-BoundsOverlap $issueFilterBounds $clearFilterBounds) `
+        -and -not (Test-BoundsOverlap $severityFilterBounds $clearFilterBounds) `
+        -and ($detailSearchBounds.Y + $detailSearchBounds.Height) -le ($severityFilterBounds.Y + 1)
+    $detailFilterFits = $detailSearchBounds.X -ge ($workbenchBounds.X - 1) `
+        -and ($detailSearchBounds.X + $detailSearchBounds.Width) -le ($workbenchRight + 1) `
         -and ($severityFilterBounds.X + $severityFilterBounds.Width) -le ($workbenchRight + 1) `
-        -and ($issueFilterBounds.X + $issueFilterBounds.Width) -le ($workbenchRight + 1)
+        -and ($issueFilterBounds.X + $issueFilterBounds.Width) -le ($workbenchRight + 1) `
+        -and ($clearFilterBounds.X + $clearFilterBounds.Width) -le ($workbenchRight + 1) `
+        -and ($detailSearchBounds.X + $detailSearchBounds.Width) -ge ($clearFilterBounds.X + $clearFilterBounds.Width - (8 * $scale))
     $detailScreenshotPath = Join-Path $outputFull "layout-textscale-$($Width)x$($Height)-detail-$timestamp.png"
     Save-WindowScreenshot $handle $detailScreenshotPath
 
@@ -982,6 +1003,7 @@ try {
         -and $detailHeaderFits `
         -and $detailValueColumnHidden `
         -and $detailFilterWrapped `
+        -and $detailFilterNoOverlap `
         -and $detailFilterFits `
         -and $runtimeTabSelected `
         -and $runtimeFilterTwoRows `
@@ -1064,7 +1086,9 @@ try {
         SortDeviceBounds = $sortDeviceBounds
         WorkbenchRightPhysical = [Math]::Round($workbenchRight, 1)
         DetailFilterWrapped = $detailFilterWrapped
+        DetailFilterNoOverlap = $detailFilterNoOverlap
         DetailFilterFits = $detailFilterFits
+        ClearFilterBounds = $clearFilterBounds
         RuntimeTabSelected = $runtimeTabSelected
         RuntimeFilterTwoRows = $runtimeFilterTwoRows
         RuntimeFilterFits = $runtimeFilterFits
@@ -1126,8 +1150,8 @@ try {
         throw "Layout text-scale smoke failed: the anomaly-value sort header still occupies the pane while detail_output is off."
     }
 
-    if (!$detailFilterWrapped -or !$detailFilterFits) {
-        throw "Layout text-scale smoke failed: detail filters do not wrap inside the pane (wrapped=$detailFilterWrapped, fit=$detailFilterFits)."
+    if (!$detailFilterWrapped -or !$detailFilterNoOverlap -or !$detailFilterFits) {
+        throw "Layout text-scale smoke failed: detail filters do not wrap without overlap inside the pane (wrapped=$detailFilterWrapped, noOverlap=$detailFilterNoOverlap, fit=$detailFilterFits)."
     }
 
     if (!$runtimeTabSelected -or !$runtimeFilterTwoRows -or !$runtimeFilterFits) {

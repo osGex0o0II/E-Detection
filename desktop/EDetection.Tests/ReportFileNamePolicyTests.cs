@@ -117,6 +117,81 @@ public sealed class ReportFileNamePolicyTests
     }
 
     [Fact]
+    public void ValidationUsesTheLongestDurationExpansion()
+    {
+        var longDurationTemplate = new string('a', 85) + "_{duration}";
+        Assert.True(ReportFileNamePolicy.TryValidateTemplate(longDurationTemplate, out var error), error);
+
+        Assert.True(
+            ReportFileNamePolicy.TryResolveTemplate(
+                "报告_{duration}",
+                new DateTime(2026, 12, 15, 14, 30, 15),
+                TimeSpan.FromDays(2),
+                out var baseName,
+                out error),
+            error);
+        Assert.Equal("报告_172800s", baseName);
+
+        // With a 1-day probe this 104-character template (94 + {duration})
+        // would pass, but the maximum 12-digit duration makes the base name
+        // exceed 100 characters.
+        var borderTemplate = new string('a', 94) + "{duration}";
+        Assert.False(ReportFileNamePolicy.TryValidateTemplate(borderTemplate, out error));
+        Assert.False(string.IsNullOrWhiteSpace(error));
+    }
+
+    [Fact]
+    public void UniquePathCheckIncludesSuffixLength()
+    {
+        var outputRoot = @"C:\" + new string('r', 150);
+        var baseName = new string('b', 100);
+        var baseCandidate = Path.Combine(outputRoot, baseName + ".xlsx");
+        Assert.Equal(259, baseCandidate.Length);
+
+        Assert.True(
+            ReportFileNamePolicy.TryBuildUniquePath(
+                outputRoot,
+                baseName,
+                pathExists: _ => false,
+                out var basePath,
+                out var error),
+            error);
+        Assert.Equal(baseCandidate, basePath);
+        Assert.True(ReportFileNamePolicy.IsFullPathWithinLimit(basePath));
+
+        Assert.False(
+            ReportFileNamePolicy.TryBuildUniquePath(
+                outputRoot,
+                baseName,
+                pathExists: path => string.Equals(path, baseCandidate, StringComparison.Ordinal),
+                out _,
+                out error));
+        Assert.False(string.IsNullOrWhiteSpace(error));
+    }
+
+    [Fact]
+    public void UniquePathSkipsSuffixCandidatesThatExceedTheLimit()
+    {
+        var outputRoot = @"C:\" + new string('r', 150);
+        var baseName = new string('b', 98);
+        var baseCandidate = Path.Combine(outputRoot, baseName + ".xlsx");
+        var suffixedCandidate = Path.Combine(outputRoot, baseName + "_1.xlsx");
+        Assert.Equal(257, baseCandidate.Length);
+        Assert.Equal(259, suffixedCandidate.Length);
+
+        Assert.True(
+            ReportFileNamePolicy.TryBuildUniquePath(
+                outputRoot,
+                baseName,
+                pathExists: path => string.Equals(path, baseCandidate, StringComparison.Ordinal),
+                out var chosen,
+                out var error),
+            error);
+        Assert.Equal(suffixedCandidate, chosen);
+        Assert.True(ReportFileNamePolicy.IsFullPathWithinLimit(chosen));
+    }
+
+    [Fact]
     public void AppSettingsCarriesAnEditableDefaultTemplateWithoutChangingSettingsVersion()
     {
         var defaults = new AppSettings();

@@ -286,8 +286,6 @@ public sealed class BarkNotificationServiceTests
         public string GetNtfyToken() => "";
 
         public string GetBarkDeviceKey() => deviceKey;
-
-        public string GetLlmApiKey() => "";
     }
 
     private sealed class CapturingHandler(HttpStatusCode statusCode = HttpStatusCode.OK) : HttpMessageHandler

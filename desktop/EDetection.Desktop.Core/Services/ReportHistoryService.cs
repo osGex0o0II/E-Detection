@@ -5,6 +5,11 @@ namespace EDetection.Desktop.Services;
 
 public sealed class ReportHistoryService
 {
+    private readonly Func<DateTime> _clock;
+
+    public ReportHistoryService(Func<DateTime>? clock = null) =>
+        _clock = clock ?? (() => DateTime.Now);
+
     public void Load(
         ObservableCollection<RecentReport> target,
         IEnumerable<RecentReport> reports,
@@ -53,18 +58,21 @@ public sealed class ReportHistoryService
 
         var existing = reports.FirstOrDefault(
             r => string.Equals(r.Path, path, StringComparison.OrdinalIgnoreCase));
+        var sameRun = existing is not null
+            && string.Equals(existing.RunId ?? "", context.RunId ?? "", StringComparison.Ordinal);
         if (existing is not null)
         {
             clearedSelectedReport = ReferenceEquals(selectedReport, existing);
             reports.Remove(existing);
         }
 
-        var now = context.CompletedAtLocal ?? DateTime.Now;
-        var item = existing ?? new RecentReport();
+        var now = context.CompletedAtLocal ?? _clock();
+        var item = sameRun ? existing! : new RecentReport();
+        item.RunId = context.RunId ?? "";
         item.Path = path;
-        item.CreatedAt = string.IsNullOrWhiteSpace(item.CreatedAt)
-            ? now.ToString("yyyy-MM-dd HH:mm")
-            : item.CreatedAt;
+        item.CreatedAt = sameRun && !string.IsNullOrWhiteSpace(item.CreatedAt)
+            ? item.CreatedAt
+            : now.ToString("yyyy-MM-dd HH:mm");
         item.CompletedAt = now.ToString("yyyy-MM-dd HH:mm:ss");
         item.InputDirectory = evt?.InputDirectory ?? context.InputDirectory;
         item.OutputDirectory = evt?.OutputDirectory ?? context.OutputDirectory;

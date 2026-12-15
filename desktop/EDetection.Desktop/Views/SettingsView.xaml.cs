@@ -238,8 +238,9 @@ public sealed partial class SettingsView : UserControl
 
     /// <summary>
     /// Commits TextBox/PasswordBox text that is still waiting for focus loss
-    /// (input/output paths, assistant endpoint/model/key and push-channel fields).
-    /// Called at page switches, import/export, close and tray boundaries.
+    /// (input/output paths, poetry source, report file name template and
+    /// push-channel fields).  Called at page switches, import/export, close and
+    /// tray boundaries.
     /// </summary>
     public bool CommitPendingTextEdits() =>
         TextEditCommitter.CommitPendingEdits(SettingsRoot);

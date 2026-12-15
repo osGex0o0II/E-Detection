@@ -28,43 +28,17 @@ public interface IBarkNotificationSettings
     string BarkGroup { get; }
 }
 
-public interface ILlmAssistantSettings
-{
-    bool EnableLlmAssistant { get; }
-
-    string LlmEndpoint { get; }
-
-    string LlmModel { get; }
-}
-
 // Secrets live in the app-local DPAPI file store in this assembly.  The shell
 // facade and tests see only this read/save/clear contract.
 //
 // Push channel secrets use one vault resource per channel id.  The legacy
 // ntfy/Bark resources stay readable so migrated channels keep working without
-// copying a secret during the settings migration.  Assistant secrets use one
-// resource per service slot so an endpoint switch cannot read the old key.
+// copying a secret during the settings migration.
 public interface IAppCredentialStore
 {
     string GetNtfyToken();
 
     string GetBarkDeviceKey();
-
-    string GetLlmApiKey(string slot) => "";
-
-    void SaveLlmApiKey(string slot, string secret)
-    {
-    }
-
-    void ClearLlmApiKey(string slot)
-    {
-    }
-
-    bool HasLlmApiKey(string slot) => false;
-
-    void MigrateLegacyLlmApiKey(string slot)
-    {
-    }
 
     bool HasAnySavedSecret() => false;
 

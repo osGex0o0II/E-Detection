@@ -395,8 +395,6 @@ public sealed class PushChannelDispatcherTests
 
         public string GetBarkDeviceKey() => "";
 
-        public string GetLlmApiKey() => "";
-
         public string GetPushChannelSecret(string channelId, PushCredentialSlot slot) =>
             _pushSecrets.TryGetValue($"{channelId}:{(int)slot}", out var secret) ? secret : "";
 

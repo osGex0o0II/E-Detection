@@ -16,8 +16,7 @@ using Windows.ApplicationModel.DataTransfer;
 namespace EDetection.Desktop.ViewModels;
 
 public partial class MainViewModel
-    : ObservableObject,
-        ILlmAssistantSettings
+    : ObservableObject
 {
     /// <summary>
     /// Raised before an action that consumes visible editor values (start,

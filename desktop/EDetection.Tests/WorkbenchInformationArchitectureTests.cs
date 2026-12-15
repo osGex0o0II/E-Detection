@@ -122,6 +122,20 @@ public sealed class WorkbenchInformationArchitectureTests
         Assert.Contains("private void ShowWorkbenchFeedback(string message)", commands);
     }
 
+    [Fact]
+    public void TelemetryProgressPercentTextNotifiesWhenSelectedReportChanges()
+    {
+        var properties = ReadSource("desktop/EDetection.Desktop/ViewModels/MainViewModel.Properties.cs")
+            .Replace("\r\n", "\n");
+        var marker = "public partial RecentReport? SelectedReport";
+        var end = properties.IndexOf(marker, StringComparison.Ordinal);
+        Assert.True(end > 0);
+        var start = properties.LastIndexOf("[ObservableProperty]", end, StringComparison.Ordinal);
+        Assert.True(start > 0);
+        var attributes = properties[start..end];
+        Assert.Contains("[NotifyPropertyChangedFor(nameof(TelemetryProgressPercentText))]", attributes);
+    }
+
     private static string ReadSource(string relativePath)
     {
         for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)

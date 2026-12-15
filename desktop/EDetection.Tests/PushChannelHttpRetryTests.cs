@@ -140,8 +140,6 @@ public sealed class PushChannelHttpRetryTests
 
         public string GetBarkDeviceKey() => deviceKey;
 
-        public string GetLlmApiKey() => "";
-
         public string GetPushChannelSecret(string channelId, PushCredentialSlot slot) =>
             deviceKey;
 

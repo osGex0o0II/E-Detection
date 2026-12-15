@@ -13,6 +13,8 @@ public sealed class PoetryRefreshPolicy
 {
     public static readonly TimeSpan MinimumRefreshInterval = TimeSpan.FromMinutes(15);
 
+    public static readonly TimeSpan MinimumCacheRefillInterval = TimeSpan.FromMinutes(1);
+
     private static readonly TimeSpan[] RetryableBackoff =
     [
         TimeSpan.FromMinutes(5),
@@ -21,6 +23,7 @@ public sealed class PoetryRefreshPolicy
     ];
 
     private readonly TimeSpan _minimumRefreshInterval;
+    private DateTimeOffset? _lastCacheRefill;
 
     public PoetryRefreshPolicy(
         PoetryStatusSnapshot? initiallyApplied = null,
@@ -96,6 +99,7 @@ public sealed class PoetryRefreshPolicy
         Pending = null;
         LastSuccess = null;
         BackoffUntil = null;
+        _lastCacheRefill = null;
         ConsecutiveFailures = 0;
         return true;
     }
@@ -115,6 +119,29 @@ public sealed class PoetryRefreshPolicy
 
         return true;
     }
+
+    /// <summary>
+    /// Refilling a below-target cache queue is allowed on its own short cadence.
+    /// The normal 15-minute refresh throttle must not leave the strip with an
+    /// empty queue after a few page switches; retry backoff still applies.
+    /// </summary>
+    public bool TryBeginCacheRefill(DateTimeOffset now)
+    {
+        if (BackoffUntil is { } backoffUntil && now < backoffUntil)
+        {
+            return false;
+        }
+
+        if (_lastCacheRefill is { } lastRefill
+            && now - lastRefill < MinimumCacheRefillInterval)
+        {
+            return false;
+        }
+
+        return true;
+    }
+
+    public void RecordCacheRefill(DateTimeOffset now) => _lastCacheRefill = now;
 
     /// <summary>
     /// Records a successful fetch.  Returns the snapshot when it may be shown

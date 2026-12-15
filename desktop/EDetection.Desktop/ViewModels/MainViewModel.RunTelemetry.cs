@@ -29,6 +29,7 @@ public sealed partial class MainViewModel
     private double? _pendingTaskbarPercent;
     private bool _hasPendingFileEvents;
     private bool _runtimeLogRefreshPending;
+    private bool _runCompletionApplied;
     private long _lastRuntimeLogBatchRefreshTicks;
 
     private void StartRunTelemetry()
@@ -84,6 +85,7 @@ public sealed partial class MainViewModel
         _runStopwatch.Reset();
         _runPhase = RunTelemetryPhase.Idle;
         _runtimeLogRefreshPending = false;
+        _runCompletionApplied = false;
         _lastRuntimeLogBatchRefreshTicks = 0;
     }
 
@@ -247,6 +249,18 @@ public sealed partial class MainViewModel
     {
         _completionElapsed = _runStopwatch.Elapsed;
         _runStopwatch.Stop();
+        if (!RunDisplayTimingPolicy.ShouldHoldCompletion(_runPhase, TotalFiles))
+        {
+            // Empty/zero-file runs end directly as Empty and must not show a
+            // 400 ms Completing frame or capture a fake completion timestamp.
+            if (!_runCompletionApplied)
+            {
+                ApplyPendingRunCompletion(captureCompletedAt: false);
+            }
+
+            return;
+        }
+
         SetRunPhase(RunTelemetryPhase.Completing);
         IsRunCompleting = true;
         StatusText = RunStatusText.Completing;
@@ -270,10 +284,18 @@ public sealed partial class MainViewModel
         ApplyPendingRunCompletion();
     }
 
-    private void ApplyPendingRunCompletion()
+    private void ApplyPendingRunCompletion(bool captureCompletedAt = true)
     {
         FlushPendingFileEvents();
-        CaptureRunCompletedAt();
+        if (captureCompletedAt)
+        {
+            CaptureRunCompletedAt();
+        }
+        else
+        {
+            ClearRunCompletedAt();
+        }
+
         var evt = _pendingCompletionEvent;
         var action = _pendingCompletionAction;
         if (evt is null || action is null)
@@ -288,6 +310,7 @@ public sealed partial class MainViewModel
         }
 
         ClearPendingCompletion();
+        _runCompletionApplied = true;
         ApplyRunEventAction(action, evt);
     }
 

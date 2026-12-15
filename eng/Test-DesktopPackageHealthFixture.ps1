@@ -77,6 +77,7 @@ function New-NativePackageFixture([string]$Root) {
         "Controls\BrandMark.xbf",
         "config.json",
         "DesktopPathSafety.ps1",
+        "DesktopUiAutomation.ps1",
         "Install-Desktop.ps1",
         "Uninstall-Desktop.ps1",
         "Test-DesktopPackageHealth.ps1",

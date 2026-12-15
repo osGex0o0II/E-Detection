@@ -413,36 +413,65 @@ public sealed partial class DetectionWorkbenchView : UserControl
             ? GridLength.Auto
             : new GridLength(0);
 
+        if (stacked)
+        {
+            // Stacked: search owns row 0 across the whole grid.  Row 1 uses
+            // three independent columns in definition order:
+            //   col 0 severity (star), col 1 issue type (star), col 2 clear (auto)
+            // and the two wide-only columns collapse to zero.
+            DetailSearchColumn.Width = stacked
+                ? new GridLength(1, GridUnitType.Star)
+                : new GridLength(320);
+            DetailSearchColumn.MinWidth = stacked ? 0 : 220;
+            DetailSearchColumn.MaxWidth = stacked ? double.PositiveInfinity : 360;
+
+            DetailSeverityColumn.Width = stacked
+                ? new GridLength(1, GridUnitType.Star)
+                : GridLength.Auto;
+            DetailSeverityColumn.MinWidth = stacked ? 0 : 72;
+            DetailSeverityColumn.MaxWidth = stacked ? double.PositiveInfinity : 160;
+
+            DetailIssueColumn.Width = GridLength.Auto;
+            DetailIssueColumn.MinWidth = stacked ? 0 : 120;
+            DetailIssueColumn.MaxWidth = stacked ? double.PositiveInfinity : 260;
+
+            DetailClearColumn.Width = stacked
+                ? new GridLength(0)
+                : GridLength.Auto;
+            DetailFilterFillerColumn.Width = new GridLength(0);
+            DetailSearchBox.MaxWidth = double.PositiveInfinity;
+
+            Place(DetailSearchBox, 0, 0, 5);
+            Place(SeverityFilter, 1, 0);
+            Place(IssueTypeFilter, 1, 1);
+            Place(ClearDetailFiltersButton, 1, 2);
+            return;
+        }
+
         // Wide: search is a fixed, comfortable field, the two selectors take
-        // only the width their content needs and "清除筛选" sits after them.
-        // The trailing star column absorbs the remaining space instead of
+        // only the width their content needs, "清除筛选" sits after them and
+        // the trailing star column absorbs the remaining space instead of
         // stretching the search box across the whole pane.
-        DetailSearchColumn.Width = stacked
-            ? new GridLength(1, GridUnitType.Star)
-            : new GridLength(320);
-        DetailSearchColumn.MinWidth = stacked ? 0 : 220;
-        DetailSearchColumn.MaxWidth = stacked ? double.PositiveInfinity : 360;
+        DetailSearchColumn.Width = new GridLength(320);
+        DetailSearchColumn.MinWidth = 220;
+        DetailSearchColumn.MaxWidth = 360;
 
-        DetailSeverityColumn.Width = stacked
-            ? new GridLength(1, GridUnitType.Star)
-            : GridLength.Auto;
-        DetailSeverityColumn.MinWidth = stacked ? 0 : 72;
-        DetailSeverityColumn.MaxWidth = stacked ? double.PositiveInfinity : 160;
+        DetailSeverityColumn.Width = GridLength.Auto;
+        DetailSeverityColumn.MinWidth = 72;
+        DetailSeverityColumn.MaxWidth = 160;
 
-        DetailIssueColumn.Width = stacked
-            ? new GridLength(1, GridUnitType.Star)
-            : GridLength.Auto;
-        DetailIssueColumn.MinWidth = stacked ? 0 : 120;
-        DetailIssueColumn.MaxWidth = stacked ? double.PositiveInfinity : 260;
+        DetailIssueColumn.Width = GridLength.Auto;
+        DetailIssueColumn.MinWidth = 120;
+        DetailIssueColumn.MaxWidth = 260;
 
-        DetailFilterFillerColumn.Width = stacked
-            ? new GridLength(0)
-            : new GridLength(1, GridUnitType.Star);
+        DetailClearColumn.Width = GridLength.Auto;
+        DetailFilterFillerColumn.Width = new GridLength(1, GridUnitType.Star);
+        DetailSearchBox.MaxWidth = 360;
 
-        Place(DetailSearchBox, 0, 0, stacked ? 3 : 1);
-        Place(SeverityFilter, stacked ? 1 : 0, stacked ? 0 : 1);
-        Place(IssueTypeFilter, stacked ? 1 : 0, stacked ? 1 : 2);
-        Place(ClearDetailFiltersButton, stacked ? 1 : 0, stacked ? 2 : 3);
+        Place(DetailSearchBox, 0, 0);
+        Place(SeverityFilter, 0, 1);
+        Place(IssueTypeFilter, 0, 2);
+        Place(ClearDetailFiltersButton, 0, 3);
     }
 
     private void ApplyDetailLayout(bool card, bool showValue)
@@ -494,7 +523,7 @@ public sealed partial class DetectionWorkbenchView : UserControl
                 ? new GridLength(0)
                 : new GridLength(1.4, GridUnitType.Star)
             : card
-                ? new GridLength(1, GridUnitType.Star)
+                ? new GridLength(0)
                 : GridLength.Auto;
         DetailHeaderValueColumn.MinWidth = !showValue
             ? card ? 0 : 120
@@ -506,17 +535,22 @@ public sealed partial class DetectionWorkbenchView : UserControl
 
         if (card)
         {
+            // Card mode uses three equal sort columns.  Every visible row fills
+            // all three: row 0 has severity/issue/value (or severity/issue/
+            // recommendation), row 1 has device plus recommendation spanning
+            // the remaining width (or device across the full row).
             Place(DetailHeaderSeverityButton, 0, 0);
             Place(DetailHeaderIssueButton, 0, 1);
-            Place(DetailHeaderDeviceButton, 1, 0);
             if (showValue)
             {
                 Place(DetailHeaderValueButton, 0, 2);
-                Place(DetailHeaderRecommendationButton, 1, 1);
+                Place(DetailHeaderDeviceButton, 1, 0);
+                Place(DetailHeaderRecommendationButton, 1, 1, 2);
             }
             else
             {
                 Place(DetailHeaderRecommendationButton, 0, 2);
+                Place(DetailHeaderDeviceButton, 1, 0, 3);
             }
 
             return;

@@ -4,6 +4,4 @@ public sealed record RunTelemetrySnapshot(
     string ElapsedText,
     string SpeedText,
     string ProgressDetailText,
-    bool IsIndeterminate,
-    bool ShowError,
-    bool ShowPaused);
+    bool IsIndeterminate);

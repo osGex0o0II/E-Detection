@@ -78,7 +78,9 @@ public static partial class ReportDateText
             return "";
         }
 
-        text = DateTokenPattern().Replace(text, " ");
+        text = DateTokenPattern().Replace(
+            text,
+            match => TryParse(match.Value, out _) ? " " : match.Value);
         text = SeparatorRunPattern().Replace(text, "_");
         return text.Trim(' ', '_', '.', '-', '—', '·');
     }

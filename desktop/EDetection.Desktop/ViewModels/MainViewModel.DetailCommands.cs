@@ -15,8 +15,7 @@ using Windows.ApplicationModel.DataTransfer;
 namespace EDetection.Desktop.ViewModels;
 
 public partial class MainViewModel
-    : ObservableObject,
-        ILlmAssistantSettings
+    : ObservableObject
 {
     private void AddLog(string kind, string message)
     {

@@ -203,13 +203,6 @@ public sealed partial class SettingsView
         new("桌面通知", "通知", "桌面通知 通知 toast 开关", "NotificationsSection", TargetName: "DesktopNotificationCard"),
         new("桌面通知测试", "通知", "桌面通知 通知 测试 toast Windows 系统设置", "NotificationsSection", TargetName: "DesktopNotificationCard"),
         new("Windows 通知设置", "通知", "Windows 系统 通知 设置 ms-settings", "NotificationsSection", TargetName: "DesktopNotificationCard"),
-        new("智能助手", "智能助手", "llm ai 智能助手 模型 api key 测试", "LlmSection", TargetName: "LlmAssistantCard"),
-        new("启用智能助手", "智能助手", "llm ai 智能助手 启用 开关", "LlmSection", TargetName: "LlmAssistantCard"),
-        new("服务预设", "智能助手", "预设 openai deepseek ollama 智谱 glm 自定义 服务", "LlmSection", TargetName: "LlmPresetRow", ExpanderName: "LlmConnectionExpander"),
-        new("智能助手服务地址", "智能助手", "llm endpoint 服务地址 地址 基础路径 https", "LlmSection", TargetName: "LlmEndpointRow", ExpanderName: "LlmConnectionExpander"),
-        new("智能助手模型", "智能助手", "llm 模型 model 名称", "LlmSection", TargetName: "LlmModelRow", ExpanderName: "LlmConnectionExpander"),
-        new("访问密钥", "智能助手", "llm api key 凭据 密钥 本应用 存储", "LlmSection", TargetName: "LlmApiKeyRow", ExpanderName: "LlmConnectionExpander"),
-        new("数据去向", "智能助手", "发送 服务 host 本机 ollama 数据 去向", "LlmSection", TargetName: "LlmDestinationHint", ExpanderName: "LlmConnectionExpander"),
         new("消息推送", "通知", "推送 通知 ntfy bark 渠道 主题 topic token 优先级 分组 测试 策略", "NotificationsSection", TargetName: "PushChannelsSection"),
         new("推送渠道", "通知", "推送 渠道 添加 删除 排序 ntfy bark", "NotificationsSection", TargetName: "PushChannelList"),
         new("推送渠道名称", "通知", "推送 渠道 名称 重命名 唯一 同名", "NotificationsSection", TargetName: "PushChannelList", ExpandAllForSearch: true),
@@ -231,7 +224,7 @@ public sealed partial class SettingsView
         new("安装方式", "关于", "安装 安装版 便携版 包", "AboutSection", TargetName: "AboutInstallModeText"),
         new("维护与安全", "关于", "维护 安全 重置 设置 清除 密钥 凭据", "AboutSection", TargetName: "AboutMaintenanceSection"),
         new("重置设置", "关于", "重置 恢复 默认 设置", "AboutSection", TargetName: "ResetSettingsCard"),
-        new("清除已保存的密钥", "关于", "清除 密钥 凭据 llm 推送渠道 push channel", "AboutSection", TargetName: "ClearSavedSecretsCard"),
+        new("清除已保存的密钥", "关于", "清除 密钥 凭据 推送渠道 ntfy bark push channel", "AboutSection", TargetName: "ClearSavedSecretsCard"),
     ];
 
     private sealed record SettingsSearchEntry(

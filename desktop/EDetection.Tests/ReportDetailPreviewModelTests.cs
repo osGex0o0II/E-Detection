@@ -77,7 +77,7 @@ public sealed class ReportDetailPreviewModelTests
         };
 
         Assert.Equal("0 异常 · 0 异常文件", empty.Summary);
-        Assert.Contains("用时 12.3 秒", empty.RunMetaText, StringComparison.Ordinal);
+        Assert.Contains("用时 12秒", empty.RunMetaText, StringComparison.Ordinal);
         Assert.Equal("3 异常 · 1 异常文件 · 2/2 文件", completed.Summary);
     }
 
@@ -85,8 +85,8 @@ public sealed class ReportDetailPreviewModelTests
     [InlineData(0.8, "800毫秒")]
     [InlineData(0.001, "1毫秒")]
     [InlineData(0.9999, "999毫秒")]
-    [InlineData(1.5, "1.5 秒")]
-    public void RecentReport_SubSecondDurationUsesMilliseconds(double seconds, string expected)
+    [InlineData(1.5, "2秒")]
+    public void RecentReport_ShortDurationMatchesTelemetryFormatter(double seconds, string expected)
     {
         var report = new RecentReport
         {
@@ -96,6 +96,25 @@ public sealed class ReportDetailPreviewModelTests
 
         Assert.Contains($"用时 {expected}", report.RunMetaText, StringComparison.Ordinal);
         Assert.DoesNotContain("0.0 秒", report.RunMetaText, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(1, "1秒")]
+    [InlineData(59.4, "59秒")]
+    [InlineData(60, "1分0秒")]
+    [InlineData(90, "1分30秒")]
+    [InlineData(3600, "1小时0分")]
+    [InlineData(3660, "1小时1分")]
+    public void RecentReport_LongDurationMatchesTelemetryFormatter(double seconds, string expected)
+    {
+        var report = new RecentReport
+        {
+            CreatedAt = "2026-12-15 14:30",
+            DurationSeconds = seconds,
+        };
+
+        Assert.Contains($"用时 {expected}", report.RunMetaText, StringComparison.Ordinal);
+        Assert.DoesNotContain("秒 秒", report.RunMetaText, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -131,6 +150,34 @@ public sealed class ReportDetailPreviewModelTests
         Assert.Equal("2026-12-15 14:30", completed.DetectionTimeText);
         Assert.Equal("2026-12-15 14:00", createdOnly.DetectionTimeText);
         Assert.Equal("检测时间未知", missing.DetectionTimeText);
+    }
+
+    [Fact]
+    public void RecentReport_InvalidCompletedAtFallsBackToCreatedAtAndNeverShowsGarbage()
+    {
+        var fallback = new RecentReport
+        {
+            CreatedAt = "2026-12-15 14:00",
+            CompletedAt = "not-a-date",
+        };
+        var bothInvalid = new RecentReport
+        {
+            CreatedAt = "garbage",
+            CompletedAt = "also garbage",
+        };
+
+        Assert.Equal("2026-12-15 14:00", fallback.DetectionTimeText);
+        Assert.Equal("检测时间未知", bothInvalid.DetectionTimeText);
+        Assert.DoesNotContain("garbage", bothInvalid.DetectionTimeText, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void RecentReport_RunIdIsNotSerialized()
+    {
+        var report = new RecentReport { Path = "report.xlsx", RunId = "run-1" };
+        var json = System.Text.Json.JsonSerializer.Serialize(report);
+
+        Assert.DoesNotContain("RunId", json, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -284,5 +331,51 @@ public sealed class ReportDetailPreviewModelTests
         var row = new ReportDetailPreview { IssueType = type, IssueDetail = detail };
 
         Assert.Equal(expected, row.IssueText);
+    }
+
+    [Theory]
+    [InlineData("电压异常; +2147483648类", "电压异常", "电压异常")]
+    [InlineData("电压异常; +999999999999999999999999类", "电压异常", "电压异常")]
+    [InlineData("电压异常; +2147483647类", "电压异常", "电压异常 · +2147483647类")]
+    public void IssueText_HandlesHugePlusCountsWithoutOverflow(
+        string type,
+        string detail,
+        string expected)
+    {
+        var row = new ReportDetailPreview { IssueType = type, IssueDetail = detail };
+
+        Assert.Equal(expected, row.IssueText);
+    }
+
+    [Fact]
+    public void ReportDetailPreview_InternalMarkersAreNotSerialized()
+    {
+        var row = new ReportDetailPreview
+        {
+            IssueType = "电压异常; 相电压不平衡; 电流过大; +2类",
+            SourceIssueTypes = ["电压异常", "相电压不平衡", "电流过大", "数据恒定"],
+            ConstantColumns = ["Uab", "Ubc"],
+        };
+
+        var json = System.Text.Json.JsonSerializer.Serialize(row);
+
+        Assert.DoesNotContain("SourceIssueTypes", json, StringComparison.Ordinal);
+        Assert.DoesNotContain("ConstantColumns", json, StringComparison.Ordinal);
+        Assert.DoesNotContain("数据恒定", json, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void SourceIssueTypes_MarkTruncatedConstantRows()
+    {
+        var row = new ReportDetailPreview
+        {
+            IssueType = "电流过大; 电流不平衡; CT极性异常; +3类",
+            IssueDetail = "电流过大 | 电流不平衡 | CT极性异常",
+            SourceIssueTypes = ["电流过大", "电流不平衡", "CT极性异常", "功率因数过低", "温度异常", "数据恒定"],
+        };
+
+        Assert.DoesNotContain("数据恒定", row.IssueType, StringComparison.Ordinal);
+        Assert.Equal("电流过大 · 电流不平衡 · CT极性异常 · +3类", row.IssueText);
+        Assert.Contains("数据恒定", row.SourceIssueTypes, StringComparer.Ordinal);
     }
 }

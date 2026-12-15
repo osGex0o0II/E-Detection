@@ -221,31 +221,42 @@ internal static partial class RegressionSuite
                     return;
                 }
 
-                var withoutWrapper = temporaryName[1..^4];
-                var uniqueSuffix = withoutWrapper.LastIndexOf('.');
-                if (uniqueSuffix <= 0)
+                try
                 {
-                    return;
+                    // Simulate another publisher taking the first candidate
+                    // name while this run is still writing its short temp file.
+                    Directory.CreateDirectory(Path.Combine(output, "报告.xlsx"));
+                    finalPathBlocked.Set();
                 }
-
-                Directory.CreateDirectory(Path.Combine(output, withoutWrapper[..uniqueSuffix]));
-                finalPathBlocked.Set();
+                catch
+                {
+                }
             };
 
-            var (exitCode, _) = await RunBackendAsync(
+            var (exitCode, events) = await RunBackendAsync(
                 root,
                 outputDirectory: output,
-                writeReport: true);
-            TestSupport.Equal(1, exitCode, "A blocked final report path must fail publication.");
-            TestSupport.True(finalPathBlocked.IsSet, "The fixture must inject a final publication failure.");
+                writeReport: true,
+                reportFileNameTemplate: "报告");
             TestSupport.Equal(
                 0,
+                exitCode,
+                "A concurrent final-name collision must retry with a unique suffix instead of failing the run.");
+            TestSupport.True(finalPathBlocked.IsSet, "The fixture must inject a final publication collision.");
+            var written = events.Single(evt => evt.EventName == "report_written");
+            TestSupport.Equal(
+                Path.Combine(output, "报告_1.xlsx"),
+                written.ReportPath,
+                "The retried publication must choose the next unused suffix.");
+            TestSupport.True(File.Exists(written.ReportPath), "The retried workbook must exist.");
+            TestSupport.Equal(
+                1,
                 Directory.EnumerateFiles(output, "*.xlsx", SearchOption.TopDirectoryOnly).Count(),
-                "A publication failure must not leave a final-name workbook.");
+                "Only the retried final-name workbook may remain.");
             TestSupport.Equal(
                 0,
                 Directory.EnumerateFiles(output, "*.tmp", SearchOption.TopDirectoryOnly).Count(),
-                "A publication failure must remove temporary workbooks.");
+                "Publication must leave no temporary workbooks.");
         }
         finally
         {
@@ -358,7 +369,8 @@ internal static partial class RegressionSuite
         string? configPath = null,
         string? outputDirectory = null,
         bool writeReport = false,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        string? reportFileNameTemplate = null)
     {
         var events = new List<DetectionBackendEvent>();
         var exitCode = await new NativeDetectionBackendService().RunDetectionAsync(
@@ -368,6 +380,7 @@ internal static partial class RegressionSuite
                 ConfigPath = configPath,
                 OutputDirectory = outputDirectory,
                 WriteReport = writeReport,
+                ReportFileNameTemplate = reportFileNameTemplate,
             },
             new CollectingProgress<DetectionBackendEvent>(events),
             cancellationToken);

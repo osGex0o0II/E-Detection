@@ -143,18 +143,19 @@ public sealed partial class DetailRangeComposer
         if (timeSort)
         {
             // Time defaults to newest first; the header's descending flag
-            // reverses it to oldest first.  Rows without a time stay last.
+            // reverses it to oldest first.  Rows without a time stay last and
+            // ties keep original row order in both directions.
             var known = list
                 .Where(static group => group.HasKnownTime)
-                .OrderBy(static group => group.Start)
-                .ThenBy(static group => group.FirstRowIndex)
                 .ToList();
-            if (!descending)
-            {
-                known.Reverse();
-            }
-
-            return known
+            var orderedKnown = descending
+                ? known
+                    .OrderBy(static group => group.Start)
+                    .ThenBy(static group => group.FirstRowIndex)
+                : known
+                    .OrderByDescending(static group => group.Start)
+                    .ThenBy(static group => group.FirstRowIndex);
+            return orderedKnown
                 .Concat(list
                     .Where(static group => !group.HasKnownTime)
                     .OrderBy(static group => group.FirstRowIndex))
@@ -171,14 +172,34 @@ public sealed partial class DetailRangeComposer
             _ => static group => group.FirstRowIndex,
         };
 
-        var ordered = list
-            .OrderBy(key)
-            .ThenBy(static group => group.Start.HasValue ? 0 : 1)
-            .ThenBy(static group => group.FirstRowIndex)
+        var knownKeys = list
+            .Where(group => !IsUnknownSortKey(group, sortKey))
             .ToList();
+        var orderedKeys = descending
+            ? knownKeys
+                .OrderByDescending(key)
+                .ThenBy(static group => group.FirstRowIndex)
+            : knownKeys
+                .OrderBy(key)
+                .ThenBy(static group => group.FirstRowIndex);
 
-        return descending ? ordered.AsEnumerable().Reverse().ToList() : ordered;
+        return orderedKeys
+            .Concat(list
+                .Where(group => IsUnknownSortKey(group, sortKey))
+                .OrderBy(static group => group.FirstRowIndex))
+            .ToList();
     }
+
+    private static bool IsUnknownSortKey(DetailRangeGroup group, string sortKey) =>
+        sortKey switch
+        {
+            "severity" => SeverityRank(group.MaxSeverity) == 3,
+            "device" => string.IsNullOrWhiteSpace(group.Device),
+            "issue" => string.IsNullOrWhiteSpace(group.IssueKey),
+            "value" => double.IsPositiveInfinity(ValueSortKey(group.ValueText)),
+            "recommendation" => string.IsNullOrWhiteSpace(group.RecommendedAction),
+            _ => false,
+        };
 
     private static DetailRangeGroup Build(IReadOnlyList<Row> rows, string? inputDirectory)
     {
@@ -192,7 +213,7 @@ public sealed partial class DetailRangeComposer
         var end = rows.Max(static row => row.Start);
         var dateText = start?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
             ?? NormalizeDateText(detail.Date);
-        var clockRange = BuildClockRange(start, end);
+        var clockRange = BuildClockRange(start, end, rows);
         var timeRange = string.IsNullOrWhiteSpace(dateText)
             ? clockRange
             : string.IsNullOrWhiteSpace(clockRange)
@@ -276,11 +297,19 @@ public sealed partial class DetailRangeComposer
                 : $"{shown}（{rowCount} 条）";
     }
 
-    private static string BuildClockRange(DateTime? start, DateTime? end)
+    private static string BuildClockRange(
+        DateTime? start,
+        DateTime? end,
+        IReadOnlyList<Row> rows)
     {
         if (start is null)
         {
-            return UnknownTimeText;
+            // An unknown date is never invented, but a readable clock cell is
+            // still useful: normalize it the same way as dated rows.
+            var clock = rows
+                .Select(static row => TimeDisplayFormatter.Format(row.Detail.Time))
+                .FirstOrDefault(static text => !string.IsNullOrWhiteSpace(text));
+            return string.IsNullOrWhiteSpace(clock) ? UnknownTimeText : clock;
         }
 
         var startText = start.Value.ToString("HH:mm", CultureInfo.InvariantCulture);
@@ -395,6 +424,7 @@ public sealed partial class DetailRangeComposer
                 NumberStyles.Float,
                 CultureInfo.InvariantCulture,
                 out var parsed)
+            && double.IsFinite(parsed)
             ? parsed
             : double.PositiveInfinity;
     }

@@ -112,6 +112,18 @@ public sealed class RunEventServiceTests
     }
 
     [Fact]
+    public void SpecificBackendErrorSurvivesNonZeroExitCodeFallback()
+    {
+        Assert.Equal(
+            "报告写入失败（输出目录：reports）：目录不可写或文件被占用。",
+            RunEventService.ResolveExitFailureText(
+                "报告写入失败（输出目录：reports）：目录不可写或文件被占用。",
+                exitCode: 1));
+        Assert.Equal("检测功能退出码: 2", RunEventService.ResolveExitFailureText(null, 2));
+        Assert.Equal("检测功能退出码: 1", RunEventService.ResolveExitFailureText("暂无失败", 1));
+    }
+
+    [Fact]
     public void ErrorStopsTelemetryAsFailed()
     {
         var action = Build("error", new DetectionBackendEvent

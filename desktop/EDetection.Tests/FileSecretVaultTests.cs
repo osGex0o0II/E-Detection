@@ -17,7 +17,7 @@ public sealed class FileSecretVaultTests : IDisposable
     public void RoundTripKeepsOuterEnvelopeAndNeverStoresPlaintext()
     {
         var vault = new FileSecretVault(_root);
-        const string resource = "E-Detection.Desktop.LLM.ApiKey.openai";
+        const string resource = "E-Detection.Desktop.PushChannel.test-channel";
         const string secret = "sk-test-only-secret";
 
         vault.Save(resource, secret);
@@ -148,6 +148,50 @@ public sealed class FileSecretVaultTests : IDisposable
     }
 
     [Fact]
+    public void LegacyLlmOnlyStoreIsCleanedOnFirstLoadAndLeavesNoStore()
+    {
+        var writer = new FileSecretVault(_root);
+        writer.Save("E-Detection.Desktop.LLM.ApiKey.default", "old-llm-secret");
+        File.WriteAllText(writer.MarkerPath, "migrated");
+
+        var reader = new FileSecretVault(_root);
+
+        Assert.Empty(reader.EnumerateResources());
+        Assert.False(reader.Has("E-Detection.Desktop.LLM.ApiKey.default"));
+        Assert.Equal("", reader.Get("E-Detection.Desktop.LLM.ApiKey.default"));
+        Assert.False(File.Exists(reader.StorePath));
+        Assert.True(File.Exists(reader.MarkerPath));
+    }
+
+    [Fact]
+    public void LegacyLlmMixedStoreCleanupKeepsPushSecretsAndLeavesNoLlmResidue()
+    {
+        const string ntfy = "E-Detection.Desktop.Ntfy.Token";
+        const string push = "E-Detection.Desktop.PushChannel.channel-1";
+        var writer = new FileSecretVault(_root);
+        writer.Save("E-Detection.Desktop.LLM.ApiKey.default", "old-llm-secret");
+        writer.Save(ntfy, "ntfy-secret");
+        writer.Save(push, "push-secret");
+
+        var reader = new FileSecretVault(_root);
+        var source = new EmptyLegacySource();
+        Assert.False(LegacySecretMigration.Migrate(reader, source));
+
+        // Startup migration marks the existing store without touching it; the
+        // first read cleans only legacy LLM keys and keeps push credentials.
+        Assert.True(reader.MarkerExists);
+        Assert.Equal([ntfy, push], reader.EnumerateResources());
+        Assert.Equal("ntfy-secret", reader.Get(ntfy));
+        Assert.Equal("push-secret", reader.Get(push));
+        Assert.False(reader.Has("E-Detection.Desktop.LLM.ApiKey.default"));
+
+        reader.Remove(ntfy);
+        reader.Remove(push);
+        var fresh = new FileSecretVault(_root);
+        Assert.Empty(fresh.EnumerateResources());
+    }
+
+    [Fact]
     public void SerializedStoreStaysUnderTheFileBudgetForManySmallSecrets()
     {
         var vault = new FileSecretVault(_root);
@@ -174,5 +218,10 @@ public sealed class FileSecretVaultTests : IDisposable
         catch
         {
         }
+    }
+
+    private sealed class EmptyLegacySource : ILegacyCredentialSource
+    {
+        public IReadOnlyList<ILegacyCredential> Enumerate() => [];
     }
 }

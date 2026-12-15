@@ -17,8 +17,7 @@ using Windows.ApplicationModel.DataTransfer;
 namespace EDetection.Desktop.ViewModels;
 
 public partial class MainViewModel
-    : ObservableObject,
-        ILlmAssistantSettings
+    : ObservableObject
 {
     public const int MinWindowWidthDip = WindowPlacementPolicy.MinWidthDip;
     public const int MinWindowHeightDip = WindowPlacementPolicy.MinHeightDip;
@@ -38,7 +37,6 @@ public partial class MainViewModel
     private readonly NtfyNotificationService _ntfyNotifications;
     private readonly BarkNotificationService _barkNotifications;
     private readonly PushChannelDispatcher _pushDispatcher;
-    private readonly LlmAssistantService _llmAssistant;
     private readonly UpdateCheckService _updateCheck;
     private readonly UpdateSourceSelector _updateSources;
     private readonly UpdateDownloadService _updateDownload;
@@ -53,6 +51,7 @@ public partial class MainViewModel
     private bool _isShellShutdownRequested;
     private bool _applyingDetectionConfig;
     private string _activeDetectionConfigPath = "";
+    private string _currentRunIdentity = "";
     private DetectionConfigSettings _loadedDetectionConfig = new();
 
     public MainViewModel(
@@ -70,7 +69,6 @@ public partial class MainViewModel
         NtfyNotificationService? ntfyNotifications = null,
         BarkNotificationService? barkNotifications = null,
         PushChannelDispatcher? pushDispatcher = null,
-        LlmAssistantService? llmAssistant = null,
         UpdateCheckService? updateCheck = null,
         UpdateSourceSelector? updateSources = null,
         UpdateDownloadService? updateDownload = null,
@@ -90,7 +88,6 @@ public partial class MainViewModel
         _pushDispatcher = pushDispatcher ?? new PushChannelDispatcher(
             _ntfyNotifications,
             _barkNotifications);
-        _llmAssistant = llmAssistant ?? new LlmAssistantService(_credentials);
         _updateCheck = updateCheck ?? new UpdateCheckService();
         _updateSources = updateSources ?? new UpdateSourceSelector();
         _updateDownload = updateDownload ?? new UpdateDownloadService();
@@ -124,11 +121,6 @@ public partial class MainViewModel
         LastUpdateCheckVersion = saved.LastUpdateCheckVersion ?? "";
         _lastNotifiedUpdateVersion = saved.LastNotifiedUpdateVersion ?? "";
         _lastNotifiedUpdateUtc = saved.LastNotifiedUpdateUtc;
-        EnableLlmAssistant = saved.EnableLlmAssistant;
-        LlmEndpoint = saved.LlmEndpoint;
-        LlmModel = saved.LlmModel;
-        SyncLlmPresetSelectionFromSettings();
-        MigrateLegacyLlmApiKeyForCurrentEndpoint();
         InitializePushChannels(saved);
         RefreshSecureCredentialStatus();
         RuntimeLogs.SelectedRetentionIndex = Math.Clamp(saved.SelectedLogRetentionIndex, 0, 3);
@@ -154,7 +146,6 @@ public partial class MainViewModel
         RunTelemetry.PropertyChanged += RunTelemetry_PropertyChanged;
         RuntimeLogs.PropertyChanged += RuntimeLogs_PropertyChanged;
         RefreshLocalDiagnostics();
-        LlmConnectionStatus.Reset("尚未测试连接");
         UpdateCheckStatus.Reset("尚未检查更新");
         InitializeDetectionAutoSave();
 
@@ -270,7 +261,9 @@ public partial class MainViewModel
             : Visibility.Collapsed;
 
     public string WorkbenchStatusAccessibilityText => SelectedReport is { } report
-        ? $"历史报告快照，检测时间 {report.DetectionTimeText}"
+        ? report.DetectionTimeText == "检测时间未知"
+            ? "历史报告快照，检测时间未知"
+            : $"历史报告快照，检测时间 {report.DetectionTimeText}"
         : ShouldShowCompletionActions
             ? _runCompletedAtLocal is not null
                 ? $"检测完成，检测时间 {FormatRunCompletedAt()}"

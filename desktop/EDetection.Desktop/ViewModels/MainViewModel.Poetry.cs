@@ -52,6 +52,11 @@ public sealed partial class MainViewModel
             return;
         }
 
+        if (!_poetryStartupSettled || !IsPoetryPanelEffectivelyVisible)
+        {
+            return;
+        }
+
         if (ApplyNextQueuedPoetry(allowFallback: true))
         {
             _ = PrefetchPoetryStatusAsync();
@@ -150,9 +155,12 @@ public sealed partial class MainViewModel
             _poetryPolicy.Configure(cacheKey);
 
             var cachedCount = _poetryCache.Load(cacheKey).Count;
+            var attemptNow = DateTimeOffset.UtcNow;
             if (cachedCount < PoetryCacheService.PrefetchTarget
-                && _poetryPolicy.TryBeginAttempt(DateTimeOffset.UtcNow))
+                && (_poetryPolicy.TryBeginAttempt(attemptNow)
+                    || _poetryPolicy.TryBeginCacheRefill(attemptNow)))
             {
+                _poetryPolicy.RecordCacheRefill(attemptNow);
                 // Each successful response adds at most one line.  The attempt
                 // cap bounds a service that keeps returning the poem already on
                 // screen to one round trip per missing slot.

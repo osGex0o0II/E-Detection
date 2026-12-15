@@ -25,12 +25,6 @@ public sealed class AppSettings
 
     public bool EnableDesktopNotifications { get; set; } = true;
 
-    public bool EnableLlmAssistant { get; set; }
-
-    public string LlmEndpoint { get; set; } = "";
-
-    public string LlmModel { get; set; } = "";
-
     public bool EnableNtfyNotifications { get; set; }
 
     public string NtfyServerUrl { get; set; } = "https://ntfy.sh";

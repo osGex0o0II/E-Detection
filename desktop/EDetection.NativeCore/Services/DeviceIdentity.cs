@@ -27,16 +27,25 @@ public static partial class DeviceIdentity
         string? transformer)
     {
         var raw = Normalize(transformer);
-        var businessLocation = Normalize(LocationDisplayFormatter.FormatBusinessLocation(
-            sourceFile,
-            relativePath,
-            building,
-            transformer));
         if (IsNumberedTransformer(raw))
         {
-            return businessLocation.Length == 0
+            // The aggregation key keeps every relative directory level, while
+            // the displayed business location still uses the shortened display
+            // form.  Falling back to the display form is only for top-level
+            // files, whose business prefix comes from the date-stripped name.
+            var locationKey = NormalizeDirectory(relativePath);
+            if (locationKey.Length == 0)
+            {
+                locationKey = Normalize(LocationDisplayFormatter.FormatBusinessLocation(
+                    sourceFile,
+                    relativePath,
+                    building,
+                    transformer));
+            }
+
+            return locationKey.Length == 0
                 ? raw
-                : $"{businessLocation}{FieldSeparator}{raw}";
+                : $"{locationKey}{FieldSeparator}{raw}";
         }
 
         var directory = NormalizeDirectory(relativePath);
@@ -72,15 +81,20 @@ public static partial class DeviceIdentity
     private static string NormalizeDirectory(string? relativePath)
     {
         var text = (relativePath ?? "").Trim().Replace('\\', '/');
-        if (text.Length == 0 || Path.IsPathRooted(text) || text.Contains(':', StringComparison.Ordinal))
+        if (text.Length == 0)
         {
             return "";
         }
 
+        // Split absolute, drive-qualified and UNC paths the same way as the
+        // display formatter: drive/UNC tokens, "根目录" and traversal segments
+        // are dropped instead of making the whole path unusable.
         var segments = text
             .Split('/', StringSplitOptions.RemoveEmptyEntries)
             .Where(static segment =>
                 segment is not "" and not "." and not ".."
+                && !segment.StartsWith('$')
+                && !IsDriveOrUncToken(segment)
                 && !string.Equals(segment, RootLocation, StringComparison.Ordinal))
             .ToList();
         if (segments.Count <= 1)
@@ -94,6 +108,10 @@ public static partial class DeviceIdentity
         segments.RemoveAt(segments.Count - 1);
         return Normalize(string.Join('/', segments));
     }
+
+    private static bool IsDriveOrUncToken(string segment) =>
+        (segment.Length == 2 && char.IsAsciiLetter(segment[0]) && segment[1] == ':')
+        || segment.Contains(':', StringComparison.Ordinal);
 
     private static string Normalize(string? value) =>
         string.IsNullOrWhiteSpace(value) ? "" : value.Trim().ToUpperInvariant();

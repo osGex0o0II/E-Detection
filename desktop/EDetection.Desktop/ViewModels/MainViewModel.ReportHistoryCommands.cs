@@ -8,8 +8,7 @@ using Microsoft.UI.Xaml.Controls;
 namespace EDetection.Desktop.ViewModels;
 
 public partial class MainViewModel
-    : ObservableObject,
-        ILlmAssistantSettings
+    : ObservableObject
 {
     private void AddRecentReport(string path, DetectionBackendEvent? evt)
     {
@@ -48,7 +47,8 @@ public partial class MainViewModel
             },
             DetailPreviewTotalCount,
             DetailPreview.ToList(),
-            _runCompletedAtLocal);
+            _runCompletedAtLocal,
+            _currentRunIdentity);
 
     private bool CanOpenCurrentReport() =>
         !string.IsNullOrWhiteSpace(WorkbenchReportPath) && File.Exists(WorkbenchReportPath);

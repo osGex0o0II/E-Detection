@@ -71,8 +71,11 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
         }
 
         var config = configResult.Config;
-        var reportFileNameTemplate = request.ReportFileNameTemplate
-            ?? ReportFileNamePolicy.DefaultTemplate;
+        // Empty/whitespace means "use the default template"; only an explicit
+        // invalid template blocks report generation.
+        var reportFileNameTemplate = string.IsNullOrWhiteSpace(request.ReportFileNameTemplate)
+            ? ReportFileNamePolicy.DefaultTemplate
+            : request.ReportFileNameTemplate;
         if (request.WriteReport
             && !ReportFileNamePolicy.TryValidateTemplate(
                 reportFileNameTemplate,
@@ -260,11 +263,24 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
                                        or NotSupportedException
                                        or ArgumentException)
             {
+                // Do not put the full output/temporary path into the
+                // user-facing failure message.  Keep it action-oriented and
+                // identify the output folder by its leaf only.
+                var outputLeaf = LocationDisplayFormatter.FormatRoot(outputRoot);
+                var reason = ex switch
+                {
+                    InvalidDataException => "报告工作簿校验失败",
+                    UnauthorizedAccessException => "没有写入权限",
+                    ArgumentException => "文件名模板或路径无效/过长",
+                    IOException => "目录不可写或文件被占用",
+                    _ => "无法写入报告文件",
+                };
                 progress.Report(new DetectionBackendEvent
                 {
                     EventName = "error",
                     ErrorType = ex.GetType().Name,
-                    Message = $"报告写入失败: {outputRoot} ({ex.Message})",
+                    Message =
+                        $"报告写入失败（输出目录：{outputLeaf}）：{reason}。请检查报告目录写入权限、磁盘空间和文件名模板后重试。",
                 });
                 return 1;
             }

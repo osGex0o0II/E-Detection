@@ -6,8 +6,8 @@ namespace EDetection.Desktop.Services;
 /// Application credential facade.  Every secret is stored in the app-local
 /// DPAPI file (<see cref="FileSecretVault"/>); Windows Credential Locker is no
 /// longer used, so uninstalling the app removes the only copy of its secrets.
-/// Slot and resource names stay unchanged so existing LLM and push-channel
-/// semantics survive the move.
+/// Slot and resource names stay unchanged so existing push-channel semantics
+/// survive the move.
 /// </summary>
 public sealed class SecureCredentialService : IAppCredentialStore
 {
@@ -17,12 +17,10 @@ public sealed class SecureCredentialService : IAppCredentialStore
     private const string PushChannelResourcePrefix = $"{ResourcePrefix}.PushChannel.";
 
     private readonly FileSecretVault _vault;
-    private readonly LlmCredentialStore _llmCredentials;
 
     public SecureCredentialService(FileSecretVault? vault = null)
     {
         _vault = vault ?? new FileSecretVault();
-        _llmCredentials = new LlmCredentialStore(_vault);
     }
 
     public FileSecretVault Vault => _vault;
@@ -43,25 +41,14 @@ public sealed class SecureCredentialService : IAppCredentialStore
 
     public void ClearBarkDeviceKey() => ClearSecret(BarkDeviceKeyResource);
 
-    public string GetLlmApiKey(string slot) => _llmCredentials.Get(slot);
-
-    public void SaveLlmApiKey(string slot, string secret) => _llmCredentials.Save(slot, secret);
-
-    public void ClearLlmApiKey(string slot) => _llmCredentials.Clear(slot);
-
-    public bool HasLlmApiKey(string slot) => _llmCredentials.Has(slot);
-
-    public void MigrateLegacyLlmApiKey(string slot) => _llmCredentials.MigrateLegacy(slot);
-
     /// <summary>
-    /// True when any assistant, push-channel or legacy ntfy/Bark resource is
-    /// present.  Enumerating the dictionary also catches entries for channels
-    /// that were removed by hand from settings.json.
+    /// True when any push-channel or legacy ntfy/Bark resource is present.
+    /// Enumerating the dictionary also catches entries for channels that were
+    /// removed by hand from settings.json.
     /// </summary>
     public bool HasAnySavedSecret()
     {
-        if (_llmCredentials.HasAnySavedSecret()
-            || HasSecret(NtfyTokenResource)
+        if (HasSecret(NtfyTokenResource)
             || HasSecret(BarkDeviceKeyResource))
         {
             return true;
@@ -78,8 +65,8 @@ public sealed class SecureCredentialService : IAppCredentialStore
     }
 
     /// <summary>
-    /// Deletes the entire app-local secrets file, including assistant keys and
-    /// the legacy push resources.  The migration marker is intentionally kept.
+    /// Deletes the entire app-local secrets file, including push-channel and
+    /// legacy ntfy/Bark resources.  The migration marker is intentionally kept.
     /// </summary>
     public void ClearAllSavedSecrets()
     {
@@ -107,7 +94,7 @@ public sealed class SecureCredentialService : IAppCredentialStore
 
     /// <summary>
     /// Removes every push-channel credential, including the legacy ntfy and
-    /// Bark resources.  Assistant credentials deliberately survive cleanup.
+    /// Bark resources.
     /// </summary>
     public void ClearAllPushChannelSecrets()
     {

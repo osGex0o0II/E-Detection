@@ -204,8 +204,6 @@ public sealed class NtfyNotificationServiceTests
         public string GetNtfyToken() => token;
 
         public string GetBarkDeviceKey() => "";
-
-        public string GetLlmApiKey() => "";
     }
 
     private sealed class CapturingHandler(HttpStatusCode statusCode = HttpStatusCode.OK) : HttpMessageHandler

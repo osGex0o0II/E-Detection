@@ -393,8 +393,6 @@
                         <ProgressBar Minimum="0"
                                      Maximum="100"
                                      IsIndeterminate="{Binding RunTelemetry.IsIndeterminate}"
-                                     ShowError="{Binding RunTelemetry.ShowError}"
-                                     ShowPaused="{Binding RunTelemetry.ShowPaused}"
                                      Value="{Binding WorkbenchProgressPercent}"
                                      HorizontalAlignment="Stretch"
                                      AutomationProperties.Name="检测进度"

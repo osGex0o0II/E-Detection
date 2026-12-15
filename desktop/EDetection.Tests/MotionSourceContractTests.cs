@@ -85,19 +85,11 @@ public sealed class MotionSourceContractTests
     [Fact]
     public void InlineNetworkStatuses_HaveStableAutomationIds()
     {
-        var settings = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.xaml");
         var pushChannels = ReadSource("desktop/EDetection.Desktop/Views/Settings/PushChannelsSettingsSection.xaml");
+        var settings = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.xaml");
         var about = ReadSource("desktop/EDetection.Desktop/Views/Settings/AboutSettingsSection.xaml");
         var workbench = ReadSource("desktop/EDetection.Desktop/Views/DetectionWorkbenchView.xaml");
         var row = ReadSource("desktop/EDetection.Desktop/Controls/InlineStatusRow.xaml");
-
-        foreach (var id in new[]
-        {
-            "LlmConnectionStatus",
-        })
-        {
-            Assert.Contains($"AutomationProperties.AutomationId=\"{id}\"", settings);
-        }
 
         Assert.Contains("AutomationProperties.AutomationId=\"{Binding TestStatusAutomationId}\"", pushChannels);
         Assert.Contains("x:Name=\"PushChannelList\"", pushChannels);
@@ -113,6 +105,23 @@ public sealed class MotionSourceContractTests
         var progressRingEnd = row.IndexOf("/>", progressRingStart, StringComparison.Ordinal);
         Assert.True(progressRingStart >= 0 && progressRingEnd > progressRingStart);
         Assert.DoesNotContain("LiveSetting", row[progressRingStart..progressRingEnd]);
+    }
+
+    [Fact]
+    public void PageSwitchPoetryRotationRequiresStartupSettlementAndEffectiveVisibility()
+    {
+        var poetry = ReadSource("desktop/EDetection.Desktop/ViewModels/MainViewModel.Poetry.cs")
+            .Replace("\r\n", "\n");
+        var start = poetry.IndexOf("internal void RotatePoetryForPageChange()", StringComparison.Ordinal);
+        var end = poetry.IndexOf("internal event EventHandler? PoetryCrossFadeRequested", start, StringComparison.Ordinal);
+        Assert.True(start >= 0 && end > start);
+        var rotate = poetry[start..end];
+
+        Assert.Contains("_poetryStartupSettled", rotate);
+        Assert.Contains("IsPoetryPanelEffectivelyVisible", rotate);
+        Assert.Contains("_poetryStartupSettled = true;", poetry);
+        Assert.Contains("TryBeginCacheRefill", poetry);
+        Assert.Contains("RecordCacheRefill", poetry);
     }
 
     [Fact]
@@ -318,7 +327,7 @@ public sealed class MotionSourceContractTests
             "ReportsCategoryPanel",
             "GeneralCategoryPanel",
             "NotificationsCategoryPanel",
-            "IntegrationsCategoryPanel",
+            "AboutCategoryPanel",
         })
         {
             Assert.Equal(1, CountOccurrences(settingsXaml, $"x:Name=\"{panel}\""));
@@ -336,7 +345,6 @@ public sealed class MotionSourceContractTests
             "LogsSection",
             "DataCleanupSection",
             "WindowSection",
-            "LlmSection",
             "NotificationsSection",
             "AppearanceSection",
         })

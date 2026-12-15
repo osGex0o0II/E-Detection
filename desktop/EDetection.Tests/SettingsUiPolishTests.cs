@@ -13,22 +13,8 @@ public sealed class SettingsUiPolishTests
         var main = ReadSource("desktop/EDetection.Desktop/ViewModels/MainViewModel.cs");
         var push = ReadSource("desktop/EDetection.Desktop/ViewModels/PushChannelItemViewModel.cs");
 
-        Assert.Contains("LlmConnectionStatus.Reset(\"尚未测试连接\");", main);
         Assert.Contains("UpdateCheckStatus.Reset(\"尚未检查更新\");", main);
         Assert.Contains("TestStatus.Reset(\"尚未测试推送\");", push);
-    }
-
-    [Fact]
-    public void KeylessPresetHidesTheContradictorySavedKeyStatus()
-    {
-        var assistant = ReadSource("desktop/EDetection.Desktop/ViewModels/MainViewModel.Assistant.cs");
-        var xaml = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.xaml");
-
-        Assert.Contains("LlmApiKeyStatusVisibility =>", assistant);
-        Assert.Contains("IsCurrentLlmPresetKeyless ? Visibility.Collapsed : Visibility.Visible", assistant);
-        Assert.Contains("Visibility=\"{Binding LlmApiKeyStatusVisibility}\"", xaml);
-        Assert.Contains("Visibility=\"{Binding LlmApiKeyHintVisibility}\"", xaml);
-        Assert.Contains("Text=\"此服务不需要密钥\"", xaml);
     }
 
     [Fact]
@@ -38,8 +24,8 @@ public sealed class SettingsUiPolishTests
         var navigation = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.Navigation.cs");
 
         Assert.True(
-            CountOccurrences(xaml, "Expanded=\"SettingsExpander_Expanded\"") >= 2,
-            "Poetry and assistant SettingsExpanders must refresh card padding after opening.");
+            CountOccurrences(xaml, "Expanded=\"SettingsExpander_Expanded\"") >= 1,
+            "Poetry SettingsExpander must refresh card padding after opening.");
         Assert.Contains("private void SettingsExpander_Expanded(object? sender, EventArgs args)", navigation);
         Assert.Contains("QueueResponsiveLayoutRefresh(element);", navigation);
         Assert.Contains("SettingsExpander_Expanding", navigation);

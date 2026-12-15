@@ -34,7 +34,10 @@ public static class ReportFileNamePolicy
         TryResolveTemplate(
             template,
             new DateTime(2026, 12, 31, 23, 59, 59, DateTimeKind.Local),
-            TimeSpan.FromDays(1),
+            // Validate against the longest possible {duration} expansion so a
+            // template accepted at startup can never overflow the 100-char
+            // base-name limit when a long-running task finishes.
+            TimeSpan.MaxValue,
             out _,
             out error);
 
@@ -78,22 +81,68 @@ public static class ReportFileNamePolicy
 
     public static string BuildUniquePath(string outputRoot, string baseName)
     {
-        var candidate = Path.Combine(outputRoot, baseName + Extension);
-        if (!PathExists(candidate))
+        if (!TryBuildUniquePath(outputRoot, baseName, out var path, out var error))
         {
-            return candidate;
+            throw new ArgumentException(error ?? "报告文件路径过长。");
+        }
+
+        return path;
+    }
+
+    public static bool TryBuildUniquePath(
+        string outputRoot,
+        string baseName,
+        out string path,
+        out string? error) =>
+        TryBuildUniquePath(outputRoot, baseName, PathExists, out path, out error);
+
+    internal static bool TryBuildUniquePath(
+        string outputRoot,
+        string baseName,
+        Func<string, bool> pathExists,
+        out string path,
+        out string? error)
+    {
+        ArgumentNullException.ThrowIfNull(pathExists);
+        path = "";
+        error = null;
+        var candidate = Path.Combine(outputRoot, baseName + Extension);
+        if (!IsFullPathWithinLimit(candidate))
+        {
+            error = "报告文件路径过长。";
+            return false;
+        }
+
+        if (!pathExists(candidate))
+        {
+            path = candidate;
+            return true;
         }
 
         for (var suffix = 1; suffix <= 99; suffix++)
         {
             candidate = Path.Combine(outputRoot, $"{baseName}_{suffix}{Extension}");
-            if (!PathExists(candidate))
+            if (!IsFullPathWithinLimit(candidate))
             {
-                return candidate;
+                continue;
+            }
+
+            if (!pathExists(candidate))
+            {
+                path = candidate;
+                return true;
             }
         }
 
-        return Path.Combine(outputRoot, $"{baseName}_{Guid.NewGuid():N}{Extension}");
+        candidate = Path.Combine(outputRoot, $"{baseName}_{Guid.NewGuid():N}{Extension}");
+        if (IsFullPathWithinLimit(candidate) && !pathExists(candidate))
+        {
+            path = candidate;
+            return true;
+        }
+
+        error = "报告文件路径过长或没有可用的唯一文件名。";
+        return false;
     }
 
     public static bool IsFullPathWithinLimit(string fullPath) =>
@@ -230,7 +279,7 @@ public static class ReportFileNamePolicy
         if (!TryExpand(
                 raw,
                 new DateTime(2026, 12, 31, 23, 59, 59, DateTimeKind.Local),
-                TimeSpan.FromHours(24),
+                TimeSpan.MaxValue,
                 DefaultReportType,
                 out var expanded,
                 out error)

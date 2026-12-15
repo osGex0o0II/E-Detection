@@ -276,6 +276,18 @@ function Test-ElementOnScreen(
     return $visibleWidth -ge [Math]::Min(8, $bounds.Width) -and $visibleHeight -ge [Math]::Min(8, $bounds.Height)
 }
 
+function Test-BoundsOverlap($Left, $Right) {
+    if ($null -eq $Left -or $null -eq $Right) {
+        return $false
+    }
+
+    $margin = 1
+    return ($Left.X + $Left.Width -gt $Right.X + $margin) `
+        -and ($Right.X + $Right.Width -gt $Left.X + $margin) `
+        -and ($Left.Y + $Left.Height -gt $Right.Y + $margin) `
+        -and ($Right.Y + $Right.Height -gt $Left.Y + $margin)
+}
+
 function Get-ElementBounds([System.Windows.Automation.AutomationElement]$Element) {
     if ($Element -eq $null) {
         return $null
@@ -637,6 +649,7 @@ try {
     $detailSearchElement = Find-AutomationElementById $handle "DetailSearchBox" $WaitSeconds
     $severityFilterElement = Wait-ForAutomationElement $handle "筛选异常等级" $WaitSeconds
     $issueTypeFilterElement = Wait-ForAutomationElement $handle "筛选异常类型" $WaitSeconds
+    $clearDetailFiltersElement = Wait-ForAutomationElement $handle "清除筛选" $WaitSeconds
     $detailTableElement = Find-AutomationElementById $handle "DetailTable" $WaitSeconds
     $detailTableName = $detailTableElement.Current.Name
     $setupScrollElement = Find-AutomationElementById $handle "SetupScroll" $WaitSeconds
@@ -1041,7 +1054,8 @@ try {
     $detailSearchBounds = Get-ElementBounds $detailSearchElement
     $severityFilterBounds = Get-ElementBounds $severityFilterElement
     $issueTypeFilterBounds = Get-ElementBounds $issueTypeFilterElement
-    $filterYValues = @($detailSearchBounds.Y, $severityFilterBounds.Y, $issueTypeFilterBounds.Y)
+    $clearDetailFiltersBounds = Get-ElementBounds $clearDetailFiltersElement
+    $filterYValues = @($detailSearchBounds.Y, $severityFilterBounds.Y, $issueTypeFilterBounds.Y, $clearDetailFiltersBounds.Y)
     $filterYMaximum = ($filterYValues | Measure-Object -Maximum).Maximum
     $filterYMinimum = ($filterYValues | Measure-Object -Minimum).Minimum
     $filterYSpread = $filterYMaximum - $filterYMinimum
@@ -1050,7 +1064,11 @@ try {
     $filterLayoutMatches = $filterLayout -eq $expectedFilterLayout
     $filterFitsHorizontally = $detailSearchBounds.X -ge ($workbenchBounds.X - 1) `
         -and ($severityFilterBounds.X + $severityFilterBounds.Width) -le ($workbenchBounds.X + $workbenchBounds.Width + 1) `
-        -and ($issueTypeFilterBounds.X + $issueTypeFilterBounds.Width) -le ($workbenchBounds.X + $workbenchBounds.Width + 1)
+        -and ($issueTypeFilterBounds.X + $issueTypeFilterBounds.Width) -le ($workbenchBounds.X + $workbenchBounds.Width + 1) `
+        -and ($clearDetailFiltersBounds.X + $clearDetailFiltersBounds.Width) -le ($workbenchBounds.X + $workbenchBounds.Width + 1)
+    $filterNoOverlap = -not (Test-BoundsOverlap $severityFilterBounds $issueTypeFilterBounds) `
+        -and -not (Test-BoundsOverlap $issueTypeFilterBounds $clearDetailFiltersBounds) `
+        -and -not (Test-BoundsOverlap $severityFilterBounds $clearDetailFiltersBounds)
 
     $noDetailCondition = New-Object System.Windows.Automation.PropertyCondition(
         [System.Windows.Automation.AutomationElement]::NameProperty,
@@ -1200,6 +1218,7 @@ try {
         -and $riskLayoutMatches `
         -and $filterLayoutMatches `
         -and $filterFitsHorizontally `
+        -and $filterNoOverlap `
         -and $workbenchNoHorizontalScroll `
         -and $setupNoHorizontalScroll `
         -and $detailEmptyStateOk `
@@ -1332,9 +1351,11 @@ try {
         ExpectedFilterLayout = $expectedFilterLayout
         FilterLayoutMatches = $filterLayoutMatches
         FilterFitsHorizontally = $filterFitsHorizontally
+        FilterNoOverlap = $filterNoOverlap
         DetailSearchBounds = $detailSearchBounds
         SeverityFilterBounds = $severityFilterBounds
         IssueTypeFilterBounds = $issueTypeFilterBounds
+        ClearDetailFiltersBounds = $clearDetailFiltersBounds
         HighRiskVisible = $highRiskVisible
         SetupScroll = $setupScrollState
         SetupBottomReachable = $setupBottomReachable
@@ -1383,6 +1404,10 @@ try {
 
     if (!$filterFitsHorizontally) {
         throw "Visual smoke failed: the detail filters overflow the workbench pane horizontally."
+    }
+
+    if (!$filterNoOverlap) {
+        throw "Visual smoke failed: the detail filter controls overlap each other."
     }
 
     if (!$brandMetricsOk) {

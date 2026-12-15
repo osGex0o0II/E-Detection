@@ -87,13 +87,10 @@ public sealed class PendingTextCommitContractTests
             "Text=\"{Binding OutputDirectory, Mode=TwoWay, UpdateSourceTrigger=LostFocus}\"",
             runSetup);
         Assert.Contains(
-            "Text=\"{Binding LlmEndpoint, Mode=TwoWay, UpdateSourceTrigger=LostFocus}\"",
+            "Text=\"{Binding ReportFileNameTemplate, Mode=TwoWay, UpdateSourceTrigger=LostFocus}\"",
             settings);
         Assert.Contains(
-            "Text=\"{Binding LlmModel, Mode=TwoWay, UpdateSourceTrigger=LostFocus}\"",
-            settings);
-        Assert.Contains(
-            "Password=\"{Binding PendingLlmApiKey, Mode=TwoWay}\"",
+            "Text=\"{Binding PoetryServiceUrl, Mode=TwoWay, UpdateSourceTrigger=LostFocus}\"",
             settings);
         Assert.Equal(4, Regex.Matches(push, "UpdateSourceTrigger=LostFocus").Count);
         Assert.Contains("Password=\"{Binding PendingSecret, Mode=TwoWay}\"", push);

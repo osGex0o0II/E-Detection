@@ -37,6 +37,11 @@ public sealed class ReportDeviceSummary
             // real Building cell value.  It is not a business location, so the
             // workbench title must not print "根目录 - 1TM4".
             var location = (BusinessLocation ?? "").Trim();
+            if (location.Length == 0)
+            {
+                location = (Building ?? "").Trim();
+            }
+
             if (string.Equals(location, "根目录", StringComparison.Ordinal))
             {
                 location = "";

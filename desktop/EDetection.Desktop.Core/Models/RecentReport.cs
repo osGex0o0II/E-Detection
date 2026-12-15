@@ -44,6 +44,11 @@ public sealed class RecentReport : INotifyPropertyChanged
 
     public List<ReportDetailPreview> DetailPreview { get; set; } = [];
 
+    // Non-persisted marker distinguishing same-run report_written/summary
+    // updates from a new run that happens to reuse the same report path.
+    [JsonIgnore]
+    public string RunId { get; set; } = "";
+
     [JsonIgnore]
     public bool IsLatest
     {
@@ -117,24 +122,41 @@ public sealed class RecentReport : INotifyPropertyChanged
     {
         get
         {
-            var raw = CreatedAtText.Trim();
-            if (raw.Length == 0)
+            if (TryFormatTimestamp(CompletedAt, out var completed))
             {
-                return "检测时间未知";
+                return completed;
             }
 
-            if (DateTime.TryParseExact(
-                    raw,
-                    ["yyyy-MM-dd HH:mm:ss", "yyyy-MM-dd HH:mm", "yyyy-MM-dd"],
-                    CultureInfo.InvariantCulture,
-                    DateTimeStyles.None,
-                    out var parsed))
+            if (TryFormatTimestamp(CreatedAt, out var created))
             {
-                return parsed.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
+                return created;
             }
 
-            return raw;
+            return "检测时间未知";
         }
+    }
+
+    private static bool TryFormatTimestamp(string? value, out string formatted)
+    {
+        formatted = "";
+        var raw = (value ?? "").Trim();
+        if (raw.Length == 0)
+        {
+            return false;
+        }
+
+        if (DateTime.TryParseExact(
+                raw,
+                ["yyyy-MM-dd HH:mm:ss", "yyyy-MM-dd HH:mm", "yyyy-MM-dd"],
+                CultureInfo.InvariantCulture,
+                DateTimeStyles.None,
+                out var parsed))
+        {
+            formatted = parsed.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
+            return true;
+        }
+
+        return false;
     }
 
     private static string? FormatHistoryDuration(double seconds)
@@ -144,15 +166,13 @@ public sealed class RecentReport : INotifyPropertyChanged
             return null;
         }
 
-        if (seconds < 1)
+        if (seconds > TimeSpan.MaxValue.TotalSeconds)
         {
-            var milliseconds = Math.Floor(seconds * 1000);
-            return milliseconds < 1
-                ? "1毫秒"
-                : $"{milliseconds.ToString("0", CultureInfo.InvariantCulture)}毫秒";
+            return null;
         }
 
-        return $"{seconds.ToString("0.0", CultureInfo.InvariantCulture)} 秒";
+        return EDetection.Desktop.Services.RunDurationFormatter.Format(
+            TimeSpan.FromSeconds(seconds));
     }
 
     [JsonIgnore]

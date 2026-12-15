@@ -1,3 +1,5 @@
+using EDetection.Desktop.Models;
+
 namespace EDetection.Desktop.Services;
 
 /// <summary>
@@ -15,4 +17,11 @@ public static class RunDisplayTimingPolicy
             - Math.Max(0, elapsed.TotalMilliseconds);
         return TimeSpan.FromMilliseconds(Math.Max(0, remaining));
     }
+
+    /// <summary>
+    /// Zero-file runs end immediately as Empty: there is no completing work to
+    /// showcase and no completion time to stamp.
+    /// </summary>
+    public static bool ShouldHoldCompletion(RunTelemetryPhase phase, int totalFiles) =>
+        totalFiles > 0 && phase != RunTelemetryPhase.Empty;
 }

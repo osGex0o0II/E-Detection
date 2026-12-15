@@ -46,6 +46,14 @@ public sealed class ReportDetailPreview
     public Dictionary<string, double> ReportValues { get; set; } = [];
 
     /// <summary>
+    /// Complete issue labels from the source row before compact display
+    /// truncation (for example "...; +N类").  Never serialized into settings,
+    /// reports or clipboard payloads.
+    /// </summary>
+    [JsonIgnore]
+    public IReadOnlyList<string> SourceIssueTypes { get; set; } = [];
+
+    /// <summary>
     /// Actual line-voltage/auxiliary columns that triggered 数据恒定 on this
     /// row.  The report highlighter can map the configured scope without
     /// re-deriving which measurements were flat.
@@ -142,7 +150,7 @@ public sealed class ReportDetailPreview
     {
         var typeSegments = SplitTopLevel(type);
         var detailGroups = ParseDetailGroups(detail);
-        var plusCount = 0;
+        long plusCount = 0;
         var entries = new List<IssueEntry>();
         foreach (var segment in typeSegments)
         {
@@ -150,7 +158,17 @@ public sealed class ReportDetailPreview
             var plus = Regex.Match(displaySegment, @"^\+\s*(\d+)\s*类$", RegexOptions.CultureInvariant);
             if (plus.Success)
             {
-                plusCount += int.Parse(plus.Groups[1].Value, CultureInfo.InvariantCulture);
+                if (int.TryParse(
+                        plus.Groups[1].Value,
+                        NumberStyles.None,
+                        CultureInfo.InvariantCulture,
+                        out var added))
+                {
+                    plusCount = (long)Math.Min(
+                        int.MaxValue,
+                        (long)plusCount + Math.Max(0, added));
+                }
+
                 continue;
             }
 

@@ -16,12 +16,12 @@ public sealed class LegacySecretMigrationTests : IDisposable
     {
         var vault = new FileSecretVault(_root);
         var source = new FakeSource(
-            new FakeCredential("E-Detection.Desktop.LLM.ApiKey.openai", "sk-old"),
+            new FakeCredential("E-Detection.Desktop.PushChannel.channel-1", "push-old"),
             new FakeCredential("E-Detection.Desktop.Ntfy.Token", "ntfy-old"));
 
         Assert.True(LegacySecretMigration.Migrate(vault, source));
 
-        Assert.Equal("sk-old", vault.Get("E-Detection.Desktop.LLM.ApiKey.openai"));
+        Assert.Equal("push-old", vault.Get("E-Detection.Desktop.PushChannel.channel-1"));
         Assert.Equal("ntfy-old", vault.Get("E-Detection.Desktop.Ntfy.Token"));
         Assert.All(source.Credentials, credential => Assert.True(credential.Removed));
         Assert.True(vault.MarkerExists);
@@ -101,6 +101,44 @@ public sealed class LegacySecretMigrationTests : IDisposable
 
         Assert.Equal("current", vault.Get("E-Detection.Desktop.Ntfy.Token"));
         Assert.Equal(0, source.EnumerateCount);
+        Assert.True(vault.MarkerExists);
+    }
+
+    [Fact]
+    public void LegacyLlmOnlyLockerEntriesAreRemovedWithoutMigration()
+    {
+        var vault = new FileSecretVault(_root);
+        var llm = new FakeCredential("E-Detection.Desktop.LLM.ApiKey.default", "old-llm");
+        var source = new FakeSource(llm);
+
+        Assert.True(LegacySecretMigration.Migrate(vault, source));
+
+        Assert.True(llm.Removed);
+        Assert.True(vault.MarkerExists);
+        Assert.False(vault.StoreExists);
+        Assert.Equal("", vault.Get("E-Detection.Desktop.LLM.ApiKey.default"));
+    }
+
+    [Fact]
+    public void LegacyLlmEntriesAreRemovedWhilePushEntriesStillMigrate()
+    {
+        var vault = new FileSecretVault(_root);
+        var llm = new FakeCredential("E-Detection.Desktop.LLM.ApiKey.default", "old-llm");
+        var ntfy = new FakeCredential("E-Detection.Desktop.Ntfy.Token", "ntfy-old");
+        var push = new FakeCredential("E-Detection.Desktop.PushChannel.channel-1", "push-old");
+        var source = new FakeSource(llm, ntfy, push);
+
+        Assert.True(LegacySecretMigration.Migrate(vault, source));
+
+        Assert.True(llm.Removed);
+        Assert.True(ntfy.Removed);
+        Assert.True(push.Removed);
+        Assert.Equal("", vault.Get("E-Detection.Desktop.LLM.ApiKey.default"));
+        Assert.Equal("ntfy-old", vault.Get("E-Detection.Desktop.Ntfy.Token"));
+        Assert.Equal("push-old", vault.Get("E-Detection.Desktop.PushChannel.channel-1"));
+        Assert.Equal(
+            ["E-Detection.Desktop.Ntfy.Token", "E-Detection.Desktop.PushChannel.channel-1"],
+            vault.EnumerateResources());
         Assert.True(vault.MarkerExists);
     }
 

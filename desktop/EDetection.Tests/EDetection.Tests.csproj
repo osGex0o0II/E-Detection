@@ -21,6 +21,13 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- SecureCredentialService is a WinUI-free facade over FileSecretVault;
+         link its source so credential-maintenance behaviour is tested against
+         the real implementation without pulling WinUI into the headless tests. -->
+    <Compile Include="..\EDetection.Desktop\Services\SecureCredentialService.cs" Link="Services\SecureCredentialService.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Using Include="Xunit" />
   </ItemGroup>
 </Project>

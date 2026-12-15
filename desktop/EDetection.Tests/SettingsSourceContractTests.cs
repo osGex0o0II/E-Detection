@@ -20,7 +20,6 @@ public sealed class SettingsSourceContractTests
             ["WindowSection"] = "常规",
             ["AppearanceSection"] = "常规",
             ["NotificationsSection"] = "通知",
-            ["LlmSection"] = "智能助手",
             ["AboutSection"] = "关于",
         };
         var entries = Regex.Matches(source,
@@ -178,7 +177,6 @@ public sealed class SettingsSourceContractTests
             "主题与背景",
             "诗词",
             "日志与报告历史上限",
-            "已保存的智能助手密钥不会被删除",
             "推送渠道及其密钥会被清除",
         })
         {
@@ -269,14 +267,13 @@ public sealed class SettingsSourceContractTests
             @"<NavigationView.MenuItems>[\s\S]*?</NavigationView.MenuItems>").Value;
 
         Assert.NotEmpty(menu);
-        Assert.Equal(5, Regex.Matches(menu, "<NavigationViewItem ").Count);
+        Assert.Equal(4, Regex.Matches(menu, "<NavigationViewItem ").Count);
         var expectedOrder = new[]
         {
             "WindowSection",
             "DefaultsSection",
             "NotificationsSection",
             "ReportsSection",
-            "LlmSection",
         };
         var lastIndex = -1;
         foreach (var tag in expectedOrder)
@@ -313,7 +310,6 @@ public sealed class SettingsSourceContractTests
             "SettingsNav_Reports",
             "SettingsNav_General",
             "SettingsNav_Notifications",
-            "SettingsNav_Integrations",
         })
         {
             Assert.Contains($"AutomationProperties.AutomationId=\"{id}\"", xaml);
@@ -945,7 +941,6 @@ public sealed class SettingsSourceContractTests
         var navigation = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.Navigation.cs");
         var properties = ReadSource("desktop/EDetection.Desktop/ViewModels/MainViewModel.SettingsPersistence.cs");
 
-        Assert.DoesNotContain("ShowSettingsFeedback($\"LLM 连接测试", commands);
         Assert.DoesNotContain("ShowSettingsFeedback(\"已发送桌面通知测试", commands);
         Assert.DoesNotContain("ShowSettingsFeedback(\"测试推送已发送", commands);
         Assert.DoesNotContain("ShowSettingsFeedback($\"测试推送失败", commands);
@@ -953,9 +948,7 @@ public sealed class SettingsSourceContractTests
         Assert.DoesNotContain("ReopenSettingsFeedback", navigation);
         Assert.DoesNotContain("ReopenSettingsFeedback", properties);
         Assert.Contains("DesktopNotificationTestStatus.Succeed(", commands);
-        Assert.Contains("LlmConnectionStatus.Fail(", commands);
         Assert.Contains("AutomationProperties.AutomationId=\"DesktopNotificationTestStatus\"", xaml);
-        Assert.Contains("AutomationProperties.AutomationId=\"LlmConnectionStatus\"", xaml);
     }
 
     [Fact]
@@ -1012,7 +1005,6 @@ public sealed class SettingsSourceContractTests
                      "自动检查更新",
                      "检查频率",
                      "桌面通知",
-                     "启用智能助手",
                      "消息推送",
                      "添加推送渠道",
                      "推送策略",
@@ -1022,7 +1014,6 @@ public sealed class SettingsSourceContractTests
                      "清除已保存的密钥",
                      "诗词来源",
                      "诗词语言",
-                     "智能助手模型",
                      "ntfy 推送",
                      "Bark 推送",
                  })
@@ -1035,7 +1026,6 @@ public sealed class SettingsSourceContractTests
                      "关闭窗口时隐藏到托盘",
                      "启动时隐藏到托盘",
                      "桌面通知",
-                     "启用智能助手",
                  })
         {
             Assert.Contains($"Header=\"{header}\"", xaml);

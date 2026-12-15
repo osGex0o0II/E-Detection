@@ -6,13 +6,14 @@ namespace EDetection.Tests;
 
 public sealed class SettingsCompatibilityTests
 {
-    // The app once had a built-in network proxy feature.  It was removed, so the
-    // settings model no longer declares those properties, but existing
-    // settings.json files still contain them.  System.Text.Json ignores unknown
-    // members by default, and SettingsService deserializes without options, so
-    // an old file must keep loading instead of failing every launch.
+    // The app once had built-in network proxy and assistant features.  They
+    // were removed, so the settings model no longer declares those properties,
+    // but existing settings.json files still contain them.  System.Text.Json
+    // ignores unknown members by default, and SettingsService deserializes
+    // without options, so an old file must keep loading instead of failing
+    // every launch, and the next serialization must drop the removed members.
     [Fact]
-    public void RemovedProxySettings_AreIgnoredWhenDeserializing()
+    public void RemovedProxyAndAssistantSettings_AreIgnoredWhenDeserializing()
     {
         const string legacyJson = """
             {
@@ -20,7 +21,6 @@ public sealed class SettingsCompatibilityTests
               "EnableLlmAssistant": true,
               "LlmEndpoint": "https://api.example.test/v1/chat/completions",
               "LlmModel": "example-model",
-              "UseProxyForLlm": true,
               "EnableNtfyNotifications": true,
               "NtfyTopic": "edetection-smoke",
               "UseProxyForNotifications": true,
@@ -36,15 +36,17 @@ public sealed class SettingsCompatibilityTests
         var settings = JsonSerializer.Deserialize<AppSettings>(legacyJson);
 
         Assert.NotNull(settings);
-        Assert.True(settings.EnableLlmAssistant);
-        Assert.Equal("https://api.example.test/v1/chat/completions", settings.LlmEndpoint);
-        Assert.Equal("example-model", settings.LlmModel);
         Assert.True(settings.EnableNtfyNotifications);
         Assert.Equal("edetection-smoke", settings.NtfyTopic);
         Assert.False(settings.EnableBarkNotifications);
         Assert.Equal("https://api.day.app", settings.BarkServerUrl);
         Assert.Equal("E-Detection", settings.BarkGroup);
         Assert.Equal("", settings.SelectedPoetryGenre);
+
+        var json = JsonSerializer.Serialize(settings);
+        Assert.DoesNotContain("EnableLlmAssistant", json, StringComparison.Ordinal);
+        Assert.DoesNotContain("LlmEndpoint", json, StringComparison.Ordinal);
+        Assert.DoesNotContain("LlmModel", json, StringComparison.Ordinal);
     }
 
     [Fact]

@@ -342,46 +342,67 @@ public sealed class ReportSummaryComposer
 
         private string BuildDeviceScopeText(IReadOnlyList<ReportDetailPreview> details)
         {
-            var deviceGroups = details
+            var devices = details
                 .Select(static detail => new
                 {
-                    Building = LocationDisplayFormatter.FormatRelativeDirectory(
+                    Key = DeviceIdentity.Resolve(
+                        detail.SourceFile,
                         detail.RelativePath,
                         detail.Building,
-                        maxSegments: 1),
+                        detail.Transformer),
+                    Location = NormalizeScopeLocation(LocationDisplayFormatter.FormatBusinessLocation(
+                        detail.SourceFile,
+                        detail.RelativePath,
+                        detail.Building,
+                        detail.Transformer)),
                     Transformer = LocationDisplayFormatter.FormatDevice(detail.Transformer),
                 })
-                .Distinct()
-                .GroupBy(static item => item.Building, static item => item.Transformer)
-                .OrderByDescending(static group => group.Count())
-                .ThenBy(static group => group.Key, StringComparer.CurrentCulture)
+                .GroupBy(static item => item.Key, StringComparer.Ordinal)
+                .Select(static group => group.First())
                 .ToList();
-            var deviceCount = deviceGroups.Sum(static group => group.Distinct(StringComparer.CurrentCulture).Count());
+            var deviceCount = devices.Count;
 
             if (deviceCount == 0)
             {
                 return $"{details.Count} 条记录";
             }
 
+            var deviceGroups = devices
+                .GroupBy(static item => item.Location, StringComparer.CurrentCulture)
+                .Select(static group => new
+                {
+                    Key = group.Key,
+                    Transformers = group
+                        .Select(static item => item.Transformer)
+                        .Distinct(StringComparer.CurrentCulture)
+                        .OrderBy(static transformer => transformer, StringComparer.CurrentCulture)
+                        .ToList(),
+                })
+                .OrderByDescending(static group => group.Transformers.Count)
+                .ThenBy(static group => group.Key, StringComparer.CurrentCulture)
+                .ToList();
+
             var groupTexts = deviceGroups
                 .Take(4)
                 .Select(static group =>
                 {
-                    var transformers = group
-                        .Distinct(StringComparer.CurrentCulture)
-                        .OrderBy(static transformer => transformer, StringComparer.CurrentCulture)
-                        .Take(6)
-                        .ToList();
-                    var suffix = group.Distinct(StringComparer.CurrentCulture).Count() > transformers.Count ? "等" : "";
-                    var devices = $"{string.Join("、", transformers)}{suffix}";
+                    var transformers = group.Transformers.Take(6).ToList();
+                    var suffix = group.Transformers.Count > transformers.Count ? "等" : "";
+                    var devicesText = $"{string.Join("、", transformers)}{suffix}";
                     return string.IsNullOrWhiteSpace(group.Key)
-                        ? $"{devices} "
-                        : $"{group.Key}（{devices}）";
+                        ? $"{devicesText} "
+                        : $"{group.Key}（{devicesText}）";
                 })
                 .ToList();
             var moreText = deviceGroups.Count > groupTexts.Count ? "等" : "";
 
             return $"{string.Join("、", groupTexts)}{moreText}共 {deviceCount} 台设备";
+        }
+
+        private static string NormalizeScopeLocation(string? location)
+        {
+            var text = (location ?? "").Trim();
+            return string.Equals(text, "根目录", StringComparison.Ordinal) ? "" : text;
         }
 
         private bool HasIssueEvidence(IReadOnlyList<ReportDetailPreview> details, Func<string, bool> issueTextMatches) =>
@@ -417,7 +438,7 @@ public sealed class ReportSummaryComposer
                 .SelectMany(static detail => SplitIssueTypes(detail.IssueType))
                 .Where(static issue => !string.IsNullOrWhiteSpace(issue))
                 .Select(static issue => issue.Trim())
-                .Where(static issue => !issue.StartsWith("+", StringComparison.Ordinal))
+                .Where(static issue => !IsAggregateIssueToken(issue))
                 .Distinct(StringComparer.CurrentCulture)
                 .Take(3)
                 .ToList();
@@ -444,8 +465,20 @@ public sealed class ReportSummaryComposer
             return values.Count > 0 ? $"（代表值：{string.Join("；", values)}）" : "";
         }
 
-        private static bool IsOfflineIssue(ReportDetailPreview detail) =>
-            IsOfflineIssueText(BuildIssueSearchText(detail));
+        private static bool IsOfflineIssue(ReportDetailPreview detail)
+        {
+            if (ContainsOfflinePhrase(detail.IssueType)
+                || ContainsOfflinePhrase(detail.IssueDetail)
+                || detail.SourceIssueTypes.Any(static type => ContainsOfflinePhrase(type)))
+            {
+                return true;
+            }
+
+            var hasStructuredIssue = !string.IsNullOrWhiteSpace(detail.IssueType)
+                || !string.IsNullOrWhiteSpace(detail.IssueDetail)
+                || detail.SourceIssueTypes.Count > 0;
+            return !hasStructuredIssue && HasOfflineValueToken(detail.IssueValue);
+        }
 
         private static bool IsVoltageOrPtIssue(ReportDetailPreview detail) =>
             IsVoltageOrPtIssueText(BuildIssueSearchText(detail));
@@ -463,10 +496,24 @@ public sealed class ReportSummaryComposer
             IsCurrentIssueText(BuildIssueSearchText(detail));
 
         private static bool IsConstantIssue(ReportDetailPreview detail) =>
-            IsConstantIssueText(detail.IssueType ?? "");
+            IsConstantIssueText(detail.IssueType ?? "")
+            || IsConstantIssueText(detail.IssueDetail ?? "")
+            || detail.SourceIssueTypes.Any(IsConstantIssueText);
 
-        private static bool IsOfflineIssueText(string text) =>
-            ContainsAny(text, "设备离线", "通信中断", "通讯中断", "-1.0", "-1");
+        private static bool IsOfflineIssueText(string? text) =>
+            ContainsOfflinePhrase(text) || HasOfflineValueToken(text);
+
+        private static bool ContainsOfflinePhrase(string? text) =>
+            !string.IsNullOrWhiteSpace(text)
+            && ContainsAny(text, "设备离线", "通信中断", "通讯中断");
+
+        private static readonly Regex OfflineValueTokenPattern = new(
+            @"(?<![\d.])-1(?:\.0+)?(?![\d.])",
+            RegexOptions.CultureInvariant | RegexOptions.Compiled);
+
+        private static bool HasOfflineValueToken(string? text) =>
+            !string.IsNullOrWhiteSpace(text)
+            && OfflineValueTokenPattern.IsMatch(text);
 
         private static bool IsVoltageOrPtIssueText(string text) =>
             ContainsAny(text, "电压", "PT", "电压互感器");
@@ -497,7 +544,19 @@ public sealed class ReportSummaryComposer
 
         private static IEnumerable<string> SplitIssueTypes(string? issueTypes) =>
             (issueTypes ?? "")
-                .Split(['；', ';', '、', ',', '，', '|'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+                .Split(['；', ';', '、', ',', '，', '|'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Where(static issueType => !IsAggregateIssueToken(issueType));
+
+        private static bool IsAggregateIssueToken(string? issueType)
+        {
+            var token = (issueType ?? "").Trim();
+            if (token.Length < 3 || token[0] != '+' || !token.EndsWith("类", StringComparison.Ordinal))
+            {
+                return false;
+            }
+
+            return token.AsSpan(1, token.Length - 2).Trim().ToString().All(char.IsAsciiDigit);
+        }
 
         private static IEnumerable<string> ExtractRepresentativeValues(string? text)
         {

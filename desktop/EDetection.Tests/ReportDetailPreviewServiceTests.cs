@@ -80,4 +80,18 @@ public sealed class ReportDetailPreviewServiceTests
         Assert.Equal("电流过大: A相 1200.0A", prefixed.IssueText);
         Assert.Equal("电压异常 · A相电压偏低", combined.IssueText);
     }
+
+    [Fact]
+    public void BuildIssueTypeFilters_ExcludesAggregatePlusType()
+    {
+        var details = new[]
+        {
+            new ReportDetailPreview { IssueType = "电压异常; +2类" },
+            new ReportDetailPreview { IssueType = "+3类" },
+        };
+
+        var filters = new ReportDetailPreviewService().BuildIssueTypeFilters(details);
+
+        Assert.Equal(["全部类型", "电压异常; +2类"], filters);
+    }
 }

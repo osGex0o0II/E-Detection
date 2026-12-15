@@ -5,8 +5,7 @@ using EDetection.Desktop.Services;
 namespace EDetection.Desktop.ViewModels;
 
 public partial class MainViewModel
-    : ObservableObject,
-        ILlmAssistantSettings
+    : ObservableObject
 {
     private string BuildCompletionSummaryText() =>
         _reportSummaryComposer.BuildCompletionSummaryText(new ReportSummaryContext

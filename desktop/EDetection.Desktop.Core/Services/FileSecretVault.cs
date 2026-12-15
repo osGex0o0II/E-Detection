@@ -27,11 +27,11 @@ public sealed class SecretVaultException : Exception
 /// The outer JSON is deliberately self-describing
 /// (<c>{"v":1,"alg":"dpapi-currentuser","data":"..."}</c>) so a future
 /// migration can recognize an older envelope.  The inner JSON is a resource
-/// dictionary with the existing resource names, which keeps the LLM/push
+/// dictionary with the existing resource names, which keeps the push-channel
 /// slot semantics unchanged.
 /// </para>
 /// </summary>
-public sealed class FileSecretVault : ILlmCredentialVault
+public sealed class FileSecretVault
 {
     public const int CurrentVersion = 1;
 
@@ -40,6 +40,8 @@ public sealed class FileSecretVault : ILlmCredentialVault
     public const string FileName = "secrets.dat";
 
     public const string MarkerFileName = "secrets.migrated";
+
+    public const string LegacyLlmResourcePrefix = "E-Detection.Desktop.LLM.ApiKey";
 
     public const int MaxFileBytes = 256 * 1024;
 
@@ -88,6 +90,15 @@ public sealed class FileSecretVault : ILlmCredentialVault
     public bool StoreExists => File.Exists(_storePath);
 
     public bool MarkerExists => File.Exists(_markerPath);
+
+    /// <summary>
+    /// Obsolete assistant API-key resources from before the feature removal.
+    /// They are removed on load/migration and are never migrated into the
+    /// current store.
+    /// </summary>
+    public static bool IsLegacyLlmResource(string? resource) =>
+        resource is not null
+        && resource.StartsWith(LegacyLlmResourcePrefix, StringComparison.Ordinal);
 
     public static string ResolveSettingsDirectory(string? settingsDirectory = null)
     {
@@ -411,6 +422,7 @@ public sealed class FileSecretVault : ILlmCredentialVault
         }
 
         var normalized = new Dictionary<string, string>(StringComparer.Ordinal);
+        var removedLegacyLlm = false;
         try
         {
             foreach (var (resource, secret) in store)
@@ -419,6 +431,12 @@ public sealed class FileSecretVault : ILlmCredentialVault
                 {
                     QuarantineCore("invalid-resource");
                     return new Dictionary<string, string>(StringComparer.Ordinal);
+                }
+
+                if (IsLegacyLlmResource(resource))
+                {
+                    removedLegacyLlm = true;
+                    continue;
                 }
 
                 ValidateSecretSize(resource, secret);
@@ -431,7 +449,44 @@ public sealed class FileSecretVault : ILlmCredentialVault
             return new Dictionary<string, string>(StringComparer.Ordinal);
         }
 
+        if (removedLegacyLlm)
+        {
+            CleanupLegacyLlmCore(normalized);
+        }
+
         return normalized;
+    }
+
+    private void CleanupLegacyLlmCore(Dictionary<string, string> sanitized)
+    {
+        try
+        {
+            if (sanitized.Count == 0)
+            {
+                if (File.Exists(_storePath))
+                {
+                    File.Delete(_storePath);
+                }
+
+                _cache = new Dictionary<string, string>(StringComparer.Ordinal);
+            }
+            else
+            {
+                WriteStoreCore(sanitized);
+            }
+
+            StartupDiagnostics.Write("Secret vault removed legacy LLM resources.");
+        }
+        catch (Exception ex) when (ex is IOException
+                                   or UnauthorizedAccessException
+                                   or NotSupportedException
+                                   or SecretVaultException)
+        {
+            // Keep the sanitized in-memory view even when the rewrite failed;
+            // the next load retries the cleanup.
+            StartupDiagnostics.Write(
+                $"Secret vault could not clean legacy LLM resources (code: {ex.GetType().Name}).");
+        }
     }
 
     private void WriteStoreCore(Dictionary<string, string> store)

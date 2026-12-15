@@ -16,8 +16,7 @@ using Windows.ApplicationModel.DataTransfer;
 namespace EDetection.Desktop.ViewModels;
 
 public partial class MainViewModel
-    : ObservableObject,
-        ILlmAssistantSettings
+    : ObservableObject
 {
     private static void CopyTextToClipboard(string text)
     {
@@ -80,9 +79,6 @@ public partial class MainViewModel
                 StartMinimizedToTray = StartMinimizedToTray,
                 AutoStartOnSignIn = AutoStartOnSignIn,
                 EnableDesktopNotifications = EnableDesktopNotifications,
-                EnableLlmAssistant = EnableLlmAssistant,
-                LlmEndpoint = LlmEndpoint,
-                LlmModel = LlmModel,
                 PushPolicy = PushPolicy,
                 PushChannels = GetPushChannelSettingsSnapshot(),
                 SelectedLogRetentionIndex = SelectedLogRetentionIndex,
@@ -144,11 +140,8 @@ public partial class MainViewModel
         _lastNotifiedUpdateVersion = defaults.LastNotifiedUpdateVersion;
         _lastNotifiedUpdateUtc = defaults.LastNotifiedUpdateUtc;
         ReplanAutomaticUpdateChecks();
-        EnableLlmAssistant = defaults.EnableLlmAssistant;
-        LlmEndpoint = defaults.LlmEndpoint;
-        LlmModel = defaults.LlmModel;
-        SyncLlmPresetSelectionFromSettings();
         ResetPushChannelsForDefaults();
+        RefreshSecureCredentialStatus();
         RuntimeLogs.SelectedRetentionIndex = defaults.SelectedLogRetentionIndex;
         ReportHistory.SelectedRecentReportLimitIndex = defaults.SelectedRecentReportLimitIndex;
         SelectedThemeIndex = defaults.SelectedThemeIndex;

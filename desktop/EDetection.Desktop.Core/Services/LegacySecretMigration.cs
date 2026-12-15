@@ -59,6 +59,30 @@ public static class LegacySecretMigration
             return false;
         }
 
+        // Obsolete LLM keys must not block or be imported; remove them from
+        // the old locker and continue with push-channel credentials only.
+        var migratable = new List<ILegacyCredential>();
+        foreach (var credential in credentials)
+        {
+            if (FileSecretVault.IsLegacyLlmResource(credential.Resource))
+            {
+                try
+                {
+                    credential.Remove();
+                }
+                catch (Exception ex)
+                {
+                    StartupDiagnostics.Write(
+                        $"Legacy LLM credential removal failed (code: {ex.GetType().Name}).");
+                }
+
+                continue;
+            }
+
+            migratable.Add(credential);
+        }
+
+        credentials = migratable;
         if (credentials.Count == 0)
         {
             WriteMarker(vault);

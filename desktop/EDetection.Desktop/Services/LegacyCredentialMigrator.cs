@@ -27,8 +27,7 @@ public sealed class LegacyCredentialMigrator(FileSecretVault vault)
 
         private static bool IsLegacyResource(string? resource) =>
             resource is not null
-            && resource.StartsWith("E-Detection.Desktop.", StringComparison.Ordinal)
-            && (resource.StartsWith("E-Detection.Desktop.LLM.ApiKey", StringComparison.Ordinal)
+            && (FileSecretVault.IsLegacyLlmResource(resource)
                 || resource.StartsWith("E-Detection.Desktop.PushChannel.", StringComparison.Ordinal)
                 || string.Equals(resource, "E-Detection.Desktop.Ntfy.Token", StringComparison.Ordinal)
                 || string.Equals(resource, "E-Detection.Desktop.Bark.DeviceKey", StringComparison.Ordinal));

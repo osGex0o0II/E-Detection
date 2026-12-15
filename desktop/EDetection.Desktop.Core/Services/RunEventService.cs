@@ -38,6 +38,16 @@ public sealed class RunEventService
     public string BuildReportSummaryLogMessage(RunEventState state) =>
         $"高风险设备 {state.HighRiskDeviceCount} 个，异常类型 {state.TopIssueTypeCount} 类。";
 
+    /// <summary>
+    /// Keeps a backend error event's specific failure text instead of replacing
+    /// it with the generic non-zero exit code.
+    /// </summary>
+    public static string ResolveExitFailureText(string? existingFailureText, int exitCode) =>
+        !string.IsNullOrWhiteSpace(existingFailureText)
+        && !string.Equals(existingFailureText, "暂无失败", StringComparison.Ordinal)
+            ? existingFailureText
+            : $"检测功能退出码: {exitCode}";
+
     public string BuildRunCompletedLogMessage(RunEventState state) =>
         state.TotalFiles == 0
             ? "没有可处理的 CSV 文件，未执行检测。"

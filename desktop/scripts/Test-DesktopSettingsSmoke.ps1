@@ -111,7 +111,7 @@ foreach ($panel in @(
     'ReportsCategoryPanel',
     'GeneralCategoryPanel',
     'NotificationsCategoryPanel',
-    'IntegrationsCategoryPanel'
+    'AboutCategoryPanel'
 )) {
     $panelPattern = 'x:Name="' + [regex]::Escape($panel) + '"'
     if (([regex]::Matches($settingsXaml, $panelPattern)).Count -ne 1) {
@@ -174,15 +174,14 @@ $navigationMenu = [regex]::Match(
     $settingsXaml,
     '<NavigationView.MenuItems>[\s\S]*?</NavigationView.MenuItems>').Value
 $navigationItems = [regex]::Matches($navigationMenu, '<NavigationViewItem\s')
-if ($navigationItems.Count -ne 5) {
-    throw "Settings smoke: expected five primary NavigationView items, found $($navigationItems.Count)."
+if ($navigationItems.Count -ne 4) {
+    throw "Settings smoke: expected four primary NavigationView items, found $($navigationItems.Count)."
 }
 $expectedNavigationOrder = @(
     'WindowSection',
     'DefaultsSection',
     'NotificationsSection',
-    'ReportsSection',
-    'LlmSection'
+    'ReportsSection'
 )
 $previousNavigationIndex = -1
 foreach ($tag in $expectedNavigationOrder) {
@@ -345,8 +344,8 @@ if ($settingsCode -notmatch 'CommitPendingTextEdits' -or
     $mainWindowCode -notmatch 'CommitPendingTextEdits') {
     throw "Settings smoke: close/tray/page boundaries must commit pending TextBox/PasswordBox text."
 }
-if ($settingsXaml -notmatch 'LlmEndpoint, Mode=TwoWay, UpdateSourceTrigger=LostFocus' -or
-    $settingsXaml -notmatch 'LlmModel, Mode=TwoWay, UpdateSourceTrigger=LostFocus' -or
+if ($settingsXaml -notmatch 'ReportFileNameTemplate, Mode=TwoWay, UpdateSourceTrigger=LostFocus' -or
+    $settingsXaml -notmatch 'PoetryServiceUrl, Mode=TwoWay, UpdateSourceTrigger=LostFocus' -or
     $runSetupXaml -notmatch 'InputDirectory, Mode=TwoWay, UpdateSourceTrigger=LostFocus' -or
     $runSetupXaml -notmatch 'OutputDirectory, Mode=TwoWay, UpdateSourceTrigger=LostFocus' -or
     ([regex]::Matches($pushChannelsXaml, 'UpdateSourceTrigger=LostFocus')).Count -ne 4) {
@@ -516,7 +515,6 @@ foreach ($required in @(
     'new("自动检查更新"',
     'new("检查频率"',
     'new("桌面通知"',
-    'new("启用智能助手"',
     'new("消息推送"',
     'new("添加推送渠道"',
     'new("推送策略"',
@@ -531,7 +529,6 @@ foreach ($required in @(
     'new("清除已保存的密钥"',
     'new("诗词来源"',
     'new("诗词语言"',
-    'new("智能助手模型"',
     'new("关于"',
     'new("电脑配置"',
     'new("构建信息"',
@@ -1493,7 +1490,6 @@ function Select-SettingsCategory([IntPtr]$RootHandle, [string]$Name) {
         "报告与数据" = "SettingsNav_Reports"
         "常规" = "SettingsNav_General"
         "通知" = "SettingsNav_Notifications"
-        "智能助手" = "SettingsNav_Integrations"
         "关于" = "SettingsNav_About"
     }
 
@@ -2137,9 +2133,6 @@ try {
         StartMinimizedToTray = $false
         AutoStartOnSignIn = $false
         EnableDesktopNotifications = $true
-        EnableLlmAssistant = $true
-        LlmEndpoint = "https://api.example.test/v1/chat/completions"
-        LlmModel = "example-model"
         PushPolicy = "all"
         PushChannels = @(
             [ordered]@{
@@ -2489,7 +2482,6 @@ try {
         "SettingsNav_Reports" = "报告与数据"
         "SettingsNav_General" = "常规"
         "SettingsNav_Notifications" = "通知"
-        "SettingsNav_Integrations" = "智能助手"
         "SettingsNav_About" = "关于"
     }
     $settingsNavigationNames = [ordered]@{}
@@ -3291,26 +3283,6 @@ try {
         throw "Settings smoke: footer feedback stayed open after switching settings categories."
     }
 
-    Select-SettingsCategory $mainWindow.Handle "智能助手"
-    $llmSection = Wait-ForAutomationName $mainWindow.Handle "智能助手" $WaitSeconds
-    Bring-AutomationElementIntoView $mainWindow.Handle "连接设置（启用后生效）" $WaitSeconds | Out-Null
-    Start-Sleep -Milliseconds 200
-    $llmConnectionExpander = Expand-AutomationElement $mainWindow.Handle "连接设置（启用后生效）" $WaitSeconds
-    Start-Sleep -Milliseconds 300
-    $llmPresetControl = Wait-ForAutomationName $mainWindow.Handle "智能助手服务预设" $WaitSeconds
-    $llmEndpointControl = Wait-ForAutomationName $mainWindow.Handle "智能助手服务地址" $WaitSeconds
-    $llmTestButton = Wait-ForAutomationName $mainWindow.Handle "测试智能助手连接" $WaitSeconds
-    $llmStatusElement = Get-AutomationElementById $mainWindow.Handle "LlmConnectionStatus" $WaitSeconds
-    if ($llmStatusElement.Current.Name -ne "智能助手连接测试状态") {
-        throw "Settings smoke: assistant status row is named '$($llmStatusElement.Current.Name)'."
-    }
-    $llmKeyStatusElement = Get-AutomationElementById $mainWindow.Handle "LlmApiKeyStatusText" $WaitSeconds
-    if ($llmKeyStatusElement.Current.Name -notin @("已保存在本应用", "尚未保存")) {
-        throw "Settings smoke: assistant key status is '$($llmKeyStatusElement.Current.Name)'."
-    }
-    $llmStatusName = $llmStatusElement.Current.Name
-    $settingsScreenshots["Integrations"] = (Save-WindowScreenshot $mainWindow.Handle $outputFull "settings-integrations" $screenshotTimestamp).Path
-
     $expectedVersion = $null
     $releaseInfo = Join-Path (Split-Path -Parent $appFull) "release-info.txt"
     if (Test-Path -LiteralPath $releaseInfo) {
@@ -3586,12 +3558,10 @@ try {
     }
 
     Open-SettingsFromGear $mainWindow.Handle
-    Select-SettingsCategory $mainWindow.Handle "智能助手"
-    Bring-AutomationElementIntoView $mainWindow.Handle "连接设置（启用后生效）" $WaitSeconds | Out-Null
+    Select-SettingsCategory $mainWindow.Handle "报告与数据"
+    Bring-AutomationElementIntoView $mainWindow.Handle "报告文件名模板" $WaitSeconds | Out-Null
     Start-Sleep -Milliseconds 200
-    [void](Expand-AutomationElement $mainWindow.Handle "连接设置（启用后生效）" $WaitSeconds)
-    Start-Sleep -Milliseconds 400
-    $settingsTextBox = Get-AutomationElementByNameAndControlType $mainWindow.Handle "智能助手服务地址" "ControlType.Edit" $WaitSeconds
+    $settingsTextBox = Get-AutomationElementByNameAndControlType $mainWindow.Handle "报告文件名模板" "ControlType.Edit" $WaitSeconds
     $settingsTextBox.SetFocus()
     Start-Sleep -Milliseconds 300
     Send-EscapeToWindow $mainWindow.Handle
@@ -3637,7 +3607,6 @@ try {
         "报告与数据" = "报告"
         "常规" = "窗口与启动"
         "通知" = "桌面通知"
-        "智能助手" = "智能助手"
         "关于" = "应用信息"
     }
     $categorySwitchSequence = @(
@@ -3645,12 +3614,12 @@ try {
         "报告与数据",
         "常规",
         "通知",
-        "智能助手",
         "关于",
         "检测",
         "报告与数据",
         "常规",
-        "通知"
+        "通知",
+        "关于"
     )
     $categorySwitchResults = @()
     foreach ($category in $categorySwitchSequence) {
@@ -3788,13 +3757,6 @@ try {
         AutoStartToggle = $autoStartToggle
         AutomaticUpdateCheckEnabled = ($autoUpdateToggleState -eq [System.Windows.Automation.ToggleState]::On)
         AutomaticUpdateCheckInterval = $autoUpdateIntervalName
-        LlmSection = $llmSection
-        LlmConnectionExpander = $llmConnectionExpander
-        LlmPresetControl = $llmPresetControl
-        LlmEndpointControl = $llmEndpointControl
-        LlmTestButton = $llmTestButton
-        LlmStatusName = $llmStatusName
-        LlmApiKeyStatus = $llmKeyStatusElement.Current.Name
         NtfySection = $pushChannelsSection
         PushPolicyRow = $pushPolicyRow
         AddPushChannelButton = $addPushChannelButton
@@ -3835,7 +3797,7 @@ try {
         AppliedVoltageMin = $appliedVoltageMin
         DetectorDisabledWhileRunning = $detectorDisabledWhileRunning
         RunningBannerVisible = $runningBannerVisible
-        SettingsNavigationCount = 6
+        SettingsNavigationCount = 5
         SettingsNavigationNames = $settingsNavigationNames
         DefaultCategorySelected = $defaultCategorySelected
         SettingsBackButtonBounds = $backBounds

@@ -16,8 +16,7 @@ using Windows.ApplicationModel.DataTransfer;
 namespace EDetection.Desktop.ViewModels;
 
 public partial class MainViewModel
-    : ObservableObject,
-        ILlmAssistantSettings
+    : ObservableObject
 {
     private void ReportHistory_PropertyChanged(object? sender, PropertyChangedEventArgs e)
     {

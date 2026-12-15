@@ -45,12 +45,52 @@ public sealed class DesktopPackageHealthTests
         Assert.Equal("应用文件不完整，请重新安装", text);
     }
 
+    [Fact]
+    public void DevelopmentBuild_MissingDomainOrInfrastructureAssemblyReportsIncomplete()
+    {
+        foreach (var missingFile in new[] { "EDetection.Domain.dll", "EDetection.Infrastructure.dll" })
+        {
+            using var root = new TemporaryPackage();
+            root.Write("EDetection.runtimeconfig.dev.json");
+            foreach (var file in CoreFiles.Where(file => !string.Equals(file, missingFile, StringComparison.Ordinal)))
+            {
+                root.Write(file);
+            }
+
+            Assert.Equal("开发版文件不完整，请重新构建", DesktopPackageHealth.BuildPackageText(root.Path));
+        }
+    }
+
+    [Fact]
+    public void PublishedHealthListsStayAlignedWithThePackageScriptAndFixture()
+    {
+        var publishedFiles = new[]
+        {
+            "EDetection.Domain.dll",
+            "EDetection.Infrastructure.dll",
+            "DesktopUiAutomation.ps1",
+        };
+        var healthSource = ReadSource("desktop/EDetection.Desktop.Core/Services/DesktopPackageHealth.cs");
+        var packageHealthSource = ReadSource("desktop/scripts/Test-DesktopPackageHealth.ps1");
+        var fixtureSource = ReadSource("eng/Test-DesktopPackageHealthFixture.ps1");
+
+        foreach (var file in publishedFiles)
+        {
+            var escaped = file.Replace("\\", "\\\\");
+            Assert.Contains(escaped, healthSource, StringComparison.Ordinal);
+            Assert.Contains(file, packageHealthSource, StringComparison.Ordinal);
+            Assert.Contains(file, fixtureSource, StringComparison.Ordinal);
+        }
+    }
+
     private static readonly string[] CoreFiles =
     [
         "EDetection.exe",
         "EDetection.dll",
         "EDetection.NativeCore.dll",
         "EDetection.Desktop.Core.dll",
+        "EDetection.Domain.dll",
+        "EDetection.Infrastructure.dll",
         IOPath.Combine("Assets", "Icons", "app.ico"),
         IOPath.Combine("Assets", "Icons", "running.ico"),
         "App.xbf",

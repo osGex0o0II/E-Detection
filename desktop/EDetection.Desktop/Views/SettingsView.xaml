@@ -130,11 +130,6 @@
                         <FontIcon Glyph="&#xE9F9;" FontSize="16" AutomationProperties.AccessibilityView="Raw" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
-                <NavigationViewItem Tag="LlmSection" Content="智能助手" AutomationProperties.AutomationId="SettingsNav_Integrations" AutomationProperties.Name="智能助手">
-                    <NavigationViewItem.Icon>
-                        <FontIcon Glyph="&#xE774;" FontSize="16" AutomationProperties.AccessibilityView="Raw" />
-                    </NavigationViewItem.Icon>
-                </NavigationViewItem>
             </NavigationView.MenuItems>
             <NavigationView.FooterMenuItems>
                 <NavigationViewItem Tag="AboutSection" Content="关于" AutomationProperties.AutomationId="SettingsNav_About" AutomationProperties.Name="关于">
@@ -542,97 +537,6 @@
                                 </StackPanel>
                             </StackPanel>
                                 </StackPanel>
-                                <StackPanel x:Name="IntegrationsCategoryPanel" Spacing="16">
-                            <StackPanel x:Name="LlmSection" Spacing="8">
-                                <TextBlock Text="智能助手" Style="{StaticResource SectionTitleTextStyle}" />
-                                <StackPanel Spacing="4">
-                                    <controls:SettingsCard x:Name="LlmAssistantCard" Header="启用智能助手">
-                                        <ToggleSwitch IsOn="{Binding EnableLlmAssistant, Mode=TwoWay}" AutomationProperties.Name="启用智能助手" />
-                                    </controls:SettingsCard>
-                                    <controls:SettingsExpander x:Name="LlmConnectionExpander" Header="连接设置（启用后生效）" Expanded="SettingsExpander_Expanded">
-                                        <controls:SettingsExpander.Items>
-                                            <controls:SettingsCard x:Name="LlmPresetRow" Header="服务预设" Description="选择预设只填入服务地址和模型；启用开关和已保存的密钥不会改变。">
-                                                <StackPanel MaxWidth="420" HorizontalAlignment="Right" Spacing="4">
-                                                    <ComboBox x:Name="LlmPresetComboBox"
-                                                              ItemsSource="{Binding LlmPresetOptions}"
-                                                              SelectedIndex="{Binding SelectedLlmPresetIndex, Mode=OneWay}"
-                                                              DisplayMemberPath="DisplayName"
-                                                              SelectionChanged="LlmPresetComboBox_SelectionChanged"
-                                                              HorizontalAlignment="Right"
-                                                              MinWidth="200"
-                                                              AutomationProperties.Name="智能助手服务预设"
-                                                              AutomationProperties.HelpText="选择内置服务预设，或选择自定义后自行填写地址和模型。" />
-                                                    <HyperlinkButton Content="恢复此预设默认值"
-                                                                     Visibility="{Binding LlmRestorePresetVisibility}"
-                                                                     Click="RestoreLlmPresetDefaults_Click"
-                                                                     ToolTipService.ToolTip="{Binding LlmRestorePresetName}"
-                                                                     AutomationProperties.Name="恢复此预设默认值" />
-                                                    <TextBlock Text="{Binding LlmDestinationHintText}"
-                                                               TextWrapping="WrapWholeWords"
-                                                               FontSize="12"
-                                                               Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                                               AutomationProperties.AutomationId="LlmDestinationHint"
-                                                               AutomationProperties.LiveSetting="Polite" />
-                                                </StackPanel>
-                                            </controls:SettingsCard>
-                                            <controls:SettingsCard x:Name="LlmEndpointRow" Header="服务地址" Description="可填写基础地址或完整 /chat/completions 地址；远程服务必须使用 HTTPS。">
-                                                <TextBox MaxWidth="420" HorizontalAlignment="Stretch" Text="{Binding LlmEndpoint, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" PlaceholderText="https://api.example.com/v1" AutomationProperties.Name="智能助手服务地址" AutomationProperties.HelpText="{Binding LlmEndpoint}" ToolTipService.ToolTip="{Binding LlmEndpoint}" />
-                                            </controls:SettingsCard>
-                                            <controls:SettingsCard x:Name="LlmModelRow" Header="模型">
-                                                <TextBox MaxWidth="320" HorizontalAlignment="Stretch" Text="{Binding LlmModel, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" PlaceholderText="模型名称" AutomationProperties.Name="智能助手模型" />
-                                            </controls:SettingsCard>
-                                            <controls:SettingsCard x:Name="LlmApiKeyRow" Header="访问密钥">
-                                                <StackPanel MaxWidth="420" HorizontalAlignment="Stretch" Spacing="4">
-                                                    <Grid HorizontalAlignment="Stretch" ColumnSpacing="8">
-                                                        <Grid.ColumnDefinitions>
-                                                            <ColumnDefinition Width="*" />
-                                                            <ColumnDefinition Width="Auto" />
-                                                            <ColumnDefinition Width="Auto" />
-                                                        </Grid.ColumnDefinitions>
-                                                        <PasswordBox IsEnabled="{Binding IsLlmApiKeyInputEnabled}" Password="{Binding PendingLlmApiKey, Mode=TwoWay}" PlaceholderText="输入访问密钥" AutomationProperties.Name="智能助手访问密钥" />
-                                                        <Button Grid.Column="1" Command="{Binding SaveLlmApiKeyCommand}" Style="{StaticResource UtilityIconButtonStyle}" AutomationProperties.Name="保存智能助手访问密钥" ToolTipService.ToolTip="保存到本应用">
-                                                            <FontIcon Glyph="&#xE74E;" FontSize="14" />
-                                                        </Button>
-                                                        <Button Grid.Column="2" Command="{Binding ClearLlmApiKeyCommand}" Style="{StaticResource UtilityIconButtonStyle}" AutomationProperties.Name="清除智能助手访问密钥" ToolTipService.ToolTip="清除当前服务已保存的密钥">
-                                                            <FontIcon Glyph="&#xE894;" FontSize="14" />
-                                                        </Button>
-                                                    </Grid>
-                                                    <TextBlock Text="{Binding LlmApiKeyStatusText}"
-                                                               FontSize="12"
-                                                               Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                                               Visibility="{Binding LlmApiKeyStatusVisibility}"
-                                                               AutomationProperties.AutomationId="LlmApiKeyStatusText"
-                                                               AutomationProperties.Name="{Binding LlmApiKeyStatusText}"
-                                                               AutomationProperties.LiveSetting="Polite" />
-                                                    <TextBlock Text="此服务不需要密钥"
-                                                               Visibility="{Binding LlmApiKeyHintVisibility}"
-                                                               FontSize="12"
-                                                               Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                                               AutomationProperties.AutomationId="LlmApiKeyNotRequiredHint"
-                                                               AutomationProperties.Name="此服务不需要密钥"
-                                                               AutomationProperties.LiveSetting="Polite" />
-                                                </StackPanel>
-                                            </controls:SettingsCard>
-                                            <controls:SettingsCard Header="连接测试">
-                                                <StackPanel MaxWidth="320" HorizontalAlignment="Stretch" Spacing="4">
-                                                    <Button Command="{Binding TestLlmConnectionCommand}" HorizontalAlignment="Stretch" AutomationProperties.Name="测试智能助手连接">
-                                                        <StackPanel Orientation="Horizontal" Spacing="8">
-                                                            <FontIcon Glyph="&#xE768;" FontSize="14" />
-                                                            <TextBlock Text="测试连接" />
-                                                        </StackPanel>
-                                                    </Button>
-                                                    <localControls:InlineStatusRow IsBusy="{Binding LlmConnectionStatus.IsBusy}"
-                                                                                   Text="{Binding LlmConnectionStatus.Text}"
-                                                                                   Status="{Binding LlmConnectionStatus.State}"
-                                                                                   AutomationProperties.AutomationId="LlmConnectionStatus"
-                                                                                   AutomationProperties.Name="智能助手连接测试状态" />
-                                                </StackPanel>
-                                            </controls:SettingsCard>
-                                        </controls:SettingsExpander.Items>
-                                    </controls:SettingsExpander>
-                                </StackPanel>
-                            </StackPanel>
-                                </StackPanel>
                                 <StackPanel x:Name="NotificationsCategoryPanel" Spacing="16">
                             <StackPanel x:Name="NotificationsSection" Spacing="8">
                                 <TextBlock Text="桌面通知" Style="{StaticResource SectionTitleTextStyle}" />
@@ -711,7 +615,7 @@
                                             </controls:SettingsCard>
                                             <controls:SettingsCard x:Name="ClearSavedSecretsCard"
                                                                    Header="清除已保存的密钥"
-                                                                   Description="从本应用存储删除智能助手与全部推送渠道密钥；不会修改其他设置。">
+                                                                   Description="从本应用存储删除全部已保存密钥（包括全部推送渠道密钥）；不会修改其他设置。">
                                                 <Button Click="ClearSavedSecrets_Click"
                                                         IsEnabled="{Binding HasAnySavedSecret}"
                                                         HorizontalAlignment="Stretch"

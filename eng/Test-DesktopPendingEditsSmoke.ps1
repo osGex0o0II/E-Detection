@@ -222,9 +222,6 @@ function Write-TestSettings([hashtable]$Overrides) {
         StartMinimizedToTray = $false
         AutoStartOnSignIn = $false
         EnableDesktopNotifications = $false
-        EnableLlmAssistant = $false
-        LlmEndpoint = ""
-        LlmModel = ""
         PushPolicy = "all"
         PushChannels = @()
         SelectedLogRetentionIndex = 1
@@ -319,8 +316,8 @@ try {
 
     $closeSavedInput = $saved.InputDirectory
 
-    # 2. Hiding to the tray must persist a focused assistant field.
-    $llmModel = "pending-edits-model"
+    # 2. Hiding to the tray must persist a focused report-name field.
+    $reportFileNameTemplate = "pending_edits_{date}_{time}"
     Write-TestSettings @{
         InputDirectory = $inputDirectory
         OutputDirectory = $outputDirectory
@@ -329,10 +326,9 @@ try {
     $app2 = Start-TestApp
     $primary = $app2.Process
     Open-Settings $app2.Window.Handle
-    Select-SettingsCategory $app2.Window.Handle "SettingsNav_Integrations"
-    Expand-Element $app2.Window.Handle "连接设置（启用后生效）"
-    $modelBox = Get-EditByName $app2.Window.Handle "智能助手模型" $WaitSeconds
-    Set-ElementText $modelBox $llmModel
+    Select-SettingsCategory $app2.Window.Handle "SettingsNav_Reports"
+    $templateBox = Get-EditByName $app2.Window.Handle "报告文件名模板" $WaitSeconds
+    Set-ElementText $templateBox $reportFileNameTemplate
     Close-AppWindow $app2.Window.Handle
     Wait-ForWindowHidden $app2.Process.Id $WaitSeconds
     $app2.Process.Refresh()
@@ -342,11 +338,11 @@ try {
 
     Start-Sleep -Milliseconds 800
     $saved = Read-TestSettings
-    if ($saved.LlmModel -ne $llmModel) {
-        throw "Pending-edits smoke failed: tray hide lost LlmModel. Saved='$($saved.LlmModel)'."
+    if ($saved.ReportFileNameTemplate -ne $reportFileNameTemplate) {
+        throw "Pending-edits smoke failed: tray hide lost ReportFileNameTemplate. Saved='$($saved.ReportFileNameTemplate)'."
     }
 
-    $hideSavedLlmModel = $saved.LlmModel
+    $hideSavedReportFileNameTemplate = $saved.ReportFileNameTemplate
 
     # 3. Hiding to the tray must persist a focused push-channel field.
     Stop-TestApp $app2.Process
@@ -408,11 +404,11 @@ try {
     [pscustomobject]@{
         AppPath = $appFull
         CloseSavedInputDirectory = $true
-        TrayHideSavedLlmModel = $true
+        TrayHideSavedReportFileNameTemplate = $true
         TrayHideSavedPushChannelTopic = $true
         RestoredAfterTrayHide = $true
         InputDirectory = $closeSavedInput
-        LlmModel = $hideSavedLlmModel
+        ReportFileNameTemplate = $hideSavedReportFileNameTemplate
         PushChannelTopic = $hideSavedTopic
         Passed = $true
         CapturedAt = (Get-Date).ToString("o")
