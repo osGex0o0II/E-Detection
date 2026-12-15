@@ -296,10 +296,10 @@ sensorStatusRows + skippedStatusRows（每个文件的传感器/跳过状态）
                     ├─ xl/styles.xml
                     └─ xl/worksheets/sheet1.xml … sheet6.xml
                           └─ ValidateWorkbookArchive（11 个条目、XML 可解析、六表名称与顺序）
-                                └─ File.Move → 电气异常报告_yyyyMMdd_HHmmss.xlsx
+                                └─ File.Move → ReportFileNamePolicy 解析的模板文件名（默认 电气异常报告_yyyyMMdd_HHmmss.xlsx）
 ```
 
-- 输出文件名使用本地时间 `yyyyMMdd_HHmmss`；同名时追加 `_1` 到 `_99`，仍冲突则追加 GUID。
+- 报告文件名由 `ReportFileNameTemplate`（`AppSettings`，默认 `电气异常报告_{date}_{time}`）经 `ReportFileNamePolicy` 展开为本地时间 `{date}`/`{time}`/`{datetime}` 等；不放进检测阈值配置。非法模板在检测开始前（`WriteReport=true`）即返回错误，写入阶段再次 fail-closed；展开结果禁止路径/控制字符/保留设备名/公式前缀等，同名时追加 `_1` 到 `_99`，仍冲突则追加 GUID。
 - 工作簿先写入同目录的 `.{reportName}.{guid}.tmp`，校验后 `File.Move` 到最终名；异常时删除临时文件，避免留下半成品 `.xlsx`。
 - 概览、明细、汇总与分类统计的“建筑”统一使用业务位置（`LocationDisplayFormatter.FormatBusinessLocation`），空回退 `根目录`；设备路径使用相对子目录，不重复业务位置，也不输出盘符/UNC；概览与配置表中的输入/输出目录只写叶名。
 - 明细“时间”统一走 `TimeDisplayFormatter.Format`；设备汇总首次/末次时间取组内明细 `Date + Time` 的最早/最晚，未知日期或时间不伪造。

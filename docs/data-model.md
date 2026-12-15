@@ -139,6 +139,7 @@ public sealed class DetectionRequest
 | `OutputDirectory` | `string?` | 否 | 报告目录；为空时使用输入目录。不会自动创建输入目录。 |
 | `ConfigPath` | `string?` | 否 | 阈值 JSON 路径；为空时使用内置默认值。 |
 | `WriteReport` | `bool` | 否 | 默认 `true`；为 `false` 时仍检测并发出事件，但不写 `.xlsx`。 |
+| `ReportFileNameTemplate` | `string?` | 否 | 报告文件名模板；为空时使用默认 `电气异常报告_{date}_{time}`；`WriteReport=true` 时非法模板在开始前返回错误。 |
 
 ## 运行事件
 
@@ -302,7 +303,7 @@ $env:EDETECTION_NATIVE_PARITY_TRACE = "<本地随机密钥>"
 ### 报告文本与历史 DTO
 
 - `ReportSummaryContext` 是 `ReportSummaryComposer` 的无状态输入，包含目录、明细、高风险设备、Top 问题、文件/异常/跳过计数、设备数、传感器计数、耗时与报告路径。
-- `RecentReport` 保存报告历史：路径与时间（`Path`、`CreatedAt`、`CompletedAt`、输入与输出目录）、统计结果（文件、异常、跳过计数、耗时、设备数、高风险设备与主要异常类型）、展示数据（传感器总览、明细预览、`DetailPreviewCount`）及计算属性（`IsLatest`、文件名与状态文本）。
+- `RecentReport` 保存报告历史：路径与时间（`Path`、`CreatedAt`、`CompletedAt`，后者优先取自 UI 收到 `run_completed` 时捕获的一次本地完成时间；输入与输出目录）、统计结果（文件、异常、跳过计数、耗时、设备数、高风险设备与主要异常类型）、展示数据（传感器总览、明细预览、`DetailPreviewCount`）及计算属性（`IsLatest`、文件名、`DetectionTimeText`（`CompletedAt` 优先回退 `CreatedAt`，格式 `yyyy-MM-dd HH:mm`，缺失为“检测时间未知”）、`RunMetaText`（小于 1 秒显示毫秒，如 `800毫秒`；`<=0`/非有限值省略；≥1 秒沿用 `0.0 秒`）与状态文本）。
 - `ReportHistoryService` 按路径去重、插入到最前、按最近报告上限裁剪，并重新标记 `IsLatest`。
 
 ## 设置模型
@@ -313,7 +314,7 @@ $env:EDETECTION_NATIVE_PARITY_TRACE = "<本地随机密钥>"
 
 | 分组 | 字段 |
 | --- | --- |
-| 运行 | `InputDirectory`、`OutputDirectory`、`ConfigPath`、`WriteReport` |
+| 运行 | `InputDirectory`、`OutputDirectory`、`ConfigPath`、`WriteReport`、`ReportFileNameTemplate`（默认 `电气异常报告_{date}_{time}`；支持 `{report_type}`/`{date}`/`{time}`/`{datetime}`/`{duration}` 与 `{{`/`}}` 转义；加载时空/非法回退默认并重写） |
 | 窗口/托盘 | `CloseToTrayOnClose`、`StartMinimizedToTray`、`AutoStartOnSignIn`、`WindowLeft`、`WindowTop`、`WindowWidth`、`WindowHeight`、`WindowPlacementVersion`（2=物理位置+DIP 尺寸+DPI，1=旧 DIP，0=旧物理像素）、`WindowPlacementDpi`、`IsWindowMaximized` |
 | 更新 | `AutomaticUpdateChecksEnabled`、`SelectedUpdateCheckIntervalIndex`（0=24h、1=3 天、2=7 天）、`LastUpdateCheckUtc`、`LastUpdateCheckVersion`、`LastNotifiedUpdateVersion`、`LastNotifiedUpdateUtc` |
 | 通知 | `EnableDesktopNotifications` |
@@ -332,6 +333,7 @@ $env:EDETECTION_NATIVE_PARITY_TRACE = "<本地随机密钥>"
   "InputDirectory": "D:\\data\\2026-11-16",
   "OutputDirectory": "D:\\reports",
   "WriteReport": true,
+  "ReportFileNameTemplate": "电气异常报告_{date}_{time}",
   "EnableDesktopNotifications": true,
   "PushPolicy": "all",
   "PushChannels": [
