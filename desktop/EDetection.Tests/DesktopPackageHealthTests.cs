@@ -9,7 +9,7 @@ public sealed class DesktopPackageHealthTests
     public void DevelopmentBuild_IgnoresMissingReleaseOnlyFiles()
     {
         using var root = new TemporaryPackage();
-        root.Write("EDetection.runtimeconfig.dev.json");
+        root.Write("E-Detection.runtimeconfig.dev.json");
         foreach (var file in CoreFiles)
         {
             root.Write(file);
@@ -25,7 +25,7 @@ public sealed class DesktopPackageHealthTests
     public void DevelopmentBuild_MissingCoreFileReportsARebuild()
     {
         using var root = new TemporaryPackage();
-        root.Write("EDetection.runtimeconfig.dev.json");
+        root.Write("E-Detection.runtimeconfig.dev.json");
 
         var text = DesktopPackageHealth.BuildPackageText(root.Path);
 
@@ -37,7 +37,7 @@ public sealed class DesktopPackageHealthTests
     public void PublishedBuild_MissingReleaseOnlyFileReportsIncomplete()
     {
         using var root = new TemporaryPackage();
-        root.Write("EDetection.exe");
+        root.Write("E-Detection.exe");
 
         var text = DesktopPackageHealth.BuildPackageText(root.Path);
 
@@ -51,7 +51,7 @@ public sealed class DesktopPackageHealthTests
         foreach (var missingFile in new[] { "EDetection.Domain.dll", "EDetection.Infrastructure.dll" })
         {
             using var root = new TemporaryPackage();
-            root.Write("EDetection.runtimeconfig.dev.json");
+            root.Write("E-Detection.runtimeconfig.dev.json");
             foreach (var file in CoreFiles.Where(file => !string.Equals(file, missingFile, StringComparison.Ordinal)))
             {
                 root.Write(file);
@@ -85,8 +85,8 @@ public sealed class DesktopPackageHealthTests
 
     private static readonly string[] CoreFiles =
     [
-        "EDetection.exe",
-        "EDetection.dll",
+        "E-Detection.exe",
+        "E-Detection.dll",
         "EDetection.NativeCore.dll",
         "EDetection.Desktop.Core.dll",
         "EDetection.Domain.dll",
@@ -95,7 +95,7 @@ public sealed class DesktopPackageHealthTests
         IOPath.Combine("Assets", "Icons", "running.ico"),
         "App.xbf",
         "MainWindow.xbf",
-        "EDetection.pri",
+        "E-Detection.pri",
         IOPath.Combine("Styles", "Common.xbf"),
         IOPath.Combine("Views", "AppShellView.xbf"),
         IOPath.Combine("Views", "DetectionWorkbenchView.xbf"),

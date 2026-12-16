@@ -81,7 +81,7 @@ internal sealed partial class DailyEvidence
             RecordDay(new DeviceDay(key, day, IssueKeys(details),
                 hours.Complete && complete.Count == 24 && valid.Count == columns.Length,
                 hours.Complete && power.Count == 24 ? power.Where(p => p.Value < 0).Sum(p => 1 << p.Key) : null,
-                hours.Complete && ratios.Count == 24 ? voltageSum / 24 : null, columns));
+                hours.Complete && ratios.Count == 24 ? voltageSum / 24 : null, columns), details);
         }
         if (count == zeros)
         {

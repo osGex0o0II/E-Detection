@@ -1,6 +1,6 @@
 #define AppName "EDetection"
 #define AppDisplayName "E-Detection"
-#define AppExeName "EDetection.exe"
+#define AppExeName "E-Detection.exe"
 #ifndef AppVersion
 #define AppVersion "0.1.0"
 #endif
@@ -48,7 +48,7 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 CloseApplications=yes
 RestartApplications=no
-CloseApplicationsFilter={#AppExeName},EDetection.Desktop.exe
+CloseApplicationsFilter={#AppExeName},EDetection.exe,EDetection.Desktop.exe
 LicenseFile={#SourceDir}\LICENSE
 InfoBeforeFile=feature-highlights.zh-CN.txt
 ShowLanguageDialog=no
@@ -97,6 +97,7 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\App Paths\{#AppEx
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\App Paths\{#AppExeName}"; ValueType: string; ValueName: "Path"; ValueData: "{app}"
 
 [Run]
+Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\Update-DesktopEntryPoint.ps1"" -InstallDirectory ""{app}"""; Flags: runhidden waituntilterminated
 Filename: "{app}\{#AppExeName}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent
 
 ; User settings under %LOCALAPPDATA%\E-Detection\Desktop are intentionally
@@ -148,11 +149,11 @@ function LooksLikeExistingProductDirectory(Dir: string): Boolean;
 begin
   Result :=
     (
-      FileExists(AddBackslash(Dir) + '{#AppExeName}') and
+      (FileExists(AddBackslash(Dir) + '{#AppExeName}') or FileExists(AddBackslash(Dir) + 'EDetection.exe')) and
       (
         FileExists(AddBackslash(Dir) + 'release-info.txt') or
         FileExists(AddBackslash(Dir) + 'unins000.dat') or
-        FileExists(AddBackslash(Dir) + 'EDetection.dll')
+        FileExists(AddBackslash(Dir) + 'E-Detection.dll') or FileExists(AddBackslash(Dir) + 'EDetection.dll')
       )
     ) or
     (
@@ -190,7 +191,7 @@ function ShouldPreserveInstallMarker(RelativePath: string): Boolean;
 begin
   Result :=
     (CompareText(RelativePath, '{#AppExeName}') = 0) or
-    (CompareText(RelativePath, 'EDetection.dll') = 0) or
+    (CompareText(RelativePath, 'E-Detection.dll') = 0) or
     (CompareText(RelativePath, 'release-info.txt') = 0) or
     (CompareText(RelativePath, 'install-files.txt') = 0) or
     (CompareText(RelativePath, 'unins000.dat') = 0) or

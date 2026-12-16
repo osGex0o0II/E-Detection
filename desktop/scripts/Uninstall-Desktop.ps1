@@ -14,7 +14,7 @@ $scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 . (Join-Path $scriptDir "DesktopPathSafety.ps1")
 
 $productName = "EDetection"
-$entryPoint = "EDetection.exe"
+$entryPoint = "E-Detection.exe"
 $shortcutName = "$productName.lnk"
 $installManifestName = "install-manifest.json"
 

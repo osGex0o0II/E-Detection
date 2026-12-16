@@ -25,11 +25,11 @@ do {
 } while (![string]::IsNullOrWhiteSpace($repoRoot) -and !(Test-Path (Join-Path $repoRoot "desktop\EDetection.Desktop.slnx")))
 
 if ([string]::IsNullOrWhiteSpace($PackagePath) -and [string]::IsNullOrWhiteSpace($AppPath)) {
-    $AppPath = Join-Path $repoRoot "artifacts\desktop\win-x64\publish\EDetection.exe"
+    $AppPath = Join-Path $repoRoot "artifacts\desktop\win-x64\publish\E-Detection.exe"
 }
 elseif (![string]::IsNullOrWhiteSpace($PackagePath) -and [string]::IsNullOrWhiteSpace($AppPath)) {
     $packageFull = [System.IO.Path]::GetFullPath((Resolve-Path $PackagePath).Path)
-    $AppPath = Join-Path $packageFull "EDetection.exe"
+    $AppPath = Join-Path $packageFull "E-Detection.exe"
 }
 
 $appFull = [System.IO.Path]::GetFullPath((Resolve-Path $AppPath).Path)

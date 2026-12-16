@@ -14,7 +14,7 @@ param(
 $ErrorActionPreference = "Stop"
 
 $productName = "EDetection"
-$entryPoint = "EDetection.exe"
+$entryPoint = "E-Detection.exe"
 $shortcutName = "$productName.lnk"
 
 function Resolve-FullPath([string]$Path) {

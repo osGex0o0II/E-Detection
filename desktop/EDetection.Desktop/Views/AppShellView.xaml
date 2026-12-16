@@ -197,7 +197,7 @@
                 <ColumnDefinition x:Name="WorkbenchColumn" Width="*" />
             </Grid.ColumnDefinitions>
 
-            <views:RunSetupView x:Name="RunSetup"
+            <views:RunSetupView x:Name="RunSetup" ReviewDetailsRequested="RunSetup_ReviewDetailsRequested"
                                 Grid.Column="0" />
             <ScrollViewer x:Name="WorkbenchScroll"
                           Grid.Column="1"

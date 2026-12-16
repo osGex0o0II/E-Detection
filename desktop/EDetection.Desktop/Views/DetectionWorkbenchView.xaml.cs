@@ -188,7 +188,8 @@ public sealed partial class DetectionWorkbenchView : UserControl
             return;
         }
 
-        var generation = ++_tabContentFadeGeneration;
+        ResetTabContentFade();
+        var generation = _tabContentFadeGeneration;
         if (!_motionSettings.AnimationsEnabled)
         {
             content.OpacityTransition = null;
@@ -359,6 +360,12 @@ public sealed partial class DetectionWorkbenchView : UserControl
         var effectiveWidth = width / GetTextScaleFactor();
         var stackButtons = effectiveWidth < 520;
         var cardDetail = effectiveWidth < WideDetailWidth;
+        var inline = effectiveWidth >= 550;
+        ElapsedColumn.Width = GaugeColumn.Width = inline ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
+        Grid.SetRow(TelemetryElapsedPanel, inline ? 0 : 1);
+        Grid.SetColumn(TelemetryElapsedPanel, inline ? 2 : 0);
+        Grid.SetRow(TelemetryProgressGaugePanel, inline ? 0 : 1);
+        Grid.SetColumn(TelemetryProgressGaugePanel, inline ? 3 : 1);
         ApplyMetricState(effectiveWidth >= WideMetricsWidth);
         ApplyActionLayouts(effectiveWidth < WideTelemetryWidth, stackButtons);
         ApplyRiskLayout(effectiveWidth < WideRiskWidth);

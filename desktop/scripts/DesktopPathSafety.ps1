@@ -72,7 +72,7 @@ function Test-RegisteredCommandTargetsInstall {
         [Parameter(Mandatory = $true)]
         [string]$InstallDirectory,
 
-        [string]$EntryPoint = 'EDetection.exe'
+        [string]$EntryPoint = 'E-Detection.exe'
     )
 
     $registeredExecutable = Get-RegisteredExecutablePath $Command

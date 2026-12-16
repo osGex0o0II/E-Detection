@@ -64,7 +64,7 @@ if ($CaseName -in @('All', 'Installer')) {
 
     Set-Content -LiteralPath (Join-Path $fixtureInstaller 'E-Detection.Desktop.iss') -Value '; fixture' -Encoding utf8NoBOM
     Set-Content -LiteralPath (Join-Path $fixtureProject 'EDetection.Desktop.csproj') -Value '<Project><PropertyGroup><Version>0.0.0</Version></PropertyGroup></Project>' -Encoding utf8NoBOM
-    Set-Content -LiteralPath (Join-Path $fixtureSource 'EDetection.exe') -Value 'fixture' -Encoding utf8NoBOM
+    Set-Content -LiteralPath (Join-Path $fixtureSource 'E-Detection.exe') -Value 'fixture' -Encoding utf8NoBOM
     Set-Content -LiteralPath (Join-Path $fixtureSource 'Test-DesktopPackageHealth.ps1') -Value 'param([string]$PackagePath)' -Encoding utf8NoBOM
     $sentinelPath = Join-Path $siblingOutput 'sentinel.txt'
     Set-Content -LiteralPath $sentinelPath -Value 'preserve' -Encoding utf8NoBOM
@@ -99,8 +99,8 @@ if ($CaseName -in @('All', 'Startup')) {
     . $pathSafetyPath
 
     $installDirectory = Join-Path $artifactRoot 'App With Space'
-    $installedExe = Join-Path $installDirectory 'EDetection.exe'
-    $siblingExe = Join-Path "${installDirectory}Backup" 'EDetection.exe'
+    $installedExe = Join-Path $installDirectory 'E-Detection.exe'
+    $siblingExe = Join-Path "${installDirectory}Backup" 'E-Detection.exe'
     if (-not (Test-RegisteredCommandTargetsInstall "`"$installedExe`" --background-startup" $installDirectory)) {
         throw 'A quoted startup command for the installed executable must match.'
     }

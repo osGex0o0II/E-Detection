@@ -976,7 +976,7 @@ public sealed class SettingsSourceContractTests
 
         Assert.Contains("开发版运行（未检查发布附加文件）", packageHealth);
         Assert.Contains("应用文件不完整，请重新安装", packageHealth);
-        Assert.Contains("EDetection.runtimeconfig.dev.json", packageHealth);
+        Assert.Contains("E-Detection.runtimeconfig.dev.json", packageHealth);
     }
 
     [Fact]
@@ -1276,7 +1276,7 @@ public sealed class SettingsSourceContractTests
         Assert.Contains("Visibility=\"{Binding WorkbenchDetailPreviewStatusVisibility}\"", workbench);
         Assert.Contains("DetailSortStatusVisibility =>", accessibility);
         Assert.Contains("Visibility=\"{Binding DetailSortStatusVisibility}\"", workbench);
-        Assert.Contains("AutomationProperties.HelpText=\"按设备、问题和时间区间合并显示；选择列标题可排序。\"", workbench);
+        Assert.Contains("AutomationProperties.HelpText=\"按设备、问题和时间区间合并显示。选择明细查看判定依据，选择列标题可排序。\"", workbench);
         Assert.Contains("NotifyPropertyChangedFor(nameof(DetailSortStatusVisibility))", properties);
     }
 

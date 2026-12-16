@@ -17,6 +17,11 @@ public sealed partial class RunSetupView : UserControl
     // Stay below the narrowest wide-shell column (340 DIP).
     private const double CompactSetupPaneWidth = 320;
 
+    public event EventHandler? ReviewDetailsRequested;
+
+    private void ReviewDetails_Click(object sender, RoutedEventArgs e) =>
+        ReviewDetailsRequested?.Invoke(this, EventArgs.Empty);
+
     private readonly UISettings _uiSettings = new();
     private bool? _lastCompactLayout;
     private bool? _lastCompactHeight;

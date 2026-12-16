@@ -21,12 +21,12 @@ if ([string]::IsNullOrWhiteSpace($PackagePath)) {
 
 $packageFull = [System.IO.Path]::GetFullPath((Resolve-Path $PackagePath).Path)
 $requiredFiles = @(
-    "EDetection.exe",
-    # The application's own assemblies.  EDetection.exe is only the apphost;
-    # the IL lives in EDetection.dll, the detection engine in
+    "E-Detection.exe",
+    # The application's own assemblies.  E-Detection.exe is only the apphost;
+    # the IL lives in E-Detection.dll, the detection engine in
     # EDetection.NativeCore.dll and the WinUI-free service layer in
     # EDetection.Desktop.Core.dll - missing any of them, the app cannot start.
-    "EDetection.dll",
+    "E-Detection.dll",
     "EDetection.NativeCore.dll",
     "EDetection.Desktop.Core.dll",
     "EDetection.Domain.dll",
@@ -44,7 +44,7 @@ $requiredFiles = @(
     "Assets\Icons\running.ico",
     "App.xbf",
     "MainWindow.xbf",
-    "EDetection.pri",
+    "E-Detection.pri",
     "Styles\Common.xbf",
     "Views\AppShellView.xbf",
     "Views\DetectionWorkbenchView.xbf",
@@ -60,6 +60,7 @@ $requiredFiles = @(
     "DesktopPathSafety.ps1",
     "DesktopUiAutomation.ps1",
     "Install-Desktop.ps1",
+    "Update-DesktopEntryPoint.ps1",
     "Uninstall-Desktop.ps1",
     "Test-DesktopPackageHealth.ps1",
     "Test-DesktopVisualSmoke.ps1",
@@ -154,7 +155,7 @@ $legacyCacheEntries = Get-ChildItem -LiteralPath $packageFull -Recurse -Force -E
         (!$_.PSIsContainer -and ($_.Name.EndsWith(".pyc", [System.StringComparison]::OrdinalIgnoreCase) -or $_.Name.EndsWith(".pyo", [System.StringComparison]::OrdinalIgnoreCase)))
     } | Select-Object -First 5 -ExpandProperty FullName
 
-$exePath = Join-Path $packageFull "EDetection.exe"
+$exePath = Join-Path $packageFull "E-Detection.exe"
 $exeVersion = if (Test-Path $exePath) { [System.Diagnostics.FileVersionInfo]::GetVersionInfo($exePath).FileVersion } else { $null }
 $result = [pscustomobject]@{
     PackagePath = $packageFull

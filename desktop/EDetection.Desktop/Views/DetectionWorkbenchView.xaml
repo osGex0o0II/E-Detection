@@ -359,7 +359,7 @@
                 <Grid x:Name="RunTelemetryPanel"
                       Visibility="{Binding RunTelemetryVisibility}"
                       ColumnSpacing="8"
-                      RowSpacing="14">
+                      RowSpacing="8">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
@@ -367,6 +367,8 @@
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition x:Name="TelemetryColumn0" Width="*" />
                         <ColumnDefinition x:Name="TelemetryColumn1" Width="*" />
+                        <ColumnDefinition x:Name="ElapsedColumn" Width="0" />
+                        <ColumnDefinition x:Name="GaugeColumn" Width="0" />
                     </Grid.ColumnDefinitions>
                     <StackPanel x:Name="TelemetryProgressPanel"
                                 Grid.Row="0"
@@ -681,7 +683,7 @@
                                 <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <TextBlock Text="异常明细预览"
+                            <TextBlock Text="异常明细预览" ToolTipService.ToolTip="选择一行查看判定依据"
                                        Style="{StaticResource SectionTitleTextStyle}" />
                             <TextBlock Grid.Column="1"
                                        Margin="0,0,12,0"
@@ -845,7 +847,7 @@
                                     and swallow the page scroll.  Cap it so it
                                     keeps its own scrollbar.
                                 -->
-                                <ListView x:Name="DetailTable"
+                                <ListView x:Name="DetailTable" IsItemClickEnabled="True" ItemClick="DetailTable_ItemClick"
                                           ItemsSource="{Binding WorkbenchFilteredDetailGroups}"
                                           SelectionMode="None"
                                           ItemContainerStyle="{StaticResource DenseListViewItemStyle}"
@@ -856,7 +858,7 @@
                                           ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                                           ScrollViewer.HorizontalScrollMode="Disabled"
                                           AutomationProperties.Name="异常明细表"
-                                          AutomationProperties.HelpText="按设备、问题和时间区间合并显示；选择列标题可排序。"
+                                          AutomationProperties.HelpText="按设备、问题和时间区间合并显示。选择明细查看判定依据，选择列标题可排序。"
                                           AutomationProperties.AutomationId="DetailTable">
                                     <ListView.ItemContainerTransitions>
                                         <TransitionCollection />

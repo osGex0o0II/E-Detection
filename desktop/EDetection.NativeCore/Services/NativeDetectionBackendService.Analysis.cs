@@ -222,6 +222,7 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
                     rowAnalyses[rowIndex].ReportValues,
                     reportDate);
                 preview.SourceIssueTypes = reportableRowTypes.ToList();
+                preview.RuleEvidence = DescribeRules(reportableRowTypes, config);
                 if (reportableRowTypes.Any(static type =>
                         type.Contains("数据恒定", StringComparison.Ordinal)))
                 {
@@ -249,6 +250,7 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
                     rowAnalyses[rowIndex].ReportValues,
                     reportDate);
                 preview.SourceIssueTypes = SplitIssueTypes(type).ToList();
+                preview.RuleEvidence = DescribeRules(preview.SourceIssueTypes, config);
                 if (type.Contains("数据恒定", StringComparison.Ordinal))
                 {
                     preview.ConstantColumns = freezeResults[rowIndex].ConstantColumns;
@@ -304,6 +306,7 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
                 "高",
                 "",
                 date: reportDate));
+            detailPreview[^1].RuleEvidence = $"关键字段无效 {offlineInvalidCounts.Values.Sum()} / {dataRows * keyColumns.Count}（{offlineRatio:P1}），超过 50%";
             anomalyTypeDetails.Add("设备离线");
         }
 

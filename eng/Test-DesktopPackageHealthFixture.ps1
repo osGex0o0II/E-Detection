@@ -48,8 +48,8 @@ function Write-InstallFilesManifest([string]$Root) {
 
 function New-NativePackageFixture([string]$Root) {
     $commonRequiredFiles = @(
-        "EDetection.exe",
-        "EDetection.dll",
+        "E-Detection.exe",
+        "E-Detection.dll",
         "EDetection.NativeCore.dll",
         "EDetection.Desktop.Core.dll",
         "EDetection.Domain.dll",
@@ -63,7 +63,7 @@ function New-NativePackageFixture([string]$Root) {
         "Assets\Icons\running.ico",
         "App.xbf",
         "MainWindow.xbf",
-        "EDetection.pri",
+        "E-Detection.pri",
         "Styles\Common.xbf",
         "Views\AppShellView.xbf",
         "Views\DetectionWorkbenchView.xbf",
@@ -79,6 +79,7 @@ function New-NativePackageFixture([string]$Root) {
         "DesktopPathSafety.ps1",
         "DesktopUiAutomation.ps1",
         "Install-Desktop.ps1",
+        "Update-DesktopEntryPoint.ps1",
         "Uninstall-Desktop.ps1",
         "Test-DesktopPackageHealth.ps1",
         "Test-DesktopVisualSmoke.ps1",

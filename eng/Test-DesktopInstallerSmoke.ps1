@@ -177,7 +177,7 @@ function Assert-UninstallRegistryEntry([string]$ExpectedVersion, [string]$Expect
             [System.StringComparison]::OrdinalIgnoreCase)) {
         throw "Installer smoke failed: uninstall InstallLocation is '$($entry.InstallLocation)'."
     }
-    if ($entry.DisplayIcon -notlike "*EDetection.exe*") {
+    if ($entry.DisplayIcon -notlike "*E-Detection.exe*") {
         throw "Installer smoke failed: uninstall DisplayIcon is '$($entry.DisplayIcon)'."
     }
     if ($entry.UninstallString -notlike "*unins000.exe*") {
@@ -229,7 +229,7 @@ $nonProductInstallLog = Join-Path $smokeRoot "non-product-install.log"
 $falsePositiveProductInstallLog = Join-Path $smokeRoot "false-positive-product-install.log"
 $uninstallLog = Join-Path $smokeRoot "uninstall.log"
 $reinstallLog = Join-Path $smokeRoot "reinstall.log"
-$entryPoint = "EDetection.exe"
+$entryPoint = "E-Detection.exe"
 $installedExe = Join-Path $installFull $entryPoint
 $appPathsKey = "HKCU:\Software\Microsoft\Windows\CurrentVersion\App Paths\$entryPoint"
 $runKey = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run"

@@ -24,7 +24,7 @@ function Get-RelativePathCompat([string]$Root, [string]$Path) {
 }
 
 $productName = "EDetection"
-$entryPoint = "EDetection.exe"
+$entryPoint = "E-Detection.exe"
 $shortcutName = "$productName.lnk"
 $installManifestName = "install-manifest.json"
 
@@ -233,6 +233,10 @@ else {
     if (!$Quiet) {
         Write-Host "$productName installed to $installFull"
     }
+}
+
+if (!$WhatIfPreference -and $PSCmdlet.ShouldProcess($installedExe, "Update existing EDetection startup paths")) {
+    & (Join-Path $scriptDir "Update-DesktopEntryPoint.ps1") -InstallDirectory $installFull
 }
 
 if ($Launch) {

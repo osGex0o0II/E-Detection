@@ -12,7 +12,7 @@ public sealed class SystemInfoService
 
     private const string WindowsVersionKey = @"SOFTWARE\Microsoft\Windows NT\CurrentVersion";
     private const string ProcessorKey = @"HARDWARE\DESCRIPTION\System\CentralProcessor\0";
-    private const string AppPathsKey = @"Software\Microsoft\Windows\CurrentVersion\App Paths\EDetection.exe";
+    private const string AppPathsKey = @"Software\Microsoft\Windows\CurrentVersion\App Paths\E-Detection.exe";
     private const double BytesPerGigabyte = 1024d * 1024d * 1024d;
 
     private readonly AppInfoService _appInfo;

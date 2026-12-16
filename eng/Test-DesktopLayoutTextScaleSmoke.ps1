@@ -26,8 +26,8 @@ $repoRoot = Split-Path -Parent $scriptDir
 . (Join-Path $repoRoot "desktop\scripts\DesktopUiAutomation.ps1")
 
 if ([string]::IsNullOrWhiteSpace($AppPath)) {
-    $publishPath = Join-Path $repoRoot "artifacts\desktop\win-x64\publish\EDetection.exe"
-    $debugPath = Join-Path $repoRoot "desktop\EDetection.Desktop\bin\Debug\net11.0-windows10.0.26100.0\win-x64\EDetection.exe"
+    $publishPath = Join-Path $repoRoot "artifacts\desktop\win-x64\publish\E-Detection.exe"
+    $debugPath = Join-Path $repoRoot "desktop\EDetection.Desktop\bin\Debug\net11.0-windows10.0.26100.0\win-x64\E-Detection.exe"
     $AppPath = if (Test-Path -LiteralPath $publishPath) { $publishPath } else { $debugPath }
 }
 

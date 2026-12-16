@@ -36,21 +36,21 @@ function Find-AutomationIdElement {
 
 if (![string]::IsNullOrWhiteSpace($PackagePath) -and [string]::IsNullOrWhiteSpace($AppPath)) {
     $packageFull = [System.IO.Path]::GetFullPath((Resolve-Path $PackagePath).Path)
-    $AppPath = Join-Path $packageFull "EDetection.exe"
+    $AppPath = Join-Path $packageFull "E-Detection.exe"
 }
 
 if ([string]::IsNullOrWhiteSpace($AppPath)) {
-    $localAppPath = Join-Path $scriptDir "EDetection.exe"
+    $localAppPath = Join-Path $scriptDir "E-Detection.exe"
     $AppPath = if (Test-Path $localAppPath) {
         $localAppPath
     }
     else {
-        Join-Path $repoRoot "artifacts\desktop\win-x64\publish\EDetection.exe"
+        Join-Path $repoRoot "artifacts\desktop\win-x64\publish\E-Detection.exe"
     }
 }
 
 if ([string]::IsNullOrWhiteSpace($OutputDirectory)) {
-    $OutputDirectory = if (Test-Path (Join-Path $scriptDir "EDetection.exe")) {
+    $OutputDirectory = if (Test-Path (Join-Path $scriptDir "E-Detection.exe")) {
         Join-Path $scriptDir "smoke-results\run-completion"
     }
     else {

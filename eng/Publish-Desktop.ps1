@@ -78,9 +78,9 @@ if ($LASTEXITCODE -ne 0) {
     throw "Publish failed: dotnet publish exited with $LASTEXITCODE."
 }
 
-$exePath = Join-Path $publishDir "EDetection.exe"
+$exePath = Join-Path $publishDir "E-Detection.exe"
 if (!(Test-Path $exePath)) {
-    throw "Publish failed: EDetection.exe was not found in $publishDir"
+    throw "Publish failed: E-Detection.exe was not found in $publishDir"
 }
 
 $iconPath = Join-Path $publishDir "Assets\Icons\app.ico"
@@ -97,6 +97,7 @@ $commonDeliveryScripts = @(
     "DesktopPathSafety.ps1",
     "DesktopUiAutomation.ps1",
     "Install-Desktop.ps1",
+    "Update-DesktopEntryPoint.ps1",
     "Uninstall-Desktop.ps1",
     "Test-DesktopPackageHealth.ps1",
     "Test-DesktopVisualSmoke.ps1",
@@ -146,7 +147,7 @@ foreach ($noticeName in $noticeSources.Keys) {
 
 $winUiSourceRoot = Join-Path $repoRoot "desktop\EDetection.Desktop"
 $requiredWinUIResources = @(
-    "EDetection.pri"
+    "E-Detection.pri"
 )
 # Derive every XBF from the XAML sources instead of maintaining a hand-written
 # list: adding a new view or control must fail the publish gate when its XBF was
@@ -199,7 +200,7 @@ $infoPath = Join-Path $publishDir "release-info.txt"
     "GitCommitFull=$gitCommitFull"
     "GitDirty=$gitDirty"
     "PublishedAt=$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss zzz')"
-    "EntryPoint=EDetection.exe"
+    "EntryPoint=E-Detection.exe"
     "RecommendedInstaller=$installerName"
     "InstallScript=Install-Desktop.ps1"
     "UninstallScript=Uninstall-Desktop.ps1"

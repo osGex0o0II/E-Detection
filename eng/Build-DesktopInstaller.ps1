@@ -89,8 +89,8 @@ if (!(Test-PathInsideDirectory $outputFull $artifactRootFull)) {
     throw "Refusing to clean installer output outside artifact root: $outputFull"
 }
 
-if (!(Test-Path (Join-Path $sourceFull "EDetection.exe"))) {
-    throw "Installer build failed: EDetection.exe was not found in $sourceFull"
+if (!(Test-Path (Join-Path $sourceFull "E-Detection.exe"))) {
+    throw "Installer build failed: E-Detection.exe was not found in $sourceFull"
 }
 
 if (!(Test-Path $installerScript)) {

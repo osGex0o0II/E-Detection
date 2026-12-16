@@ -99,6 +99,13 @@
                                       AutomationProperties.HelpText="关闭后仅完成检测并显示摘要，不生成 Excel 文件。" />
                     </StackPanel>
 
+                    <Button Click="ReviewDetails_Click" HorizontalAlignment="Stretch"
+                            Visibility="{Binding WorkbenchDetailPreviewStatusVisibility}"
+                            AutomationProperties.AutomationId="ReviewDetailsButton"
+                            ToolTipService.ToolTip="打开异常明细，选择一行查看采样值、规则和历史">
+                        <TextBlock Text="查看异常判定依据" TextWrapping="Wrap" />
+                    </Button>
+
                     <!--
                         Picker and confirmation failures used to appear only in
                         the settings page's transient InfoBar, which is not

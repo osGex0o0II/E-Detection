@@ -42,6 +42,9 @@ public sealed partial class AppShellView : UserControl
     private const double MinSetupColumnWidth = 300;
     private const double MaxSetupColumnWidth = 340;
 
+    private void RunSetup_ReviewDetailsRequested(object? sender, EventArgs e) =>
+        DetectionWorkbench.ShowDetails();
+
     public AppShellView()
     {
         InitializeComponent();

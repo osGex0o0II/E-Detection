@@ -28,21 +28,19 @@ public sealed class RunTelemetrySourceContractTests
     }
 
     [Fact]
-    public void WorkbenchTelemetryUsesAStableTwoByTwoGrid()
+    public void WorkbenchTelemetryAdaptsToAvailableWidth()
     {
         var xaml = ReadSource("desktop/EDetection.Desktop/Views/DetectionWorkbenchView.xaml");
         var behind = ReadSource("desktop/EDetection.Desktop/Views/DetectionWorkbenchView.xaml.cs");
 
-        // Progress, speed and elapsed used to share a row that collapsed the
-        // third value into a second row on narrow panes.  The final
-        // performance card now keeps one stable 2x2 frame and never reflows.
-        Assert.DoesNotContain("TelemetryColumn2", xaml);
+        Assert.Contains("Grid.SetRow(TelemetryElapsedPanel, inline ? 0 : 1)", behind);
+        Assert.Contains("Grid.SetColumn(TelemetryProgressGaugePanel, inline ? 3 : 1)", behind);
         Assert.DoesNotContain("RunTelemetryStatsGrid", xaml);
         Assert.DoesNotContain("RunTelemetryCurrentFileText", xaml);
         Assert.DoesNotContain("SetThreeColumnGrid", behind);
         Assert.DoesNotContain("ApplyTelemetryLayout", behind);
         Assert.Contains("x:Name=\"RunTelemetryPanel\"", xaml);
-        Assert.Contains("RowSpacing=\"14\"", xaml);
+        Assert.Contains("RowSpacing=\"8\"", xaml);
         Assert.Contains("ColumnSpacing=\"8\"", xaml);
         Assert.Contains("x:Name=\"TelemetryColumn0\" Width=\"*\"", xaml);
         Assert.Contains("x:Name=\"TelemetryColumn1\" Width=\"*\"", xaml);

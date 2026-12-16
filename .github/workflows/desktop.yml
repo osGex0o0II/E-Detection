@@ -224,16 +224,16 @@ jobs:
           WINDOWS_CODE_SIGNING_PFX_BASE64: ${{ secrets.WINDOWS_CODE_SIGNING_PFX_BASE64 }}
           WINDOWS_CODE_SIGNING_PFX_PASSWORD: ${{ secrets.WINDOWS_CODE_SIGNING_PFX_PASSWORD }}
           WINDOWS_CODE_SIGNING_TIMESTAMP_URL: ${{ secrets.WINDOWS_CODE_SIGNING_TIMESTAMP_URL }}
-        run: ./eng/Sign-DesktopArtifacts.ps1 -Path ./artifacts/desktop/win-x64/publish/EDetection.exe
+        run: ./eng/Sign-DesktopArtifacts.ps1 -Path ./artifacts/desktop/win-x64/publish/E-Detection.exe
 
       - name: Inspect published app signature
         shell: pwsh
         run: |
           if ("${{ env.SIGN_RELEASE_ARTIFACTS }}" -eq "true") {
-              ./desktop/scripts/Test-DesktopSignatureStatus.ps1 -Path ./artifacts/desktop/win-x64/publish/EDetection.exe -RequireSigned
+              ./desktop/scripts/Test-DesktopSignatureStatus.ps1 -Path ./artifacts/desktop/win-x64/publish/E-Detection.exe -RequireSigned
           }
           else {
-              ./desktop/scripts/Test-DesktopSignatureStatus.ps1 -Path ./artifacts/desktop/win-x64/publish/EDetection.exe
+              ./desktop/scripts/Test-DesktopSignatureStatus.ps1 -Path ./artifacts/desktop/win-x64/publish/E-Detection.exe
           }
 
       - name: Package health
@@ -288,22 +288,22 @@ jobs:
       - name: Layout text-scale smoke (920x580, 200%)
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_desktop_ui_smoke == true }}
         shell: pwsh
-        run: ./eng/Test-DesktopLayoutTextScaleSmoke.ps1 -AppPath ./artifacts/desktop/win-x64/publish/EDetection.exe -OutputDirectory ./artifacts/desktop/layout-textscale-smoke-920x580 -Width 920 -Height 580 -TextScalePercent 200
+        run: ./eng/Test-DesktopLayoutTextScaleSmoke.ps1 -AppPath ./artifacts/desktop/win-x64/publish/E-Detection.exe -OutputDirectory ./artifacts/desktop/layout-textscale-smoke-920x580 -Width 920 -Height 580 -TextScalePercent 200
 
       - name: Layout text-scale smoke (960x700, 200%)
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_desktop_ui_smoke == true }}
         shell: pwsh
-        run: ./eng/Test-DesktopLayoutTextScaleSmoke.ps1 -AppPath ./artifacts/desktop/win-x64/publish/EDetection.exe -OutputDirectory ./artifacts/desktop/layout-textscale-smoke-960x700 -Width 960 -Height 700 -TextScalePercent 200
+        run: ./eng/Test-DesktopLayoutTextScaleSmoke.ps1 -AppPath ./artifacts/desktop/win-x64/publish/E-Detection.exe -OutputDirectory ./artifacts/desktop/layout-textscale-smoke-960x700 -Width 960 -Height 700 -TextScalePercent 200
 
       - name: Layout text-scale smoke (920x580, 200%, high contrast)
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_desktop_ui_smoke == true }}
         shell: pwsh
-        run: ./eng/Test-DesktopLayoutTextScaleSmoke.ps1 -AppPath ./artifacts/desktop/win-x64/publish/EDetection.exe -OutputDirectory ./artifacts/desktop/layout-textscale-smoke-highcontrast -Width 920 -Height 580 -TextScalePercent 200 -HighContrast
+        run: ./eng/Test-DesktopLayoutTextScaleSmoke.ps1 -AppPath ./artifacts/desktop/win-x64/publish/E-Detection.exe -OutputDirectory ./artifacts/desktop/layout-textscale-smoke-highcontrast -Width 920 -Height 580 -TextScalePercent 200 -HighContrast
 
       - name: Layout text-scale smoke (920x580, 200%, reduced motion)
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_desktop_ui_smoke == true }}
         shell: pwsh
-        run: ./eng/Test-DesktopLayoutTextScaleSmoke.ps1 -AppPath ./artifacts/desktop/win-x64/publish/EDetection.exe -OutputDirectory ./artifacts/desktop/layout-textscale-smoke-reducedmotion -Width 920 -Height 580 -TextScalePercent 200 -ReducedMotion
+        run: ./eng/Test-DesktopLayoutTextScaleSmoke.ps1 -AppPath ./artifacts/desktop/win-x64/publish/E-Detection.exe -OutputDirectory ./artifacts/desktop/layout-textscale-smoke-reducedmotion -Width 920 -Height 580 -TextScalePercent 200 -ReducedMotion
 
       - name: Package health after UI smoke
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_desktop_ui_smoke == true }}
@@ -522,9 +522,9 @@ jobs:
           }
           New-Item -ItemType Directory -Path $portableVerifyPath | Out-Null
           Expand-Archive -LiteralPath $zipPath.FullName -DestinationPath $portableVerifyPath -Force
-          $portableAppPath = Get-ChildItem -Path $portableVerifyPath -Recurse -File -Filter "EDetection.exe" | Select-Object -First 1
+          $portableAppPath = Get-ChildItem -Path $portableVerifyPath -Recurse -File -Filter "E-Detection.exe" | Select-Object -First 1
           if ($null -eq $portableAppPath) {
-              throw "Portable release asset does not contain EDetection.exe."
+              throw "Portable release asset does not contain E-Detection.exe."
           }
 
           $portablePackageRoot = $portableAppPath.Directory.FullName

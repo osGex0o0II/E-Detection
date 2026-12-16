@@ -14,10 +14,13 @@ internal sealed partial class DailyEvidence
                 t.StartsWith("传感器故障(", StringComparison.Ordinal) ? t.Split(',')[0] + ")" : t)
             .Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
 
-    private void RecordDay(DeviceDay day)
+    private readonly Dictionary<(string Key, DateOnly Date), IReadOnlyList<ReportDetailPreview>> _details = [];
+
+    private void RecordDay(DeviceDay day, IReadOnlyList<ReportDetailPreview> details)
     {
         var identity = (day.Device.ToUpperInvariant(), day.Date);
         if (!_current.TryAdd(identity, day)) _current[identity] = null;
+        else if (details.Count > 0) _details[identity] = details;
     }
 
     public IReadOnlyList<DeviceDay> PrepareHistory(IDeviceHistory store, string policy, CancellationToken token)
@@ -45,6 +48,16 @@ internal sealed partial class DailyEvidence
         {
             token.ThrowIfCancellationRequested();
             var day = review.Day;
+            if (_current.GetValueOrDefault((day.Device.ToUpperInvariant(), day.Date)) is not null &&
+                _details.TryGetValue((day.Device.ToUpperInvariant(), day.Date), out var rows))
+            {
+                var comparison = review.Description;
+                if (!day.Complete) comparison += " · 采样不完整，未比较日均电压";
+                else if (day.MeanVoltage is double mean && review.VoltageBaseline is double reference)
+                    comparison += $" · 日均 {mean:F1} V，前 {DeviceTimeline.Lookback} 天内 {review.BaselineDays} 个有效日中位数 {reference:F1} V";
+                else comparison += " · 暂无可比电压基线";
+                foreach (var row in rows) row.HistoryEvidence = comparison;
+            }
             if (latest[day.Device] != day.Date) continue;
             if (review.Changes.Length > 0)
                 AddNote($"{day.Device} {day.Date:yyyy-MM-dd} · {review.Description}");

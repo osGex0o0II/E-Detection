@@ -43,6 +43,12 @@ public sealed class ReportDetailPreview
     public string? RecommendedAction { get; set; }
 
     [JsonIgnore]
+    public string? RuleEvidence { get; set; }
+
+    [JsonIgnore]
+    public string? HistoryEvidence { get; set; }
+
+    [JsonIgnore]
     public Dictionary<string, double> ReportValues { get; set; } = [];
 
     /// <summary>
