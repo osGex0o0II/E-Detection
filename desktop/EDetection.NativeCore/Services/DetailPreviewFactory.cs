@@ -1,19 +1,10 @@
-using System.Globalization;
-using System.IO.Compression;
-using System.Security;
-using System.Security.Cryptography;
-using System.Text.RegularExpressions;
-using System.Text;
-using System.Text.Json;
 using EDetection.NativeCore.Models;
 
 namespace EDetection.NativeCore.Services;
 
-public sealed partial class NativeDetectionBackendService : IDetectionBackendService
+internal static class DetailPreviewFactory
 {
-    private const string UnknownDate = "日期未知";
-
-    private static ReportDetailPreview BuildDetailPreview(
+    internal static ReportDetailPreview BuildDetailPreview(
         string fileName,
         string relativePath,
         NativeLocation location,
@@ -30,7 +21,7 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
             Transformer = location.Transformer,
             RelativePath = relativePath,
             SourceFile = fileName,
-            Date = date ?? ExtractDateFromFileName(fileName),
+            Date = date ?? DetectionSource.ExtractDateFromFileName(fileName),
             Time = time,
             Severity = severity,
             IssueType = issueType,
@@ -42,7 +33,7 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
                 : reportValues.ToDictionary(static pair => pair.Key, static pair => pair.Value, StringComparer.Ordinal),
         };
 
-    private static string SeverityForIssueType(string issueType)
+    internal static string SeverityForIssueType(string issueType)
     {
         if (issueType.Contains("设备离线", StringComparison.Ordinal)
             || issueType.Contains("PT接线异常", StringComparison.Ordinal)
@@ -52,7 +43,7 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
             return "高";
         }
 
-        return IsFreezeOnlyType(issueType) ? "低" : "中";
+        return IssueClassification.IsFreezeOnlyType(issueType) ? "低" : "中";
     }
 
     private static string RecommendedActionForIssueType(string issueType)
@@ -111,7 +102,7 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
         return "结合现场运行方式复核该时段数据。";
     }
 
-    private static string BuildSensorStatusReason(
+    internal static string BuildSensorStatusReason(
         bool isOffline,
         IReadOnlyList<NativeSensorFault> sensorFaults,
         IReadOnlyList<string> sensorMissing)
@@ -135,39 +126,9 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
         return string.Join("；", reasons);
     }
 
-    private static string BuildSensorFaultSummaryType(NativeSensorFault fault) =>
+    internal static string BuildSensorFaultSummaryType(NativeSensorFault fault) =>
         $"传感器故障({fault.Name})";
 
-    private static string BuildSensorFaultIssueType(NativeSensorFault fault) =>
+    internal static string BuildSensorFaultIssueType(NativeSensorFault fault) =>
         $"传感器故障({fault.Name}:2867.2°C,共{fault.Count}点)";
-
-    private static string ExtractDateFromFileName(string fileName) =>
-        TryExtractLastDate(fileName) ?? UnknownDate;
-
-    // The report prefers the last valid date in the file name, then the date
-    // carried by the input root directory, and only then "日期未知".
-    // A file may contain several date-like fragments; the last one wins.
-    private static string ExtractReportDate(string fileName, string inputRoot) =>
-        TryExtractLastDate(fileName)
-        ?? TryExtractLastDate(inputRoot)
-        ?? UnknownDate;
-
-    private static string? TryExtractLastDate(string text) =>
-        ReportDateText.TryExtractLastDate(text);
-
-    private static NativeLocation ExtractLocation(string path, string inputRoot)
-    {
-        var relativePath = Path.GetRelativePath(inputRoot, path);
-        var parts = relativePath
-            .Replace('\\', '/')
-            .Split('/', StringSplitOptions.RemoveEmptyEntries);
-        var building = parts.Length > 1 ? parts[0] : "根目录";
-        var fileStem = Path.GetFileNameWithoutExtension(path);
-        var match = TransformerRegex().Match(Path.GetFileName(path));
-        var transformer = match.Success ? match.Value : fileStem;
-        return new NativeLocation(building, transformer);
-    }
-
-    [GeneratedRegex("(\\d+TM[a-zA-Z]*\\d*|充电桩)", RegexOptions.CultureInvariant)]
-    private static partial Regex TransformerRegex();
 }

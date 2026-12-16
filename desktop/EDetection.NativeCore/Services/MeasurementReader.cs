@@ -1,20 +1,12 @@
 using EDetection.Domain;
-using EDetection.NativeCore.Models;
 
 namespace EDetection.NativeCore.Services;
 
-public sealed partial class NativeDetectionBackendService : IDetectionBackendService
+internal static class MeasurementReader
 {
-    private static bool IsFreezeOnlyType(string type) =>
-        type.Contains("数据冻结", StringComparison.Ordinal)
-        || type.Contains("数据恒定", StringComparison.Ordinal)
-        || type.Contains("传感器缺失", StringComparison.Ordinal)
-        || type.Contains("恒定", StringComparison.Ordinal)
-        || type.Contains("缺失", StringComparison.Ordinal);
-
     // Column uniqueness and record width have been checked before this point.
     // Each numeric cell is parsed once, with the same quality decision for every consumer.
-    private static Dictionary<string, double> ReadMeasurements(
+    internal static Dictionary<string, double> ReadMeasurements(
         IReadOnlyList<string> cells,
         IReadOnlyList<MeasurementColumn> groups,
         Dictionary<string, int> invalidCounts,
@@ -44,6 +36,21 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
                 state.HasNonZeroValidValue |= quality == MeasurementQuality.Valid && Math.Abs(value) > 0.000_001;
             }
         }
+        return values;
+    }
+
+    internal static Dictionary<string, double> BuildReportValues(
+        params IReadOnlyDictionary<string, double>[] valueSets)
+    {
+        var values = new Dictionary<string, double>(StringComparer.Ordinal);
+        foreach (var valueSet in valueSets)
+        {
+            foreach (var (key, value) in valueSet)
+            {
+                values[key] = value;
+            }
+        }
+
         return values;
     }
 }

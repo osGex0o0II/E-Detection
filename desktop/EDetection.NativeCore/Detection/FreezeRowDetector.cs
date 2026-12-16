@@ -1,9 +1,7 @@
 namespace EDetection.NativeCore.Detection;
 
 /// <summary>
-/// The subset of a parsed row needed by the freeze detector. Keeping this
-/// separate from the backend's private row-analysis record lets the freeze
-/// logic be tested without exposing service internals.
+/// The subset of a parsed row needed by the freeze detector.
 /// </summary>
 public sealed record FreezeDetectionRow(
     IReadOnlyDictionary<string, double> CoreValues,

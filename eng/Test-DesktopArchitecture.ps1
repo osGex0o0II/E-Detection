@@ -81,13 +81,13 @@ foreach ($partial in $settingsPartials) {
     }
 }
 
-$backendPartials = @(
-    Get-ChildItem -LiteralPath 'desktop/EDetection.NativeCore/Services' -Filter 'NativeDetectionBackendService*.cs' -File
-)
-foreach ($partial in $backendPartials) {
-    $count = (Get-Content -LiteralPath $partial.FullName).Count
-    if ($count -gt 800) {
-        Add-Failure "$($partial.FullName) has $count lines, NativeDetectionBackendService partial limit is 800"
+$backendFiles = Get-ChildItem -LiteralPath 'desktop/EDetection.NativeCore/Services' -Filter '*.cs' -File
+foreach ($file in $backendFiles) {
+    if ($file.Name -like 'NativeDetectionBackendService.*.cs') {
+        Add-Failure "Keep detection logic in independent modules: $($file.Name)"
+    }
+    if ((Get-Content -LiteralPath $file.FullName).Count -gt 800) {
+        Add-Failure "$($file.Name) exceeds the 800-line service limit"
     }
 }
 

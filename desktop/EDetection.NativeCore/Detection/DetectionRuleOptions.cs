@@ -2,8 +2,7 @@ namespace EDetection.NativeCore.Detection;
 
 /// <summary>
 /// Thresholds and switches used by the row-level detection rules.
-/// Mirrors <c>NativeDetectionConfig</c> so the rule pipeline can be tested
-/// without constructing the backend service.
+/// Shared by configuration loading, analysis, history and reporting.
 /// </summary>
 public sealed record DetectionRuleOptions(
     double VoltageMinThreshold = 353.0,

@@ -1,15 +1,6 @@
-using System.Globalization;
-using System.IO.Compression;
-using System.Security;
-using System.Security.Cryptography;
-using System.Text.RegularExpressions;
-using System.Text;
-using System.Text.Json;
-using EDetection.NativeCore.Models;
-
 namespace EDetection.NativeCore.Services;
 
-public sealed partial class NativeDetectionBackendService : IDetectionBackendService
+internal static class MeasurementColumns
 {
     // A trailing annotation such as "(A)", "(°C)" or "（kW）" states the unit, not
     // the phase.  It is removed before any phase token is matched so the ampere
@@ -78,7 +69,7 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
         return false;
     }
 
-    private static string NormalizeColumnName(string header)
+    internal static string NormalizeColumnName(string header)
     {
         var normalized = StripUnitAnnotation(header);
         if (ContainsLatinToken(normalized, "Uab")
@@ -167,44 +158,30 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
         return normalized;
     }
 
-    private static bool IsVoltageColumn(string normalizedHeader) =>
+    internal static bool IsVoltageColumn(string normalizedHeader) =>
         normalizedHeader is "Uab" or "Ubc" or "Uca";
 
     // 数据恒定 scope 1/3 is defined on line-to-line voltages only.  Legacy
     // aliases such as Ua / Ub / Uc or A相电压 may denote 220 V phase voltage;
     // accepting them as 380 V line voltage would both misclassify the
     // measurement and produce false constant/freeze results.
-    private static bool IsLineVoltageColumn(string normalizedHeader, string rawHeader) =>
+    internal static bool IsLineVoltageColumn(string normalizedHeader, string rawHeader) =>
         normalizedHeader is "Uab" or "Ubc" or "Uca"
         && ContainsLatinToken(StripUnitAnnotation(rawHeader), normalizedHeader);
 
-    private static bool IsCurrentColumn(string normalizedHeader) =>
+    internal static bool IsCurrentColumn(string normalizedHeader) =>
         normalizedHeader is "Ia" or "Ib" or "Ic";
 
-    private static bool IsTemperatureColumn(string normalizedHeader) =>
+    internal static bool IsTemperatureColumn(string normalizedHeader) =>
         normalizedHeader is "A相温度" or "B相温度" or "C相温度";
 
-    private static bool IsKeyParameterColumn(string normalizedHeader) =>
+    internal static bool IsKeyParameterColumn(string normalizedHeader) =>
         normalizedHeader is "Uab" or "Ubc" or "Uca" or "Ia" or "Ib" or "Ic";
 
     // Every column the rule engine reads.  Only these need an unambiguous
     // header-to-measurement mapping; free-text columns are carried through.
-    private static bool IsRuleEvaluatedColumn(string normalizedHeader) =>
+    internal static bool IsRuleEvaluatedColumn(string normalizedHeader) =>
         IsKeyParameterColumn(normalizedHeader)
         || IsTemperatureColumn(normalizedHeader)
         || normalizedHeader is "有功功率" or "无功功率" or "功率因数";
-
-    private static double Median(IEnumerable<double> values)
-    {
-        var ordered = values.Order().ToList();
-        if (ordered.Count == 0)
-        {
-            return 0;
-        }
-
-        var middle = ordered.Count / 2;
-        return ordered.Count % 2 == 1
-            ? ordered[middle]
-            : (ordered[middle - 1] + ordered[middle]) / 2.0;
-    }
 }

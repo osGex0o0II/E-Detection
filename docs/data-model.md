@@ -537,7 +537,7 @@ generated_at
 
 ## 规则管线数据模型
 
-行级规则在 `EDetection.NativeCore/Detection/` 内完成，输入为后端解析的行上下文，输出为异常类型字符串列表；`NativeDetectionBackendService` 仅把结果转为 `NativeRowAnalysis`、`ReportDetailPreview` 和报告行。
+行级规则在 `EDetection.NativeCore/Detection/` 内完成，输入为后端解析的行上下文，输出为异常类型字符串列表；`TransformerFileAnalyzer` 与明细、报告模块把结果转为 `NativeRowAnalysis`、`ReportDetailPreview` 和报告行。
 
 ### `DetectionRowContext`
 
@@ -556,7 +556,7 @@ generated_at
 
 ### `DetectionRuleOptions`
 
-`DetectionRuleOptions` 是运行期记录，不参与 JSON 序列化。`NativeDetectionBackendService.RuleOptions.cs` 的 `ToRuleOptions` 把已校验的 `NativeDetectionConfig` 逐字段映射；管线不重新校验或交换上下限。
+`DetectionSettingsReader` 校验配置并生成 `DetectionRuleOptions`。检测、报告与设备历史共用该记录，历史策略标识由其 JSON 序列化结果计算。管线不重新校验或交换上下限。
 
 | 属性 | 默认值 | 说明 |
 | --- | --- | --- |

@@ -1,11 +1,12 @@
 using System.Globalization;
+using EDetection.NativeCore.Detection;
 using EDetection.NativeCore.Models;
 
 namespace EDetection.NativeCore.Services;
 
-public sealed partial class NativeDetectionBackendService : IDetectionBackendService
+internal static class DetectionReportRows
 {
-    private static IReadOnlyList<IReadOnlyList<object?>> BuildSensorRows(
+    internal static IReadOnlyList<IReadOnlyList<object?>> BuildSensorRows(
         IReadOnlyList<NativeSensorStatusRow> sensorRows,
         CancellationToken cancellationToken)
     {
@@ -38,8 +39,8 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
         return rows;
     }
 
-    private static IReadOnlyList<IReadOnlyList<object?>> BuildConfigRows(
-        NativeDetectionConfig config,
+    internal static IReadOnlyList<IReadOnlyList<object?>> BuildConfigRows(
+        DetectionRuleOptions config,
         DetectionBackendEvent summary,
         string generatedAt)
     {
@@ -79,5 +80,4 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
         };
         return rows;
     }
-
 }

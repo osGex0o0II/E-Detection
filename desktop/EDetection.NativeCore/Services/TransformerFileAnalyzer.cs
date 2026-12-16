@@ -1,32 +1,24 @@
-using static EDetection.NativeCore.Services.ReportComposer;
-using static EDetection.NativeCore.Services.TelemetryCsv;
-using EDetection.Domain;
-using System.Globalization;
-using System.IO.Compression;
-using System.Security;
-using System.Security.Cryptography;
-using System.Text.RegularExpressions;
 using System.Text;
-using System.Text.Json;
+using System.Text.RegularExpressions;
+using EDetection.Domain;
 using EDetection.NativeCore.Detection;
 using EDetection.NativeCore.Models;
+using static EDetection.NativeCore.Services.ReportComposer;
+using static EDetection.NativeCore.Services.TelemetryCsv;
 
 namespace EDetection.NativeCore.Services;
 
-public sealed partial class NativeDetectionBackendService : IDetectionBackendService
+internal static class TransformerFileAnalyzer
 {
-    private static NativeFileAnalysis AnalyzeFile(
-        string path,
-        string fileName,
-        string relativePath,
-        NativeLocation location,
-        string reportDate,
-        NativeDetectionConfig config,
+    internal static NativeFileAnalysis AnalyzeFile(
+        DetectionSourceInfo source,
+        DetectionRuleOptions config,
         DailyEvidence evidence,
         DeviceProfile? profile,
         string? parityTraceKey,
         CancellationToken cancellationToken)
     {
+        var (path, fileName, relativePath, location, reportDate) = source;
         IReadOnlyList<string> lines;
         try
         {
@@ -53,17 +45,17 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
         var columns = headers
             .Select((header, index) => new
             {
-                Name = NormalizeColumnName(header),
+                Name = MeasurementColumns.NormalizeColumnName(header),
                 Raw = header.Trim(),
                 Index = index,
             })
             .ToList();
-        if (!columns.Any(static column => IsKeyParameterColumn(column.Name)))
+        if (!columns.Any(static column => MeasurementColumns.IsKeyParameterColumn(column.Name)))
         {
             return NativeFileAnalysis.Skipped($"跳过：未匹配到关键参数。当前列：{string.Join(", ", headers.Take(5))}...");
         }
 
-        if (columns.Any(c => IsRuleEvaluatedColumn(c.Name)
+        if (columns.Any(c => MeasurementColumns.IsRuleEvaluatedColumn(c.Name)
             && Regex.IsMatch(c.Raw, @"[（(【\[]\s*(?:kV|mV|kA|mA|MW|MWar|Mvar|W|var|%)\s*[）)】\]]$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)))
         {
             return NativeFileAnalysis.Skipped("跳过：测量单位需要换算，请先确认导出模板。");
@@ -71,7 +63,7 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
 
         // Count physical columns even if the raw labels are identical.
         var ambiguousColumns = columns
-            .Where(static column => IsRuleEvaluatedColumn(column.Name))
+            .Where(static column => MeasurementColumns.IsRuleEvaluatedColumn(column.Name))
             .GroupBy(static column => column.Name, StringComparer.Ordinal)
             .Select(static group => new
             {
@@ -90,15 +82,15 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
         }
 
         var timeIndex = FindTimeColumnIndex(headers, out var matchedTimeHeader);
-        var measurements = columns.Where(c => IsRuleEvaluatedColumn(c.Name))
+        var measurements = columns.Where(c => MeasurementColumns.IsRuleEvaluatedColumn(c.Name))
             .Select(c => new MeasurementColumn(c.Name, c.Index)).ToList();
-        var voltageColumns = measurements.Where(c => IsVoltageColumn(c.Name)).ToList();
-        var currentColumns = measurements.Where(c => IsCurrentColumn(c.Name)).ToList();
+        var voltageColumns = measurements.Where(c => MeasurementColumns.IsVoltageColumn(c.Name)).ToList();
+        var currentColumns = measurements.Where(c => MeasurementColumns.IsCurrentColumn(c.Name)).ToList();
         var activePowerColumns = measurements.Where(c => c.Name == "有功功率").ToList();
         var powerFactorColumns = measurements.Where(c => c.Name == "功率因数").ToList();
         var reactivePowerColumns = measurements.Where(c => c.Name == "无功功率").ToList();
-        var temperatureColumns = measurements.Where(c => IsTemperatureColumn(c.Name)).ToList();
-        var lineColumns = columns.Where(c => IsLineVoltageColumn(c.Name, c.Raw))
+        var temperatureColumns = measurements.Where(c => MeasurementColumns.IsTemperatureColumn(c.Name)).ToList();
+        var lineColumns = columns.Where(c => MeasurementColumns.IsLineVoltageColumn(c.Name, c.Raw))
             .Select(c => c.Name).ToHashSet(StringComparer.Ordinal);
 
         // Derive a file's anomaly_types from the final structured
@@ -107,11 +99,7 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
         // retains the same composite summary as the established detection contract.
         var anomalyTypeDetails = new List<string>();
         var rowAnalyses = new List<NativeRowAnalysis>();
-        // The trace is intentionally populated only in diagnostic mode.  The
-        // lists retain label order and row boundaries until they are HMACed;
-        // no plaintext leaves this method.
-        List<IReadOnlyList<string>>? rawRowLabels = parityTraceKey is null ? null : [];
-        List<IReadOnlyList<string>>? reportableRowLabels = parityTraceKey is null ? null : [];
+        var trace = parityTraceKey is null ? null : new ParityTraceBuilder(parityTraceKey);
         var detailPreview = new List<ReportDetailPreview>();
         var keyColumns = voltageColumns
             .Concat(currentColumns)
@@ -128,7 +116,6 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
             static group => group.Name,
             static _ => new NativeSensorColumnState(),
             StringComparer.Ordinal);
-        var ruleOptions = ToRuleOptions(config);
         var dataRows = 0;
         foreach (var cells in Records(lines, timeIndex, matchedTimeHeader, cancellationToken))
         {
@@ -139,14 +126,14 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
 
             var rowTime = timeIndex < cells.Count ? cells[timeIndex] : "";
             dataRows++;
-            var rowVoltageValues = ReadMeasurements(cells, voltageColumns, offlineInvalidCounts, sensorStates);
-            var rowCurrentValues = ReadMeasurements(cells, currentColumns, offlineInvalidCounts, sensorStates);
-            var rowActivePowerValues = ReadMeasurements(cells, activePowerColumns, offlineInvalidCounts, sensorStates);
-            var rowPowerFactorValues = ReadMeasurements(cells, powerFactorColumns, offlineInvalidCounts, sensorStates);
-            var rowTemperatureValues = ReadMeasurements(cells, temperatureColumns, offlineInvalidCounts, sensorStates);
-            var reactive = ReadMeasurements(cells, reactivePowerColumns, offlineInvalidCounts, sensorStates);
-            var rowFreezeCoreValues = BuildReportValues(rowVoltageValues, rowCurrentValues, rowActivePowerValues);
-            var rowFreezeAuxValues = BuildReportValues(reactive, rowPowerFactorValues);
+            var rowVoltageValues = MeasurementReader.ReadMeasurements(cells, voltageColumns, offlineInvalidCounts, sensorStates);
+            var rowCurrentValues = MeasurementReader.ReadMeasurements(cells, currentColumns, offlineInvalidCounts, sensorStates);
+            var rowActivePowerValues = MeasurementReader.ReadMeasurements(cells, activePowerColumns, offlineInvalidCounts, sensorStates);
+            var rowPowerFactorValues = MeasurementReader.ReadMeasurements(cells, powerFactorColumns, offlineInvalidCounts, sensorStates);
+            var rowTemperatureValues = MeasurementReader.ReadMeasurements(cells, temperatureColumns, offlineInvalidCounts, sensorStates);
+            var reactive = MeasurementReader.ReadMeasurements(cells, reactivePowerColumns, offlineInvalidCounts, sensorStates);
+            var rowFreezeCoreValues = MeasurementReader.BuildReportValues(rowVoltageValues, rowCurrentValues, rowActivePowerValues);
+            var rowFreezeAuxValues = MeasurementReader.BuildReportValues(reactive, rowPowerFactorValues);
             var rowLineVoltageValues = rowVoltageValues.Where(p => lineColumns.Contains(p.Key))
                 .ToDictionary(StringComparer.Ordinal);
             var rowTypes = DetectionRowRulePipeline.Default
@@ -158,17 +145,18 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
                         rowPowerFactorValues,
                         rowTemperatureValues,
                         voltageColumns.Count),
-                    ruleOptions)
+                    config)
                 .ToList();
-            rawRowLabels?.Add(rowTypes.ToList());
-            var reportValues = BuildReportValues(
+            trace?.RecordRaw(rowTypes);
+            var reportValues = MeasurementReader.BuildReportValues(
                 rowVoltageValues,
                 rowCurrentValues,
                 rowActivePowerValues,
                 rowPowerFactorValues,
                 rowTemperatureValues,
                 reactive);
-            rowAnalyses.Add(new NativeRowAnalysis(rowTime, rowTypes, rowFreezeCoreValues, rowFreezeAuxValues, rowLineVoltageValues, reportValues));
+            rowAnalyses.Add(new NativeRowAnalysis(rowTime, rowTypes,
+                new FreezeDetectionRow(rowFreezeCoreValues, rowFreezeAuxValues, rowLineVoltageValues), reportValues));
         }
 
         if (dataRows == 0)
@@ -177,12 +165,9 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
         }
 
         var freezeRows = rowAnalyses
-            .Select(static row => new FreezeDetectionRow(
-                row.FreezeCoreValues,
-                row.FreezeAuxValues,
-                row.FreezeLineVoltageValues))
+            .Select(static row => row.Freeze)
             .ToList();
-        var freezeResults = FreezeRowDetector.DetectDetailed(freezeRows, ruleOptions, cancellationToken);
+        var freezeResults = FreezeRowDetector.DetectDetailed(freezeRows, config, cancellationToken);
         for (var rowIndex = 0; rowIndex < rowAnalyses.Count; rowIndex++)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -195,69 +180,20 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
             // result of the new default scope, so it must reach the report.
             // Pure auxiliary constants keep the historical skip behaviour.
             if (rowTypes.Count == 0
-                || (rowTypes.All(IsFreezeOnlyType)
+                || (rowTypes.All(IssueClassification.IsFreezeOnlyType)
                     && !freezeResults[rowIndex].VoltageConstant))
             {
                 continue;
             }
 
             var reportableRowTypes = rowTypes
-                .OrderBy(IssueRuleOrder)
+                .OrderBy(IssueClassification.IssueRuleOrder)
                 .ToList();
-            reportableRowLabels?.Add(reportableRowTypes);
-            anomalyTypeDetails.Add(BuildStructuredIssueDetail(reportableRowTypes));
+            trace?.RecordReportable(reportableRowTypes);
+            anomalyTypeDetails.Add(IssueSummary.BuildStructuredIssueDetail(reportableRowTypes));
 
-            if (!config.DetailOutputEnabled)
-            {
-                var compactType = BuildCompactIssueType(reportableRowTypes);
-                var preview = BuildDetailPreview(
-                    fileName,
-                    relativePath,
-                    location,
-                    compactType,
-                    BuildCompactIssueDetail(reportableRowTypes),
-                    SeverityForIssueType(compactType),
-                    BuildCompactIssueValue(reportableRowTypes, rowAnalyses[rowIndex]),
-                    rowAnalyses[rowIndex].Time,
-                    rowAnalyses[rowIndex].ReportValues,
-                    reportDate);
-                preview.SourceIssueTypes = reportableRowTypes.ToList();
-                preview.RuleEvidence = RuleEvidence.Describe(reportableRowTypes, ruleOptions);
-                if (reportableRowTypes.Any(static type =>
-                        type.Contains("数据恒定", StringComparison.Ordinal)))
-                {
-                    preview.ConstantColumns = freezeResults[rowIndex].ConstantColumns;
-                }
-
-                detailPreview.Add(preview);
-                continue;
-            }
-
-            var detailTypes = BuildDetailPreviewIssueTypes(reportableRowTypes, rowAnalyses[rowIndex], config);
-
-            foreach (var type in detailTypes)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                var preview = BuildDetailPreview(
-                    fileName,
-                    relativePath,
-                    location,
-                    type,
-                    BuildRowIssueDetail(type, rowAnalyses[rowIndex], config),
-                    SeverityForIssueType(type),
-                    BuildIssueValue(type, rowAnalyses[rowIndex], config),
-                    rowAnalyses[rowIndex].Time,
-                    rowAnalyses[rowIndex].ReportValues,
-                    reportDate);
-                preview.SourceIssueTypes = SplitIssueTypes(type).ToList();
-                preview.RuleEvidence = RuleEvidence.Describe(preview.SourceIssueTypes, ruleOptions);
-                if (type.Contains("数据恒定", StringComparison.Ordinal))
-                {
-                    preview.ConstantColumns = freezeResults[rowIndex].ConstantColumns;
-                }
-
-                detailPreview.Add(preview);
-            }
+            RowDetailComposer.Append(detailPreview, source, rowAnalyses[rowIndex], freezeResults[rowIndex],
+                reportableRowTypes, config, cancellationToken);
         }
 
         var offlineColumns = offlineInvalidCounts
@@ -271,7 +207,7 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
             : 0.0;
         var isOffline = offlineRatio > 0.5;
         var sensorFaults = sensorStates
-            .Where(static pair => IsTemperatureColumn(pair.Key) && pair.Value.FaultCount > 0)
+            .Where(static pair => MeasurementColumns.IsTemperatureColumn(pair.Key) && pair.Value.FaultCount > 0)
             .OrderBy(static pair => pair.Key, StringComparer.Ordinal)
             .Select(static pair => new NativeSensorFault(pair.Key, pair.Value.FaultCount))
             .ToList();
@@ -289,7 +225,7 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
             sensorFaults.Select(static fault => fault.Name).ToList(),
             sensorMissing,
             isOffline ? "离线" : sensorFaults.Count > 0 || sensorMissing.Count > 0 ? "异常" : "正常",
-            BuildSensorStatusReason(isOffline, sensorFaults, sensorMissing));
+            DetailPreviewFactory.BuildSensorStatusReason(isOffline, sensorFaults, sensorMissing));
 
         if (isOffline)
         {
@@ -297,7 +233,7 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
                 ? string.Join(",", offlineColumns)
                 : "所有电气参数";
             var offlineIssueType = $"设备离线({offlineDetail})";
-            detailPreview.Add(BuildDetailPreview(
+            detailPreview.Add(DetailPreviewFactory.BuildDetailPreview(
                 fileName,
                 relativePath,
                 location,
@@ -312,8 +248,8 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
 
         foreach (var fault in sensorFaults)
         {
-            var sensorFaultIssueType = BuildSensorFaultIssueType(fault);
-            detailPreview.Add(BuildDetailPreview(
+            var sensorFaultIssueType = DetailPreviewFactory.BuildSensorFaultIssueType(fault);
+            detailPreview.Add(DetailPreviewFactory.BuildDetailPreview(
                 fileName,
                 relativePath,
                 location,
@@ -324,10 +260,10 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
                 date: reportDate));
         }
 
-        var anomalyTypes = BuildFileAnomalyTypes(anomalyTypeDetails);
+        var anomalyTypes = IssueSummary.BuildFileAnomalyTypes(anomalyTypeDetails);
         if (sensorFaults.Count > 0)
         {
-            var sensorTypes = string.Join("; ", sensorFaults.Select(BuildSensorFaultSummaryType));
+            var sensorTypes = string.Join("; ", sensorFaults.Select(DetailPreviewFactory.BuildSensorFaultSummaryType));
             anomalyTypes = string.IsNullOrWhiteSpace(anomalyTypes)
                 ? sensorTypes
                 : $"{anomalyTypes}; {sensorTypes}";
@@ -335,7 +271,7 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
 
         if (matchedTimeHeader && detailPreview.Count > 0)
         {
-            var day = PhaseDay.Capture(rowAnalyses.Select(row => (row.Time, row.ReportValues)), ruleOptions);
+            var day = PhaseDay.Capture(rowAnalyses.Select(row => (row.Time, row.ReportValues)), config);
             foreach (var detail in detailPreview) detail.PhaseDay = day;
         }
 
@@ -343,13 +279,7 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
             rowAnalyses.Select(row => (matchedTimeHeader ? row.Time : "", row.ReportValues)),
             detailPreview, measurements.Select(c => c.Name).ToArray());
 
-        var parityTrace = BuildParityTrace(
-            parityTraceKey,
-            dataRows,
-            rawRowLabels,
-            reportableRowLabels,
-            anomalyTypeDetails,
-            anomalyTypes);
+        var parityTrace = trace?.Complete(anomalyTypeDetails, anomalyTypes);
 
         return detailPreview.Count > 0
             ? NativeFileAnalysis.Anomaly(
@@ -362,5 +292,4 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
                 parityTrace)
             : NativeFileAnalysis.Normal(fileName, sensorMissing, sensorStatus, parityTrace);
     }
-
 }

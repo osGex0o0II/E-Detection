@@ -1,19 +1,13 @@
-using System.Globalization;
-using System.IO.Compression;
-using System.Security;
-using System.Security.Cryptography;
-using System.Text.RegularExpressions;
-using System.Text;
 using System.Text.Json;
-using EDetection.NativeCore.Models;
+using EDetection.NativeCore.Detection;
 
 namespace EDetection.NativeCore.Services;
 
-public sealed partial class NativeDetectionBackendService : IDetectionBackendService
+internal static class DetectionSettingsReader
 {
-    private static NativeConfigLoadResult LoadConfig(string? configPath)
+    internal static NativeConfigLoadResult LoadConfig(string? configPath)
     {
-        var config = new NativeDetectionConfig();
+        var config = new DetectionRuleOptions();
         if (string.IsNullOrWhiteSpace(configPath))
         {
             return NativeConfigLoadResult.Success(config);
@@ -50,7 +44,7 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
                 currentUnbalanceEnabled = legacyCurrent.GetBoolean();
             }
 
-            var loaded = new NativeDetectionConfig(
+            var loaded = new DetectionRuleOptions(
                 GetFiniteDouble(root, "V_MIN_THRESHOLD", config.VoltageMinThreshold),
                 GetFiniteDouble(root, "V_MAX_THRESHOLD", config.VoltageMaxThreshold),
                 GetFiniteDouble(root, "V_IMBALANCE_THRESHOLD", config.VoltageImbalanceThreshold),
