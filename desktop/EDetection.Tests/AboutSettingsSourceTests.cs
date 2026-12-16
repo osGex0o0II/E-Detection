@@ -80,7 +80,7 @@ public sealed class AboutSettingsSourceTests
         Assert.Contains("AutomationProperties.Name=\"检查更新\"", xaml);
         Assert.Contains("Text=\"检查更新\"", xaml);
         Assert.Contains("Text=\"项目地址\"", xaml);
-        Assert.Contains("完成后只打开所在文件夹，不会自动运行安装器", xaml);
+        Assert.Contains("完成并校验后自动安装并重启应用", xaml);
         Assert.DoesNotContain("检查并下载更新", xaml);
 
         // The standalone links/update card and its extra actions are gone.
@@ -173,14 +173,14 @@ public sealed class AboutSettingsSourceTests
         Assert.Contains("AutomationProperties.Name=\"检查更新\"", xaml);
         Assert.Contains("Text=\"检查更新\"", xaml);
         Assert.DoesNotContain("检查并下载更新", xaml);
-        Assert.Contains("完成后只打开所在文件夹，不会自动运行安装器", xaml);
+        Assert.Contains("完成并校验后自动安装并重启应用", xaml);
         Assert.DoesNotContain("当前安装包未签名", xaml);
         Assert.DoesNotContain("自动检查、下载并校验安装包", xaml);
 
         Assert.Contains("检查更新失败，请稍后重试或检查网络", commands);
         Assert.Contains("发布信息缺少完整性信息", commands);
-        Assert.Contains("暂时无法下载更新，已打开发布页面", commands);
-        Assert.Contains("更新下载失败，已打开发布页面", commands);
+        Assert.Contains("暂时无法下载更新，请稍后重试", commands);
+        Assert.Contains("更新下载失败，请稍后重试", commands);
         Assert.Contains("ConfirmUpdateDownloadAsync", commands);
         Assert.DoesNotContain("UpdateCheckStatus.Fail($\"{download.Message}", commands);
         Assert.DoesNotContain("该资产未标记为不可变", commands);

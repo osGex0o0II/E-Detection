@@ -29,6 +29,7 @@ public sealed class UpdateDownloadService
         CancellationToken cancellationToken = default)
     {
         if (metadata.MetadataTrust is not (UpdateTrustPolicy.OfficialApiTrust
+                or UpdateTrustPolicy.OfficialManifestTrust
                 or UpdateTrustPolicy.OfficialCacheTrust)
             || !UpdateTrustPolicy.IsInstallerName(metadata.InstallerName)
             || metadata.InstallerSize <= 0

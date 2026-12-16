@@ -9,6 +9,7 @@ namespace EDetection.Tests;
 
 public sealed class UpdateCheckServiceTests
 {
+    private const string ManifestUrl = "https://raw.githubusercontent.com/osGex0o0II/E-Detection/main/updates/latest.json";
     private const string ApiUrl = "https://api.github.com/repos/osGex0o0II/E-Detection/releases/latest";
     private const string LatestPageUrl = "https://github.com/osGex0o0II/E-Detection/releases/latest";
     private const string AtomUrl = "https://github.com/osGex0o0II/E-Detection/releases.atom";
@@ -82,11 +83,11 @@ public sealed class UpdateCheckServiceTests
         });
 
         var first = await service.CheckLatestAsync(
-            "2.0.4",
+            "2.0.5",
             handler,
             TestContext.Current.CancellationToken);
         var second = await service.CheckLatestAsync(
-            "2.0.4",
+            "2.0.5",
             handler,
             TestContext.Current.CancellationToken);
 
@@ -94,6 +95,38 @@ public sealed class UpdateCheckServiceTests
         Assert.Equal(first.ReleaseNotes, second.ReleaseNotes);
         Assert.Contains("自动检查更新", second.ReleaseNotes, StringComparison.Ordinal);
         Assert.Equal(2, handler.Requests.Count);
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.Forbidden)]
+    [InlineData(HttpStatusCode.TooManyRequests)]
+    public async Task RateLimitUsesVerifiedManifestWithoutRedirect(HttpStatusCode status)
+    {
+        using var directory = new TemporaryDirectory();
+        var handler = new StubHttpMessageHandler(request =>
+        {
+            if (request.RequestUri!.AbsoluteUri == ApiUrl)
+            {
+                return TestResponses.Status(status);
+            }
+
+            Assert.Equal(ManifestUrl, request.RequestUri.AbsoluteUri);
+            return TestResponses.Json(BuildReleaseJson(71085412, "sha256:" + new string('a', 64)));
+        });
+        var result = await CreateService(directory).CheckLatestAsync(
+            "2.0.4", handler, TestContext.Current.CancellationToken);
+
+        Assert.True(UpdateTrustPolicy.IsVerifiedRelease(result));
+        Assert.Equal(71085412, result.InstallerSize);
+        Assert.NotNull(result.PublishedAt);
+        Assert.Contains("自动检查更新", result.ReleaseNotes);
+        Assert.Empty(result.Notice);
+        Assert.Equal(2, handler.Requests.Count);
+        Assert.False(UpdateTrustPolicy.IsVerifiedRelease(result with { IsImmutable = false }));
+        Assert.False(UpdateTrustPolicy.IsVerifiedRelease(result with { InstallerDigest = "" }));
+        Assert.False(UpdateTrustPolicy.IsVerifiedRelease(result with { ReleaseTag = "v2.0.6" }));
+        Assert.False(UpdateTrustPolicy.IsVerifiedRelease(result with { InstallerDownloadUrl = InstallerUrl + "?other" }));
+        Assert.False(UpdateTrustPolicy.IsVerifiedRelease(result with { MetadataTrust = UpdateTrustPolicy.OfficialCacheTrust }));
     }
 
     [Fact]
@@ -113,6 +146,11 @@ public sealed class UpdateCheckServiceTests
                 return response;
             }
 
+            if (request.RequestUri.AbsoluteUri == ManifestUrl)
+            {
+                return TestResponses.Json(BuildReleaseJson(12, "malformed"));
+            }
+
             Assert.Equal(LatestPageUrl, request.RequestUri.AbsoluteUri);
             return TestResponses.Redirect(
                 "https://github.com/osGex0o0II/E-Detection/releases/tag/v2.0.5");
@@ -130,7 +168,7 @@ public sealed class UpdateCheckServiceTests
         Assert.Equal("github-page", result.SourceId);
         Assert.Contains("限流", result.Notice, StringComparison.Ordinal);
         Assert.Equal(1, handler.Requests.Count(request => request.Uri.AbsoluteUri == ApiUrl));
-        Assert.Equal(2, handler.Requests.Count);
+        Assert.Equal(3, handler.Requests.Count);
     }
 
     [Fact]
@@ -145,7 +183,7 @@ public sealed class UpdateCheckServiceTests
                 throw new HttpRequestException("blocked");
             }
 
-            if (request.RequestUri.AbsoluteUri == LatestPageUrl)
+            if (request.RequestUri.AbsoluteUri is LatestPageUrl or ManifestUrl)
             {
                 return TestResponses.Html("<html>release</html>");
             }
@@ -296,6 +334,11 @@ public sealed class UpdateCheckServiceTests
             if (request.RequestUri!.AbsoluteUri == ApiUrl)
             {
                 throw new HttpRequestException("blocked");
+            }
+
+            if (request.RequestUri.AbsoluteUri == ManifestUrl)
+            {
+                return TestResponses.Status(HttpStatusCode.NotFound);
             }
 
             if (request.RequestUri.AbsoluteUri == LatestPageUrl)

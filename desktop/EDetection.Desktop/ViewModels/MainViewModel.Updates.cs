@@ -18,10 +18,8 @@ public partial class MainViewModel
     /// </summary>
     public event Action<TimeSpan?>? UpdateCheckScheduleRequested;
 
-    /// <summary>
-    /// Set by the shell.  A manual check must show this confirmation before a
-    /// download or a release-page redirect can happen.
-    /// </summary>
+    public Func<UpdateCheckResult, string, CancellationToken, Task<bool>>? InstallUpdateAsync { get; set; }
+
     public Func<UpdateCheckResult, Task<bool>>? ConfirmUpdateDownloadAsync { get; set; }
 
     /// <summary>
@@ -107,6 +105,13 @@ public partial class MainViewModel
                     AddLog("更新", "检查更新已取消。");
                 }
 
+                return;
+            }
+
+            if (!UpdateTrustPolicy.IsVerifiedRelease(result))
+            {
+                UpdateCheckStatus.Fail($"发现 {result.LatestVersion}，暂时无法核验安装包，请稍后重试。");
+                AddLog("更新提醒", $"发布信息缺少完整性信息。{result.Notice}");
                 return;
             }
 
@@ -289,6 +294,12 @@ public partial class MainViewModel
             return;
         }
 
+        if (!UpdateTrustPolicy.IsVerifiedRelease(result))
+        {
+            UpdateCheckStatus.Reset($"发现 {result.LatestVersion}，等待核验安装包。");
+            return;
+        }
+
         var sizeText = UpdatePresentation.FormatInstallerSize(result.InstallerSize);
         UpdateCheckStatus.Reset($"发现新版本 {result.LatestVersion} · {sizeText}");
         AddLog(
@@ -305,7 +316,7 @@ public partial class MainViewModel
         }
 
         var notes = UpdatePresentation.SummarizeReleaseNotes(result.ReleaseNotes);
-        var message = $"{sizeText} · {(string.IsNullOrWhiteSpace(notes) ? "打开发布页查看更新内容" : notes)}";
+        var message = $"{sizeText} · {(string.IsNullOrWhiteSpace(notes) ? "请在设置的关于页面检查更新" : notes)}";
         _lastNotifiedUpdateVersion = result.LatestVersion;
         _lastNotifiedUpdateUtc = DateTimeOffset.UtcNow;
         SavePreferenceSettings();
@@ -315,7 +326,6 @@ public partial class MainViewModel
                 DesktopNotificationKind.Update,
                 $"发现新版本 {result.LatestVersion}",
                 message,
-                ActionUrl: ResolveReleasePageUrl(result),
                 ForwardToRemoteNotifications: false));
     }
 
@@ -326,22 +336,6 @@ public partial class MainViewModel
         if (cancellationToken.IsCancellationRequested)
         {
             UpdateCheckStatus.Reset("更新已取消。");
-            return;
-        }
-
-        if (!UpdateTrustPolicy.CanAutoDownload(result))
-        {
-            var reason = result.HasInstallerDownload
-                ? "发布信息缺少完整性信息"
-                : "暂时无法自动获取安装包";
-            var notice = result.Notice;
-            UpdateCheckStatus.Fail($"{reason}，已打开发布页面。");
-            AddLog(
-                "更新提醒",
-                string.IsNullOrWhiteSpace(notice)
-                    ? $"{reason}，未自动下载 {result.LatestVersion}。"
-                    : $"{reason}，未自动下载 {result.LatestVersion}。{notice}");
-            OpenUri(ResolveReleasePageUrl(result));
             return;
         }
 
@@ -368,9 +362,8 @@ public partial class MainViewModel
 
         if (sources.Count == 0)
         {
-            UpdateCheckStatus.Fail("暂时无法下载更新，已打开发布页面。");
+            UpdateCheckStatus.Fail("暂时无法下载更新，请稍后重试。");
             AddLog("更新提醒", "没有可用的安装包下载源。");
-            OpenUri(ResolveReleasePageUrl(result));
             return;
         }
 
@@ -411,34 +404,33 @@ public partial class MainViewModel
         if (!download.Success)
         {
             var notice = result.Notice;
-            UpdateCheckStatus.Fail("更新下载失败，已打开发布页面。");
+            UpdateCheckStatus.Fail("更新下载失败，请稍后重试。");
             AddLog(
                 "更新提醒",
                 string.IsNullOrWhiteSpace(notice)
                     ? download.Message
                     : $"{download.Message} {notice}");
-            OpenUri(ResolveReleasePageUrl(result));
             return;
         }
 
-        OpenContainingFolder(download.FilePath);
-        var immutableDetail = result.IsImmutable
-            ? ""
-            : " 资产未标记为不可变，可能被替换。";
-        var sourceDetail = string.IsNullOrWhiteSpace(result.Notice)
-            ? ""
-            : $" {result.Notice}";
-        UpdateCheckStatus.Succeed(
-            $"{UpdateTrustPolicy.IntegrityVerifiedUnsignedText} · 已打开文件夹");
-        AddLog(
-            "更新",
-            $"已下载并校验 {result.LatestVersion}（{download.SourceId}），未自动运行安装器。{immutableDetail}{sourceDetail}");
+        try
+        {
+            if (!download.IntegrityVerified || InstallUpdateAsync is not { } install ||
+                !await install(result, download.FilePath, cancellationToken))
+            {
+                UpdateCheckStatus.Fail("未启动安装，请先结束检测并保存设置，再重试更新。");
+            }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            UpdateCheckStatus.Reset("更新已取消。");
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            UpdateCheckStatus.Fail("无法验证或启动安装包，请重新检查更新。");
+            AddLog("更新", ex.Message);
+        }
     }
-
-    private static string ResolveReleasePageUrl(UpdateCheckResult result) =>
-        string.IsNullOrWhiteSpace(result.ReleaseUrl)
-            ? UpdateCheckService.OfficialLatestReleaseUrl
-            : result.ReleaseUrl;
 
     private readonly record struct MetadataCheckAttempt(
         UpdateCheckResult? Result,

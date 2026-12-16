@@ -13,6 +13,7 @@ namespace EDetection.Desktop.Services;
 public static class UpdateTrustPolicy
 {
     public const string OfficialApiTrust = "official-api";
+    public const string OfficialManifestTrust = "official-manifest";
     public const string OfficialPageTrust = "official-page";
     public const string OfficialCacheTrust = "official-cache";
     public const string IntegrityVerifiedUnsignedText = "完整性通过，发布者未验证";
@@ -139,8 +140,19 @@ public static class UpdateTrustPolicy
         return true;
     }
 
+    public static bool IsVerifiedRelease(UpdateCheckResult result) =>
+        result.MetadataTrust is OfficialApiTrust or OfficialManifestTrust
+        && result.IsImmutable
+        && CanAutoDownload(result)
+        && TryParseSha256(result.InstallerDigest, out _)
+        && Version.TryParse(result.LatestVersion, out var version)
+        && version.Build >= 0
+        && version.ToString(3) == result.LatestVersion
+        && result.ReleaseTag == $"v{result.LatestVersion}"
+        && result.InstallerDownloadUrl == $"{UpdateSourceCatalog.RepositoryUri}releases/download/{result.ReleaseTag}/{UpdateSourceCatalog.InstallerFileName}";
+
     public static bool CanAutoDownload(UpdateCheckResult result) =>
-        result.MetadataTrust is OfficialApiTrust or OfficialCacheTrust
+        result.MetadataTrust is OfficialApiTrust or OfficialManifestTrust or OfficialCacheTrust
         && result.HasInstallerDownload
         && result.InstallerSize > 0
         && IsInstallerName(result.InstallerName)

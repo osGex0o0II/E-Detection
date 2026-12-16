@@ -520,7 +520,7 @@ public sealed class SettingsSourceContractTests
     }
 
     [Fact]
-    public void AboutUpdateCheckDownloadsOnlyFromOfficialMetadataAndOpensTheFolder()
+    public void AboutUpdateCheckRequiresVerifiedReleaseAndInstallsInApp()
     {
         var commands = ReadSource("desktop/EDetection.Desktop/ViewModels/MainViewModel.Updates.cs");
         var check = ReadSource("desktop/EDetection.Desktop.Core/Services/UpdateCheckService.cs");
@@ -528,11 +528,13 @@ public sealed class SettingsSourceContractTests
 
         Assert.Contains("ConfirmUpdateDownloadAsync", commands);
         Assert.Contains("attempt.Result is not { IsUpdateAvailable: true }", commands);
-        Assert.Contains("UpdateTrustPolicy.CanAutoDownload(result)", commands);
+        Assert.Contains("UpdateTrustPolicy.IsVerifiedRelease(result)", commands);
         Assert.Contains("_updateSources.SelectDownloadSourcesAsync(", commands);
         Assert.Contains("cancellationToken: cancellationToken", commands);
         Assert.Contains("_updateDownload.DownloadAsync(", commands);
-        Assert.Contains("OpenContainingFolder(download.FilePath)", commands);
+        Assert.Contains("await install(result, download.FilePath, cancellationToken)", commands);
+        Assert.DoesNotContain("OpenUri(", commands);
+        Assert.DoesNotContain("OpenContainingFolder(", commands);
         Assert.DoesNotContain("OpenPath(download.FilePath)", commands);
         Assert.DoesNotContain("UpdateFeedUrl, currentVersion", commands);
         Assert.DoesNotContain("OpenUpdateFeedCommand", commands);

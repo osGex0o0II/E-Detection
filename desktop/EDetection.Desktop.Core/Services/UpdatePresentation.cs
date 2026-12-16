@@ -39,7 +39,8 @@ public static partial class UpdatePresentation
             return "";
         }
 
-        var text = HtmlCommentRegex().Replace(releaseNotes, "");
+        var highlights = releaseNotes.IndexOf("[完整更新日志](", StringComparison.Ordinal);
+        var text = HtmlCommentRegex().Replace(highlights > 0 ? releaseNotes[..highlights] : releaseNotes, "");
         text = ScriptStyleRegex().Replace(text, "");
         // Fenced code is release-note implementation detail, not user-facing
         // text.  Remove the whole block before the inline backtick rule runs.

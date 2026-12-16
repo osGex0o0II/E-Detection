@@ -117,6 +117,7 @@ public sealed partial class MainWindow : Window, IDisposable
         AppWindow.Closing += AppWindow_Closing;
         _placement.ApplyWindowSizeConstraints();
         _placement.RestoreWindowPlacement();
+        ViewModel.InstallUpdateAsync = InstallUpdateAsync;
         ViewModel.ConfirmUpdateDownloadAsync = ShowUpdateConfirmationAsync;
         ViewModel.UpdateCancellationTokenProvider = () => _updateOperationCts.Token;
         ViewModel.IsUpdatePromptAvailable = CanShowUpdatePrompt;
@@ -794,6 +795,7 @@ public sealed partial class MainWindow : Window, IDisposable
         PrepareShellShutdown();
         StopAutomaticUpdateChecks();
         ViewModel.UpdateCheckScheduleRequested -= HandleUpdateCheckScheduleRequested;
+        ViewModel.InstallUpdateAsync = null;
         ViewModel.ConfirmUpdateDownloadAsync = null;
         ViewModel.UpdateCancellationTokenProvider = null;
         ViewModel.IsUpdatePromptAvailable = null;
@@ -928,6 +930,52 @@ public sealed partial class MainWindow : Window, IDisposable
         _automaticUpdateCheckCts = null;
     }
 
+    private async Task<bool> InstallUpdateAsync(UpdateCheckResult result, string path, CancellationToken token)
+    {
+        if (!UpdateTrustPolicy.IsVerifiedRelease(result) || !result.IsUpdateAvailable ||
+            !UpdateTrustPolicy.TryParseSha256(result.InstallerDigest, out var digest))
+        {
+            return false;
+        }
+
+        // Hold a read-only handle through process creation so the checked file cannot be replaced.
+        using var file = new System.IO.FileStream(path, System.IO.FileMode.Open, System.IO.FileAccess.Read,
+            System.IO.FileShare.Read, 81920, useAsync: true);
+        var hash = await System.Security.Cryptography.SHA256.HashDataAsync(file, token);
+        token.ThrowIfCancellationRequested();
+        if (file.Length != result.InstallerSize || Convert.ToHexString(hash) != digest ||
+            FileVersionInfo.GetVersionInfo(path).ProductVersion?.Trim() != result.LatestVersion)
+        {
+            throw new System.IO.IOException("更新安装包校验失败。");
+        }
+
+        if (!CanShowUpdatePrompt() || ViewModel.IsRunning)
+        {
+            return false;
+        }
+
+        CommitPendingEdits();
+        if (!ViewModel.FlushDetectionConfig() || ViewModel.IsDetectionConfigDirty)
+        {
+            return false;
+        }
+
+        token.ThrowIfCancellationRequested();
+        using var setup = Process.Start(new ProcessStartInfo(path)
+        {
+            UseShellExecute = false,
+            Arguments = "/SP- /SILENT /NORESTART /OTA=1",
+            WorkingDirectory = System.IO.Path.GetDirectoryName(path)!,
+        });
+        if (setup is null)
+        {
+            return false;
+        }
+
+        ExitFromTray();
+        return true;
+    }
+
     private async Task<bool> ShowUpdateConfirmationAsync(UpdateCheckResult result)
     {
         if (!CanShowUpdatePrompt())
@@ -944,7 +992,8 @@ public sealed partial class MainWindow : Window, IDisposable
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
             Content = new TextBlock
             {
-                Text = UpdatePresentation.BuildPromptContent(result, currentVersion),
+                Text = UpdatePresentation.BuildPromptContent(result, currentVersion)
+                    + "\n\n确认后将校验安装包、关闭应用并安装，完成后自动重启应用。安装包未签名。",
                 TextWrapping = TextWrapping.Wrap,
                 IsTextSelectionEnabled = true,
             },
@@ -954,7 +1003,7 @@ public sealed partial class MainWindow : Window, IDisposable
             XamlRoot = Shell.XamlRoot,
             Title = $"发现新版本 {result.LatestVersion}",
             Content = content,
-            PrimaryButtonText = "更新",
+            PrimaryButtonText = "更新并重启",
             CloseButtonText = "取消",
             DefaultButton = ContentDialogButton.Close,
         };

@@ -390,7 +390,7 @@ if ($aboutXaml -notmatch 'x:Name="AboutCheckForUpdatesButton"' -or
     $aboutXaml -notmatch 'AutomationProperties\.AutomationId="UpdateCheckStatus"' -or
     $aboutXaml -notmatch 'x:Name="AboutRepositoryLink"' -or
     $aboutXaml -notmatch 'Click="OpenProjectAddress_Click"' -or
-    $aboutXaml -notmatch '完成后只打开所在文件夹，不会自动运行安装器' -or
+    $aboutXaml -notmatch '完成并校验后自动安装并重启应用' -or
     $aboutXaml -match '检查并下载更新' -or
     $aboutXaml -match '当前安装包未签名' -or
     $aboutXaml -match 'AboutReleasesLink' -or
@@ -439,7 +439,7 @@ if ($settingsXaml -notmatch 'x:Name="AboutMaintenanceSection"' -or
 
 if ($mainWindowCode -notmatch 'ConfirmUpdateDownloadAsync' -or
     $mainWindowCode -notmatch 'ShowUpdateConfirmationAsync' -or
-    $mainWindowCode -notmatch 'PrimaryButtonText = "更新"' -or
+    $mainWindowCode -notmatch 'PrimaryButtonText = "更新并重启"' -or
     $mainWindowCode -notmatch 'CloseButtonText = "取消"' -or
     $mainWindowCode -notmatch 'DefaultButton = ContentDialogButton.Close' -or
     $mainWindowCode -notmatch 'MaxHeight = 240' -or

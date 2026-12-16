@@ -73,18 +73,41 @@ public sealed class UpdateCheckService
             throw new UpdateCheckException("检查更新超时，请稍后重试或检查网络。");
         }
 
+        // The release job publishes a compact copy outside the REST API quota.
+        try
+        {
+            var manifest = await ReadManifestAsync(client, currentVersion, total.Token).ConfigureAwait(false);
+            if (manifest is not null)
+            {
+                _cache.Save(manifest, null, DateTimeOffset.UtcNow);
+                return manifest;
+            }
+        }
+        catch (Exception ex) when (!cancellationToken.IsCancellationRequested &&
+            ex is HttpRequestException or JsonException or InvalidOperationException or OperationCanceledException or UpdateCheckException or UpdateTransportException)
+        {
+            // A missing or malformed manifest must never authorize installation.
+        }
+
         var notice = apiFailure.IsRateLimited
             ? apiFailure.Message
             : "";
         try
         {
-            return await CheckOfficialReleasePageAsync(
+            var page = await CheckOfficialReleasePageAsync(
                     client,
                     currentVersion,
                     notice,
                     total.Token,
                     cancellationToken)
                 .ConfigureAwait(false);
+            if (_cache.TryGetRelease(UpdateCacheStore.MaxMetadataAge, DateTimeOffset.UtcNow, out var known, out _)
+                && known.ReleaseTag == page.ReleaseTag)
+            {
+                return FromCache(known, currentVersion, "使用最近核验的发布信息。");
+            }
+
+            return page;
         }
         catch (Exception exception) when ((exception is UpdateCheckException
                                            or HttpRequestException
@@ -127,7 +150,8 @@ public sealed class UpdateCheckService
         var cachedDocument = _cache.Load();
         using var request = new HttpRequestMessage(HttpMethod.Get, UpdateSourceCatalog.LatestReleaseApiUri);
         UpdateHttp.SetGitHubApiAccept(request);
-        if (!string.IsNullOrWhiteSpace(cachedDocument.ETag))
+        if (!string.IsNullOrWhiteSpace(cachedDocument.ETag)
+            && cachedDocument.Release is { } previous && !IsNewer(previous.ReleaseTag, currentVersion))
         {
             request.Headers.TryAddWithoutValidation("If-None-Match", cachedDocument.ETag);
         }
@@ -150,7 +174,7 @@ public sealed class UpdateCheckService
         {
             if (response.StatusCode == HttpStatusCode.NotModified)
             {
-                if (cachedDocument.Release is null)
+                if (cachedDocument.Release is null || !request.Headers.Contains("If-None-Match"))
                 {
                     throw new UpdateCheckException("GitHub API 返回 304，但本地没有可用的官方缓存。");
                 }
@@ -158,8 +182,8 @@ public sealed class UpdateCheckService
                 var etag304 = response.Headers.ETag?.ToString() ?? cachedDocument.ETag;
                 var result304 = FromCache(cachedDocument.Release, currentVersion, notice: "") with
                 {
-                    MetadataTrust = UpdateTrustPolicy.OfficialApiTrust,
-                    SourceId = "github-api",
+                    MetadataTrust = UpdateTrustPolicy.OfficialCacheTrust,
+                    SourceId = "github-cache",
                 };
                 _cache.UpdateCheckedAt(result304, etag304, DateTimeOffset.UtcNow);
                 return result304;
@@ -181,45 +205,75 @@ public sealed class UpdateCheckService
                 .ConfigureAwait(false);
             using var document = JsonDocument.Parse(json);
             var root = document.RootElement;
-            var tag = GetString(root, "tag_name");
-            if (string.IsNullOrWhiteSpace(tag))
-            {
-                throw new UpdateCheckException("GitHub API 未返回版本标签。");
-            }
-
-            var releaseName = GetString(root, "name");
-            var releaseUrl = GetString(root, "html_url");
-            if (string.IsNullOrWhiteSpace(releaseUrl))
-            {
-                releaseUrl = $"https://github.com/{UpdateSourceCatalog.Owner}/{UpdateSourceCatalog.Repository}/releases/tag/{Uri.EscapeDataString(tag)}";
-            }
-
-            var immutable = root.TryGetProperty("immutable", out var immutableElement)
-                && immutableElement.ValueKind is JsonValueKind.True;
-            var installer = FindInstallerAsset(root);
-            var checksum = FindChecksumAsset(root);
-            var releaseNotes = UpdatePresentation.SummarizeReleaseNotes(
-                FirstNonEmpty(GetString(root, "body_text"), GetString(root, "body")));
-            var result = new UpdateCheckResult(
-                NormalizeVersionText(tag),
-                string.IsNullOrWhiteSpace(releaseName) ? tag : releaseName,
-                releaseUrl,
-                installer.Name,
-                installer.DownloadUrl,
-                installer.Digest,
-                checksum.Name,
-                checksum.DownloadUrl,
-                TryGetDateTimeOffset(root, "published_at"),
-                IsNewer(tag, currentVersion),
-                ReleaseTag: tag,
-                InstallerSize: installer.Size,
-                IsImmutable: immutable,
-                MetadataTrust: UpdateTrustPolicy.OfficialApiTrust,
-                SourceId: "github-api",
-                ReleaseNotes: releaseNotes);
+            var result = ParseRelease(root, currentVersion);
             _cache.Save(result, response.Headers.ETag?.ToString(), DateTimeOffset.UtcNow);
             return result;
         }
+    }
+
+    private static UpdateCheckResult ParseRelease(JsonElement root, string currentVersion)
+    {
+        var tag = GetString(root, "tag_name");
+        if (string.IsNullOrWhiteSpace(tag))
+        {
+            throw new UpdateCheckException("GitHub API 未返回版本标签。");
+        }
+
+        var releaseName = GetString(root, "name");
+        var releaseUrl = GetString(root, "html_url");
+        if (string.IsNullOrWhiteSpace(releaseUrl))
+        {
+            releaseUrl = $"https://github.com/{UpdateSourceCatalog.Owner}/{UpdateSourceCatalog.Repository}/releases/tag/{Uri.EscapeDataString(tag)}";
+        }
+
+        var immutable = root.TryGetProperty("immutable", out var immutableElement)
+            && immutableElement.ValueKind is JsonValueKind.True;
+        var installer = FindInstallerAsset(root);
+        var checksum = FindChecksumAsset(root);
+        var releaseNotes = UpdatePresentation.SummarizeReleaseNotes(
+            FirstNonEmpty(GetString(root, "body_text"), GetString(root, "body")));
+        return new UpdateCheckResult(
+            NormalizeVersionText(tag),
+            string.IsNullOrWhiteSpace(releaseName) ? tag : releaseName,
+            releaseUrl,
+            installer.Name,
+            installer.DownloadUrl,
+            installer.Digest,
+            checksum.Name,
+            checksum.DownloadUrl,
+            TryGetDateTimeOffset(root, "published_at"),
+            IsNewer(tag, currentVersion),
+            ReleaseTag: tag,
+            InstallerSize: installer.Size,
+            IsImmutable: immutable,
+            MetadataTrust: UpdateTrustPolicy.OfficialApiTrust,
+            SourceId: "github-api",
+            ReleaseNotes: releaseNotes);
+    }
+
+    private static async Task<UpdateCheckResult?> ReadManifestAsync(
+        HttpClient client, string currentVersion, CancellationToken token)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
+        timeout.CancelAfter(TimeSpan.FromSeconds(4));
+        using var response = await client.GetAsync(
+            $"https://raw.githubusercontent.com/{UpdateSourceCatalog.Owner}/{UpdateSourceCatalog.Repository}/main/updates/latest.json",
+            HttpCompletionOption.ResponseHeadersRead, timeout.Token).ConfigureAwait(false);
+        if (!response.IsSuccessStatusCode)
+        {
+            return null;
+        }
+
+        var json = await UpdateHttp.ReadLimitedStringAsync(response.Content, MaxMetadataBytes, timeout.Token)
+            .ConfigureAwait(false);
+        using var document = JsonDocument.Parse(json);
+        var result = ParseRelease(document.RootElement, currentVersion) with
+        {
+            MetadataTrust = UpdateTrustPolicy.OfficialManifestTrust,
+            SourceId = "github-manifest",
+        };
+        return UpdateTrustPolicy.IsVerifiedRelease(result) && result.PublishedAt.HasValue
+            && !string.IsNullOrWhiteSpace(result.ReleaseNotes) ? result : null;
     }
 
     private static async Task<UpdateCheckResult> CheckOfficialReleasePageAsync(
