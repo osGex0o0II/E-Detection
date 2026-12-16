@@ -62,7 +62,15 @@ public sealed class ReportSummaryComposer
             };
 
             var details = DetailPreview.ToList();
+            if (TotalFiles == 0 || SkippedFiles >= TotalFiles)
+            {
+                lines.Add("没有可判定的变压器采样文件，不能给出正常结论。");
+                lines.AddRange(_context.EvidenceNotes);
+                lines.Add(BuildDetectionOverviewText());
+                return string.Join(Environment.NewLine, lines);
+            }
             lines.Add(BuildPlainConclusionText(details));
+            lines.AddRange(_context.EvidenceNotes);
             lines.Add("");
             lines.AddRange(BuildDetectionReportParagraphs(details));
             lines.Add("");
@@ -105,40 +113,8 @@ public sealed class ReportSummaryComposer
                 _ => $"{dates.First()}至{dates.Last()}",
             };
 
-            var hourText = dates.Count > 1
-                ? ""
-                : BuildDetectionHourRangeText(preferFullDay: dates.Count == 1 && TotalFiles > 0);
-            if (string.IsNullOrWhiteSpace(dateText))
-            {
-                return hourText;
-            }
-
-            return string.IsNullOrWhiteSpace(hourText)
-                ? dateText
-                : $"{dateText}，{hourText}";
-        }
-
-        private string BuildDetectionHourRangeText(bool preferFullDay = false)
-        {
-            if (preferFullDay)
-            {
-                return "0-23时";
-            }
-
-            var hours = DetailPreview
-                .Select(static detail => detail.Time)
-                .Select(TryParseHour)
-                .Where(static hour => hour >= 0)
-                .Distinct()
-                .OrderBy(static hour => hour)
-                .ToList();
-
-            if (hours.Count > 0)
-            {
-                return $"{hours.First()}-{hours.Last()}时";
-            }
-
-            return TotalFiles > 0 ? "0-23时" : "";
+            // Anomaly timestamps cannot establish coverage of the source samples.
+            return dateText;
         }
 
         private string BuildPlainConclusionText(IReadOnlyList<ReportDetailPreview> details)
@@ -159,6 +135,12 @@ public sealed class ReportSummaryComposer
             // IssueType only, never RecommendedAction.
             var constantDetails = details.Where(IsConstantIssue).ToList();
             var parts = new List<string>();
+            var reverse = details.Where(d => d.IssueType?.Contains(
+                EDetection.NativeCore.Detection.PowerDirection.Reverse, StringComparison.Ordinal) == true).ToList();
+            if (reverse.Count > 0)
+            {
+                parts.Add($"{BuildDeviceScopeText(reverse)}出现反向有功功率，需结合并网与计量方向核实");
+            }
 
             if (HasIssueEvidence(offlineDetails, IsOfflineIssueText))
             {
@@ -226,8 +208,10 @@ public sealed class ReportSummaryComposer
                 .Concat(constantDetails)
                 .Distinct()
                 .ToList();
-            var otherDetails = details.Except(describedDetails).ToList();
-            var timeScope = BuildDetectionTimeScopeWord();
+            var otherDetails = details.Except(describedDetails)
+                .Where(d => d.IssueType?.Contains(EDetection.NativeCore.Detection.PowerDirection.Reverse, StringComparison.Ordinal) != true)
+                .ToList();
+            const string timeScope = "在采样记录中出现";
 
             if (HasIssueEvidence(offlineDetails, IsOfflineIssueText))
             {
@@ -238,7 +222,7 @@ public sealed class ReportSummaryComposer
             if (HasIssueEvidence(voltageDetails, IsVoltageOrPtIssueText))
             {
                 paragraphs.Add(
-                    $"{BuildDeviceScopeTextForIssue(voltageDetails, IsVoltageOrPtIssueText)}{timeScope}电压采样异常，可能伴随数据恒定。优先核查 PT 二次接线、采样通道、变比配置和采集模块，再判断是否存在真实过压或欠压。");
+                    $"{BuildDeviceScopeTextForIssue(voltageDetails, IsVoltageOrPtIssueText)}{timeScope}电压采样异常。优先核查 PT 二次接线、采样通道、变比配置和采集模块，再判断是否存在真实过压或欠压。");
             }
 
             if (HasIssueEvidence(ctDetails, IsCtIssueText))
@@ -283,7 +267,8 @@ public sealed class ReportSummaryComposer
                 paragraphs.Add(sensorParagraph);
             }
 
-            return paragraphs.Count > 0 ? paragraphs : [BuildNoAnomalyReportText()];
+            return paragraphs.Count > 0 || _context.EvidenceNotes.Count > 0
+                ? paragraphs : ["请按检测明细核对采样记录。"];
         }
 
         private string BuildDetectionOverviewText()
@@ -304,7 +289,7 @@ public sealed class ReportSummaryComposer
                 return $"本时段未见明显电气异常记录。{sensorText}";
             }
 
-            return "本时段未见明显电气异常记录，数据整体正常。";
+            return "已检测样本未见明显电气异常记录。";
         }
 
         private string BuildSensorStatusReportText()
@@ -322,7 +307,7 @@ public sealed class ReportSummaryComposer
 
             if (SensorMissingRows > 0)
             {
-                parts.Add($"未配置 {SensorMissingRows} 条");
+                parts.Add($"读数缺失或全零 {SensorMissingRows} 条");
             }
 
             if (SensorSkippedRows > 0 && SensorSkippedRows != SkippedFiles)
@@ -331,14 +316,9 @@ public sealed class ReportSummaryComposer
             }
 
             return parts.Count > 0
-                ? $"传感器状态存在{string.Join("、", parts)}，建议先补齐点位配置，再处理离线和故障测点。"
+                ? $"传感器状态存在{string.Join("、", parts)}，请结合采集范围复核。"
                 : "";
         }
-
-        private string BuildDetectionTimeScopeWord() =>
-            TotalFiles > 0 || string.Equals(BuildDetectionHourRangeText(), "0-23时", StringComparison.Ordinal)
-                ? "全天"
-                : "本时段内";
 
         private string BuildDeviceScopeText(IReadOnlyList<ReportDetailPreview> details)
         {
@@ -519,7 +499,7 @@ public sealed class ReportSummaryComposer
             ContainsAny(text, "电压", "PT", "电压互感器");
 
         private static bool IsCtIssueText(string text) =>
-            ContainsAny(text, "CT极性", "CT", "功率方向", "接线相序");
+            ContainsAny(text, "CT极性", "CT", "接线相序");
 
         private static bool IsTemperatureIssueText(string text) =>
             ContainsAny(text, "温度");
@@ -614,26 +594,6 @@ public sealed class ReportSummaryComposer
                 && day is >= 1 and <= 31
                 ? $"{year:0000}-{month:00}-{day:00}"
                 : "";
-        }
-
-        private static int TryParseHour(string? value)
-        {
-            if (string.IsNullOrWhiteSpace(value))
-            {
-                return -1;
-            }
-
-            if (DateTime.TryParse(value.Trim(), CultureInfo.CurrentCulture, DateTimeStyles.None, out var dateTime))
-            {
-                return dateTime.Hour;
-            }
-
-            var match = Regex.Match(value, @"^\s*(?<hour>\d{1,2})");
-            return match.Success
-                && int.TryParse(match.Groups["hour"].Value, out var hour)
-                && hour is >= 0 and <= 23
-                    ? hour
-                    : -1;
         }
     }
 }

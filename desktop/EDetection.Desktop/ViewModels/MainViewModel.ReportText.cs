@@ -7,11 +7,15 @@ namespace EDetection.Desktop.ViewModels;
 public partial class MainViewModel
     : ObservableObject
 {
+    private DetectionBackendEvent? _summaryEvidence;
+    private string? _completedSummary;
+
     private string BuildCompletionSummaryText() =>
         _reportSummaryComposer.BuildCompletionSummaryText(new ReportSummaryContext
         {
             InputDirectory = InputDirectory,
-            DetailPreview = DetailPreview.ToList(),
+            DetailPreview = _summaryEvidence?.FullDetails ?? DetailPreview.ToList(),
+            EvidenceNotes = _summaryEvidence?.EvidenceNotes ?? [],
             HighRiskDevices = HighRiskDevices.ToList(),
             TopIssueTypes = TopIssueTypes.ToList(),
             TotalFiles = TotalFiles,

@@ -94,4 +94,18 @@ public sealed class ReportDetailPreviewServiceTests
 
         Assert.Equal(["全部类型", "电压异常; +2类"], filters);
     }
+
+    [Fact]
+    public void RangeFilterTracksTypeWhenOptionsMoveOrDisappear()
+    {
+        var model = new ReportDetailViewModel(new ReportDetailPreviewService());
+        var filter = new ReportDetailFilterState("", 0, 0, "");
+        var a = new ReportDetailPreview { IssueType = "A", Time = "1" };
+        var b = new ReportDetailPreview { IssueType = "B", Time = "2" };
+        model.Refresh([b], "", filter);
+        Assert.Equal(2, model.Refresh([a, b], "", filter with { IssueTypeFilterIndex = 1 }));
+        Assert.Single(model.Groups);
+        Assert.Equal(0, model.Refresh([a], "", filter with { IssueTypeFilterIndex = 2 }));
+        Assert.Single(model.Groups);
+    }
 }

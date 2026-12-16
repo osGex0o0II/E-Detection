@@ -885,8 +885,10 @@ public sealed class SettingsSourceContractTests
 
         Assert.Contains("public int FreezeConstantScope { get; set; } = 1;", settingsModel);
         Assert.Contains("FreezeConstantScope", comparer);
-        Assert.Contains("FREEZE_CONSTANT_SCOPE", service);
-        Assert.Contains("[FreezeConstantScopeKey] = (0, 3)", service);
+        var schema = ReadSource("desktop/EDetection.NativeCore/Services/DetectionConfigSchema.cs");
+        Assert.Contains("FREEZE_CONSTANT_SCOPE", schema);
+        Assert.Contains("[FreezeConstantScopeKey] = (0, 3)", schema);
+        Assert.Contains("ValidateFields(root)", service);
         Assert.Contains("数据恒定检测范围", service);
         Assert.Contains("FreezeConstantScope = config.FreezeConstantScope;", persistence);
         Assert.Contains("FreezeConstantScope = FreezeConstantScope,", persistence);

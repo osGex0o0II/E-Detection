@@ -82,6 +82,7 @@ public partial class MainViewModel
             InputDirectory = InputDirectory,
             OutputDirectory = string.IsNullOrWhiteSpace(OutputDirectory) ? null : OutputDirectory,
             ConfigPath = configPath,
+            DeviceProfilePath = DeviceProfileStore.PathFor(InputDirectory),
             WriteReport = WriteReport,
             ReportFileNameTemplate = EffectiveReportFileNameTemplate,
         };
@@ -93,19 +94,21 @@ public partial class MainViewModel
         _runCts = new CancellationTokenSource();
         QueueRunStartSettingsSave();
 
-        var progress = new Progress<DetectionBackendEvent>(HandleBackendEvent);
-
         try
         {
-            var backend = DetectionBackendServiceFactory.CreateDefault();
-            var exitCode = await DetectionExecutionService.RunAsync(
-                backend,
+            var outcome = await DetectionRunSession.ExecuteAsync(
+                _backend,
                 request,
-                progress,
+                HandleBackendEvent,
                 _runCts.Token);
 
-            if (exitCode != 0)
+            if (outcome.Status == EDetection.Domain.DetectionRunStatus.Cancelled)
             {
+                throw new OperationCanceledException(_runCts.Token);
+            }
+            if (outcome.Status == EDetection.Domain.DetectionRunStatus.Failed)
+            {
+                var exitCode = outcome.ExitCode;
                 var existingFailure = RunStatusText.IsFailure(StatusText)
                     ? LastFailureText
                     : null;
@@ -140,6 +143,7 @@ public partial class MainViewModel
         }
         catch (OperationCanceledException)
         {
+            FlushPendingFileEvents();
             ClearCancelConfirmation();
             StopRunTelemetry(_runStopwatch.Elapsed, RunTelemetryPhase.Cancelled);
             RunTelemetry.ApplyCurrentFile(RunStatusText.Cancelled);
@@ -176,6 +180,7 @@ public partial class MainViewModel
 
             IsRunCompleting = false;
             IsRunning = false;
+            _summaryEvidence = null;
             ClearCancelConfirmation();
             _runCts?.Dispose();
             _runCts = null;
@@ -316,11 +321,6 @@ public partial class MainViewModel
             AddLog("摘要", _runEvents.BuildReportSummaryLogMessage(BuildRunEventState()));
         }
 
-        if (action.AddRecentReport)
-        {
-            AddRecentReport(ReportPath, evt);
-        }
-
         if (action.StopTelemetry)
         {
             StopRunTelemetry(
@@ -344,6 +344,7 @@ public partial class MainViewModel
 
         if (action.ApplySummary)
         {
+            _completedSummary = BuildCompletionSummaryText();
             AddLog("完成", _runEvents.BuildRunCompletedLogMessage(BuildRunEventState()));
             var notification = _runEvents.BuildRunCompletedNotification(BuildRunEventState(), ReportPath);
             RequestDesktopNotification(
@@ -498,6 +499,8 @@ public partial class MainViewModel
         ApplyRunSummarySnapshot(_runState.ResetSummary);
         ProgressPercent = 0;
         SetTaskbarProgress(TaskbarProgressKind.None, 0);
+        _completedSummary = null;
+        _summaryEvidence = null;
         ApplyReportSummarySnapshot(_runState.ResetReportSummary);
         BeginDetailPreviewRefreshBatch();
         try
@@ -507,10 +510,8 @@ public partial class MainViewModel
             SelectedIssueTypeFilterIndex = 0;
             SelectedDetailSortKey = "";
             DetailSortDescending = false;
-            DetailIssueTypeFilters.Clear();
-            DetailIssueTypeFilters.Add("全部类型");
+            _reportDetails.Refresh([], InputDirectory, BuildDetailFilterState());
             RunTelemetry.Reset();
-            _detailGroups = [];
         }
         finally
         {
@@ -526,6 +527,7 @@ public partial class MainViewModel
 
     private void ApplyReportSummary(DetectionBackendEvent evt)
     {
+        _summaryEvidence = evt;
         ApplyReportSummarySnapshot(_runState.BuildReportSummary(evt));
         RefreshDetailPreview();
     }
@@ -564,28 +566,16 @@ public partial class MainViewModel
         IEnumerable<ReportDetailPreview> source = SelectedReport is { } report
             ? report.DetailPreview
             : DetailPreview;
-        var result = _detailPreview.Refresh(
-            source,
-            selectedDetail: null,
-            DetailIssueTypeFilters,
-            BuildDetailFilterState());
-        DetailIssueTypeFilters.Clear();
-        foreach (var issueType in result.IssueTypeFilters)
+        BeginDetailPreviewRefreshBatch();
+        try
         {
-            DetailIssueTypeFilters.Add(issueType);
+            SelectedIssueTypeFilterIndex = _reportDetails.Refresh(
+                source, SelectedReport?.InputDirectory ?? InputDirectory, BuildDetailFilterState());
         }
-
-        if (SelectedIssueTypeFilterIndex != result.SelectedIssueTypeFilterIndex)
+        finally
         {
-            SelectedIssueTypeFilterIndex = result.SelectedIssueTypeFilterIndex;
+            EndDetailPreviewRefreshBatch(refresh: false);
         }
-
-        var groups = _detailRanges.Compose(
-            source,
-            SelectedReport?.InputDirectory ?? InputDirectory);
-        var filtered = _detailRanges.Filter(groups, BuildDetailFilterState(), DetailIssueTypeFilters);
-        _detailGroups = _detailRanges.Sort(filtered, SelectedDetailSortKey, DetailSortDescending);
-
         NotifyDetailPreviewChanged();
     }
 
@@ -609,7 +599,7 @@ public partial class MainViewModel
             DetailSortDescending);
 
     private static string SensorOverviewTextFrom(ReportSensorOverview sensor) =>
-        $"离线 {sensor.OfflineDevices} · 传感器故障 {sensor.SensorFaultRows} · 未配置 {sensor.SensorMissingRows} · 跳过 {sensor.SkippedRows}";
+        $"离线 {sensor.OfflineDevices} · 传感器故障 {sensor.SensorFaultRows} · 缺失或全零 {sensor.SensorMissingRows} · 跳过 {sensor.SkippedRows}";
 
     private void RefreshReportHistory()
     {
@@ -661,7 +651,7 @@ public partial class MainViewModel
     [RelayCommand(CanExecute = nameof(CanCopyCompletionSummary))]
     private void CopyCompletionSummary()
     {
-        CopyTextToClipboard(BuildCompletionSummaryText());
+        CopyTextToClipboard(_completedSummary ?? BuildCompletionSummaryText());
         AddLog("复制", "已复制检测摘要。");
     }
 

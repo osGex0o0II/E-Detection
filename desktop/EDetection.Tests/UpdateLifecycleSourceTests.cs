@@ -5,6 +5,15 @@ namespace EDetection.Tests;
 public sealed class UpdateLifecycleSourceTests
 {
     [Fact]
+    public void NotificationFailureDoesNotReacquireTheUnavailableManager()
+    {
+        var service = ReadSource("desktop/EDetection.Desktop/Services/DesktopNotificationService.cs");
+        var register = MethodBody(service, "Register");
+        Assert.Contains("AppNotificationManager.Default", register);
+        Assert.DoesNotContain("AppNotificationManager.Default", register[register.IndexOf("catch", StringComparison.Ordinal)..]);
+    }
+
+    [Fact]
     public void ManualUpdateOperationsUseTheWindowCancellationToken()
     {
         var updates = ReadSource("desktop/EDetection.Desktop/ViewModels/MainViewModel.Updates.cs");
@@ -131,7 +140,7 @@ public sealed class UpdateLifecycleSourceTests
     [Fact]
     public void WindowPlacementSavesPhysicalPositionDipSizeAndSourceDpi()
     {
-        var window = ReadSource("desktop/EDetection.Desktop/MainWindow.xaml.cs");
+        var window = ReadSource("desktop/EDetection.Desktop/Services/WindowPlacementController.cs");
         var restore = MethodBody(window, "RestoreWindowPlacement");
 
         Assert.Contains("WindowPlacementPolicy.FitToWorkArea(", window);

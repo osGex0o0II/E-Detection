@@ -9,6 +9,8 @@ namespace EDetection.Desktop.Models;
 /// </summary>
 public sealed record ReportSummaryContext
 {
+    public IReadOnlyList<string> EvidenceNotes { get; init; } = [];
+
     public string InputDirectory { get; init; } = "";
 
     public IReadOnlyList<ReportDetailPreview> DetailPreview { get; init; } = [];

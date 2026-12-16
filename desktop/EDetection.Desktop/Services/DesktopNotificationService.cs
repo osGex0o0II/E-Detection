@@ -10,80 +10,76 @@ public sealed class DesktopNotificationService
     private const string ReportPathKey = "reportPath";
     private const string ActionUrlKey = "actionUrl";
 
-    private bool _registered;
+    private AppNotificationManager? _manager;
 
     public event EventHandler<DesktopNotificationActivation>? Activated;
 
     public bool Register()
     {
+        if (_manager is not null) return true;
+
+        AppNotificationManager? manager = null;
         try
         {
-            if (!AppNotificationManager.IsSupported())
-            {
-                return false;
-            }
+            if (!AppNotificationManager.IsSupported()) return false;
 
-            AppNotificationManager.Default.NotificationInvoked -= NotificationInvoked;
-            AppNotificationManager.Default.NotificationInvoked += NotificationInvoked;
-
+            manager = AppNotificationManager.Default;
+            manager.NotificationInvoked += NotificationInvoked;
             var iconPath = Path.Combine(AppContext.BaseDirectory, "Assets", "Icons", "app.ico");
-            var iconUri = File.Exists(iconPath) ? new Uri(iconPath) : null;
-            if (iconUri is null)
+            if (File.Exists(iconPath))
             {
-                AppNotificationManager.Default.Register();
+                manager.Register("E-Detection", new Uri(iconPath));
             }
             else
             {
-                AppNotificationManager.Default.Register("E-Detection", iconUri);
+                manager.Register();
             }
 
-            _registered = true;
+            _manager = manager;
             return true;
         }
-        catch
+        catch (Exception ex)
         {
-            AppNotificationManager.Default.NotificationInvoked -= NotificationInvoked;
-            _registered = false;
+            StartupDiagnostics.WriteException("Notification registration failed", ex);
+            if (manager is not null) Detach(manager);
             return false;
+        }
+    }
+
+    private void Detach(AppNotificationManager manager)
+    {
+        try
+        {
+            manager.NotificationInvoked -= NotificationInvoked;
+        }
+        catch (Exception ex)
+        {
+            StartupDiagnostics.WriteException("Notification handler cleanup failed", ex);
         }
     }
 
     public void Unregister()
     {
-        if (!_registered)
-        {
-            return;
-        }
-
+        if (_manager is not { } manager) return;
+        _manager = null;
+        Detach(manager);
         try
         {
-            AppNotificationManager.Default.NotificationInvoked -= NotificationInvoked;
-            AppNotificationManager.Default.Unregister();
+            manager.Unregister();
         }
-        catch
+        catch (Exception ex)
         {
-        }
-        finally
-        {
-            _registered = false;
+            StartupDiagnostics.WriteException("Notification unregistration failed", ex);
         }
     }
 
     public bool Show(DesktopNotificationRequest request)
     {
-        if (!_registered && !Register())
-        {
-            return false;
-        }
-
-        if (!_registered)
-        {
-            return false;
-        }
+        if (!Register() || _manager is not { } manager) return false;
 
         try
         {
-            if (AppNotificationManager.Default.Setting is not AppNotificationSetting.Enabled)
+            if (manager.Setting is not AppNotificationSetting.Enabled)
             {
                 return false;
             }
@@ -129,7 +125,7 @@ public sealed class DesktopNotificationService
             notification.Tag = request.Kind is DesktopNotificationKind.Update ? "update" : "detection";
             notification.Group = request.Kind is DesktopNotificationKind.Update ? "updates" : "runs";
             notification.ExpiresOnReboot = true;
-            AppNotificationManager.Default.Show(notification);
+            manager.Show(notification);
             return true;
         }
         catch

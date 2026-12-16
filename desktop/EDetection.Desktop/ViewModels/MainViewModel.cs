@@ -29,8 +29,7 @@ public partial class MainViewModel
     private readonly DetectionConfigService _detectionConfig;
     private readonly DesktopDiagnosticsService _diagnostics;
     private readonly RunEventService _runEvents;
-    private readonly ReportDetailPreviewService _detailPreview;
-    private readonly DetailRangeComposer _detailRanges = new();
+    private readonly ReportDetailViewModel _reportDetails;
     private readonly RunStateService _runState;
     private readonly StartupService _startup;
     private readonly SecureCredentialService _credentials;
@@ -54,7 +53,10 @@ public partial class MainViewModel
     private string _currentRunIdentity = "";
     private DetectionConfigSettings _loadedDetectionConfig = new();
 
+    private readonly IDetectionBackendService _backend;
+
     public MainViewModel(
+        IDetectionBackendService backend,
         SettingsService settings,
         DetectionConfigService detectionConfig,
         DesktopDiagnosticsService diagnostics,
@@ -75,11 +77,12 @@ public partial class MainViewModel
         PoetryStatusService? poetryStatus = null,
         ReportSummaryComposer? reportSummaryComposer = null)
     {
+        _backend = backend;
         _settings = settings;
         _detectionConfig = detectionConfig;
         _diagnostics = diagnostics;
         _runEvents = runEvents;
-        _detailPreview = detailPreview;
+        _reportDetails = new ReportDetailViewModel(detailPreview);
         _runState = runState;
         _startup = startup;
         _credentials = credentials ?? new SecureCredentialService();
@@ -168,11 +171,9 @@ public partial class MainViewModel
 
     public ObservableCollection<ReportDetailPreview> DetailPreview { get; } = [];
 
-    public ObservableCollection<string> DetailIssueTypeFilters { get; } = ["全部类型"];
+    public ObservableCollection<string> DetailIssueTypeFilters => _reportDetails.IssueTypes;
 
-    private IReadOnlyList<DetailRangeGroup> _detailGroups = [];
-
-    public IReadOnlyList<DetailRangeGroup> WorkbenchFilteredDetailGroups => _detailGroups;
+    public IReadOnlyList<DetailRangeGroup> WorkbenchFilteredDetailGroups => _reportDetails.Groups;
 
     public bool HasSelectedReport => SelectedReport is not null;
 
@@ -215,7 +216,7 @@ public partial class MainViewModel
     public string ProgressText => $"{ProgressPercent:0}%";
 
     public string SensorOverviewText =>
-        $"离线 {SensorOfflineDevices} · 传感器故障 {SensorFaultRows} · 未配置 {SensorMissingRows} · 跳过 {SensorSkippedRows}";
+        $"离线 {SensorOfflineDevices} · 传感器故障 {SensorFaultRows} · 缺失或全零 {SensorMissingRows} · 跳过 {SensorSkippedRows}";
 
     public string DetailPreviewStatusText => WorkbenchDetailPreviewTotalCount > 0
         ? BuildPreviewStatusText(WorkbenchFilteredDetailGroups.Count, WorkbenchDetailPreviewTotalCount)

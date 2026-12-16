@@ -3,12 +3,8 @@ namespace EDetection.Desktop.Services;
 public static class StartupDiagnostics
 {
     private static readonly object Gate = new();
-    private static readonly string LogDirectory = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "E-Detection",
-        "Desktop");
-
-    private static readonly string LogPath = Path.Combine(LogDirectory, "startup.log");
+    private static string LogDirectory => SettingsService.SettingsDirectory;
+    private static string LogPath => Path.Combine(LogDirectory, "startup.log");
 
     public static void Write(string message)
     {

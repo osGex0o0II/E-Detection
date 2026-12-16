@@ -52,7 +52,7 @@ public sealed class RunEventService
         state.TotalFiles == 0
             ? "没有可处理的 CSV 文件，未执行检测。"
             : HasFaultResult(state)
-                ? $"发现故障: 异常 {state.AnomalyRecords} 条，传感器问题 {BuildSensorIssueCount(state)} 项，跳过 {state.SkippedFiles} 个文件。"
+                ? $"发现待核实记录: 异常 {state.AnomalyRecords} 条，采集及传感器提示 {BuildSensorIssueCount(state)} 项，跳过 {state.SkippedFiles} 个文件。"
                 : HasIncompleteResult(state)
                     ? $"检测部分完成: 已处理 {state.ProcessedFiles}/{state.TotalFiles} 个文件，跳过 {state.SkippedFiles} 个文件。"
                     : $"检测成功: 已处理 {state.ProcessedFiles}/{state.TotalFiles} 个文件，未发现异常。";
@@ -84,13 +84,13 @@ public sealed class RunEventService
         var title = allProcessedFilesSkipped
             ? "检测未完成"
             : HasFaultResult(state)
-                ? "检测发现故障"
+                ? "检测发现待核实记录"
                 : "检测部分完成";
         var message = sensorIssues > 0
-            ? $"异常 {state.AnomalyRecords} 条，异常文件 {state.AnomalyFiles} 个，传感器问题 {sensorIssues} 项，跳过 {state.SkippedFiles} 个。"
-            : state.SkippedFiles > 0
+            ? $"异常 {state.AnomalyRecords} 条，异常文件 {state.AnomalyFiles} 个，采集及传感器提示 {sensorIssues} 项，跳过 {state.SkippedFiles} 个。"
+            : state.SkippedFiles > 0 && !HasFaultResult(state)
                 ? $"已处理 {state.ProcessedFiles}/{state.TotalFiles} 个文件，其中 {state.SkippedFiles} 个未完成处理。"
-                : $"异常 {state.AnomalyRecords} 条，异常文件 {state.AnomalyFiles} 个。";
+                : $"异常 {state.AnomalyRecords} 条，异常文件 {state.AnomalyFiles} 个，跳过 {state.SkippedFiles} 个。";
 
         return new DesktopNotificationRequest(
             allProcessedFilesSkipped ? DesktopNotificationKind.Error : DesktopNotificationKind.Warning,
@@ -184,7 +184,6 @@ public sealed class RunEventService
             TelemetryPhase = RunTelemetryPhase.Completing,
             LogKind = "报告",
             LogMessage = string.IsNullOrWhiteSpace(evt.ReportPath) ? "报告已生成" : evt.ReportPath,
-            AddRecentReport = true,
         };
 
     private static RunEventAction BuildRunCompleted(RunEventState state) =>

@@ -300,13 +300,7 @@ public sealed partial class MainViewModel
         var action = _pendingCompletionAction;
         if (evt is null || action is null)
         {
-            evt = new DetectionBackendEvent
-            {
-                EventName = "run_completed",
-                TotalFiles = TotalFiles,
-                ProcessedFiles = ProcessedFiles,
-            };
-            action = _runEvents.BuildAction(evt, BuildRunEventState());
+            throw new InvalidDataException("检测完成事件缺失。");
         }
 
         ClearPendingCompletion();

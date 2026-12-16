@@ -1,0 +1,320 @@
+using EDetection.NativeCore.Models;
+using EDetection.NativeCore.Services;
+using Xunit;
+
+namespace EDetection.Tests;
+
+public sealed class FieldDataRegressionTests
+{
+    private sealed class Events : List<DetectionBackendEvent>, IProgress<DetectionBackendEvent>
+    {
+        public void Report(DetectionBackendEvent value) => Add(value);
+    }
+
+    private static async Task<Events> Detect(string csv, string? extra = null, string? profiles = null, string? config = null, int expectedCode = 0)
+    {
+        var root = Directory.CreateTempSubdirectory();
+        try
+        {
+            File.WriteAllText(Path.Combine(root.FullName, "楼1TM1_20261212.csv"), csv, System.Text.Encoding.UTF8);
+            var devices = Path.Combine(root.FullName, "devices.json");
+            var settings = Path.Combine(root.FullName, "config.json");
+            if (extra is not null)
+            {
+                File.WriteAllText(Path.Combine(root.FullName, "高压_20261212.csv"), extra, System.Text.Encoding.UTF8);
+            }
+            if (profiles is not null)
+            {
+                File.WriteAllText(devices, profiles);
+            }
+            if (config is not null)
+            {
+                File.WriteAllText(settings, config);
+            }
+            var events = new Events();
+            var code = await new NativeDetectionBackendService().RunDetectionAsync(
+                new DetectionRequest
+                {
+                    InputDirectory = root.FullName,
+                    DeviceProfilePath = devices,
+                    ConfigPath = config is null ? null : settings,
+                    WriteReport = false,
+                },
+                events, TestContext.Current.CancellationToken);
+            Assert.Equal(expectedCode, code);
+            return events;
+        }
+        finally
+        {
+            root.Delete(true);
+        }
+    }
+
+    [Theory]
+    [InlineData("time,Uab\n\n", "skipped")]
+    [InlineData("time,Uab\n平均值,380\n", "skipped")]
+    [InlineData("time,Uab,Uab\n0,320,440", "skipped")]
+    [InlineData("time,Uab,Uab\n0,-1,380", "skipped")]
+    [InlineData("time,Uab,remark\n0,380,\"abc\nx,320,y\"", "normal")]
+    [InlineData("time,Uab,remark\n0,380,\"abc", "skipped")]
+    [InlineData("time,Uab,Ia\n0,380", "skipped")]
+    [InlineData("time,Uab(kV)\n0,0.38", "skipped")]
+    public async Task RespectRecordBoundariesAndRejectAmbiguousData(string csv, string expected)
+    {
+        var events = await Detect(csv);
+        Assert.Equal(expected, events.Single(e => e.EventName == "file_result").Status);
+    }
+
+    [Fact]
+    public async Task OfflineAndValidVoltageEvidenceBothCount()
+    {
+        var events = await Detect("time,Uab\n0,320\n1,-1\n2,-1");
+        Assert.Equal(2, events.Single(e => e.EventName == "run_completed").AnomalyRecords);
+        Assert.Equal(2, events.Single(e => e.EventName == "report_summary").DetailPreviewCount);
+    }
+
+    [Fact]
+    public async Task SignedPowerAndUnityFactorArePreservedWithoutCtDiagnosis()
+    {
+        var events = await Detect("time,Ia,有功功率,功率因数\n8,10,-1,-1", config: """{"power_factor":true}""");
+        var summary = events.Single(e => e.EventName == "report_summary");
+        var detail = Assert.Single(summary.FullDetails!);
+        Assert.Equal("反向有功功率", detail.IssueType);
+        Assert.Equal(-1, detail.ReportValues["功率因数"]);
+        Assert.Equal(-1, detail.ReportValues["有功功率"]);
+        Assert.NotEqual("高", detail.Severity);
+    }
+
+    [Fact]
+    public async Task PreviewLimitDoesNotTruncateAnalysis()
+    {
+        var csv = "time,Uab,Ia,有功功率\n" + string.Concat(Enumerable.Range(0, 100).Select(i => $"1,{310 + i % 10},{10 + i},{5 + i}\n")) + "23,380,10,-5";
+        var summary = (await Detect(csv)).Single(e => e.EventName == "report_summary");
+        Assert.Equal(100, summary.DetailPreview!.Count);
+        Assert.Equal(101, summary.FullDetails!.Count);
+        Assert.Contains(summary.FullDetails, d => d.IssueType == "反向有功功率");
+        Assert.DoesNotContain(summary.DetailPreview, d => d.IssueType == "反向有功功率");
+    }
+
+    [Fact]
+    public async Task CompareOnlyConfiguredFeedersAndKeepRatioEvidenceSeparate()
+    {
+        var low = "time,Uab,Ubc,Uca,Ia,有功功率,无功功率\n" + string.Concat(Enumerable.Range(0, 24)
+            .Select(h => $"{h},400,260,200,10,-5,0\n"));
+        var high = ",F-Uab,F-Ubc,F-Uca,F-Ia,F-Ib,F-Ic,F-有功功率,F-无功功率\n" + string.Concat(Enumerable.Range(0, 24)
+            .Select(h => $"{h}时,10,10,10,1,1,1,-3,0\n"));
+        var raw = (await Detect(low, high)).Single(e => e.EventName == "report_summary");
+        Assert.DoesNotContain(raw.EvidenceNotes, n => n.Contains("上下游同时"));
+        Assert.Contains(raw.EvidenceNotes, n => n.Contains("固定比例偏差"));
+        Assert.Contains(raw.EvidenceNotes, n => n.Contains("无功功率全零"));
+        Assert.Equal(0, raw.SensorOverview!.SensorMissingRows);
+        var linked = (await Detect(low, high, """{"楼1TM1":{"Photovoltaic":true,"VerifiedUpstream":"F"}}"""))
+            .Single(e => e.EventName == "report_summary");
+        Assert.Contains(linked.EvidenceNotes, n => n.Contains("上下游同时负有功 24 次"));
+        Assert.Contains(linked.EvidenceNotes, n => n.Contains("已登记光伏"));
+        Assert.Equal(raw.AnomalyRecords, linked.AnomalyRecords);
+    }
+
+    [Theory]
+    [InlineData("""{"V_MIN_THRESHOLD":-10}""")]
+    [InlineData("""{"V_MIN_THRESHOLD":350,"V_MIN_THRESHOLD":240}""")]
+    public async Task RejectInvalidConfigurationBeforeReadingFiles(string json)
+    {
+        var events = await Detect("time,Uab\n0,320", config: json, expectedCode: 1);
+        Assert.Equal("error", Assert.Single(events).EventName);
+    }
+
+    [Fact]
+    public async Task NoValidFilesNeverProducesNormalSummary()
+    {
+        var report = (await Detect(",Uab\n平均值,380")).Single(e => e.EventName == "report_summary");
+        var text = new EDetection.Desktop.Services.ReportSummaryComposer().BuildCompletionSummaryText(
+            new EDetection.Desktop.Models.ReportSummaryContext
+            {
+                TotalFiles = 1,
+                SkippedFiles = report.SkippedFiles!.Value,
+            });
+        Assert.Contains("不能给出正常结论", text);
+        Assert.DoesNotContain("整体正常", text);
+    }
+
+    [Fact]
+    public void SameNumberInSeparateBuildingsUsesSeparateStatistics()
+    {
+        var rows = ReportComposer.BuildIssueRows(
+            [
+                new ReportDetailPreview { Building = "甲楼", Transformer = "1TM4", SourceFile = "甲楼1TM4.csv", IssueType = "电压异常" },
+                new ReportDetailPreview { Building = "乙楼", Transformer = "1TM4", SourceFile = "乙楼1TM4.csv", IssueType = "反向有功功率" },
+            ], TestContext.Current.CancellationToken);
+        var groups = rows.Where(r => Equals(r[0], "变压器")).ToList();
+        Assert.Equal(2, groups.Count);
+        Assert.All(groups, group => Assert.Equal(1, group[2]));
+        Assert.NotEqual(groups[0][1], groups[1][1]);
+    }
+
+    [Theory]
+    [InlineData("楼1TM1_2026_12_12.csv", "楼1TM1")]
+    [InlineData("楼1TM1_2026_02_31.csv", "楼1TM1_2026_02_31")]
+    [InlineData("楼1TM123456789.csv", "楼1TM123456789")]
+    [InlineData("20261212.csv", "20261212")]
+    [InlineData("甲楼/设备_2026年12月12日.csv", "甲楼/设备")]
+    public void DeviceProfileKeyOnlyRemovesValidDates(string source, string expected) =>
+        Assert.Equal(expected, DeviceProfiles.Key(source));
+
+    [Theory]
+    [InlineData("00:00:00", true)]
+    [InlineData("1:00时", false)]
+    [InlineData("1时时", false)]
+    [InlineData("23:30", false)]
+    public void HourlyEvidenceRequiresExactHour(string value, bool expected) =>
+        Assert.Equal(expected, EDetection.Domain.HourlySeries.TryHour(value, out _));
+
+    [Fact]
+    public async Task NestedDayFoldersCannotShareAnUpstreamSeries()
+    {
+        var root = Directory.CreateTempSubdirectory("run-2026_12_12-");
+        try
+        {
+            var low = Directory.CreateDirectory(Path.Combine(root.FullName, "2026_12_11"));
+            var high = Directory.CreateDirectory(Path.Combine(root.FullName, "2026_12_12"));
+            File.WriteAllText(Path.Combine(low.FullName, "楼1TM1.csv"),
+                "time,Ia,有功功率\n" + string.Concat(Enumerable.Range(0,24).Select(h => $"{h},10,-5\n")),
+                System.Text.Encoding.UTF8);
+            File.WriteAllText(Path.Combine(high.FullName, "高压.csv"),
+                ",F-Uab,F-Ubc,F-Uca,F-Ia,F-Ib,F-Ic,F-有功功率,F-无功功率\n" +
+                string.Concat(Enumerable.Range(0,24).Select(h => $"{h}时,10,10,10,1,1,1,-3,0\n")),
+                System.Text.Encoding.UTF8);
+            var profile = Path.Combine(root.FullName, "devices.json");
+            File.WriteAllText(profile, """{"2026_12_11/楼1TM1":{"VerifiedUpstream":"F"}}""");
+            var events = new Events();
+            var result = await new NativeDetectionBackendService().RunDetectionAsync(
+                new DetectionRequest { InputDirectory = root.FullName, DeviceProfilePath = profile, WriteReport = false },
+                events, TestContext.Current.CancellationToken);
+            Assert.Equal(0, result);
+            var summary = events.Single(e => e.EventName == "report_summary");
+            Assert.Contains(summary.EvidenceNotes, n => n.Contains("未比对"));
+            Assert.DoesNotContain(summary.EvidenceNotes, n => n.Contains("上下游同时负有功"));
+            Assert.All(summary.FullDetails!, d => Assert.Equal("2026-12-11", d.Date));
+        }
+        finally
+        {
+            root.Delete(true);
+        }
+    }
+
+    [Theory]
+    [InlineData("true", "false", "禁止反送，需复核")]
+    [InlineData("false", "true", "允许反送，保留方向记录")]
+    [InlineData("true", "null", "反送约定未知")]
+    public async Task RegistrationDoesNotDetermineExportPermission(string pv, string allowed, string note)
+    {
+        var profile = $$$"""{"楼1TM1":{"Photovoltaic":{{{pv}}},"ExportAllowed":{{{allowed}}}}}""";
+        var events = await Detect("time,Ia,有功功率\n8,10,-5", profiles: profile);
+        var summary = events.Single(e => e.EventName == "report_summary");
+        Assert.Contains(summary.EvidenceNotes, n => n.Contains(note));
+        Assert.Equal("反向有功功率", Assert.Single(summary.FullDetails!).IssueType);
+    }
+
+    [Theory]
+    [InlineData("0,1,2", "11", "中位数")]
+    [InlineData("0,1,2", "-1", "仅有 3 个有效整点")]
+    [InlineData("0,1,1", "11", "高压采样时间或数据无效")]
+    [InlineData("0,1", "12", "仅有 2 个有效整点")]
+    public async Task CompareOnlyValidSimultaneousVoltages(string hours, string value, string note)
+    {
+        var header = string.Join(",", new[] { "A", "B", "C" }.SelectMany(id =>
+            new[] { "Uab", "Ubc", "Uca", "Ia", "Ib", "Ic", "有功功率", "无功功率" }.Select(k => $"{id}-{k}")));
+        var high = "," + header + "\n" + string.Concat(hours.Split(',').Select(h =>
+            $"{h}时,10,10,10,1,1,1,3,0,10,10,10,1,1,1,3,0,{value},{value},{value},1,1,1,3,0\n"));
+        var events = await Detect("time,Uab\n0,380", high,
+            """{"高压|A":{"RatedVoltageKv":10},"高压|B":{"RatedVoltageKv":10},"高压|C":{"RatedVoltageKv":10}}""");
+        var summary = events.Single(e => e.EventName == "report_summary");
+        Assert.Contains(summary.EvidenceNotes, n => n.Contains(note));
+        Assert.Equal(note == "中位数" ? 1 : 0, summary.EvidenceNotes.Count(n => n.Contains("中位数")));
+        Assert.Empty(summary.FullDetails!);
+    }
+
+    [Fact]
+    public void DeviceProfileStoresOnlyConfiguredFacts()
+    {
+        var profile = new EDetection.Domain.DeviceProfile(true, false, "F");
+        var json = System.Text.Json.JsonSerializer.SerializeToElement(profile);
+        Assert.Equal(["ExportAllowed", "Photovoltaic", "VerifiedUpstream"],
+            json.EnumerateObject().Select(p => p.Name).Order(StringComparer.Ordinal).ToArray());
+    }
+
+    [Theory]
+    [InlineData("12", false)]
+    [InlineData("null", false)]
+    [InlineData("10", true)]
+    public async Task CompareOnlyConfirmedSameVoltageClassEvenWhenPowerIsMissing(string rated, bool warn)
+    {
+        var header = string.Join(",", new[] { "A", "B", "C", "D" }.SelectMany(id =>
+            new[] { "Uab", "Ubc", "Uca", "Ia", "Ib", "Ic", "有功功率", "无功功率" }.Select(k => $"{id}-{k}")));
+        var high = "," + header + "\n" + string.Concat(Enumerable.Range(0, 24).Select(h =>
+            $"{h}时,10.4,10.4,10.4,1,1,1,3,0,10.4,10.4,10.4,1,1,1,3,0,10.4,10.4,10.4,1,1,1,3,0,12.5,12.5,12.5,1,1,1,,0\n"));
+        var profiles = $$$"""{"高压|A":{"RatedVoltageKv":10},"高压|B":{"RatedVoltageKv":10.0},"高压|C":{"RatedVoltageKv":10},"高压|D":{"RatedVoltageKv":{{{rated}}}}}""";
+        var events = await Detect("time,Uab\n0,380", high, profiles);
+        var summary = events.Single(e => e.EventName == "report_summary");
+        Assert.Equal(warn, summary.EvidenceNotes.Any(n => n.Contains("中位数")));
+        if (warn) Assert.Contains(summary.EvidenceNotes, n => n.Contains("D 在 24 个整点"));
+        Assert.Empty(summary.FullDetails!);
+    }
+
+    [Fact]
+    public async Task RejectNonPositiveRatedVoltage()
+    {
+        var events = await Detect("time,Uab\n0,380", profiles: """{"高压|A":{"RatedVoltageKv":0}}""", expectedCode: 1);
+        Assert.Equal("error", Assert.Single(events).EventName);
+    }
+
+    [Fact]
+    public void FeederDiscoveryUsesRelativeFileAndCircuitAndSkipsBadHeaders()
+    {
+        var root = Directory.CreateTempSubdirectory();
+        try
+        {
+            const string header = ",F-Uab,F-Ubc,F-Uca,F-Ia,F-Ib,F-Ic,F-有功功率,F-无功功率\n";
+            foreach (var folder in new[] { "甲", "乙" })
+            {
+                var dir = root.CreateSubdirectory(folder);
+                File.WriteAllText(Path.Combine(dir.FullName, "高压_20261212.csv"), header);
+                File.WriteAllText(Path.Combine(dir.FullName, "高压_20261213.csv"), header);
+                File.WriteAllText(Path.Combine(dir.FullName, "高压坏表.csv"), header.Replace("F-Ia", "D-Ia"));
+            }
+            var keys = EDetection.Desktop.Services.DeviceProfileStore.Discover(root.FullName);
+            Assert.Equal(2, keys.Length);
+            Assert.Contains("甲/高压|F", keys);
+            Assert.Contains("乙/高压|F", keys);
+        }
+        finally
+        {
+            root.Delete(true);
+        }
+    }
+
+    [Theory]
+    [InlineData(23, false)]
+    [InlineData(24, true)]
+    [InlineData(25, false)]
+    public async Task ZeroVoltageNeedsAllUniqueHours(int count, bool expected)
+    {
+        var high = ",F-Uab,F-Ubc,F-Uca,F-Ia,F-Ib,F-Ic,F-有功功率,F-无功功率\n" +
+            string.Concat(Enumerable.Range(0, count).Select(h => $"{h % 24}时,0,0,0,0,0,0,0,0\n"));
+        var summary = (await Detect("time,Uab\n0,380", high)).Single(e => e.EventName == "report_summary");
+        Assert.Equal(expected, summary.EvidenceNotes.Any(n => n.Contains("24 个整点三组电压均为零")));
+        Assert.Empty(summary.FullDetails!);
+    }
+
+    [Fact]
+    public void CountOnlyHoursWithThreeSimultaneousPeers()
+    {
+        var (outliers, hours) = EDetection.Domain.FeederComparison.Compare([
+            new() { [0] = 10, [1] = 10, [2] = 10 },
+            new() { [0] = 10, [1] = 10, [2] = double.NaN },
+            new() { [0] = 12, [2] = 12, [3] = 12 },
+        ]);
+        Assert.Equal(1, hours);
+        Assert.Equal([0, 0, 1], outliers);
+    }
+}

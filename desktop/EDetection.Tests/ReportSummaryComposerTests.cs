@@ -23,9 +23,9 @@ public sealed class ReportSummaryComposerTests
             ReportPath = "",
         });
 
-        Assert.Contains("E-Detection 检测汇报（2026-11-16，0-23时）", text);
+        Assert.Contains("E-Detection 检测汇报（2026-11-16）", text);
         Assert.Contains("简要结论：本次未见明显电气故障数据。", text);
-        Assert.Contains("本时段未见明显电气异常记录，数据整体正常。", text);
+        Assert.Contains("已检测样本未见明显电气异常记录。", text);
         Assert.Contains("报告未生成", text);
     }
 
@@ -72,9 +72,9 @@ public sealed class ReportSummaryComposerTests
             ReportPath = @"D:\out\report.xlsx",
         });
 
-        Assert.Contains("E-Detection 检测汇报（2026-11-16，0-23时）", text);
+        Assert.Contains("E-Detection 检测汇报（2026-11-16）", text);
         Assert.Contains("简要结论：本次主要发现A（T1）共 1 台设备通信/采集疑似中断。", text);
-        Assert.Contains("A（T1）共 1 台设备全天通信/采集疑似中断", text);
+        Assert.Contains("A（T1）共 1 台设备在采样记录中出现通信/采集疑似中断", text);
         Assert.Contains("检测概况：完成 1 份文件，异常文件 1 个，异常记录 1 条，涉及设备 1 台，耗时 5秒，报告已生成：report.xlsx。", text);
     }
 

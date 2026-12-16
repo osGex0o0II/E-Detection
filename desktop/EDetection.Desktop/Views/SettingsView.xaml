@@ -322,6 +322,13 @@
                                             </Grid>
                                         </Button>
                                     </controls:SettingsCard>
+                                    <controls:SettingsCard Header="设备档案"
+                                                           Description="按输入目录保存光伏接入、反送约定、已确认的上游回路及高压回路电压等级。">
+                                        <Button x:Name="DeviceProfilesButton" Content="编辑设备档案"
+                                                Click="EditDeviceProfile_Click"
+                                                IsEnabled="{Binding CanEditRunConfiguration}"
+                                                AutomationProperties.AutomationId="DeviceProfilesButton" />
+                                    </controls:SettingsCard>
                                 </StackPanel>
                             </StackPanel>
                                 </StackPanel>

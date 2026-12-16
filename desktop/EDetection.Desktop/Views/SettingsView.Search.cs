@@ -170,6 +170,7 @@ public sealed partial class SettingsView
         new("诗词体裁", "常规", "诗词 体裁 类型 唐诗 宋词 五代词 元曲 诗经 论语 楚辞 四书五经 genre poetry type", "AppearanceSection", TargetName: "PoetryGenreRow", ExpanderName: "PoetryOptionsExpander"),
         new("检测设置", "检测", "检测 参数 阈值 设置 规则", "ThresholdsSection", TargetName: "ThresholdsSection"),
         new("导入检测设置", "检测", "导入 检测设置 文件 json 配置 阈值 规则 替换", "ThresholdsSection", TargetName: "ImportDetectionConfigButton"),
+        new("设备档案", "检测", "光伏 反送 并网 上游 回路 高压 额定电压 电压等级", "ThresholdsSection", TargetName: "DeviceProfilesButton"),
         new("导出检测设置", "检测", "导出 检测设置 文件 json 配置 保存 副本 阈值 规则", "ThresholdsSection", TargetName: "ExportDetectionConfigButton"),
         new("阈值设置", "检测", "阈值 电压 电流 功率 温度 数据不变化 不平衡", "ThresholdsSection"),
         new("电压阈值", "检测", "阈值 电压 下限 上限 不平衡", "ThresholdsSection", TargetName: "VoltageMinThresholdRow"),

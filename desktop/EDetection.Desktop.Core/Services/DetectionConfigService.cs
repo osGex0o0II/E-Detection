@@ -1,3 +1,4 @@
+using static EDetection.NativeCore.Services.DetectionConfigSchema;
 using System.Globalization;
 using System.Text.Json;
 using EDetection.Desktop.Models;
@@ -9,25 +10,6 @@ public sealed class DetectionConfigService
     public static readonly string DefaultUserConfigPath = Path.Combine(
         SettingsService.SettingsDirectory,
         "detection-config.json");
-
-    private const string VoltageMinThresholdKey = "V_MIN_THRESHOLD";
-    private const string VoltageMaxThresholdKey = "V_MAX_THRESHOLD";
-    private const string CurrentMaxThresholdKey = "I_MAX_THRESHOLD";
-    private const string CurrentUnbalanceMaxThresholdKey = "I_UNBALANCE_MAX_THRESHOLD";
-    private const string ActivePowerMinThresholdKey = "P_ACTIVE_MIN_THRESHOLD";
-    private const string PowerFactorMinThresholdKey = "PF_MIN_THRESHOLD";
-    private const string TemperatureMinThresholdKey = "T_MIN_THRESHOLD";
-    private const string TemperatureMaxThresholdKey = "T_MAX_THRESHOLD";
-    private const string CurrentActiveMinThresholdKey = "I_MIN_ACTIVE_THRESHOLD";
-    private const string FreezeCountThresholdKey = "FREEZE_COUNT_THRESHOLD";
-    private const string FreezeStdThresholdKey = "FREEZE_STD_THRESHOLD";
-    private const string FreezeConstantScopeKey = "FREEZE_CONSTANT_SCOPE";
-    private const string VoltageImbalanceThresholdKey = "V_IMBALANCE_THRESHOLD";
-    private const string CurrentOverloadKey = "current_overload";
-    private const string CurrentUnbalanceKey = "current_unbalance";
-    private const string LegacyCurrentKey = "current";
-    private const string PowerFactorKey = "power_factor";
-    private const string DetailOutputKey = "detail_output";
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -83,38 +65,6 @@ public sealed class DetectionConfigService
             return DefaultUserConfigPath;
         }
     }
-
-    private static readonly Dictionary<string, (double Min, double Max)> NumericBounds = new(StringComparer.Ordinal)
-    {
-        [VoltageMinThresholdKey] = (0, 1000),
-        [VoltageMaxThresholdKey] = (0, 1000),
-        [CurrentMaxThresholdKey] = (0, 100000),
-        [CurrentUnbalanceMaxThresholdKey] = (0, 1),
-        [ActivePowerMinThresholdKey] = (double.NegativeInfinity, double.PositiveInfinity),
-        [PowerFactorMinThresholdKey] = (0, 1),
-        [TemperatureMinThresholdKey] = (-50, 200),
-        [TemperatureMaxThresholdKey] = (-50, 200),
-        [CurrentActiveMinThresholdKey] = (0.001, 100000),
-        [FreezeCountThresholdKey] = (1, 1000),
-        [FreezeStdThresholdKey] = (0, 1),
-        [FreezeConstantScopeKey] = (0, 3),
-        [VoltageImbalanceThresholdKey] = (0.001, 1),
-    };
-
-    private static readonly HashSet<string> IntegerKeys = new(StringComparer.Ordinal)
-    {
-        FreezeCountThresholdKey,
-        FreezeConstantScopeKey,
-    };
-
-    private static readonly HashSet<string> BooleanKeys = new(StringComparer.Ordinal)
-    {
-        CurrentOverloadKey,
-        CurrentUnbalanceKey,
-        LegacyCurrentKey,
-        PowerFactorKey,
-        DetailOutputKey,
-    };
 
     public DetectionConfigSettings Load(string path)
     {
@@ -240,43 +190,10 @@ public sealed class DetectionConfigService
             }
 
             var root = document.RootElement;
-            var seenKeys = new HashSet<string>(StringComparer.Ordinal);
-            var recognizedFields = 0;
-            foreach (var item in root.EnumerateObject())
+            if (ValidateFields(root) is { } error)
             {
-                if (NumericBounds.TryGetValue(item.Name, out var bounds))
-                {
-                    recognizedFields++;
-                    if (!seenKeys.Add(item.Name))
-                    {
-                        return $"检测设置中的字段重复: {item.Name}";
-                    }
-
-                    if (!TryReadNumeric(item.Value, out var value)
-                        || !double.IsFinite(value)
-                        || value < bounds.Min
-                        || value > bounds.Max
-                        || (IntegerKeys.Contains(item.Name) && value != Math.Truncate(value)))
-                    {
-                        return $"检测设置中的字段无效或超出范围: {item.Name}";
-                    }
-                }
-                else if (BooleanKeys.Contains(item.Name))
-                {
-                    recognizedFields++;
-                    if (!seenKeys.Add(item.Name)
-                        || item.Value.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
-                    {
-                        return $"检测设置中的开关字段无效或重复: {item.Name}";
-                    }
-                }
+                return error;
             }
-
-            if (recognizedFields == 0)
-            {
-                return "检测设置文件没有可识别的检测参数。";
-            }
-
             var parsed = ParseSettings(root);
             var validationError = ValidateSettingsValues(parsed);
             if (validationError is not null)
@@ -334,23 +251,6 @@ public sealed class DetectionConfigService
         }
     }
 
-    private static bool TryReadNumeric(JsonElement value, out double parsed)
-    {
-        if (value.ValueKind == JsonValueKind.Number)
-        {
-            return value.TryGetDouble(out parsed);
-        }
-
-        if (value.ValueKind == JsonValueKind.String)
-        {
-            return double.TryParse(value.GetString(), NumberStyles.Float, CultureInfo.InvariantCulture, out parsed)
-                || double.TryParse(value.GetString(), NumberStyles.Float, CultureInfo.CurrentCulture, out parsed);
-        }
-
-        parsed = default;
-        return false;
-    }
-
     private static DetectionConfigSettings ParseSettings(JsonElement root)
     {
         var settings = new DetectionConfigSettings();
@@ -403,16 +303,16 @@ public sealed class DetectionConfigService
 
         foreach (var (name, value) in values)
         {
-            var (min, max) = NumericBounds[name];
+            var (min, max) = BoundsFor(name);
             if (!double.IsFinite(value) || value < min || value > max
-                || (IntegerKeys.Contains(name) && value != Math.Truncate(value)))
+                || (RequiresInteger(name) && value != Math.Truncate(value)))
             {
                 // The raw JSON key is meaningless to a person reading the
                 // settings footer, so name the visible field and its range.
                 var label = ThresholdLabels.TryGetValue(name, out var known)
                     ? known
                     : name;
-                var hint = IntegerKeys.Contains(name)
+                var hint = RequiresInteger(name)
                     ? "必须是整数"
                     : $"范围 {FormatBound(min)}-{FormatBound(max)}";
                 return $"{label}超出允许范围（{hint}）。";
@@ -603,16 +503,8 @@ public sealed class DetectionConfigService
             return fallback;
         }
 
-        return value.ValueKind switch
-        {
-            JsonValueKind.Number when value.TryGetInt32(out var parsed) => parsed,
-            JsonValueKind.String when int.TryParse(
-                value.GetString(),
-                NumberStyles.Integer,
-                CultureInfo.InvariantCulture,
-                out var parsed) => parsed,
-            _ => fallback,
-        };
+        return TryReadNumeric(value, out var number) && number is >= int.MinValue and <= int.MaxValue
+            && number == Math.Truncate(number) ? (int)number : fallback;
     }
 
     private static bool GetBool(JsonElement root, string key, bool fallback)

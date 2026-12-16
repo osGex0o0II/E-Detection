@@ -32,5 +32,4 @@ public sealed class RunEventAction
 
     public bool ApplyReportSummary { get; init; }
 
-    public bool AddRecentReport { get; init; }
 }

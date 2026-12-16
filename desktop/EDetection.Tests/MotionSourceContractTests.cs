@@ -447,7 +447,7 @@ public sealed class MotionSourceContractTests
     public void CompactWorkbenchRows_CanShrinkBelowTheClampedWorkArea()
     {
         var shell = ReadSource("desktop/EDetection.Desktop/Views/AppShellView.xaml.cs");
-        var mainWindow = ReadSource("desktop/EDetection.Desktop/MainWindow.xaml.cs");
+        var mainWindow = ReadSource("desktop/EDetection.Desktop/Services/WindowPlacementController.cs");
 
         // A 1920x1080 display at 200% leaves ~516 DIP of work area, so the
         // 580 DIP minimum is clamped to the work area.  Fixed row minimums made
