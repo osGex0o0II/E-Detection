@@ -35,14 +35,20 @@ jobs:
           if ($LASTEXITCODE) { throw 'Candidate download failed' }
           $files = @(Get-ChildItem ./candidate -Recurse -File)
           if ($files.Count -ne 1 -or $files[0].Name -cne 'E-Detection-Setup.exe') { throw 'Unexpected installer assets' }
-          gh release download v2.0.4 --repo $env:GITHUB_REPOSITORY --pattern EDetection-Setup-win-x64.exe
-          if ($LASTEXITCODE) { throw 'Baseline download failed' }
-          if ((Get-FileHash ./EDetection-Setup-win-x64.exe -Algorithm SHA256).Hash -ne
-              'E9754662D90B9735A8141CA65C0A7259D892DF4DBAF1A9D560171C4D022EEBFB') {
-              throw 'Baseline installer hash mismatch'
+          $release = gh api "repos/$env:GITHUB_REPOSITORY/releases/latest" | ConvertFrom-Json
+          if ($LASTEXITCODE -or $release.immutable -ne $true -or $release.tag_name -notmatch '^v[0-9]+[.][0-9]+[.][0-9]+$') {
+              throw 'Expected an immutable stable release'
           }
+          $assets = @($release.assets)
+          if ($assets.Count -ne 1 -or $assets[0].name -cne 'E-Detection-Setup.exe' -or
+              $assets[0].digest -notmatch '^sha256:[a-f0-9]{64}$') { throw 'Unexpected baseline assets' }
+          gh release download $release.tag_name --repo $env:GITHUB_REPOSITORY --pattern E-Detection-Setup.exe --dir baseline
+          if ($LASTEXITCODE) { throw 'Baseline download failed' }
+          $sha = (Get-FileHash ./baseline/E-Detection-Setup.exe -Algorithm SHA256).Hash
+          if ("sha256:$sha" -ne $assets[0].digest) { throw 'Baseline installer hash mismatch' }
+          "BASELINE_VERSION=$($release.tag_name.Substring(1))" >> $env:GITHUB_ENV
 
-      - name: Install 2.0.4, upgrade in place and uninstall
+      - name: Install latest stable version, upgrade in place and uninstall
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
@@ -56,13 +62,16 @@ jobs:
               $process = Start-Process -FilePath $File -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- $Options" -Wait -PassThru -WindowStyle Hidden
               if ($process.ExitCode) { throw "$File failed with exit code $($process.ExitCode)" }
           }
-          Invoke-Setup ./EDetection-Setup-win-x64.exe "/DIR=`"$dir`""
-          if (!(Test-Path $old)) { throw 'Missing previous executable' }
+          Invoke-Setup ./baseline/E-Detection-Setup.exe "/DIR=`"$dir`""
+          if ((Get-Item $new).VersionInfo.FileVersion.Trim() -ne "$($env:BASELINE_VERSION).0") {
+              throw 'Installed baseline does not match the release'
+          }
           New-Item -ItemType Directory -Force (Split-Path $settings) | Out-Null
           Set-Content $settings '{"SettingsVersion":10,"UpgradeMarker":"preserve"}'
           $hash = (Get-FileHash $settings).Hash
           $runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
           if (!(Test-Path $runKey)) { New-Item -Path $runKey | Out-Null }
+          # Simulate a leftover pre-2.1 startup entry even after older releases are retired.
           Set-ItemProperty $runKey -Name EDetection -Value ('"{0}" --background-startup' -f $old)
           Invoke-Setup $candidate "/DIR=`"$dir`""
           if (!(Test-Path $new) -or (Test-Path $old)) { throw 'Entry point migration failed' }
@@ -76,4 +85,4 @@ jobs:
           if ((Test-Path $new) -or (Test-Path $old) -or (Get-FileHash $settings).Hash -ne $hash) {
               throw 'Uninstall left an executable or changed settings'
           }
-          Write-Host "Verified 2.0.4 -> $version and uninstall"
+          Write-Host "Verified $env:BASELINE_VERSION -> $version and uninstall"
