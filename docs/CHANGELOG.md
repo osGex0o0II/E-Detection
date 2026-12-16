@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+- 支持批量编辑设备档案、查看设备历史和对比每日功率。
+- 异常明细可查看判定依据和三相曲线，连续异常按时间段合并。
+- 支持自定义 Excel 报告文件名，移除内置智能助手。
+
 ### 变更
 
 - **移除智能助手功能**：删除设置页“智能助手”导航（`LlmSection` / `SettingsNav_Integrations`）、整块 `LlmSection` 分区（启用开关、预设、Endpoint/Model、API Key、连接测试与 InlineStatusRow）、`SettingsView.Assistant.cs`、`MainViewModel.Assistant.cs` 及对应搜索条目；设置导航保留常规、检测、通知、报告与数据，并把“关于”固定在页脚，分类缓存面板由 6 个调整为 5 个。删除 `MainViewModel` 的 `EnableLlmAssistant`/LLM 属性、LLM 密钥与连接测试命令、`LlmConnectionStatus`、`ILlmAssistantSettings` 实现及设置读写/重置/迁移逻辑；删除 `LlmAssistantService`、`LlmPresetCatalog`、`LlmProviderPreset`、`LlmCredentialStore`，移除 `AppNetworkAbstractions` 的 `ILlmAssistantSettings` 与 `IAppCredentialStore` 的 LLM 专用方法，并同步 `SecureCredentialService`、`LegacyCredentialMigrator`、DI 注册、测试与烟测。旧 `settings.json` 中的 `EnableLlmAssistant`、`LlmEndpoint`、`LlmModel` 加载时按未知成员忽略，下一次保存不再写回；旧密钥库中的 `E-Detection.Desktop.LLM.ApiKey*` 遗留资源在 `FileSecretVault` 加载时清理，旧 Credential Locker 中的 LLM 条目由 `LegacyCredentialMigrator` 重新枚举、`LegacySecretMigration` 删除且不导入，推送渠道的 ntfy/Bark/PushChannel 凭据与迁移 marker 保留；“清除已保存密钥”的说明/提示/确认/日志文案统一为清除已保存密钥，实际仍只清理推送渠道凭据。`SettingsVersion` 仍为 10；版本号 2.0.4 与报告六表、诗词、状态带、报告命名等其余功能不变。
@@ -67,6 +71,10 @@
 - 修复普通 TextBox/PasswordBox 在焦点未离开时关闭、隐藏、开始检测、导入/导出或离开设置页会丢失最后输入的问题：新增 `TextEditCommitter`，遍历当前可见且已加载的绑定编辑器调用 `UpdateSource()`，跳过 NumberBox 内部编辑器与折叠的缓存面板；输入/报告目录、诗词来源、报告文件名模板与推送渠道字段统一覆盖，并补齐关闭/托盘隐藏的保存烟测。
 
 ## [v2.0.4] - 2026-12-05
+
+- 新增 Bark 通知，可与 ntfy 同时推送。
+- 改善小窗口和高缩放比例下的布局，修复设置按钮重叠和工作台无法滚动的问题。
+- 移除应用内代理设置。旧代理配置将在下次保存时清除，Windows 系统代理不受影响。
 
 ### 变更
 

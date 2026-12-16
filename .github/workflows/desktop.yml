@@ -599,7 +599,7 @@ jobs:
               "安装包已使用 Authenticode 签名，签名者：$($setupSignature.SignerCertificate.Subject)。"
           }
           else {
-              "安装包有意未签名，因为未配置代码签名证书。Windows 可能显示「未知发布者」或 SmartScreen 警告。"
+              "安装包未签名。Windows 可能显示「未知发布者」或 SmartScreen 警告。"
           }
 
           $changelogPath = "docs/CHANGELOG.md"
@@ -614,35 +614,35 @@ jobs:
               throw "docs/CHANGELOG.md does not contain a section for $tag."
           }
 
-          $changelogNotes = $changelogMatch.Groups["body"].Value.Trim()
-          if ([string]::IsNullOrWhiteSpace($changelogNotes)) {
-              throw "docs/CHANGELOG.md section for $tag is empty."
+          # The lead bullets are public highlights. Detailed sections stay in the changelog.
+          $highlights = ($changelogMatch.Groups["body"].Value -split '(?m)^### ', 2)[0].Trim()
+          if (!$highlights.StartsWith("- ") -or $highlights.Length -gt 450) {
+              throw "Add concise highlights before the first ### heading for $tag (450 characters maximum)."
           }
 
           $notesPath = Join-Path $env:RUNNER_TEMP "desktop-release-notes.md"
+          $repoUrl = "$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY"
+          $download = "$repoUrl/releases/download/$tag"
           $releaseNotes = @(
-              "Windows x64 桌面版，构建自提交 $buildSha。"
+              "## 版本亮点"
               ""
-              "推荐大多数用户下载并运行 EDetection-Setup-win-x64.exe。"
-              "同一个安装向导支持安装、覆盖更新、选择安装位置和标准 Windows 卸载。"
-              "安装向导为简体中文；检测到已安装版本时可选择修复/重新安装或卸载，卸载默认保留用户设置。"
-              $signatureLine
-              "便携版供高级用户使用：EDetection-win-x64.zip"
+              $highlights
               ""
-              "## 变更"
+              "[完整更新日志]($repoUrl/blob/$buildSha/docs/CHANGELOG.md)"
               ""
-              $changelogNotes
+              "## 下载"
               ""
-              "已包含的检查："
-              "- dotnet restore/build"
-              "- 发布包健康检查"
-              "- 原生后端控制台冒烟"
-              "- 启用 run_desktop_ui_smoke 时执行启动可见性冒烟"
-              "- 安装/卸载冒烟"
-              "- 安装器冒烟"
+              "适用于 Windows 10（1809 及以上）和 Windows 11，均为 x64。"
               ""
-              "## 校验（推荐）"
-              "下载后，在文件所在目录打开 PowerShell，复制对应命令执行；输出「校验通过」即可继续安装。"
+              "- [安装版]($download/EDetection-Setup-win-x64.exe) · 推荐，支持安装和覆盖更新。"
+              "- [便携版]($download/EDetection-win-x64.zip) · 解压后直接运行。"
+              ""
+              "> $signatureLine"
+              ""
+              "<details>"
+              "<summary>SHA-256 文件校验</summary>"
+              ""
+              "在下载目录中打开 PowerShell，运行对应命令。"
               ""
               "### EDetection-Setup-win-x64.exe"
               "SHA-256："
@@ -665,7 +665,8 @@ jobs:
               '```'
               ""
               "> 校验值只验证文件完整性，不能验证发布者身份；GitHub 也会为上传资产记录 SHA-256 摘要。"
-              '> macOS/Linux 可运行 `shasum -a 256 <文件名>`，与上方对应 SHA-256 比对。'
+              ""
+              "</details>"
           )
           $releaseNotes | Set-Content -Path $notesPath -Encoding UTF8
 
