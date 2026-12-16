@@ -64,11 +64,13 @@ public sealed class SqliteHistoryTests : IDisposable
         var path = Path.Combine(_root.FullName, $"1TM1_202612{day:00}.csv");
         File.WriteAllText(path, "time,Uab,Ubc,Uca,Ia,Ib,Ic,有功功率\n" +
             string.Concat(Enumerable.Range(0, 24).Select(h =>
-                $"{h},{380 + h % 4},380,380,{h+1},{h+1},{h+1},{(h == 8 ? -2 : h+3)}\n")));
+                $"{h},{380 + h % 4},380,380,{h + 1},{h + 1},{h + 1},{(h == 8 ? -2 : h + 3)}\n")));
         var events = new Events();
         var code = await new NativeDetectionBackendService().RunDetectionAsync(new DetectionRequest
         {
-            InputDirectory = _root.FullName, History = Store, WriteReport = failExport,
+            InputDirectory = _root.FullName,
+            History = Store,
+            WriteReport = failExport,
             OutputDirectory = failExport ? path : null,
         }, events, TestContext.Current.CancellationToken);
         Assert.Equal(failExport ? 1 : 0, code);

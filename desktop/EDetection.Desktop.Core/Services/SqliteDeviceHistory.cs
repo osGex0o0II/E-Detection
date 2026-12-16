@@ -14,7 +14,9 @@ public sealed class SqliteDeviceHistory(string path) : IDeviceHistory
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
         var db = new SqliteConnection(new SqliteConnectionStringBuilder
         {
-            DataSource = path, Pooling = false, DefaultTimeout = 3,
+            DataSource = path,
+            Pooling = false,
+            DefaultTimeout = 3,
         }.ToString());
         try
         {

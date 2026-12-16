@@ -322,7 +322,8 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
             {
                 progress.Report(new DetectionBackendEvent
                 {
-                    EventName = "stderr", Message = $"设备历史保存失败（{ex.GetType().Name}），本次检测结果仍可使用。",
+                    EventName = "stderr",
+                    Message = $"设备历史保存失败（{ex.GetType().Name}），本次检测结果仍可使用。",
                 });
             }
         }

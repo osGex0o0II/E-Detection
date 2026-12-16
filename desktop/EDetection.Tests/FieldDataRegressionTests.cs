@@ -179,11 +179,11 @@ public sealed class FieldDataRegressionTests
             var low = Directory.CreateDirectory(Path.Combine(root.FullName, "2026_12_11"));
             var high = Directory.CreateDirectory(Path.Combine(root.FullName, "2026_12_12"));
             File.WriteAllText(Path.Combine(low.FullName, "楼1TM1.csv"),
-                "time,Ia,有功功率\n" + string.Concat(Enumerable.Range(0,24).Select(h => $"{h},10,-5\n")),
+                "time,Ia,有功功率\n" + string.Concat(Enumerable.Range(0, 24).Select(h => $"{h},10,-5\n")),
                 System.Text.Encoding.UTF8);
             File.WriteAllText(Path.Combine(high.FullName, "高压.csv"),
                 ",F-Uab,F-Ubc,F-Uca,F-Ia,F-Ib,F-Ic,F-有功功率,F-无功功率\n" +
-                string.Concat(Enumerable.Range(0,24).Select(h => $"{h}时,10,10,10,1,1,1,-3,0\n")),
+                string.Concat(Enumerable.Range(0, 24).Select(h => $"{h}时,10,10,10,1,1,1,-3,0\n")),
                 System.Text.Encoding.UTF8);
             var profile = Path.Combine(root.FullName, "devices.json");
             File.WriteAllText(profile, """{"2026_12_11/楼1TM1":{"VerifiedUpstream":"F"}}""");

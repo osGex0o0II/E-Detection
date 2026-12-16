@@ -18,7 +18,10 @@ public sealed partial class DetectionWorkbenchView
             var input = vm.InputDirectory;
             var dialog = new ContentDialog
             {
-                Title = "设备历史", CloseButtonText = "关闭", XamlRoot = XamlRoot, RequestedTheme = ActualTheme,
+                Title = "设备历史",
+                CloseButtonText = "关闭",
+                XamlRoot = XamlRoot,
+                RequestedTheme = ActualTheme,
             };
             try
             {
@@ -51,7 +54,8 @@ public sealed partial class DetectionWorkbenchView
         var filter = new ComboBox
         {
             ItemsSource = new[] { "全部状态", "有异常", "采样不完整", "已恢复", "正常" },
-            SelectedIndex = 0, MinWidth = 108,
+            SelectedIndex = 0,
+            MinWidth = 108,
         };
         AutomationProperties.SetName(filter, "筛选设备状态");
         AutomationProperties.SetAutomationId(filter, "DeviceHistoryFilter");
@@ -66,11 +70,17 @@ public sealed partial class DetectionWorkbenchView
         AutomationProperties.SetAutomationId(status, "DeviceHistoryCount");
         var list = new ListView
         {
-            SelectionMode = ListViewSelectionMode.None, ItemTemplate = (DataTemplate)Resources["DeviceHistoryItemTemplate"],
+            SelectionMode = ListViewSelectionMode.None,
+            ItemTemplate = (DataTemplate)Resources["DeviceHistoryItemTemplate"],
         };
         AutomationProperties.SetAutomationId(list, "DeviceHistoryList");
-        var empty = new TextBlock { Text = "没有匹配记录，请调整筛选条件。", TextWrapping = TextWrapping.Wrap,
-            VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
+        var empty = new TextBlock
+        {
+            Text = "没有匹配记录，请调整筛选条件。",
+            TextWrapping = TextWrapping.Wrap,
+            VerticalAlignment = VerticalAlignment.Center,
+            HorizontalAlignment = HorizontalAlignment.Center
+        };
         var body = new Grid { Height = Math.Clamp(XamlRoot.Size.Height - 310, 140, 340), Children = { list, empty } };
         var previous = new Button { Content = new FontIcon { Glyph = "\uE76B", FontSize = 12 } };
         var next = new Button { Content = new FontIcon { Glyph = "\uE76C", FontSize = 12 } };
@@ -104,8 +114,12 @@ public sealed partial class DetectionWorkbenchView
         previous.Click += (_, _) => Refresh(current - 1);
         next.Click += (_, _) => Refresh(current + 1);
         Refresh(1);
-        var legend = new TextBlock { Text = "截至当日 7 天   ● 异常   ○ 正常   △ 不完整   ◇ 变化   – 无记录",
-            FontSize = 12, TextWrapping = TextWrapping.Wrap };
+        var legend = new TextBlock
+        {
+            Text = "截至当日 7 天   ● 异常   ○ 正常   △ 不完整   ◇ 变化   – 无记录",
+            FontSize = 12,
+            TextWrapping = TextWrapping.Wrap
+        };
         var panel = new StackPanel { Spacing = 10, Children = { tools, legend, body, footer } };
         panel.Width = Math.Clamp(XamlRoot.Size.Width - 110, 240, 460);
         return panel;

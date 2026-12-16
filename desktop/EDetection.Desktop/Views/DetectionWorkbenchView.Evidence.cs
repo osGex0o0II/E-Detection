@@ -16,7 +16,8 @@ public sealed partial class DetectionWorkbenchView
         DetailTable.Focus(FocusState.Programmatic);
         DetailCard.StartBringIntoView(new BringIntoViewOptions
         {
-            VerticalAlignmentRatio = 0, AnimationDesired = _motionSettings.AnimationsEnabled,
+            VerticalAlignmentRatio = 0,
+            AnimationDesired = _motionSettings.AnimationsEnabled,
         });
     }
 
@@ -29,16 +30,22 @@ public sealed partial class DetectionWorkbenchView
             var text = new TextBlock
             {
                 Text = DetailEvidence.Format(group),
-                TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true,
+                TextWrapping = TextWrapping.Wrap,
+                IsTextSelectionEnabled = true,
             };
             AutomationProperties.SetAutomationId(text, "EvidenceText");
             var dialog = new ContentDialog
             {
-                Title = "判定依据", CloseButtonText = "关闭", XamlRoot = XamlRoot, RequestedTheme = ActualTheme,
+                Title = "判定依据",
+                CloseButtonText = "关闭",
+                XamlRoot = XamlRoot,
+                RequestedTheme = ActualTheme,
                 Content = new ScrollViewer
                 {
-                    Content = text, MaxHeight = Math.Clamp(XamlRoot.Size.Height - 200, 140, 480),
-                    HorizontalScrollMode = ScrollMode.Disabled, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+                    Content = text,
+                    MaxHeight = Math.Clamp(XamlRoot.Size.Height - 200, 140, 480),
+                    HorizontalScrollMode = ScrollMode.Disabled,
+                    HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
                 },
             };
             await dialog.ShowAsync();

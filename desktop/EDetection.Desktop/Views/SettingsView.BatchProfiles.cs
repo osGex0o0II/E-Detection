@@ -14,8 +14,12 @@ public sealed partial class SettingsView
         var input = vm.InputDirectory;
         var dialog = new ContentDialog
         {
-            Title = "批量编辑设备档案", XamlRoot = XamlRoot, RequestedTheme = ActualTheme,
-            CloseButtonText = "取消", PrimaryButtonText = "应用", IsPrimaryButtonEnabled = false,
+            Title = "批量编辑设备档案",
+            XamlRoot = XamlRoot,
+            RequestedTheme = ActualTheme,
+            CloseButtonText = "取消",
+            PrimaryButtonText = "应用",
+            IsPrimaryButtonEnabled = false,
         };
         try
         {

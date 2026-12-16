@@ -26,13 +26,17 @@ public sealed class DetailEvidenceTests
     {
         ReportDetailPreview Sample(string hour, double voltage) => new()
         {
-            Time = hour, SourceFile = "TM4.csv", IssueType = "电压异常",
-            RuleEvidence = "线电压低于 350 V", HistoryEvidence = "中位数 382 V",
+            Time = hour,
+            SourceFile = "TM4.csv",
+            IssueType = "电压异常",
+            RuleEvidence = "线电压低于 350 V",
+            HistoryEvidence = "中位数 382 V",
             ReportValues = new() { ["Uab"] = voltage },
         };
         var text = DetailEvidence.Format(new DetailRangeGroup
         {
-            Device = "TM4", Details = [Sample("8", 320), Sample("9", 325)],
+            Device = "TM4",
+            Details = [Sample("8", 320), Sample("9", 325)],
         });
         Assert.Contains("线电压低于 350 V", text);
         Assert.Contains("中位数 382 V", text);
