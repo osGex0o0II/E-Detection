@@ -10,6 +10,8 @@ public sealed class DetectionRequest
 
     public string? DeviceProfilePath { get; init; }
 
+    public EDetection.Domain.IDeviceHistory? History { get; init; }
+
     public bool WriteReport { get; init; } = true;
 
     public string? ReportFileNameTemplate { get; init; }

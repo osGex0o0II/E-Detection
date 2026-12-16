@@ -23,6 +23,7 @@
       secret file.  It is unavailable on non-Windows hosts, where the vault
       reports a readable error instead of writing a plaintext fallback.
     -->
+    <PackageReference Include="Microsoft.Data.Sqlite" />
     <PackageReference Include="System.Security.Cryptography.ProtectedData" />
   </ItemGroup>
 </Project>

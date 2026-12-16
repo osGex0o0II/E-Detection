@@ -176,7 +176,6 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
             return NativeFileAnalysis.Skipped("跳过：没有可检测的采样记录。");
         }
 
-        evidence.Observe(relativePath, reportDate, profile, rowAnalyses.Select(row => (matchedTimeHeader ? row.Time : "", row.ReportValues)));
         var freezeRows = rowAnalyses
             .Select(static row => new FreezeDetectionRow(
                 row.FreezeCoreValues,
@@ -330,6 +329,10 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
                 ? sensorTypes
                 : $"{anomalyTypes}; {sensorTypes}";
         }
+
+        evidence.Observe(relativePath, reportDate, profile,
+            rowAnalyses.Select(row => (matchedTimeHeader ? row.Time : "", row.ReportValues)),
+            detailPreview, measurements.Select(c => c.Name).ToArray());
 
         var parityTrace = BuildParityTrace(
             parityTraceKey,

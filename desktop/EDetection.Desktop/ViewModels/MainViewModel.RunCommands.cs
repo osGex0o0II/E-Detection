@@ -83,6 +83,7 @@ public partial class MainViewModel
             OutputDirectory = string.IsNullOrWhiteSpace(OutputDirectory) ? null : OutputDirectory,
             ConfigPath = configPath,
             DeviceProfilePath = DeviceProfileStore.PathFor(InputDirectory),
+            History = SqliteDeviceHistory.ForInput(InputDirectory),
             WriteReport = WriteReport,
             ReportFileNameTemplate = EffectiveReportFileNameTemplate,
         };

@@ -1015,8 +1015,11 @@
                                            AutomationProperties.AutomationId="ReportHistoryStatusText"
                                            AutomationProperties.LiveSetting="Polite" />
                             </StackPanel>
-                            <Button x:Name="ClearRecentReportsButton"
-                                    Grid.Column="1"
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
+                                <Button Content="设备历史" Click="DeviceHistory_Click"
+                                        IsEnabled="{Binding CanEditRunConfiguration}"
+                                        AutomationProperties.AutomationId="DeviceHistoryButton" />
+                                <Button x:Name="ClearRecentReportsButton"
                                     Click="ClearRecentReports_Click"
                                     IsEnabled="{Binding ReportHistory.HasReports}"
                                     Style="{StaticResource UtilityIconButtonStyle}"
@@ -1024,7 +1027,8 @@
                                     AutomationProperties.Name="清空报告历史"
                                     ToolTipService.ToolTip="清空报告历史">
                                 <FontIcon Glyph="&#xE74D;" FontSize="14" />
-                            </Button>
+                                </Button>
+                            </StackPanel>
                         </Grid>
 
                         <Grid x:Name="ReportHistoryFilterGrid"

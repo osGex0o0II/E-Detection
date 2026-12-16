@@ -6,7 +6,7 @@ using EDetection.NativeCore.Models;
 namespace EDetection.NativeCore.Detection;
 
 // Observations, not inferred equipment failures. Never infer upstream identity from correlation.
-internal sealed class DailyEvidence
+internal sealed partial class DailyEvidence
 {
     private readonly List<string> _notes = [];
     private int _zeroFiles;
@@ -20,10 +20,13 @@ internal sealed class DailyEvidence
     private int _unratedFeeders;
 
     public void Observe(string name, string date, DeviceProfile? profile,
-        IEnumerable<(string Time, IReadOnlyDictionary<string, double> Values)> samples)
+        IEnumerable<(string Time, IReadOnlyDictionary<string, double> Values)> samples,
+        IReadOnlyList<ReportDetailPreview> details, string[] columns)
     {
         _files++;
         var power = new Dictionary<int, double>();
+        var valid = new HashSet<string>(columns);
+        var voltageSum = 0d;
         var hours = new HourlySeries();
         var complete = new HashSet<int>();
         var reverse = new List<string>();
@@ -32,6 +35,7 @@ internal sealed class DailyEvidence
         foreach (var (time, values) in samples)
         {
             count++;
+            valid.IntersectWith(values.Keys);
             var unique = hours.Add(time, out var hour);
             if (unique && values.ContainsKey("Uab") && values.ContainsKey("Ubc") && values.ContainsKey("Uca")
                 && values.ContainsKey("Ia") && values.ContainsKey("Ib") && values.ContainsKey("Ic")
@@ -63,6 +67,7 @@ internal sealed class DailyEvidence
                 values.TryGetValue("Ubc", out var b) && b > 0 &&
                 values.TryGetValue("Uca", out var c) && c > 0)
             {
+                voltageSum += (a + b + c) / 3;
                 ratios.Add((b / a, c / a));
             }
         }
@@ -70,8 +75,13 @@ internal sealed class DailyEvidence
         _completeCoreHours += complete.Count;
         if (ReportDateText.TryParse(date, out var parsed))
         {
-            _history.Observe(DeviceProfiles.Key(name), DateOnly.FromDateTime(parsed),
-                hours.Complete ? power : null, profile?.VerifiedUpstream);
+            var key = DeviceProfiles.Key(name);
+            var day = DateOnly.FromDateTime(parsed);
+            _history.Observe(key, day, hours.Complete ? power : null, profile?.VerifiedUpstream);
+            RecordDay(new DeviceDay(key, day, IssueKeys(details),
+                hours.Complete && complete.Count == 24 && valid.Count == columns.Length,
+                hours.Complete && power.Count == 24 ? power.Where(p => p.Value < 0).Sum(p => 1 << p.Key) : null,
+                hours.Complete && ratios.Count == 24 ? voltageSum / 24 : null, columns));
         }
         if (count == zeros)
         {

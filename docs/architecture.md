@@ -331,3 +331,7 @@ sensorStatusRows + skippedStatusRows（每个文件的传感器/跳过状态）
 ## 架构门禁与已知约束
 
 `eng/Test-DesktopArchitecture.ps1` 检查模块依赖、中央包管理、源文件行数上限与旧构建产物。规则、设置迁移或发布流程变更后应执行回归测试；当前限制见 [状态](status.md)。
+
+## 跨次运行的设备历史
+
+领域层定义 IDeviceHistory、DeviceDay 和 DeviceTimeline。NativeCore 仅通过请求中可选的历史接口读写设备摘要，按日期合并当前批次和本地历史。桌面端在 Desktop.Core 的 SqliteDeviceHistory 实现持久化，以目录隔离输入来源，按生效配置区分规则。设备历史页面与报告文件列表独立。历史库不可用时，检测与 Excel 输出仍可独立完成。

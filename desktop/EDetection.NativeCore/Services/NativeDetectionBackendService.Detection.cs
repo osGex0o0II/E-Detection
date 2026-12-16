@@ -209,6 +209,17 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
             });
         }
 
+        IReadOnlyList<DeviceDay> historyDays = [];
+        var policy = Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(config)));
+        if (request.History is { } history)
+        {
+            try { historyDays = evidence.PrepareHistory(history, policy, cancellationToken); }
+            catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)
+            {
+                evidence.AddNote($"设备历史读取失败（{ex.GetType().Name}），本次仅使用输入日报，不更新历史。");
+            }
+        }
+
         var anomalyRecords = detailPreview.Count;
         if (anomalyRecords > 0
             || sensorStatusRows.Count > 0
@@ -301,6 +312,19 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
                 ReportPath = reportPath,
                 AnomalyRecords = anomalyRecords,
             });
+        }
+
+        if (historyDays.Count > 0)
+        {
+            if (reportPath is null) cancellationToken.ThrowIfCancellationRequested();
+            try { request.History!.Save(policy, historyDays, reportPath is null ? cancellationToken : CancellationToken.None); }
+            catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)
+            {
+                progress.Report(new DetectionBackendEvent
+                {
+                    EventName = "stderr", Message = $"设备历史保存失败（{ex.GetType().Name}），本次检测结果仍可使用。",
+                });
+            }
         }
 
         progress.Report(new DetectionBackendEvent
