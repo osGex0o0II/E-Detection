@@ -852,6 +852,10 @@ using System.Text;
 
 public static class DesktopSettingsSmokeNative
 {
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    public static extern IntPtr SendMessageTimeout(IntPtr hwnd, uint msg, IntPtr wParam,
+        IntPtr value, uint flags, uint timeout, out IntPtr result);
+
     public delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
 
     [DllImport("user32.dll")]
@@ -1792,13 +1796,16 @@ function Confirm-ReportHistoryDialog([IntPtr]$RootHandle, [string]$PrimaryButton
 
 function Get-PickerHostWindows {
     $windows = [System.Collections.Generic.List[object]]::new()
-    $root = [System.Windows.Automation.AutomationElement]::RootElement
-    $children = $root.FindAll([System.Windows.Automation.TreeScope]::Children, [System.Windows.Automation.Condition]::TrueCondition)
+    # Owned picker dialogs can appear under the app window in the UIA tree.
+    $owner = [System.Windows.Automation.AutomationElement]::FromHandle($mainWindow.Handle)
+    $dialogClass = [System.Windows.Automation.PropertyCondition]::new(
+        [System.Windows.Automation.AutomationElement]::ClassNameProperty, '#32770')
+    $children = $owner.FindAll([System.Windows.Automation.TreeScope]::Children, $dialogClass)
+    if ($children.Count -eq 0) {
+        $root = [System.Windows.Automation.AutomationElement]::RootElement
+        $children = $root.FindAll([System.Windows.Automation.TreeScope]::Children, $dialogClass)
+    }
     foreach ($child in $children) {
-        if ($child.Current.ClassName -ne '#32770') {
-            continue
-        }
-
         $process = Get-Process -Id $child.Current.ProcessId -ErrorAction SilentlyContinue
         if ($null -eq $process -or $process.ProcessName -ne 'PickerHost') {
             continue
@@ -1829,100 +1836,73 @@ function Wait-AppFileDialog([int]$TimeoutSeconds = 8) {
     return $null
 }
 
-function Get-FileDialogFileNameEdit(
-    [System.Windows.Automation.AutomationElement]$Dialog) {
-    $byId = $Dialog.FindFirst(
-        [System.Windows.Automation.TreeScope]::Descendants,
-        (New-Object System.Windows.Automation.PropertyCondition(
-            [System.Windows.Automation.AutomationElement]::AutomationIdProperty,
-            "1148")))
-    if ($null -ne $byId) {
-        return $byId
-    }
-
-    $editCondition = New-Object System.Windows.Automation.PropertyCondition(
-        [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
-        [System.Windows.Automation.ControlType]::Edit)
-    $edits = $Dialog.FindAll([System.Windows.Automation.TreeScope]::Descendants, $editCondition)
-    foreach ($edit in $edits) {
-        if ($edit.Current.Name -match '文件名|File name') {
-            return $edit
-        }
-    }
-
-    return $edits | Select-Object -First 1
-}
-
 function Set-FileDialogFileName(
     [System.Windows.Automation.AutomationElement]$Dialog,
     [string]$Path) {
-    $edit = Get-FileDialogFileNameEdit $Dialog
-    if ($null -eq $edit) {
-        throw "File dialog did not expose a file name editor."
-    }
-
-    try {
-        $valuePattern = [System.Windows.Automation.ValuePattern]$edit.GetCurrentPattern(
-            [System.Windows.Automation.ValuePattern]::Pattern)
-        $valuePattern.SetValue($Path)
-        return
-    }
-    catch {
-        $edit.SetFocus()
-        [System.Windows.Forms.SendKeys]::SendWait($Path)
-    }
+    # PickerHost may expose the combo, wrapper and native Edit as panes
+    # sharing ID 1148. Never type into an arbitrary edit (e.g. search).
+    # Save As can expose a standalone Edit with ID 1001.
+    $property = [System.Windows.Automation.AutomationElement]::AutomationIdProperty
+    $id = [System.Windows.Automation.OrCondition]::new(
+        [System.Windows.Automation.PropertyCondition]::new($property, '1148'),
+        [System.Windows.Automation.PropertyCondition]::new($property, '1001'))
+    $deadline = (Get-Date).AddSeconds(5)
+    do {
+        $controls = $Dialog.FindAll([System.Windows.Automation.TreeScope]::Descendants, $id)
+        foreach ($control in $controls) {
+            if ($control.Current.ClassName -eq 'Edit' -and $control.Current.NativeWindowHandle) {
+                $result = [IntPtr]::Zero
+                # Select all and send WM_CHAR to the filename edit only.
+                # Save As ignores WM_SETTEXT when tracking the chosen name.
+                $handle = $control.Current.NativeWindowHandle
+                if (![DesktopSettingsSmokeNative]::SendMessageTimeout(
+                    $handle, 0x00B1, [IntPtr]::Zero, [IntPtr](-1), 2, 2000, [ref]$result)) {
+                    throw "File name editor did not respond."
+                }
+                foreach ($character in $Path.ToCharArray()) {
+                    if (![DesktopSettingsSmokeNative]::SendMessageTimeout(
+                        $handle, 0x0102, [IntPtr][int]$character, [IntPtr]::Zero, 2, 2000, [ref]$result)) {
+                        throw "File name editor rejected the path."
+                    }
+                }
+                if ($control.Current.Name -ne $Path) { throw "File name editor value mismatch." }
+                return
+            }
+            $pattern = $null
+            if ($control.Current.ControlType -in @([System.Windows.Automation.ControlType]::ComboBox, [System.Windows.Automation.ControlType]::Edit) -and
+                $control.TryGetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern, [ref]$pattern) -and
+                !$pattern.Current.IsReadOnly) {
+                $pattern.SetValue($Path)
+                return
+            }
+        }
+        Start-Sleep -Milliseconds 100
+    } while ((Get-Date) -lt $deadline)
+    throw "File dialog did not expose a writable file name editor."
 }
 
-function Invoke-FileDialogPrimary(
-    [System.Windows.Automation.AutomationElement]$Dialog) {
-    $byId = $Dialog.FindFirst(
-        [System.Windows.Automation.TreeScope]::Descendants,
-        (New-Object System.Windows.Automation.PropertyCondition(
-            [System.Windows.Automation.AutomationElement]::AutomationIdProperty,
-            "1")))
-    if ($null -ne $byId) {
-        $byId.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
-        return
-    }
-
-    $buttonCondition = New-Object System.Windows.Automation.PropertyCondition(
-        [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
-        [System.Windows.Automation.ControlType]::Button)
-    $buttons = $Dialog.FindAll([System.Windows.Automation.TreeScope]::Descendants, $buttonCondition)
-    foreach ($button in $buttons) {
-        if ($button.Current.Name -match '^(打开|保存|Open|Save)' -and $button.Current.Name -notmatch '取消|Cancel') {
+function Invoke-FileDialogButton(
+    [System.Windows.Automation.AutomationElement]$Dialog,
+    [ValidateSet('1', '2')][string]$Id) {
+    # File list items also use IDs 1 and 2. Only target dialog buttons.
+    $condition = [System.Windows.Automation.PropertyCondition]::new(
+        [System.Windows.Automation.AutomationElement]::AutomationIdProperty, $Id)
+    $matchesById = $Dialog.FindAll([System.Windows.Automation.TreeScope]::Descendants, $condition)
+    foreach ($button in $matchesById) {
+        if ($button.Current.ClassName -eq 'Button' -and $button.Current.NativeWindowHandle) {
+            # BM_CLICK avoids depending on UIA InvokePattern for native panes.
+            if (![DesktopSettingsSmokeNative]::PostMessage(
+                $button.Current.NativeWindowHandle, 0x00F5, [IntPtr]::Zero, [IntPtr]::Zero)) {
+                throw "Could not click file dialog button $Id."
+            }
+            return
+        }
+        if ($button.Current.ControlType -eq [System.Windows.Automation.ControlType]::Button) {
             $button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
             return
         }
     }
-
-    throw "File dialog did not expose an Open/Save button."
-}
-
-function Close-AppFileDialog(
-    [System.Windows.Automation.AutomationElement]$Dialog) {
-    $cancel = $Dialog.FindFirst(
-        [System.Windows.Automation.TreeScope]::Descendants,
-        (New-Object System.Windows.Automation.PropertyCondition(
-            [System.Windows.Automation.AutomationElement]::AutomationIdProperty,
-            "2")))
-    if ($null -ne $cancel) {
-        $cancel.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
-        return
-    }
-
-    $buttonCondition = New-Object System.Windows.Automation.PropertyCondition(
-        [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
-        [System.Windows.Automation.ControlType]::Button)
-    $buttons = $Dialog.FindAll([System.Windows.Automation.TreeScope]::Descendants, $buttonCondition)
-    foreach ($button in $buttons) {
-        if ($button.Current.Name -match '取消|Cancel') {
-            $button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
-            return
-        }
-    }
-
-    [DesktopSettingsSmokeNative]::PostMessage($Dialog.Current.NativeWindowHandle, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null
+    throw "File dialog did not expose button $Id."
 }
 
 function Wait-AppFileDialogClosed(
@@ -1970,7 +1950,7 @@ function Invoke-DetectionImport([string]$Path) {
     $handle = $dialog.Current.NativeWindowHandle
     Set-FileDialogFileName $dialog $Path
     Start-Sleep -Milliseconds 300
-    Invoke-FileDialogPrimary $dialog
+    Invoke-FileDialogButton $dialog '1'
     Wait-AppFileDialogClosed $handle
     return $true
 }
@@ -1984,7 +1964,7 @@ function Invoke-DetectionExport([string]$Path) {
     $handle = $dialog.Current.NativeWindowHandle
     Set-FileDialogFileName $dialog $Path
     Start-Sleep -Milliseconds 300
-    Invoke-FileDialogPrimary $dialog
+    Invoke-FileDialogButton $dialog '1'
     Wait-AppFileDialogClosed $handle
     return $true
 }
@@ -1996,7 +1976,7 @@ function Cancel-DetectionFileDialog([string]$ButtonAutomationId) {
     }
 
     $handle = $dialog.Current.NativeWindowHandle
-    Close-AppFileDialog $dialog
+    Invoke-FileDialogButton $dialog '2'
     Wait-AppFileDialogClosed $handle
     return $true
 }
@@ -2896,6 +2876,7 @@ try {
         if (!(Invoke-DetectionExport $exportPath)) {
             throw "Settings smoke: the export file picker did not open."
         }
+        [void](Wait-ForAutomationNameLike $mainWindow.Handle "*检测设置已导出*" $WaitSeconds)
         if (!(Test-Path -LiteralPath $exportPath)) {
             throw "Settings smoke: export did not create a file."
         }
