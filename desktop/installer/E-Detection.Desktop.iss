@@ -99,7 +99,7 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\App Paths\{#AppEx
 [Run]
 Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\Update-DesktopEntryPoint.ps1"" -InstallDirectory ""{app}"""; Flags: runhidden waituntilterminated
 Filename: "{app}\{#AppExeName}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent
-Filename: "{app}\{#AppExeName}"; Flags: nowait; Check: WizardSilent and (ExpandConstant('{param:OTA|0}') = '1')
+Filename: "{app}\{#AppExeName}"; Flags: nowait; Check: ShouldRestartAfterUpdate
 
 ; User settings under %LOCALAPPDATA%\E-Detection\Desktop are intentionally
 ; preserved by a normal uninstall.  Run Uninstall-Desktop.ps1 -RemoveSettings
@@ -108,6 +108,11 @@ Filename: "{app}\{#AppExeName}"; Flags: nowait; Check: WizardSilent and (ExpandC
 Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\Uninstall-Desktop.ps1"" -InstallDirectory ""{app}"" -CleanupOnly -Quiet"; Flags: runhidden waituntilterminated; RunOnceId: "CleanupUserStartupEntries"
 
 [Code]
+function ShouldRestartAfterUpdate: Boolean;
+begin
+  Result := WizardSilent and (ExpandConstant('{param:OTA|0}') = '1');
+end;
+
 var
   MaintenancePage: TInputOptionWizardPage;
 
