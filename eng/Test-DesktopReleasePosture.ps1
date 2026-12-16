@@ -247,10 +247,12 @@ foreach ($documentation in @($rootReadme, $desktopReadme, $migrationDocument)) {
 Assert-NotContains $rootReadme '正式 GitHub Release 必须通过 Authenticode 签名门禁' "root README must not claim that this release requires signing."
 Assert-NotContains $desktopReadme '正式发布必须满足 GitHub 工作流的签名' "desktop README must not claim that this release requires signing."
 Assert-NotContains $migrationDocument '正式 GitHub Release 仍须通过 Authenticode 签名' "migration notes must not claim that this release requires signing."
-# The stage-A About page checks the official release feed without exposing an
-# installer download path, so the checksum trust boundary lives in the release
-# documentation rather than in a UI success message.
-Assert-Contains $mainViewModel 'UpdateCheckService.OfficialLatestReleaseUrl' "About update check must use the official release feed."
+$checkService = Get-Text (Join-Path $repoRoot "desktop/EDetection.Desktop.Core/Services/UpdateCheckService.cs")
+Assert-Contains $checkService 'UpdateSourceCatalog.LatestReleaseApiUri' "update checks must query official GitHub metadata."
+Assert-Contains $mainViewModel 'UpdateTrustPolicy.IsVerifiedRelease(result)' "require verified metadata before prompting for installation."
+Assert-Contains $mainViewModel '!download.IntegrityVerified' "reject unverified installer bytes."
+Assert-NotContains $mainViewModel 'OpenUri(ResolveReleasePageUrl' "update failures must stay in the app."
+Assert-Contains $installerScript 'ShouldRestartAfterUpdate' "restart the installed app only for OTA requests."
 Assert-StepContains $workflow "Publish GitHub release" 'docs/CHANGELOG.md' "release notes must be generated from docs/CHANGELOG.md."
 Assert-StepContains $workflow "Publish GitHub release" 'changelogSectionPattern' "release notes must extract the matching CHANGELOG section."
 Assert-StepContains $workflow "Publish GitHub release" '$highlights' "publish only the release highlights."
