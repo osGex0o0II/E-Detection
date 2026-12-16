@@ -1,0 +1,78 @@
+name: Desktop upgrade verification
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_run:
+        description: Successful desktop push run on main
+        required: true
+        type: string
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  upgrade:
+    if: github.ref == 'refs/heads/main'
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - name: Verify source and download installers
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD_RUN: ${{ inputs.build_run }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:BUILD_RUN -notmatch '^[0-9]+$') { throw 'Invalid run ID' }
+          $run = gh api "repos/$env:GITHUB_REPOSITORY/actions/runs/$env:BUILD_RUN" | ConvertFrom-Json
+          if ($run.path -ne '.github/workflows/desktop.yml' -or $run.event -ne 'push' -or
+              $run.head_branch -ne 'main' -or $run.head_repository.full_name -ne $env:GITHUB_REPOSITORY -or
+              $run.conclusion -ne 'success') { throw 'Expected a successful main desktop build' }
+          Write-Host "Testing commit $($run.head_sha)"
+          gh run download $env:BUILD_RUN --repo $env:GITHUB_REPOSITORY --name E-Detection-Setup --dir candidate
+          if ($LASTEXITCODE) { throw 'Candidate download failed' }
+          $files = @(Get-ChildItem ./candidate -Recurse -File)
+          if ($files.Count -ne 1 -or $files[0].Name -cne 'E-Detection-Setup.exe') { throw 'Unexpected installer assets' }
+          gh release download v2.0.4 --repo $env:GITHUB_REPOSITORY --pattern EDetection-Setup-win-x64.exe
+          if ($LASTEXITCODE) { throw 'Baseline download failed' }
+          if ((Get-FileHash ./EDetection-Setup-win-x64.exe -Algorithm SHA256).Hash -ne
+              'E9754662D90B9735A8141CA65C0A7259D892DF4DBAF1A9D560171C4D022EEBFB') {
+              throw 'Baseline installer hash mismatch'
+          }
+
+      - name: Install 2.0.4, upgrade in place and uninstall
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $dir = Join-Path $env:RUNNER_TEMP 'E-Detection-Upgrade'
+          $settings = Join-Path $env:LOCALAPPDATA 'E-Detection/Desktop/settings.json'
+          $old = Join-Path $dir 'EDetection.exe'
+          $new = Join-Path $dir 'E-Detection.exe'
+          $candidate = (Get-ChildItem ./candidate -Recurse -File -Filter E-Detection-Setup.exe).FullName
+          $version = (Get-Item $candidate).VersionInfo.ProductVersion
+          function Invoke-Setup([string]$File, [string]$Options) {
+              $process = Start-Process -FilePath $File -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- $Options" -Wait -PassThru -WindowStyle Hidden
+              if ($process.ExitCode) { throw "$File failed with exit code $($process.ExitCode)" }
+          }
+          Invoke-Setup ./EDetection-Setup-win-x64.exe "/DIR=`"$dir`""
+          if (!(Test-Path $old)) { throw 'Missing previous executable' }
+          New-Item -ItemType Directory -Force (Split-Path $settings) | Out-Null
+          Set-Content $settings '{"SettingsVersion":10,"UpgradeMarker":"preserve"}'
+          $hash = (Get-FileHash $settings).Hash
+          $runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+          if (!(Test-Path $runKey)) { New-Item -Path $runKey | Out-Null }
+          Set-ItemProperty $runKey -Name EDetection -Value ('"{0}" --background-startup' -f $old)
+          Invoke-Setup $candidate "/DIR=`"$dir`""
+          if (!(Test-Path $new) -or (Test-Path $old)) { throw 'Entry point migration failed' }
+          if ((Get-Item $new).VersionInfo.FileVersion -ne "$version.0") { throw 'Installed version mismatch' }
+          if ((Get-FileHash $settings).Hash -ne $hash) { throw 'Settings changed on upgrade' }
+          if ((Get-ItemPropertyValue $runKey EDetection) -ne ('"{0}" --background-startup' -f $new)) {
+              throw 'Existing startup preference was not migrated'
+          }
+          Invoke-Setup (Join-Path $dir 'unins000.exe') ''
+          if ((Test-Path $new) -or (Test-Path $old) -or (Get-FileHash $settings).Hash -ne $hash) {
+              throw 'Uninstall left an executable or changed settings'
+          }
+          Write-Host "Verified 2.0.4 -> $version and uninstall"
