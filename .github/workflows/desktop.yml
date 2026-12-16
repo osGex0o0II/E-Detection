@@ -631,31 +631,13 @@ jobs:
               }
           }
 
-      - name: Refresh rate-limit fallback from the immutable release
+      - name: Verify OTA manifest against the published installer
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $ErrorActionPreference = 'Stop'
-          $repo = "repos/$env:GITHUB_REPOSITORY"
-          $release = gh api "$repo/releases/latest" | ConvertFrom-Json
-          $asset = @($release.assets)[0]
-          if (!$release.immutable -or $release.tag_name -cne $env:GITHUB_REF_NAME -or
-              $asset.name -cne 'E-Detection-Setup.exe' -or $asset.digest -ne "sha256:$env:INSTALLER_SHA") {
-              throw 'Latest release does not match the tested installer.'
-          }
-          $manifest = [ordered]@{
-              tag_name = $release.tag_name
-              published_at = ([DateTimeOffset]$release.published_at).ToUniversalTime().ToString('o')
-              immutable = $true
-              body = ($release.body -split '\[完整更新日志\]', 2)[0].Trim()
-              assets = @($asset | Select-Object name, size, digest, browser_download_url)
-          } | ConvertTo-Json -Depth 4
-          $content = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes("$manifest`n"))
-          $path = 'updates/latest.json'
-          $tree = gh api "$repo/git/trees/main?recursive=1" | ConvertFrom-Json
-          $previous = $tree.tree | Where-Object path -eq $path
-          $options = @()
-          if ($previous) { $options = @('-f', "sha=$($previous.sha)") }
-          gh api -X PUT "$repo/contents/$path" -f branch=main -f "message=Refresh OTA manifest for $env:GITHUB_REF_NAME" -f "content=$content" @options --silent
-          if ($LASTEXITCODE) { throw 'Release is live but the OTA manifest needs a main branch update.' }
+          ./eng/Export-UpdateManifest.ps1 -Tag $env:GITHUB_REF_NAME -ExpectedSha256 $env:INSTALLER_SHA
+          "Commit updates/latest.json on main after release using eng/Export-UpdateManifest.ps1." >> $env:GITHUB_STEP_SUMMARY
+          '```json' >> $env:GITHUB_STEP_SUMMARY
+          Get-Content updates/latest.json >> $env:GITHUB_STEP_SUMMARY
+          '```' >> $env:GITHUB_STEP_SUMMARY

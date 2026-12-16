@@ -1,0 +1,14 @@
+{
+  "tag_name": "v2.1.1",
+  "published_at": "2026-12-16T19:45:50.0000000+00:00",
+  "immutable": true,
+  "body": "## 版本亮点\r\n\r\n- 修复 GitHub 限流时更新窗口缺少发布日期、安装包大小和版本说明的问题。\n- 确认更新后自动下载、校验、安装并重启。检测运行中或设置未保存时暂停安装。\n- 旧版用户请先下载本次安装包并覆盖安装，后续更新可在应用内完成。",
+  "assets": [
+    {
+      "name": "E-Detection-Setup.exe",
+      "size": 71103230,
+      "digest": "sha256:4d7e9e55bcab8e3fcf5d53b5c7c3fe0673ae4d8190b149b5422ba79e46d13376",
+      "browser_download_url": "https://github.com/osGex0o0II/E-Detection/releases/download/v2.1.1/E-Detection-Setup.exe"
+    }
+  ]
+}
