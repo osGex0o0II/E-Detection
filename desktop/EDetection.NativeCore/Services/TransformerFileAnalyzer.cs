@@ -56,7 +56,7 @@ internal static class TransformerFileAnalyzer
         }
 
         if (columns.Any(c => MeasurementColumns.IsRuleEvaluatedColumn(c.Name)
-            && Regex.IsMatch(c.Raw, @"[（(【\[]\s*(?:kV|mV|kA|mA|MW|MWar|Mvar|W|var|%)\s*[）)】\]]$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)))
+            && Regex.IsMatch(c.Raw, @"[（(【\[]\s*(?:kV|mV|kA|mA|MW|MWar|Mvar|W|var|%|％)\s*[）)】\]](?:\s*[（(【\[][^\r\n）)】\]]*[）)】\]])*$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)))
         {
             return NativeFileAnalysis.Skipped("跳过：测量单位需要换算，请先确认导出模板。");
         }

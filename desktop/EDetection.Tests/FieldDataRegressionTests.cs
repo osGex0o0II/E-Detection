@@ -71,6 +71,27 @@ public sealed class FieldDataRegressionTests
     }
 
     [Theory]
+    [InlineData("380\0")]
+    [InlineData("1e999")]
+    [InlineData("-Infinity")]
+    [InlineData("NaN")]
+    public void CorruptMeasurementsAreNeverValid(string cell)
+    {
+        Assert.False(TelemetryCsv.TryParseDouble(cell, out _));
+    }
+
+    [Theory]
+    [InlineData("353", "normal")]
+    [InlineData("430", "normal")]
+    [InlineData("352.999", "anomaly")]
+    [InlineData("430.001", "anomaly")]
+    public async Task VoltageThresholdsIncludeBothEndpoints(string value, string expected)
+    {
+        var events = await Detect($"time,Uab\n0,{value}");
+        Assert.Equal(expected, events.Single(e => e.EventName == "file_result").Status);
+    }
+
+    [Theory]
     [InlineData("time,Uab\n\n", "skipped")]
     [InlineData("time,Uab\n平均值,380\n", "skipped")]
     [InlineData("time,Uab,Uab\n0,320,440", "skipped")]
@@ -78,6 +99,11 @@ public sealed class FieldDataRegressionTests
     [InlineData("time,Uab,remark\n0,380,\"abc\nx,320,y\"", "normal")]
     [InlineData("time,Uab,remark\n0,380,\"abc", "skipped")]
     [InlineData("time,Uab,Ia\n0,380", "skipped")]
+    [InlineData("time,Uab\n0,3\"8\"0", "skipped")]
+    [InlineData("time,Uab\n0,\"38\"0", "skipped")]
+    [InlineData("time,Uab,remark\n0,380,\"a\"\"b,c\"", "normal")]
+    [InlineData("time,Uab(kV)（测点）\n0,0.38", "skipped")]
+    [InlineData("time,Uab,PF（％）\n0,380,95", "skipped")]
     [InlineData("time,Uab(kV)\n0,0.38", "skipped")]
     public async Task RespectRecordBoundariesAndRejectAmbiguousData(string csv, string expected)
     {

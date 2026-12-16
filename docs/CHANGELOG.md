@@ -4,10 +4,17 @@
 
 ## [Unreleased]
 
+## [v2.1.0]
+
 - 仅提供 Windows x64 安装包 `E-Detection-Setup.exe`。旧版如无法自动下载，请从发布页下载并覆盖安装。
 - 支持批量编辑设备档案、查看设备历史和对比每日功率。
 - 异常明细可查看判定依据和三相曲线，连续异常按时间段合并。
 - 支持自定义 Excel 报告文件名，移除内置智能助手。
+
+### 检测与报告
+
+- 减少逐行分析的临时内存分配，分块写入 Excel，逐项校验工作簿。
+- 跳过引号错位的 CSV，拒绝带空字符的数值，识别多重括号标注中的换算单位。
 
 ### 变更
 
@@ -119,6 +126,7 @@
 
 更早版本见 [GitHub Releases](https://github.com/osGex0o0II/E-Detection/releases)。
 
-[Unreleased]: https://github.com/osGex0o0II/E-Detection/compare/v2.0.4...main
+[Unreleased]: https://github.com/osGex0o0II/E-Detection/compare/v2.1.0...main
+[v2.1.0]: https://github.com/osGex0o0II/E-Detection/compare/v2.0.4...v2.1.0
 [v2.0.4]: https://github.com/osGex0o0II/E-Detection/releases/tag/v2.0.4
 [v2.0.3]: https://github.com/osGex0o0II/E-Detection/releases/tag/v2.0.3

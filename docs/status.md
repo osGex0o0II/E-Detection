@@ -4,11 +4,11 @@
 
 | 项目 | 信息 |
 | --- | --- |
-| 当前版本 | `2.0.4` |
+| 待发布版本 | `2.1.0` |
 | 最新发布 | [v2.0.4](https://github.com/osGex0o0II/E-Detection/releases/tag/v2.0.4) |
 | 桌面端 | C#、.NET 11、WinUI 3 |
 | 检测后端 | 进程内 `EDetection.NativeCore` |
-| 发布产物 | 下版仅提供 Windows x64 安装包 `E-Detection-Setup.exe` |
+| 发布产物 | 仅提供 Windows x64 安装包 `E-Detection-Setup.exe` |
 | 许可证 | [MIT](../LICENSE) |
 | 代码签名 | 以对应 Release 说明为准 |
 

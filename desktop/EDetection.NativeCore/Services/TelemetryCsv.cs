@@ -71,11 +71,32 @@ internal static class TelemetryCsv
             }
 
             record.Append(line);
-            foreach (var ch in line)
+            var fieldStarted = quoted;
+            var closed = false;
+            for (var i = 0; i < line.Length; i++)
             {
-                if (ch == '"')
+                var ch = line[i];
+                if (quoted)
                 {
-                    quoted = !quoted;
+                    if (ch != '"') continue;
+                    if (i + 1 < line.Length && line[i + 1] == '"')
+                    {
+                        i++;
+                        continue;
+                    }
+                    quoted = false;
+                    closed = true;
+                }
+                else if (ch == ',')
+                {
+                    fieldStarted = closed = false;
+                }
+                else if (!char.IsWhiteSpace(ch))
+                {
+                    if (closed || (ch == '"' && fieldStarted))
+                        throw new InvalidDataException("CSV 字段引号位置错误");
+                    quoted = ch == '"';
+                    fieldStarted = true;
                 }
             }
 
@@ -263,6 +284,12 @@ internal static class TelemetryCsv
 
     internal static bool TryParseDouble(string value, out double result)
     {
+        // Double.TryParse accepts trailing NULs. A damaged telemetry value is not a reading.
+        if (value.Contains('\0'))
+        {
+            result = 0;
+            return false;
+        }
         var parsed = double.TryParse(
                 value,
                 NumberStyles.Float,
