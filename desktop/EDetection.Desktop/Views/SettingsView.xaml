@@ -169,7 +169,20 @@
                             <Grid x:Name="SettingsCategoryPanelCache" Visibility="Collapsed">
                                 <StackPanel x:Name="DetectionCategoryPanel" Spacing="16">
                             <StackPanel x:Name="ThresholdsSection" Spacing="8">
-                                <TextBlock Text="检测设置" Style="{StaticResource SectionTitleTextStyle}" TextWrapping="Wrap" />
+                                <TextBlock Text="设备档案" Style="{StaticResource SectionTitleTextStyle}" TextWrapping="Wrap" />
+                                <StackPanel Spacing="4">
+                                    <controls:SettingsCard Header="单台设备" Description="查看或修改当前目录的光伏接入、反送许可、上游回路和电压等级。">
+                                        <Button x:Name="DeviceProfilesButton" Content="编辑设备档案"
+                                                Click="EditDeviceProfile_Click" IsEnabled="{Binding CanEditRunConfiguration}"
+                                                AutomationProperties.AutomationId="DeviceProfilesButton" />
+                                    </controls:SettingsCard>
+                                    <controls:SettingsCard Header="多台设备" Description="一次只修改一个字段，保留其他设置。">
+                                        <Button x:Name="BatchProfilesButton" Content="批量编辑"
+                                                Click="EditProfilesBatch_Click" IsEnabled="{Binding CanEditRunConfiguration}"
+                                                AutomationProperties.AutomationId="BatchProfilesButton" />
+                                    </controls:SettingsCard>
+                                </StackPanel>
+                                <TextBlock Margin="0,8,0,0" Text="检测设置" Style="{StaticResource SectionTitleTextStyle}" TextWrapping="Wrap" />
                                 <!--
                                     The threshold editors are a dense two-column grid,
                                     not rows, so they keep one shared group surface
@@ -321,18 +334,6 @@
                                                            VerticalAlignment="Center" />
                                             </Grid>
                                         </Button>
-                                    </controls:SettingsCard>
-                                    <controls:SettingsCard Header="设备档案"
-                                                           Description="按输入目录保存光伏接入、反送约定、已确认的上游回路及高压回路电压等级。">
-                                        <StackPanel Spacing="6">
-                                        <Button x:Name="DeviceProfilesButton" Content="编辑设备档案"
-                                                Click="EditDeviceProfile_Click"
-                                                IsEnabled="{Binding CanEditRunConfiguration}"
-                                                AutomationProperties.AutomationId="DeviceProfilesButton" />
-                                        <Button Content="批量编辑" Click="EditProfilesBatch_Click"
-                                                IsEnabled="{Binding CanEditRunConfiguration}"
-                                                AutomationProperties.AutomationId="BatchProfilesButton" />
-                                        </StackPanel>
                                     </controls:SettingsCard>
                                 </StackPanel>
                             </StackPanel>

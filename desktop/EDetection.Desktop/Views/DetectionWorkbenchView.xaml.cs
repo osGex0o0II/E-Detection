@@ -209,14 +209,17 @@ public sealed partial class DetectionWorkbenchView : UserControl
         content.Translation = new Vector3(0, (float)TabContentTranslationDistance, 0);
         content.OpacityTransition = new ScalarTransition { Duration = TabContentFadeDuration };
         content.TranslationTransition = new Vector3Transition { Duration = TabContentFadeDuration };
-        DispatcherQueue.TryEnqueue(() =>
+        if (!DispatcherQueue.TryEnqueue(() =>
         {
             if (generation == _tabContentFadeGeneration)
             {
                 content.Opacity = 1;
                 content.Translation = Vector3.Zero;
             }
-        });
+        }))
+        {
+            ResetTabContentFade();
+        }
     }
 
     private void ResetTabContentFade()

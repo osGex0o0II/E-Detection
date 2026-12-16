@@ -227,6 +227,25 @@ public partial class MainViewModel
     public IEnumerable<ReportDeviceSummary> WorkbenchHighRiskDevices =>
         SelectedReport is { } report ? report.HighRiskDevices : HighRiskDevices;
 
+    private const int RiskPreviewLimit = 3;
+    private bool _riskExpanded;
+    public IEnumerable<ReportDeviceSummary> VisibleRiskDevices => _riskExpanded
+        ? WorkbenchHighRiskDevices : WorkbenchHighRiskDevices.Take(RiskPreviewLimit);
+    public Visibility RiskToggleVisibility => WorkbenchHighRiskDevices.Count() > RiskPreviewLimit
+        ? Visibility.Visible : Visibility.Collapsed;
+    public string RiskToggleText => _riskExpanded ? "收起" : $"展开全部 {WorkbenchHighRiskDevices.Count()} 台";
+
+    [RelayCommand]
+    private void ToggleRiskDevices() => UpdateRiskPreview(!_riskExpanded);
+
+    private void UpdateRiskPreview(bool expanded = false)
+    {
+        _riskExpanded = expanded;
+        OnPropertyChanged(nameof(VisibleRiskDevices));
+        OnPropertyChanged(nameof(RiskToggleVisibility));
+        OnPropertyChanged(nameof(RiskToggleText));
+    }
+
     public IEnumerable<ReportIssueType> WorkbenchTopIssueTypes =>
         SelectedReport is { } report ? report.TopIssueTypes : TopIssueTypes;
 

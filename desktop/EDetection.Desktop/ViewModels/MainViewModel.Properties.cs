@@ -603,6 +603,7 @@ public partial class MainViewModel
 
     partial void OnSelectedReportChanged(RecentReport? value)
     {
+        UpdateRiskPreview();
         if (!ReferenceEquals(ReportHistory.SelectedReport, value))
         {
             ReportHistory.SelectedReport = value;

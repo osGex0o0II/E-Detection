@@ -1,5 +1,4 @@
 using EDetection.Desktop.Services;
-using EDetection.Domain;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
@@ -23,12 +22,12 @@ public sealed partial class DetectionWorkbenchView
             };
             try
             {
-                IReadOnlyList<DeviceReview> rows = string.IsNullOrWhiteSpace(input) ? [] :
-                    await Task.Run(() => SqliteDeviceHistory.ForInput(input).Recent());
+                var browser = string.IsNullOrWhiteSpace(input) ? null :
+                    await Task.Run(() => new DeviceHistoryBrowser(SqliteDeviceHistory.ForInput(input).Recent()));
                 if (XamlRoot is null || vm.InputDirectory != input) return;
-                dialog.Content = rows.Count == 0
+                dialog.Content = browser is null || browser.Count == 0
                     ? "此输入目录暂无设备历史。完成含日期的变压器日报检测后可查看。"
-                    : HistoryContent(rows);
+                    : HistoryContent(browser);
             }
             catch (Exception ex) when (ex is not OutOfMemoryException)
             {
@@ -44,47 +43,71 @@ public sealed partial class DetectionWorkbenchView
         finally { _readingDeviceHistory = false; }
     }
 
-    private static FrameworkElement HistoryContent(IReadOnlyList<DeviceReview> rows)
+    private FrameworkElement HistoryContent(DeviceHistoryBrowser browser)
     {
-        var search = new TextBox { PlaceholderText = "搜索设备、日期或异常状态" };
+        var search = new TextBox { PlaceholderText = "设备、日期或异常" };
+        AutomationProperties.SetName(search, "搜索设备历史");
         AutomationProperties.SetAutomationId(search, "DeviceHistorySearchBox");
-        var status = new TextBlock { TextWrapping = TextWrapping.Wrap };
+        var filter = new ComboBox
+        {
+            ItemsSource = new[] { "全部状态", "有异常", "采样不完整", "已恢复", "正常" },
+            SelectedIndex = 0, MinWidth = 108,
+        };
+        AutomationProperties.SetName(filter, "筛选设备状态");
+        AutomationProperties.SetAutomationId(filter, "DeviceHistoryFilter");
+        var tools = new Grid { ColumnSpacing = 8 };
+        tools.ColumnDefinitions.Add(new ColumnDefinition());
+        tools.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        Grid.SetColumn(filter, 1);
+        tools.Children.Add(search);
+        tools.Children.Add(filter);
+
+        var status = new TextBlock { TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center, FontSize = 12 };
         AutomationProperties.SetAutomationId(status, "DeviceHistoryCount");
-        var list = new ListView { Height = 300, SelectionMode = ListViewSelectionMode.None };
+        var list = new ListView
+        {
+            SelectionMode = ListViewSelectionMode.None, ItemTemplate = (DataTemplate)Resources["DeviceHistoryItemTemplate"],
+        };
         AutomationProperties.SetAutomationId(list, "DeviceHistoryList");
-        var entries = rows.Select(r =>
+        var empty = new TextBlock { Text = "没有匹配记录，请调整筛选条件。", TextWrapping = TextWrapping.Wrap,
+            VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
+        var body = new Grid { Height = Math.Clamp(XamlRoot.Size.Height - 310, 140, 340), Children = { list, empty } };
+        var previous = new Button { Content = new FontIcon { Glyph = "\uE76B", FontSize = 12 } };
+        var next = new Button { Content = new FontIcon { Glyph = "\uE76C", FontSize = 12 } };
+        AutomationProperties.SetName(previous, "上一页");
+        AutomationProperties.SetName(next, "下一页");
+        AutomationProperties.SetAutomationId(previous, "DeviceHistoryPrevious");
+        AutomationProperties.SetAutomationId(next, "DeviceHistoryNext");
+        var navigation = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Children = { previous, next } };
+        var footer = new Grid { ColumnSpacing = 6 };
+        footer.ColumnDefinitions.Add(new ColumnDefinition());
+        footer.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        Grid.SetColumn(navigation, 1);
+        footer.Children.Add(status);
+        footer.Children.Add(navigation);
+        var current = 1;
+        void Refresh(int page)
         {
-            var day = r.Day;
-            const string suffix = "变压器运行日报";
-            var name = day.Device.EndsWith(suffix, StringComparison.Ordinal) && day.Device.Length > suffix.Length
-                ? day.Device[..^suffix.Length] : day.Device;
-            var title = $"{name}   {day.Date:yyyy-MM-dd}";
-            var voltage = day.MeanVoltage is double mean ? $" · 日均 {mean:F1} V" : "";
-            var baseline = r.VoltageBaseline is double reference ? $" · 基线 {reference:F1} V" : "";
-            var coverage = !day.Complete && r.Changes.Length > 0 ? " · 采样不完整" : "";
-            var detail = $"{r.Description}{coverage}{voltage}{baseline}";
-            return (Title: title, Detail: detail, Search: $"{day.Device} {title} {detail}");
-        }).ToList();
-        void Filter()
-        {
-            var query = search.Text.Trim();
-            var matches = entries.Where(e => e.Search.Contains(query, StringComparison.OrdinalIgnoreCase)).ToList();
-            status.Text = $"最近一次检测配置 · 匹配 {matches.Count} / {entries.Count} 条" +
-                (matches.Count > 100 ? "，显示前 100 条" : "");
-            list.ItemsSource = matches.Take(100).Select(entry => new StackPanel
-            {
-                Spacing = 3,
-                Margin = new Thickness(0, 7, 14, 7),
-                Children =
-                {
-                    new TextBlock { Text = entry.Title, TextWrapping = TextWrapping.Wrap,
-                        FontWeight = Microsoft.UI.Text.FontWeights.SemiBold },
-                    new TextBlock { Text = entry.Detail, TextWrapping = TextWrapping.Wrap, FontSize = 13 },
-                },
-            }).ToList();
+            var result = browser.Search(search.Text, (HistoryFilter)filter.SelectedIndex, page);
+            current = result.Number;
+            status.Text = $"匹配 {result.Matches} / {browser.Count} 条" +
+                (result.Pages > 1 ? $" · 第 {current} / {result.Pages} 页" : "");
+            previous.IsEnabled = current > 1;
+            next.IsEnabled = current < result.Pages;
+            navigation.Visibility = result.Pages > 1 ? Visibility.Visible : Visibility.Collapsed;
+            empty.Visibility = result.Matches == 0 ? Visibility.Visible : Visibility.Collapsed;
+            list.ItemsSource = result.Items;
+            if (result.Items.Count > 0) list.ScrollIntoView(result.Items[0], ScrollIntoViewAlignment.Leading);
         }
-        search.TextChanged += (_, _) => Filter();
-        Filter();
-        return new StackPanel { Spacing = 8, Children = { search, status, list } };
+        search.TextChanged += (_, _) => Refresh(1);
+        filter.SelectionChanged += (_, _) => Refresh(1);
+        previous.Click += (_, _) => Refresh(current - 1);
+        next.Click += (_, _) => Refresh(current + 1);
+        Refresh(1);
+        var legend = new TextBlock { Text = "截至当日 7 天   ● 异常   ○ 正常   △ 不完整   ◇ 变化   – 无记录",
+            FontSize = 12, TextWrapping = TextWrapping.Wrap };
+        var panel = new StackPanel { Spacing = 10, Children = { tools, legend, body, footer } };
+        panel.Width = Math.Clamp(XamlRoot.Size.Width - 110, 240, 460);
+        return panel;
     }
 }

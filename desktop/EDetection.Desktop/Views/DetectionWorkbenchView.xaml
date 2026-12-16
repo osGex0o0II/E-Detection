@@ -8,6 +8,24 @@
     mc:Ignorable="d">
 
     <UserControl.Resources>
+        <DataTemplate x:Key="DeviceHistoryItemTemplate">
+            <StackPanel Margin="0,7,12,7" Spacing="3">
+                <Grid ColumnSpacing="10">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="{Binding Device}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                    <TextBlock Grid.Column="1" Text="{Binding Date}" FontSize="12" VerticalAlignment="Center"
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                </Grid>
+                <TextBlock Text="{Binding Detail}" TextWrapping="Wrap" FontSize="13" />
+                <TextBlock Text="{Binding Week}" FontFamily="Segoe UI Symbol" FontSize="13"
+                           AutomationProperties.Name="{Binding WeekDescription}"
+                           ToolTipService.ToolTip="{Binding WeekDescription}"
+                           Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+            </StackPanel>
+        </DataTemplate>
         <!--
             The five-column row needs about 600 DIP to keep its headers and
             cells aligned.  At 200% text the workbench content only has half
@@ -576,8 +594,8 @@
                                        VerticalAlignment="Center" />
                         </StackPanel>
                     </Grid>
-                    <ItemsRepeater Grid.Row="1"
-                                   ItemsSource="{Binding WorkbenchHighRiskDevices}"
+                    <StackPanel Grid.Row="1" Spacing="4">
+                    <ItemsRepeater ItemsSource="{Binding VisibleRiskDevices}"
                                    AutomationProperties.Name="高风险设备列表">
                         <ItemsRepeater.ItemTemplate>
                             <DataTemplate>
@@ -606,6 +624,10 @@
                             </DataTemplate>
                         </ItemsRepeater.ItemTemplate>
                     </ItemsRepeater>
+                    <Button Command="{Binding ToggleRiskDevicesCommand}" Content="{Binding RiskToggleText}"
+                            Visibility="{Binding RiskToggleVisibility}" HorizontalAlignment="Stretch"
+                            AutomationProperties.AutomationId="RiskToggle" />
+                    </StackPanel>
                 </Grid>
 
                 <StackPanel x:Name="IssueRankPanel" Grid.Column="1" Spacing="10">
