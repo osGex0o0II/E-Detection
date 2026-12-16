@@ -51,7 +51,7 @@ jobs:
           $old = Join-Path $dir 'EDetection.exe'
           $new = Join-Path $dir 'E-Detection.exe'
           $candidate = (Get-ChildItem ./candidate -Recurse -File -Filter E-Detection-Setup.exe).FullName
-          $version = (Get-Item $candidate).VersionInfo.ProductVersion
+          $version = (Get-Item $candidate).VersionInfo.ProductVersion.Trim()
           function Invoke-Setup([string]$File, [string]$Options) {
               $process = Start-Process -FilePath $File -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- $Options" -Wait -PassThru -WindowStyle Hidden
               if ($process.ExitCode) { throw "$File failed with exit code $($process.ExitCode)" }
@@ -66,7 +66,8 @@ jobs:
           Set-ItemProperty $runKey -Name EDetection -Value ('"{0}" --background-startup' -f $old)
           Invoke-Setup $candidate "/DIR=`"$dir`""
           if (!(Test-Path $new) -or (Test-Path $old)) { throw 'Entry point migration failed' }
-          if ((Get-Item $new).VersionInfo.FileVersion -ne "$version.0") { throw 'Installed version mismatch' }
+          $installed = (Get-Item $new).VersionInfo.FileVersion.Trim()
+          if ($installed -ne "$version.0") { throw "Expected $version.0, installed $installed" }
           if ((Get-FileHash $settings).Hash -ne $hash) { throw 'Settings changed on upgrade' }
           if ((Get-ItemPropertyValue $runKey EDetection) -ne ('"{0}" --background-startup' -f $new)) {
               throw 'Existing startup preference was not migrated'
