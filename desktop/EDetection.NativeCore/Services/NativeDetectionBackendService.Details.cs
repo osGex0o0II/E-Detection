@@ -1,3 +1,4 @@
+using static EDetection.NativeCore.Services.ReportComposer;
 using System.Globalization;
 using System.IO.Compression;
 using System.Security;
@@ -22,29 +23,6 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
             detail.RelativePath ??= relativePath;
             target.Add(detail);
         }
-    }
-
-    private static Dictionary<string, double> BuildRowVoltageValues(
-        IReadOnlyList<string> cells,
-        IReadOnlyList<NativeColumnGroup> voltageColumnGroups)
-    {
-        return BuildRowNumericValues(cells, voltageColumnGroups);
-    }
-
-    private static Dictionary<string, double> BuildRowNumericValues(
-        IReadOnlyList<string> cells,
-        IReadOnlyList<NativeColumnGroup> columnGroups)
-    {
-        var values = new Dictionary<string, double>(StringComparer.Ordinal);
-        foreach (var (name, value) in BuildRowMergedNumericValues(cells, columnGroups))
-        {
-            if (!IsInvalidValue(value))
-            {
-                values[name] = value;
-            }
-        }
-
-        return values;
     }
 
     private static IReadOnlyList<string> BuildDetailPreviewIssueTypes(
@@ -395,31 +373,6 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
         : issueType.Contains("功率因数", StringComparison.Ordinal) ? 5
         : issueType.Contains("温度", StringComparison.Ordinal) ? 6
         : 7;
-
-    private static Dictionary<string, double> BuildRowMergedNumericValues(
-        IReadOnlyList<string> cells,
-        IReadOnlyList<NativeColumnGroup> columnGroups)
-    {
-        var values = new Dictionary<string, double>(StringComparer.Ordinal);
-        foreach (var group in columnGroups)
-        {
-            var numericValues = new List<double>();
-            foreach (var index in group.Indexes)
-            {
-                if (index < cells.Count && TryParseDouble(cells[index], out var parsed))
-                {
-                    numericValues.Add(parsed);
-                }
-            }
-
-            if (numericValues.Count > 0)
-            {
-                values[group.Name] = numericValues.Average();
-            }
-        }
-
-        return values;
-    }
 
     private static Dictionary<string, double> BuildReportValues(
         params IReadOnlyDictionary<string, double>[] valueSets)

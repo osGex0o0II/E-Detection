@@ -167,7 +167,7 @@ internal static partial class RegressionSuite
             string[] sensorHeaders =
             [
                 "来源文件", "建筑", "相对路径", "变压器", "是否离线", "传感器故障",
-                "传感器未配置", "状态", "原因",
+                "读数缺失或全零", "状态", "原因",
             ];
             var actualSensorHeaders = Enumerable.Range(1, sensorHeaders.Length)
                 .Select(column => ReadWorksheetCell(sensors, $"{ColumnName(column)}1"))

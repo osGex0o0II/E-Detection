@@ -12,7 +12,7 @@ public sealed class ReportWorkbookWriterTests
     [Fact]
     public void InlineStringCellsKeepFormulaLikeTextVerbatim()
     {
-        var xml = NativeDetectionBackendService.BuildWorksheetXml(
+        var xml = ExcelReportWriter.BuildWorksheetXml(
             [
                 new object?[] { "=1+1", "-1.0", "+N类", "@SUM(A1:A2)" },
                 new object?[] { "a<b&c", "\u0001ok", "x\ty", "" },
@@ -41,14 +41,14 @@ public sealed class ReportWorkbookWriterTests
             new object?[] { "文件总数", 1 },
         ];
 
-        var withoutFilter = NativeDetectionBackendService.BuildWorksheetXml(
+        var withoutFilter = ExcelReportWriter.BuildWorksheetXml(
             rows,
             CancellationToken.None);
-        var withFilter = NativeDetectionBackendService.BuildWorksheetXml(
+        var withFilter = ExcelReportWriter.BuildWorksheetXml(
             rows,
             CancellationToken.None,
             autoFilter: true);
-        var headerOnly = NativeDetectionBackendService.BuildWorksheetXml(
+        var headerOnly = ExcelReportWriter.BuildWorksheetXml(
             [new object?[] { "指标", "值" }],
             CancellationToken.None,
             autoFilter: true);
@@ -106,7 +106,7 @@ public sealed class ReportWorkbookWriterTests
             Detail("1TM4", "2026年7月14日", "10"),
         };
 
-        var rows = NativeDetectionBackendService.BuildDeviceRows(details, CancellationToken.None);
+        var rows = ReportComposer.BuildDeviceRows(ReportComposer.Summarize(details, CancellationToken.None).Devices, CancellationToken.None);
 
         Assert.Equal(2, rows.Count);
         Assert.Equal("2026-07-12 08:00", rows[1][5]?.ToString() ?? "");
@@ -122,7 +122,7 @@ public sealed class ReportWorkbookWriterTests
             Detail("1TM4", "2026-07-12", "上午"),
         };
 
-        var rows = NativeDetectionBackendService.BuildDeviceRows(details, CancellationToken.None);
+        var rows = ReportComposer.BuildDeviceRows(ReportComposer.Summarize(details, CancellationToken.None).Devices, CancellationToken.None);
 
         Assert.Equal(2, rows.Count);
         Assert.Equal("", rows[1][5]?.ToString() ?? "");
@@ -144,4 +144,33 @@ public sealed class ReportWorkbookWriterTests
             IssueValue = "Uab=320.0",
             RecommendedAction = "复核电压采样",
         };
+
+    [Fact]
+    public void ReportUsesFullDetailsAndDefersUnrequestedTables()
+    {
+        var summary = new DetectionBackendEvent
+        {
+            DetailPreview = [],
+            FullDetails = [new ReportDetailPreview
+            {
+                IssueType = "电压异常", Severity = "高", ReportValues = new() { ["Uab"] = 320 }
+            }],
+        };
+        var document = ReportComposer.Compose(summary, "2026-12-12", () => throw new InvalidOperationException(),
+            () => throw new InvalidOperationException(), CancellationToken.None);
+        var rows = document.Details.Rows();
+        Assert.Equal(2, rows.Count);
+        Assert.Equal("Uab", rows[0][10]);
+        Assert.Equal(320d, rows[1][10]);
+        Assert.Equal(ReportCellRole.Affected, document.Details.Role!(0, 10));
+        Assert.Equal(ReportCellRole.High, document.Details.Role!(0, 11));
+    }
+
+    [Fact]
+    public void RefuseExportFromTruncatedPreviewAlone()
+    {
+        Assert.Throws<InvalidDataException>(() => ReportComposer.Compose(
+            new DetectionBackendEvent { DetailPreview = [new ReportDetailPreview()] }, "",
+            () => [], () => [], CancellationToken.None));
+    }
 }

@@ -183,7 +183,10 @@
         }
       },
       "edetection.nativecore": {
-        "type": "Project"
+        "type": "Project",
+        "dependencies": {
+          "EDetection.Domain": "[1.0.0, )"
+        }
       },
       "System.Security.Cryptography.ProtectedData": {
         "type": "CentralTransitive",

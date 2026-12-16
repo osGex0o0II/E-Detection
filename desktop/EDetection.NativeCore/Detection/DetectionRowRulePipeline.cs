@@ -229,7 +229,7 @@ public sealed class ActivePowerAnomalyRule : IDetectionRowRule
 
         if (activePower < 0)
         {
-            issueTypes.Add("CT极性异常");
+            issueTypes.Add(PowerDirection.Reverse);
             return;
         }
 
@@ -254,7 +254,7 @@ public sealed class PowerFactorAnomalyRule : IDetectionRowRule
             return;
         }
 
-        if (powerFactor < options.PowerFactorMinThreshold)
+        if (Math.Abs(powerFactor) < options.PowerFactorMinThreshold)
         {
             issueTypes.Add("功率因数过低");
         }

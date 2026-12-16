@@ -302,7 +302,7 @@ public sealed class NativeDetailOutputAndReportTests
             },
         };
 
-        var rows = NativeDetectionBackendService.BuildIssueRows(details, CancellationToken.None);
+        var rows = ReportComposer.BuildIssueRows(details, CancellationToken.None);
         var issueRows = rows.Skip(1)
             .Where(row => row.Count >= 3 && row[0]?.ToString() == "异常类型")
             .Select(row => row[1]?.ToString() ?? "")
@@ -330,7 +330,7 @@ public sealed class NativeDetailOutputAndReportTests
             // Simulate another publisher taking the initially selected name.
             Directory.CreateDirectory(Path.Combine(outputRoot, "报告_2.xlsx"));
 
-            var published = NativeDetectionBackendService.PublishReportFile(
+            var published = ExcelReportWriter.PublishReportFile(
                 temporaryPath,
                 outputRoot,
                 "报告",

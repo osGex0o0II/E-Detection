@@ -85,6 +85,12 @@ public sealed class DetectionBackendEvent
     [JsonPropertyName("sensor_overview")]
     public ReportSensorOverview? SensorOverview { get; set; }
 
+    [JsonIgnore]
+    public IReadOnlyList<ReportDetailPreview>? FullDetails { get; init; }
+
+    [JsonIgnore]
+    public IReadOnlyList<string> EvidenceNotes { get; init; } = [];
+
     [JsonPropertyName("detail_preview_count")]
     public int? DetailPreviewCount { get; set; }
 

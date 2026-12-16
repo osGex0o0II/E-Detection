@@ -413,7 +413,10 @@
         }
       },
       "edetection.nativecore": {
-        "type": "Project"
+        "type": "Project",
+        "dependencies": {
+          "EDetection.Domain": "[1.0.0, )"
+        }
       },
       "Microsoft.Extensions.DependencyInjection": {
         "type": "CentralTransitive",

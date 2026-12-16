@@ -11,22 +11,6 @@ namespace EDetection.NativeCore.Services;
 
 public sealed partial class NativeDetectionBackendService : IDetectionBackendService
 {
-    private static readonly string[] ReportValueColumns =
-    [
-        "Uab",
-        "Ubc",
-        "Uca",
-        "Ia",
-        "Ib",
-        "Ic",
-        "有功功率",
-        "无功功率",
-        "功率因数",
-        "A相温度",
-        "B相温度",
-        "C相温度",
-    ];
-
     private static readonly IReadOnlyDictionary<string, string> PhaseMap =
         new Dictionary<string, string>(StringComparer.Ordinal)
         {

@@ -130,7 +130,7 @@ public sealed class DetectionRulePipelineTests
     }
 
     [Fact]
-    public void ActivePowerNegativeIsCtPolarityAnomaly()
+    public void NegativePowerAloneDoesNotDiagnoseCtPolarity()
     {
         var context = Row(
             current: new Dictionary<string, double> { ["Ia"] = 10 },
@@ -138,7 +138,8 @@ public sealed class DetectionRulePipelineTests
 
         var issues = DetectionRowRulePipeline.Default.Evaluate(context, new DetectionRuleOptions());
 
-        Assert.Contains("CT极性异常", issues);
+        Assert.Contains("反向有功功率", issues);
+        Assert.DoesNotContain("CT极性异常", issues);
     }
 
     [Fact]

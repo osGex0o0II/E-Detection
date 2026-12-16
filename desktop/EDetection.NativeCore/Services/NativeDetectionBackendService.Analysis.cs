@@ -1,3 +1,6 @@
+using static EDetection.NativeCore.Services.ReportComposer;
+using static EDetection.NativeCore.Services.TelemetryCsv;
+using EDetection.Domain;
 using System.Globalization;
 using System.IO.Compression;
 using System.Security;
@@ -19,6 +22,8 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
         NativeLocation location,
         string reportDate,
         NativeDetectionConfig config,
+        DailyEvidence evidence,
+        DeviceProfile? profile,
         string? parityTraceKey,
         CancellationToken cancellationToken)
     {
@@ -27,7 +32,8 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
         {
             lines = ReadCsvLines(path, cancellationToken);
         }
-        catch (Exception ex) when (ex is IOException
+        catch (Exception ex) when (ex is InvalidDataException
+                                   or IOException
                                    or UnauthorizedAccessException
                                    or DecoderFallbackException
                                    or ArgumentException
@@ -57,10 +63,13 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
             return NativeFileAnalysis.Skipped($"跳过：未匹配到关键参数。当前列：{string.Join(", ", headers.Take(5))}...");
         }
 
-        // Two different source headers that resolve to the same measurement
-        // cannot be told apart.  Averaging them would blend distinct physical
-        // quantities into a reading no sensor ever produced, so refuse to issue
-        // a verdict on the file instead of reporting a fabricated value.
+        if (columns.Any(c => IsRuleEvaluatedColumn(c.Name)
+            && Regex.IsMatch(c.Raw, @"[（(【\[]\s*(?:kV|mV|kA|mA|MW|MWar|Mvar|W|var|%)\s*[）)】\]]$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)))
+        {
+            return NativeFileAnalysis.Skipped("跳过：测量单位需要换算，请先确认导出模板。");
+        }
+
+        // Count physical columns even if the raw labels are identical.
         var ambiguousColumns = columns
             .Where(static column => IsRuleEvaluatedColumn(column.Name))
             .GroupBy(static column => column.Name, StringComparer.Ordinal)
@@ -69,7 +78,6 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
                 group.Key,
                 RawHeaders = group
                     .Select(static column => column.Raw)
-                    .Distinct(StringComparer.OrdinalIgnoreCase)
                     .ToList(),
             })
             .Where(static group => group.RawHeaders.Count > 1)
@@ -82,61 +90,17 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
         }
 
         var timeIndex = FindTimeColumnIndex(headers, out var matchedTimeHeader);
-        var voltageColumnGroups = columns
-            .Where(static column => IsVoltageColumn(column.Name))
-            .GroupBy(static column => column.Name, StringComparer.Ordinal)
-            .Select(static group => new NativeColumnGroup(
-                group.Key,
-                group.Select(static column => column.Index).ToList()))
-            .ToList();
-        var lineVoltageColumnGroups = columns
-            .Where(static column => IsLineVoltageColumn(column.Name, column.Raw))
-            .GroupBy(static column => column.Name, StringComparer.Ordinal)
-            .Select(static group => new NativeColumnGroup(
-                group.Key,
-                group.Select(static column => column.Index).ToList()))
-            .ToList();
-        var currentColumnGroups = columns
-            .Where(static column => IsCurrentColumn(column.Name))
-            .GroupBy(static column => column.Name, StringComparer.Ordinal)
-            .Select(static group => new NativeColumnGroup(
-                group.Key,
-                group.Select(static column => column.Index).ToList()))
-            .ToList();
-        var activePowerColumnGroups = columns
-            .Where(static column => column.Name == "有功功率")
-            .GroupBy(static column => column.Name, StringComparer.Ordinal)
-            .Select(static group => new NativeColumnGroup(
-                group.Key,
-                group.Select(static column => column.Index).ToList()))
-            .ToList();
-        var powerFactorColumnGroups = columns
-            .Where(static column => column.Name == "功率因数")
-            .GroupBy(static column => column.Name, StringComparer.Ordinal)
-            .Select(static group => new NativeColumnGroup(
-                group.Key,
-                group.Select(static column => column.Index).ToList()))
-            .ToList();
-        var reactivePowerColumnGroups = columns
-            .Where(static column => column.Name == "无功功率")
-            .GroupBy(static column => column.Name, StringComparer.Ordinal)
-            .Select(static group => new NativeColumnGroup(
-                group.Key,
-                group.Select(static column => column.Index).ToList()))
-            .ToList();
-        var temperatureColumnGroups = columns
-            .Where(static column => IsTemperatureColumn(column.Name))
-            .GroupBy(static column => column.Name, StringComparer.Ordinal)
-            .Select(static group => new NativeColumnGroup(
-                group.Key,
-                group.Select(static column => column.Index).ToList()))
-            .ToList();
-        if (voltageColumnGroups.Count == 0 && currentColumnGroups.Count == 0)
-        {
-            return NativeFileAnalysis.Normal(fileName);
-        }
+        var measurements = columns.Where(c => IsRuleEvaluatedColumn(c.Name))
+            .Select(c => new MeasurementColumn(c.Name, c.Index)).ToList();
+        var voltageColumns = measurements.Where(c => IsVoltageColumn(c.Name)).ToList();
+        var currentColumns = measurements.Where(c => IsCurrentColumn(c.Name)).ToList();
+        var activePowerColumns = measurements.Where(c => c.Name == "有功功率").ToList();
+        var powerFactorColumns = measurements.Where(c => c.Name == "功率因数").ToList();
+        var reactivePowerColumns = measurements.Where(c => c.Name == "无功功率").ToList();
+        var temperatureColumns = measurements.Where(c => IsTemperatureColumn(c.Name)).ToList();
+        var lineColumns = columns.Where(c => IsLineVoltageColumn(c.Name, c.Raw))
+            .Select(c => c.Name).ToHashSet(StringComparer.Ordinal);
 
-        var anomalyRows = 0;
         // Derive a file's anomaly_types from the final structured
         // per-row "异常详情" text.  Keep the original row labels until the
         // file is complete so a mixed row (for example voltage + frozen data)
@@ -149,65 +113,42 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
         List<IReadOnlyList<string>>? rawRowLabels = parityTraceKey is null ? null : [];
         List<IReadOnlyList<string>>? reportableRowLabels = parityTraceKey is null ? null : [];
         var detailPreview = new List<ReportDetailPreview>();
-        var keyColumnGroups = voltageColumnGroups
-            .Concat(currentColumnGroups)
+        var keyColumns = voltageColumns
+            .Concat(currentColumns)
             .ToList();
-        var offlineInvalidCounts = keyColumnGroups.ToDictionary(
+        var offlineInvalidCounts = keyColumns.ToDictionary(
             static group => group.Name,
             static _ => 0,
             StringComparer.Ordinal);
-        var sensorColumnGroups = reactivePowerColumnGroups
-            .Concat(powerFactorColumnGroups)
-            .Concat(temperatureColumnGroups)
+        var sensorColumns = reactivePowerColumns
+            .Concat(powerFactorColumns)
+            .Concat(temperatureColumns)
             .ToList();
-        var sensorStates = sensorColumnGroups.ToDictionary(
+        var sensorStates = sensorColumns.ToDictionary(
             static group => group.Name,
             static _ => new NativeSensorColumnState(),
             StringComparer.Ordinal);
         var ruleOptions = ToRuleOptions(config);
         var dataRows = 0;
-        foreach (var line in lines.Skip(1))
+        foreach (var cells in Records(lines, timeIndex, matchedTimeHeader, cancellationToken))
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            if (string.IsNullOrWhiteSpace(line))
+            if (cells.Count != headers.Count)
             {
-                continue;
-            }
-
-            var cells = SplitCsvLine(line);
-            if (matchedTimeHeader && timeIndex < cells.Count && IsStatisticsTailRow(cells[timeIndex]))
-            {
-                // A statistics footer is not telemetry.  Drop this row alone -
-                // never the remainder of the file - so a label appearing
-                // mid-file cannot silently truncate the data set.
-                continue;
+                return NativeFileAnalysis.Skipped($"跳过：数据列数 {cells.Count} 与表头 {headers.Count} 不一致。");
             }
 
             var rowTime = timeIndex < cells.Count ? cells[timeIndex] : "";
             dataRows++;
-            var rowVoltageValues = BuildRowVoltageValues(cells, voltageColumnGroups);
-            var rowCurrentValues = BuildRowNumericValues(cells, currentColumnGroups);
-            var rowActivePowerValues = BuildRowNumericValues(cells, activePowerColumnGroups);
-            var rowPowerFactorValues = BuildRowNumericValues(cells, powerFactorColumnGroups);
-            var rowTemperatureValues = BuildRowNumericValues(cells, temperatureColumnGroups);
-            UpdateOfflineInvalidCounts(cells, voltageColumnGroups, offlineInvalidCounts);
-            UpdateOfflineInvalidCounts(cells, currentColumnGroups, offlineInvalidCounts);
-            // pandas' fillna(0) treats blank sensor cells as zero when
-            // deciding whether a configured sensor is missing. Observe every
-            // configured sensor for every data row, including blank cells.
-            UpdateSensorStates(cells, sensorColumnGroups, sensorStates);
-            var rowFreezeCoreValues = BuildRowNumericValues(
-                cells,
-                voltageColumnGroups
-                    .Concat(currentColumnGroups)
-                    .Concat(activePowerColumnGroups)
-                    .ToList());
-            var rowFreezeAuxValues = BuildRowNumericValues(
-                cells,
-                reactivePowerColumnGroups
-                    .Concat(powerFactorColumnGroups)
-                    .ToList());
-            var rowLineVoltageValues = BuildRowNumericValues(cells, lineVoltageColumnGroups);
+            var rowVoltageValues = ReadMeasurements(cells, voltageColumns, offlineInvalidCounts, sensorStates);
+            var rowCurrentValues = ReadMeasurements(cells, currentColumns, offlineInvalidCounts, sensorStates);
+            var rowActivePowerValues = ReadMeasurements(cells, activePowerColumns, offlineInvalidCounts, sensorStates);
+            var rowPowerFactorValues = ReadMeasurements(cells, powerFactorColumns, offlineInvalidCounts, sensorStates);
+            var rowTemperatureValues = ReadMeasurements(cells, temperatureColumns, offlineInvalidCounts, sensorStates);
+            var reactive = ReadMeasurements(cells, reactivePowerColumns, offlineInvalidCounts, sensorStates);
+            var rowFreezeCoreValues = BuildReportValues(rowVoltageValues, rowCurrentValues, rowActivePowerValues);
+            var rowFreezeAuxValues = BuildReportValues(reactive, rowPowerFactorValues);
+            var rowLineVoltageValues = rowVoltageValues.Where(p => lineColumns.Contains(p.Key))
+                .ToDictionary(StringComparer.Ordinal);
             var rowTypes = DetectionRowRulePipeline.Default
                 .Evaluate(
                     new DetectionRowContext(
@@ -216,7 +157,7 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
                         rowActivePowerValues,
                         rowPowerFactorValues,
                         rowTemperatureValues,
-                        voltageColumnGroups.Count),
+                        voltageColumns.Count),
                     ruleOptions)
                 .ToList();
             rawRowLabels?.Add(rowTypes.ToList());
@@ -226,10 +167,16 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
                 rowActivePowerValues,
                 rowPowerFactorValues,
                 rowTemperatureValues,
-                BuildRowNumericValues(cells, reactivePowerColumnGroups));
+                reactive);
             rowAnalyses.Add(new NativeRowAnalysis(rowTime, rowTypes, rowFreezeCoreValues, rowFreezeAuxValues, rowLineVoltageValues, reportValues));
         }
 
+        if (dataRows == 0)
+        {
+            return NativeFileAnalysis.Skipped("跳过：没有可检测的采样记录。");
+        }
+
+        evidence.Observe(relativePath, reportDate, profile, rowAnalyses.Select(row => (matchedTimeHeader ? row.Time : "", row.ReportValues)));
         var freezeRows = rowAnalyses
             .Select(static row => new FreezeDetectionRow(
                 row.FreezeCoreValues,
@@ -283,7 +230,6 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
                 }
 
                 detailPreview.Add(preview);
-                anomalyRows++;
                 continue;
             }
 
@@ -310,11 +256,6 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
                 }
 
                 detailPreview.Add(preview);
-                // detail_output=true expands one CSV row into one detail row
-                // per issue family/phase.  Count the published detail rows so
-                // the file count, overview, device summary and classification
-                // table all describe the same records.
-                anomalyRows++;
             }
         }
 
@@ -324,8 +265,8 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
             .OrderBy(static column => Array.IndexOf(ReportValueColumns, column))
             .ThenBy(static column => column, StringComparer.Ordinal)
             .ToList();
-        var offlineRatio = dataRows > 0 && keyColumnGroups.Count > 0
-            ? (double)offlineInvalidCounts.Values.Sum() / (dataRows * keyColumnGroups.Count)
+        var offlineRatio = dataRows > 0 && keyColumns.Count > 0
+            ? (double)offlineInvalidCounts.Values.Sum() / (dataRows * keyColumns.Count)
             : 0.0;
         var isOffline = offlineRatio > 0.5;
         var sensorFaults = sensorStates
@@ -334,7 +275,7 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
             .Select(static pair => new NativeSensorFault(pair.Key, pair.Value.FaultCount))
             .ToList();
         var sensorMissing = sensorStates
-            .Where(static pair => pair.Value.HasObservedCell && !pair.Value.HasNonZeroValidValue)
+            .Where(pair => !isOffline && pair.Key != "无功功率" && pair.Value.HasObservedCell && !pair.Value.HasNonZeroValidValue && pair.Value.FaultCount == 0)
             .Select(static pair => pair.Key)
             .Order(StringComparer.Ordinal)
             .ToList();
@@ -364,39 +305,7 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
                 "高",
                 "",
                 date: reportDate));
-            foreach (var fault in sensorFaults)
-            {
-                var sensorFaultIssueType = BuildSensorFaultIssueType(fault);
-                detailPreview.Add(BuildDetailPreview(
-                    fileName,
-                    relativePath,
-                    location,
-                    sensorFaultIssueType,
-                    sensorFaultIssueType,
-                    "中",
-                    "",
-                    date: reportDate));
-            }
-
-            return NativeFileAnalysis.Anomaly(
-                fileName,
-                1 + sensorFaults.Count,
-                "设备离线",
-                sensorMissing,
-                sensorStatus,
-                detailPreview,
-                BuildParityTrace(
-                    parityTraceKey,
-                    dataRows,
-                    rawRowLabels,
-                    reportableRowLabels,
-                    anomalyTypeDetails,
-                    "设备离线"));
-        }
-
-        if (sensorFaults.Count > 0)
-        {
-            anomalyRows += sensorFaults.Count;
+            anomalyTypeDetails.Add("设备离线");
         }
 
         foreach (var fault in sensorFaults)
@@ -430,10 +339,10 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
             anomalyTypeDetails,
             anomalyTypes);
 
-        return anomalyRows > 0
+        return detailPreview.Count > 0
             ? NativeFileAnalysis.Anomaly(
                 fileName,
-                anomalyRows,
+                detailPreview.Count,
                 anomalyTypes,
                 sensorMissing,
                 sensorStatus,

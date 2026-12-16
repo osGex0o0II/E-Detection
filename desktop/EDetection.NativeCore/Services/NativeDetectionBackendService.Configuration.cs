@@ -24,7 +24,7 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
             var resolvedPath = Path.GetFullPath(configPath);
             if (!File.Exists(resolvedPath))
             {
-                return NativeConfigLoadResult.Success(config);
+                return NativeConfigLoadResult.Error("FileNotFoundException", "指定的检测配置文件不存在。");
             }
 
             using var document = JsonDocument.Parse(File.ReadAllText(resolvedPath));
@@ -36,6 +36,11 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
             }
 
             var root = document.RootElement;
+            if (DetectionConfigSchema.ValidateFields(root) is { } error)
+            {
+                return NativeConfigLoadResult.Error("ValueError", error);
+            }
+
             var currentOverloadEnabled = GetBool(root, "current_overload", config.CurrentOverloadEnabled);
             var currentUnbalanceEnabled = GetBool(root, "current_unbalance", config.CurrentUnbalanceEnabled);
             if (root.TryGetProperty("current", out var legacyCurrent)
@@ -60,9 +65,9 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
                 currentUnbalanceEnabled,
                 GetBool(root, "power_factor", config.PowerFactorEnabled),
                 GetBool(root, "detail_output", config.DetailOutputEnabled),
-                GetPositiveInt(root, "FREEZE_COUNT_THRESHOLD", config.FreezeCountThreshold),
+                (int)GetFiniteDouble(root, "FREEZE_COUNT_THRESHOLD", config.FreezeCountThreshold),
                 GetFiniteDouble(root, "FREEZE_STD_THRESHOLD", config.FreezeStdThreshold),
-                GetClampedInt(root, "FREEZE_CONSTANT_SCOPE", config.FreezeConstantScope, 0, 3));
+                (int)GetFiniteDouble(root, "FREEZE_CONSTANT_SCOPE", config.FreezeConstantScope));
             if (loaded.VoltageMinThreshold > loaded.VoltageMaxThreshold)
             {
                 return NativeConfigLoadResult.Error(
@@ -124,30 +129,34 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
         }
     }
 
-    private static List<string> EnumerateCsvFiles(
-        string inputRoot,
-        CancellationToken cancellationToken)
+    private static double GetFiniteDouble(JsonElement root, string key, double fallback)
     {
-        var files = new List<string>();
-        foreach (var path in Directory.EnumerateFiles(
-                     inputRoot,
-                     "*.csv",
-                     new EnumerationOptions
-                     {
-                         RecurseSubdirectories = true,
-                         IgnoreInaccessible = true,
-                         MatchCasing = MatchCasing.CaseInsensitive,
-                         AttributesToSkip = FileAttributes.ReparsePoint,
-                     }))
+        if (!root.TryGetProperty(key, out var value))
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            files.Add(path);
+            return fallback;
         }
 
-        cancellationToken.ThrowIfCancellationRequested();
-        files.Sort(StringComparer.OrdinalIgnoreCase);
-        cancellationToken.ThrowIfCancellationRequested();
-        return files;
+        var parsed = value.ValueKind switch
+        {
+            JsonValueKind.Number => value.GetDouble(),
+            JsonValueKind.String when TelemetryCsv.TryParseDouble(value.GetString() ?? "", out var stringValue) => stringValue,
+            _ => fallback,
+        };
+        return double.IsFinite(parsed) ? parsed : fallback;
     }
 
+    private static bool GetBool(JsonElement root, string key, bool fallback)
+    {
+        if (!root.TryGetProperty(key, out var value))
+        {
+            return fallback;
+        }
+
+        return value.ValueKind switch
+        {
+            JsonValueKind.True => true,
+            JsonValueKind.False => false,
+            _ => fallback,
+        };
+    }
 }

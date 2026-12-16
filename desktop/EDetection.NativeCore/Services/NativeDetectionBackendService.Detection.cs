@@ -1,3 +1,5 @@
+using static EDetection.NativeCore.Services.ReportComposer;
+using EDetection.Domain;
 using System.Globalization;
 using System.IO.Compression;
 using System.Security;
@@ -6,6 +8,7 @@ using System.Text.RegularExpressions;
 using System.Text;
 using System.Text.Json;
 using EDetection.NativeCore.Models;
+using EDetection.NativeCore.Detection;
 
 namespace EDetection.NativeCore.Services;
 
@@ -71,6 +74,17 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
         }
 
         var config = configResult.Config;
+        var evidence = new DailyEvidence();
+        Dictionary<string, DeviceProfile> profiles;
+        try
+        {
+            profiles = DeviceProfiles.Load(request.DeviceProfilePath);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        {
+            progress.Report(new DetectionBackendEvent { EventName = "error", Message = "设备档案读取失败，请检查 devices.json。", ErrorType = ex.GetType().Name });
+            return 1;
+        }
         // Empty/whitespace means "use the default template"; only an explicit
         // invalid template blocks report generation.
         var reportFileNameTemplate = string.IsNullOrWhiteSpace(request.ReportFileNameTemplate)
@@ -91,19 +105,17 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
         }
 
         var parityTraceKey = GetParityTraceKey();
-        var files = EnumerateCsvFiles(inputRoot, cancellationToken);
+        var files = DeviceProfiles.EnumerateCsvFiles(inputRoot, cancellationToken);
         var generatedAt = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss");
         var startedAt = DateTimeOffset.UtcNow;
         var normalFiles = 0;
         var skippedFiles = 0;
         var anomalyFiles = 0;
-        var anomalyRecords = 0;
         var sensorStatusRows = new List<NativeSensorStatusRow>();
         var skippedStatusRows = new List<NativeSensorStatusRow>();
-        var skippedDetails = 0;
         var detailPreview = new List<ReportDetailPreview>();
-        IReadOnlyList<ReportDetailPreview> reportDetails = [];
         DetectionBackendEvent? reportSummary = null;
+        ReportComposer.Statistics? statistics = null;
         string? reportPath = null;
 
         progress.Report(new DetectionBackendEvent
@@ -124,10 +136,16 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
             var fileName = Path.GetFileName(path);
             var relativePath = Path.GetRelativePath(inputRoot, path);
             var location = ExtractLocation(path, inputRoot);
-            var reportDate = ExtractReportDate(fileName, inputRoot);
+            var reportDate = ExtractReportDate(fileName, Path.GetDirectoryName(path) ?? inputRoot);
             var isHighVoltage = fileName.Contains("高压", StringComparison.OrdinalIgnoreCase);
+            var key = DeviceProfiles.Key(relativePath);
+            profiles.TryGetValue(key, out var profile);
+            if (isHighVoltage)
+            {
+                FeederReportReader.Inspect(path, reportDate, key, profiles, evidence, cancellationToken);
+            }
             var analysis = isHighVoltage
-                ? NativeFileAnalysis.Skipped($"跳过高压设备: {fileName}")
+                ? NativeFileAnalysis.Skipped($"高压日报不适用变压器规则: {fileName}")
                 : AnalyzeFile(
                     path,
                     fileName,
@@ -135,6 +153,8 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
                     location,
                     reportDate,
                     config,
+                    evidence,
+                    profile,
                     parityTraceKey,
                     cancellationToken);
             if (parityTraceKey is not null && analysis.ParityTrace is null)
@@ -145,28 +165,21 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
                 };
             }
 
-            if (isHighVoltage)
+            if (analysis.Status == "skipped")
             {
                 skippedFiles++;
-                skippedDetails++;
                 skippedStatusRows.Add(NativeSensorStatusRow.Skipped(fileName, relativePath, location, analysis.Message));
-            }
-            else if (analysis.Status == "skipped")
-            {
-                skippedFiles++;
-                skippedDetails++;
-                skippedStatusRows.Add(NativeSensorStatusRow.Skipped(fileName, relativePath, location, analysis.Message));
-            }
-            else if (analysis.AnomalyCount > 0)
-            {
-                anomalyFiles++;
-                anomalyRecords += analysis.AnomalyCount;
-                AddSensorStatusRow(sensorStatusRows, analysis.SensorStatus);
-                AddDetailPreview(detailPreview, analysis.DetailPreview, relativePath);
             }
             else
             {
-                normalFiles++;
+                if (analysis.AnomalyCount > 0)
+                {
+                    anomalyFiles++;
+                }
+                else
+                {
+                    normalFiles++;
+                }
                 AddSensorStatusRow(sensorStatusRows, analysis.SensorStatus);
                 AddDetailPreview(detailPreview, analysis.DetailPreview, relativePath);
             }
@@ -196,9 +209,10 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
             });
         }
 
+        var anomalyRecords = detailPreview.Count;
         if (anomalyRecords > 0
             || sensorStatusRows.Count > 0
-            || skippedDetails > 0)
+            || skippedFiles > 0)
         {
             var sortedDetailPreview = detailPreview
                 .OrderBy(detail =>
@@ -207,9 +221,8 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
                     return SeverityRank(detail.Severity);
                 })
                 .ToList();
-            reportDetails = sortedDetailPreview;
             cancellationToken.ThrowIfCancellationRequested();
-            var deviceSummaries = BuildDeviceSummaries(sortedDetailPreview, cancellationToken);
+            statistics = ReportComposer.Summarize(sortedDetailPreview, cancellationToken);
             reportSummary = new DetectionBackendEvent
             {
                 EventName = "report_summary",
@@ -222,20 +235,22 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
                 AnomalyRecords = anomalyRecords,
                 SkippedFiles = skippedFiles,
                 GeneratedAt = generatedAt,
-                DeviceCount = deviceSummaries.Count,
-                HighRiskDevices = deviceSummaries
+                DeviceCount = statistics.Devices.Count,
+                HighRiskDevices = statistics.Devices.Select(group => group.Summary)
                     .Where(static device => device.HighestSeverity == "高")
                     .Take(10)
                     .ToList(),
-                TopIssueTypes = BuildTopIssueTypes(sortedDetailPreview),
+                TopIssueTypes = statistics.Issues.Take(8).ToList(),
                 SensorOverview = new ReportSensorOverview
                 {
-                    TotalRows = sensorStatusRows.Count + skippedDetails,
+                    TotalRows = sensorStatusRows.Count + skippedFiles,
                     OfflineDevices = sensorStatusRows.Count(static row => row.IsOffline),
                     SensorFaultRows = sensorStatusRows.Count(static row => row.SensorFaults.Count > 0),
                     SensorMissingRows = sensorStatusRows.Count(static row => row.SensorMissing.Count > 0),
-                    SkippedRows = skippedDetails,
+                    SkippedRows = skippedFiles,
                 },
+                FullDetails = sortedDetailPreview,
+                EvidenceNotes = evidence.Complete(),
                 DetailPreviewCount = sortedDetailPreview.Count,
                 DetailPreview = sortedDetailPreview.Take(100).ToList(),
             };
@@ -246,16 +261,11 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
         {
             try
             {
-                reportPath = WriteNativeExcelReport(
-                    outputRoot,
-                    generatedAt,
-                    reportSummary,
-                    config,
-                    reportDetails,
-                    sensorStatusRows.Concat(skippedStatusRows).ToList(),
-                    reportFileNameTemplate,
-                    DateTimeOffset.UtcNow - startedAt,
-                    cancellationToken);
+                var document = ReportComposer.Compose(reportSummary, generatedAt,
+                    () => BuildSensorRows(sensorStatusRows.Concat(skippedStatusRows).ToList(), cancellationToken),
+                    () => BuildConfigRows(config, reportSummary, generatedAt), cancellationToken, statistics);
+                reportPath = ExcelReportWriter.Write(outputRoot, reportFileNameTemplate,
+                    DateTimeOffset.UtcNow - startedAt, document, cancellationToken);
             }
             catch (Exception ex) when (ex is IOException
                                        or UnauthorizedAccessException

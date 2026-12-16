@@ -177,7 +177,7 @@ public sealed class DeviceIdentityTests
             Detail("1号配电房/20260712_充电桩B.csv", "充电桩", "2026-07-12"),
         };
 
-        var summaries = NativeDetectionBackendService.BuildDeviceSummaries(details, CancellationToken.None);
+        var summaries = ReportComposer.Summarize(details, CancellationToken.None).Devices.Select(g => g.Summary).ToList();
 
         Assert.Equal(2, summaries.Count);
         Assert.All(summaries, summary =>
@@ -198,7 +198,7 @@ public sealed class DeviceIdentityTests
         };
 
         var summary = Assert.Single(
-            NativeDetectionBackendService.BuildDeviceSummaries(details, CancellationToken.None));
+            ReportComposer.Summarize(details, CancellationToken.None).Devices.Select(g => g.Summary).ToList());
 
         Assert.Equal(2, summary.AnomalyRecords);
         Assert.Equal("根目录", summary.Building);
@@ -214,7 +214,7 @@ public sealed class DeviceIdentityTests
             Detail("20260712_1TM2.csv", "1TM2", "2026-07-12"),
         };
 
-        var summaries = NativeDetectionBackendService.BuildDeviceSummaries(details, CancellationToken.None);
+        var summaries = ReportComposer.Summarize(details, CancellationToken.None).Devices.Select(g => g.Summary).ToList();
 
         Assert.Equal(2, summaries.Count);
         Assert.Equal(["1TM1", "1TM2"], summaries.Select(summary => summary.Transformer));
@@ -234,7 +234,7 @@ public sealed class DeviceIdentityTests
         };
 
         var summary = Assert.Single(
-            NativeDetectionBackendService.BuildDeviceSummaries(details, CancellationToken.None));
+            ReportComposer.Summarize(details, CancellationToken.None).Devices.Select(g => g.Summary).ToList());
 
         Assert.Equal("1TM4", summary.Title);
         Assert.DoesNotContain("根目录", summary.Title, StringComparison.Ordinal);
@@ -317,7 +317,7 @@ public sealed class DeviceIdentityTests
             ],
         };
 
-        var rows = NativeDetectionBackendService.BuildOverviewRows(summary, "2026-07-14 10:00:00");
+        var rows = ReportComposer.BuildOverviewRows(summary, "2026-07-14 10:00:00");
         var deviceRows = rows.Skip(12).Select(row => row[0]?.ToString() ?? "").ToList();
 
         Assert.Equal(

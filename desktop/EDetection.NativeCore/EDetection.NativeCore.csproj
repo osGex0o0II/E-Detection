@@ -7,6 +7,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\EDetection.Domain\EDetection.Domain.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
     <!-- The headless test project pins the report/device-summary contract
          directly against the internal builders, without expanding the public
          backend API. -->

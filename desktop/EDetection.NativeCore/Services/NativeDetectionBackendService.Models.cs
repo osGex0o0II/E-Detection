@@ -43,9 +43,7 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
             new(new NativeDetectionConfig(), false, errorType, message);
     }
 
-    private sealed record NativeColumnGroup(
-        string Name,
-        IReadOnlyList<int> Indexes);
+    private sealed record MeasurementColumn(string Name, int Index);
 
     private sealed record NativeLocation(
         string Building,
@@ -105,7 +103,7 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
 
         private static string BuildMissingSuffix(IReadOnlyList<string>? sensorMissing) =>
             sensorMissing is { Count: > 0 }
-                ? $" [未配置: {string.Join(", ", sensorMissing)}]"
+                ? $" [读数缺失或全零: {string.Join(", ", sensorMissing)}]"
                 : "";
     }
 

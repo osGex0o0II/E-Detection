@@ -216,23 +216,17 @@ internal static partial class RegressionSuite
                     .AnomalyTypes?.Contains("数据恒定", StringComparison.Ordinal) is true,
                 "Scope 2 must keep the old auxiliary 数据恒定 behaviour.");
 
-            // Native load clamps out-of-range values to 0-3.  Scope 4 becomes
-            // 3 (all, including the auxiliary column); scope -1 becomes 0.
-            var clampedHighPath = Path.Combine(root, "scope-4.json");
-            File.WriteAllText(clampedHighPath, "{\"FREEZE_CONSTANT_SCOPE\": 4}", Encoding.UTF8);
-            var (_, clampedHighEvents) = await RunBackendAsync(root, clampedHighPath);
-            TestSupport.True(
-                clampedHighEvents.Single(e => e.EventName == "file_result")
-                    .AnomalyTypes?.Contains("数据恒定", StringComparison.Ordinal) is true,
-                "Native load must clamp scope 4 to 3 instead of falling back to voltage-only.");
-
-            var clampedLowPath = Path.Combine(root, "scope-minus-one.json");
-            File.WriteAllText(clampedLowPath, "{\"FREEZE_CONSTANT_SCOPE\": -1}", Encoding.UTF8);
-            var (_, clampedLowEvents) = await RunBackendAsync(root, clampedLowPath);
-            TestSupport.True(
-                clampedLowEvents.Single(e => e.EventName == "file_result")
-                    .AnomalyTypes?.Contains("数据恒定", StringComparison.Ordinal) is not true,
-                "Native load must clamp scope -1 to 0 (off).");
+            // Strict execution must match desktop import. Never silently run another scope.
+            foreach (var scope in new[] { 4, -1 })
+            {
+                var invalidPath = Path.Combine(root, $"scope-{scope}.json");
+                File.WriteAllText(invalidPath, $"{{\"FREEZE_CONSTANT_SCOPE\": {scope}}}", Encoding.UTF8);
+                var (exit, rejected) = await RunBackendAsync(root, invalidPath);
+                TestSupport.True(exit != 0 && rejected.Any(e => e.EventName == "error"
+                    && e.Message?.Contains("FREEZE_CONSTANT_SCOPE", StringComparison.Ordinal) == true)
+                    && rejected.All(e => e.EventName != "file_result"),
+                    "Invalid scope must be rejected before detection.");
+            }
         }
         finally
         {
