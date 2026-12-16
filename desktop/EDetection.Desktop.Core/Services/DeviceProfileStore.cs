@@ -41,17 +41,26 @@ public static class DeviceProfileStore
         return devices.Concat(feeders).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
     }
 
-    public static void Save(string input, string key, DeviceProfile profile)
+    public static void Save(string input, string key, DeviceProfile profile) =>
+        Write(PathFor(input), [key], _ => profile);
+
+    public static void ApplyBatch(string input, IReadOnlyList<string> keys, ProfileChange change) =>
+        Write(PathFor(input), keys, profile => change.Apply(profile), change.IsFeeder);
+
+    internal static void Write(string path, IReadOnlyList<string> keys, Func<DeviceProfile, DeviceProfile> update,
+        bool? feeders = null)
     {
-        var path = PathFor(input);
-        var devices = DeviceProfiles.Load(path);
-        if (profile == new DeviceProfile())
+        if (keys.Count == 0 || keys.Any(k => string.IsNullOrWhiteSpace(k) ||
+            (feeders.HasValue && k.Contains('|') != feeders.Value)))
         {
-            devices.Remove(key);
+            throw new ArgumentException("请选择同一类型的设备。");
         }
-        else
+        var devices = DeviceProfiles.Load(path);
+        foreach (var key in keys.Distinct(StringComparer.OrdinalIgnoreCase))
         {
-            devices[key] = profile;
+            var profile = update(devices.GetValueOrDefault(key) ?? new DeviceProfile());
+            if (profile == new DeviceProfile()) devices.Remove(key);
+            else devices[key] = profile;
         }
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         var temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";

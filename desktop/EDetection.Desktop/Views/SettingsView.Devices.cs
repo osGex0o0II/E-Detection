@@ -73,20 +73,7 @@ public sealed partial class SettingsView
                     DeviceProfile profile;
                     if (key.Contains('|'))
                     {
-                        var text = voltage.Text.Trim();
-                        decimal? rated = null;
-                        if (text.Length > 0)
-                        {
-                            if (!decimal.TryParse(text, System.Globalization.NumberStyles.AllowDecimalPoint,
-                                System.Globalization.CultureInfo.InvariantCulture, out var value) || value <= 0)
-                            {
-                                e.Cancel = true;
-                                info.Text = "请输入大于零的电压等级（kV），小数点用 . 表示。未知请留空。";
-                                return;
-                            }
-                            rated = value;
-                        }
-                        profile = new DeviceProfile(RatedVoltageKv: rated);
+                        profile = new DeviceProfile(RatedVoltageKv: ProfileChange.ParseVoltage(voltage.Text));
                     }
                     else
                     {
@@ -94,6 +81,11 @@ public sealed partial class SettingsView
                             string.IsNullOrWhiteSpace(upstream.Text) ? null : upstream.Text.Trim());
                     }
                     DeviceProfileStore.Save(input, key, profile);
+                }
+                catch (ArgumentException ex)
+                {
+                    e.Cancel = true;
+                    info.Text = ex.Message;
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
                 {

@@ -1,4 +1,5 @@
 using EDetection.Domain;
+using EDetection.NativeCore.Services;
 using System.Globalization;
 using EDetection.NativeCore.Models;
 
@@ -12,6 +13,8 @@ internal sealed class DailyEvidence
     private int _zeroSamples;
     private readonly Dictionary<(string Date, string Circuit), Dictionary<int, double>> _feeders = [];
     private readonly List<(string Name, string Date, string Circuit, Dictionary<int, double> Values)> _links = [];
+    private readonly DailyPowerHistory _history = new();
+    private int _completeCoreHours;
     private int _files;
     private int _circuits;
     private int _unratedFeeders;
@@ -22,6 +25,7 @@ internal sealed class DailyEvidence
         _files++;
         var power = new Dictionary<int, double>();
         var hours = new HourlySeries();
+        var complete = new HashSet<int>();
         var reverse = new List<string>();
         var ratios = new List<(double B, double C)>();
         int count = 0, zeros = 0;
@@ -29,6 +33,16 @@ internal sealed class DailyEvidence
         {
             count++;
             var unique = hours.Add(time, out var hour);
+            if (unique && values.ContainsKey("Uab") && values.ContainsKey("Ubc") && values.ContainsKey("Uca")
+                && values.ContainsKey("Ia") && values.ContainsKey("Ib") && values.ContainsKey("Ic")
+                && values.ContainsKey("有功功率"))
+            {
+                complete.Add(hour);
+            }
+            else if (!unique && HourlySeries.TryHour(time, out var duplicate))
+            {
+                complete.Remove(duplicate);
+            }
             if (values.TryGetValue("无功功率", out var q) && q == 0)
             {
                 zeros++;
@@ -53,6 +67,12 @@ internal sealed class DailyEvidence
             }
         }
 
+        _completeCoreHours += complete.Count;
+        if (ReportDateText.TryParse(date, out var parsed))
+        {
+            _history.Observe(DeviceProfiles.Key(name), DateOnly.FromDateTime(parsed),
+                hours.Complete ? power : null, profile?.VerifiedUpstream);
+        }
         if (count == zeros)
         {
             _zeroFiles++;
@@ -120,6 +140,11 @@ internal sealed class DailyEvidence
 
     public IReadOnlyList<string> Complete()
     {
+        if (_files > 0)
+        {
+            var expected = _files * 24;
+            _notes.Add($"变压器日报核心字段完整率 {_completeCoreHours}/{expected}（{100d * _completeCoreHours / expected:F1}%），按三组电压、三相电流和有功均有效的唯一整点计算。");
+        }
         if (_zeroFiles > 0)
         {
             _notes.Insert(0, $"{_files} 份变压器有效文件中，{_zeroFiles} 份无功功率全零，共 {_zeroSamples} 个采样点。请核对导出模板及点位配置。");
@@ -145,6 +170,14 @@ internal sealed class DailyEvidence
             {
                 _notes.Add($"{link.Name} 上下游采样不完整或回路不唯一，未比对。");
             }
+        }
+        foreach (var trend in _history.Compare((day, circuit) =>
+            _feeders.GetValueOrDefault((day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), circuit))))
+        {
+            var overlap = trend.SimultaneousUpstreamHours is int count ? $"，其中与已确认上游同时为负 {count} 个" : "";
+            _notes.Add($"{trend.Device} {trend.Date:yyyy-MM-dd} 负有功 {trend.ReverseHours} 个整点{overlap}。" +
+                $"此前 7 天内 {trend.PriorDays} 个完整日的中位数为 {trend.MedianReverseHours:0.#} 个整点，" +
+                $"当日有 {trend.RecurringHours} 个整点在每个对照日均为负，另有 {trend.NewHours} 个此前未出现。");
         }
         return _notes;
     }

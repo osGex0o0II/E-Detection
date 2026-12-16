@@ -317,4 +317,39 @@ public sealed class FieldDataRegressionTests
         Assert.Equal(1, hours);
         Assert.Equal([0, 0, 1], outliers);
     }
+
+    [Fact]
+    public async Task CoreCoverageExcludesDuplicateHoursAndMissingCells()
+    {
+        var summary = (await Detect("time,Uab,Ubc,Uca,Ia,Ib,Ic,有功功率\n0,380,380,380,1,1,1,0\n" +
+            "1,380,380,380,1,1,1,0\n1,380,380,380,1,1,1,0\n2,380,380,380,1,1,,0"))
+            .Single(e => e.EventName == "report_summary");
+        Assert.Contains(summary.EvidenceNotes, n => n.Contains("完整率 1/24"));
+        Assert.DoesNotContain(summary.EvidenceNotes, n => n.Contains("对照日"));
+    }
+
+    [Fact]
+    public async Task FourReportsUseFullSeriesWithoutChangingFormalCounts()
+    {
+        var root = Directory.CreateTempSubdirectory();
+        try
+        {
+            for (var day = 9; day <= 12; day++)
+            {
+                File.WriteAllText(Path.Combine(root.FullName, $"A_202612{day:00}.csv"),
+                    "time,Ia,有功功率\n" + string.Concat(Enumerable.Range(0, 24)
+                        .Select(h => $"{h},{h + 2},{(h == 8 || (day == 12 && h == 9) ? -5 : h + 1)}\n")),
+                    System.Text.Encoding.UTF8);
+            }
+            var events = new Events();
+            var code = await new NativeDetectionBackendService().RunDetectionAsync(
+                new DetectionRequest { InputDirectory = root.FullName, WriteReport = false },
+                events, TestContext.Current.CancellationToken);
+            Assert.Equal(0, code);
+            var summary = events.Single(e => e.EventName == "report_summary");
+            Assert.Contains(summary.EvidenceNotes, n => n.Contains("3 个完整日") && n.Contains("1 个此前未出现"));
+            Assert.Equal(5, summary.FullDetails!.Count(d => d.IssueType == "反向有功功率"));
+        }
+        finally { root.Delete(true); }
+    }
 }
