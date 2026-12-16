@@ -53,38 +53,41 @@ Desktop
 
 | 文件 | 职责 |
 | --- | --- |
-| `NativeDetectionBackendService.Detection.cs` | `RunDetectionAsync` 入口、输入校验、文件枚举、事件发出、汇总与报告。 |
-| `NativeDetectionBackendService.Configuration.cs` | 配置加载、阈值校验、CSV 递归枚举。 |
+| `NativeDetectionBackendService.cs`、`DetectionRun.cs` | 服务入口、运行校验、汇总、报告写入及历史提交。 |
+| `DetectionSettingsReader.cs` | 配置读取与校验，直接生成共享的规则配置。 |
 | `TelemetryCsv.cs` | 共用编码识别、CSV 分词、统计行过滤和数值解析，调用领域层质量策略。 |
-| `NativeDetectionBackendService.Csv.cs` | 变压器列名、单位和测量字段识别。 |
+| `MeasurementColumns.cs` | 变压器列名、单位和测量字段识别。 |
 | `FeederReportReader.cs` | 高压八列回路识别、设备档案匹配和同表同等级比较。 |
 | DailyPowerHistory.cs | 领域层按设备及日期保存本次运行的整点功率方向，按自然日窗口计算历史中位数和重合时段。 |
 | ProfileChange.cs、DeviceProfileStore.cs | 桌面服务按指定字段修改选中档案，统一校验后单次替换文件。 |
 | `HourlySeries.cs` | 高低压共用的整点解析、重复时点检查与全天覆盖判断。 |
-| `NativeDetectionBackendService.Analysis.cs` | 单文件分析：解析行、组装 `DetectionRowContext`、调用管线、判定离线与传感器状态。 |
-| `NativeDetectionBackendService.RuleOptions.cs` | `NativeDetectionConfig` → `DetectionRuleOptions` 映射；配置与纯规则管线的适配层。 |
-| `NativeDetectionBackendService.Rules.cs` | 仅保留离线无效观测计数与传感器状态辅助；规则实现已移入 `Detection/`。 |
+| `TransformerFileAnalyzer.cs` | 单文件分析：解析行、组装 `DetectionRowContext`、调用管线、判定离线与传感器状态。 |
+| `DetectionBatch.cs` | 按文件调度变压器与高压分析，收集结果，发出文件级进度事件。 |
+| `MeasurementReader.cs` | 解析测量值并更新无效观测次数和传感器状态。 |
 | `Detection/DetectionRowContext.cs` | 行上下文与规则接口定义。 |
-| `Detection/DetectionRuleOptions.cs` | 规则阈值与开关；默认值与 `NativeDetectionConfig` 一致。 |
+| `Detection/DetectionRuleOptions.cs` | 检测、报告与历史策略共用的阈值与开关。 |
 | `Detection/DetectionRowRulePipeline.cs` | 固定顺序规则管线及电压、电流、有功功率、功率因数、温度规则实现。 |
 | `Detection/FreezeRowDetector.cs` | 行序列冻结/恒定检测、待机行抑制与 `FreezeDetectionRow`。 |
 | `Detection/DetectionMath.cs` | 相别映射、中位数、电流活跃判断等辅助。 |
-| `NativeDetectionBackendService.Details.cs` | 异常详情、PT/不平衡/CT 文本、HMAC 对等追踪。 |
-| `NativeDetectionBackendService.Summaries.cs` | 明细生成、严重等级、建议、设备位置与日期提取。 |
-| `NativeDetectionBackendService.Reporting.cs` | 将内部配置和传感器状态转换为报告行。 |
+| `IssueClassification.cs`、`IssueSummary.cs` | 分类、排序及异常摘要。 |
+| `IssueValues.cs`、`VoltageIssueFormatter.cs` | 解释测量值和电压异常。 |
+| `ParityTraceBuilder.cs` | 按行生成诊断摘要，保留标签顺序与空行边界。 |
+| `RowDetailComposer.cs`、`DetailPreviewFactory.cs` | 生成精简或详细明细，附加等级、建议和判定依据。 |
+| `DetectionSource.cs` | 设备位置与日期提取。 |
+| `DetectionReportRows.cs` | 将内部配置和传感器状态转换为报告行。 |
 | `ReportComposer.Statistics.cs` | 按设备身份分组，汇总问题类型和首末时间。工作台与报告共用本次统计结果。 |
 | `ReportComposer.cs`、`ReportDocument.cs` | 用完整明细生成六张按需读取的数据表。受影响字段与严重等级使用业务标记，Excel 写入器负责映射到样式。 |
 | `ExcelReportWriter.cs` | 在 NativeCore 内独立处理 OpenXML、样式、冻结与筛选、工作表校验和原子发布。 |
-| `NativeDetectionBackendService.Models.cs` | 内部配置、列组、位置、行/文件分析与传感器状态记录（含跳过行）。 |
+| `DetectionModels.cs` | 内部配置、列组、位置、行/文件分析与传感器状态记录（含跳过行）。 |
 
-公开类型包括 `DetectionRequest`、`DetectionBackendEvent`、`IDetectionBackendService`、`DetectionExecutionService`、`NativeDetectionBackendService`、`DetectionBackendServiceFactory`、`NativeParityTrace`、`ReportDetailPreview`、`ReportDeviceSummary`、`ReportIssueType`、`ReportSensorOverview`、`DetectionRowContext`、`DetectionRuleOptions`、`IDetectionRowRule`、`DetectionRowRulePipeline`、`FreezeDetectionRow`、`FreezeRowDetector` 与 `SemanticVersionComparer`。配置、列组、行与文件分析、设备分组、传感器状态等辅助类型保持 `private`；规则可脱离后端服务独立测试。
+公开类型包括 `DetectionRequest`、`DetectionBackendEvent`、`IDetectionBackendService`、`DetectionExecutionService`、`NativeDetectionBackendService`、`DetectionBackendServiceFactory`、`NativeParityTrace`、`ReportDetailPreview`、`ReportDeviceSummary`、`ReportIssueType`、`ReportSensorOverview`、`DetectionRowContext`、`DetectionRuleOptions`、`IDetectionRowRule`、`DetectionRowRulePipeline`、`FreezeDetectionRow`、`FreezeRowDetector` 与 `SemanticVersionComparer`。列组、行与文件分析、传感器状态等辅助类型保持 `internal`；规则可脱离后端服务独立测试。
 
 ### 检测规则管线
 
-行级规则位于 `EDetection.NativeCore/Detection/`，是纯 `net11.0` 子命名空间，不引用后端 partial、WinUI 或文件 IO。`NativeDetectionBackendService` 负责解析与编排，规则只消费行上下文：
+行级规则位于 `EDetection.NativeCore/Detection/`，是纯 `net11.0` 子命名空间，不引用批次调度器、WinUI 或文件 IO。`TransformerFileAnalyzer` 负责解析与单文件编排，规则只消费行上下文：
 
 ```text
-NativeDetectionBackendService.Analysis.cs
+TransformerFileAnalyzer.cs
   ├─ BuildRowVoltageValues / BuildRowNumericValues
   │     └─ 重复测点跳过文件，每个测量单元格只解析一次，按测量类型判断有效性
   ├─ new DetectionRowContext(电压、电流、有功、功率因数、温度, 电压列数)
@@ -103,7 +106,7 @@ NativeDetectionBackendService.Analysis.cs
 | 契约 | 职责 |
 | --- | --- |
 | `DetectionRowContext` | 每行的电压、电流、有功功率、功率因数、温度字典；键为归一化列名，仅含本行可用测点。`VoltageColumnCount` 是文件发现的电压列组总数（含空单元格），用于区分“全零行”与“缺相行”。 |
-| `DetectionRuleOptions` | 17 个阈值与开关，默认值与 `config.json` / `NativeDetectionConfig` 一致；由 `NativeDetectionBackendService.RuleOptions.cs` 的 `ToRuleOptions` 映射。 |
+| `DetectionRuleOptions` | 17 个阈值与开关，加载配置后由各检测阶段直接使用。 |
 | `IDetectionRowRule` | `Evaluate(context, options, ICollection<string> issueTypes)`；规则只追加异常类型字符串。 |
 | `DetectionRowRulePipeline` | `public sealed`，`Default` 为单例；构造器可注入自定义规则，供测试替换。 |
 | `FreezeDetectionRow` / `FreezeRowDetector` | 只依赖核心字典（`Uab/Ubc/Uca/Ia/Ib/Ic/有功功率`）与辅助字典（`无功功率/功率因数`）；`Detect` 返回与输入等长的逐行类型列表，`ConstantScopeColumns` / `ConstantScopeMeasurementText` 暴露 `FREEZE_CONSTANT_SCOPE` 对应测点供报告层复用。 |
@@ -166,7 +169,7 @@ WinUI 3 壳只负责界面与系统集成：
 - “关于”数据懒加载：`SystemInfoService` 只在首次显示该分类时读取 Windows 版本/UBR、CPU 名称、`GlobalMemoryStatusEx` 内存与 `RuntimeInformation` 架构；构建信息优先来自发布包的 `release-info.txt`（提交、配置、日期），开发构建回退到程序集元数据与本地 `.git`。任一项失败显示“未知”，首次加载失败后保留 `_hasAppliedData` 但不置 `_isLoaded`，下次进入“关于”会重试。首次加载显示占位骨架，避免文字从“读取中…”跳到实际值。主“应用信息”卡只显示应用版本与安装方式；“技术信息”是右列始终可见的普通区块，只显示提交、构建日期与运行时，不再折叠，也不显示构建配置或应用进程架构。状态与诊断卡（健康 InfoBar、健康网格、连接检测、刷新/复制诊断按钮）已删除，`DesktopHealthViewModel`、`DesktopHealthPolicy`、`DesktopHealthSnapshot`、`DesktopHealthService` 与 `ConnectivityProbeService` 不再存在；工作台失败面板只保留“检查状态”，不再重复复制诊断。页面不读取或显示用户名、设备名、IP、MAC 或序列号；安装路径与完整提交只放在“技术信息”区块。系统信息、处理器、内存与安装方式文本带 `IsTabStop/TabIndex=-1`，设置搜索可把键盘焦点落到这些只读目标或“技术信息”容器上；系统启用“减少动画”时加载圆环不再旋转，只保留静态“正在读取系统信息…”。
 - “数据与清理”只保留清空运行记录；重置设置与清除已保存密钥位于“关于 > 维护与安全”，报告历史清空只在工作台“报告历史”标签，每项保留独立确认。独立“应用更新”页已删除：关于页只有一个“检查更新”按钮与 `UpdateCheckStatus` inline 状态，不再提供发布页面链接。手动检查发现新版本后先弹出确认对话框（当前版本、发布日期、安装包大小、更新内容摘要与提示，默认焦点“取消”）；只有点击“更新”才选择下载源、下载、校验并打开所在文件夹，不会自动运行安装器。
 - 更新信任根固定为官方 GitHub Release 元数据：`api.github.com` 6 秒超时、ETag 条件请求与 15 秒总预算；API 不可达或 403/429 限流时只回退一次官方 `releases/latest` 302 与 Atom 源，不循环重试，也不用第三方元数据触发下载。官方元数据和 ETag 缓存在 `%LOCALAPPDATA%\E-Detection\Desktop\update-cache.json`，最多 24 小时。下载 URL 从官方 `browser_download_url` 派生到 `gh-proxy.com`、`gh-proxy.org/v4`、`ghfast.top`、`ghproxy.net` 等镜像；HEAD 健康检查 2 秒（2xx、非 HTML、Content-Length 与官方 size 一致），成功缓存 10 分钟、失败 2 分钟，镜像优先、官方最后。旧 `SelectedUpdateChannelIndex`、`UpdateFeedUrl` 只做一次重写清理，不再影响行为；旧 `EnableUpdateChecks=false` 会一次性映射为关闭新的自动检查。
-- 下载只接受精确的 `EDetection-Setup-win-x64.exe`，`Content-Length` 必须等于官方 size，必须有官方 `digest` 或官方 `.sha256.txt`；手动 HTTPS 重定向最多 5 跳且禁止 userinfo，先写 `.download` 临时文件，SHA-256 通过后再原子移动。资产未标记 `immutable`、缺少摘要或未签名等细节只写入运行记录；用户状态只显示“发布信息缺少完整性信息”“更新下载失败”等通用结果，成功时动态显示“完整性通过，发布者未验证”并打开文件夹，不显示固定签名说明。`UpdateTrustPolicy.DescribePublisher` 预留 Authenticode 固定证书校验。
+- 下载只接受精确的 `E-Detection-Setup.exe`，`Content-Length` 必须等于官方 size，必须有官方 `digest` 或官方 `.sha256.txt`；手动 HTTPS 重定向最多 5 跳且禁止 userinfo，先写 `.download` 临时文件，SHA-256 通过后再原子移动。资产未标记 `immutable`、缺少摘要或未签名等细节只写入运行记录；用户状态只显示“发布信息缺少完整性信息”“更新下载失败”等通用结果，成功时动态显示“完整性通过，发布者未验证”并打开文件夹，不显示固定签名说明。`UpdateTrustPolicy.DescribePublisher` 预留 Authenticode 固定证书校验。
 - 自动检查更新由设置页“常规 > 窗口与启动”控制，默认开启、默认 24 小时（可选 3/7 天）。`DispatcherQueueTimer` 每次 Tick 只跑一次检查并重算下一次延迟：启动后 60 秒首次、失败 1 小时重试、检测运行中或手动检查进行中推迟 15 分钟。自动检查只更新 `UpdateCheckStatus` 并在桌面通知开启且该版本未通知过时发送 `DesktopNotificationKind.Update` toast（ActionUrl=发布页），绝不自动下载；无更新静默、失败只写日志。`LastUpdateCheckUtc/Version` 与 `LastNotifiedUpdateVersion/Utc` 持久化，手动检查成功后会重排自动检查。
 - 窗口背景使用单个下拉框选择官方英文名 `Mica` / `Mica Alt` / `Acrylic`，不标注推荐；`BackdropSupportPolicy` 根据 `MicaController.IsSupported()` / `DesktopAcrylicController.IsSupported()` 禁用不可用项并说明回退。`SelectedBackdropMaterial` 是主设置，`SelectedBackdropIndex` 只做旧版兼容读取（0→Mica、1→Acrylic、2→Mica）并双写（Mica/Mica Alt→0、Acrylic→1）；高对比度、关闭透明效果或节电模式时 MainWindow 回退纯色背景。
 - 登录自启动在“常规”中只保留一个 ToggleSwitch；失败写入页面 FeedbackBar 与运行日志，不再显示系统设置按钮、状态文字或搜索项。`AutoStartOnSignIn` 仍持久化到 `settings.json` 并注册当前用户启动项。

@@ -12,9 +12,9 @@ public sealed class UpdateCheckServiceTests
     private const string ApiUrl = "https://api.github.com/repos/osGex0o0II/E-Detection/releases/latest";
     private const string LatestPageUrl = "https://github.com/osGex0o0II/E-Detection/releases/latest";
     private const string AtomUrl = "https://github.com/osGex0o0II/E-Detection/releases.atom";
-    private const string InstallerName = "EDetection-Setup-win-x64.exe";
+    private const string InstallerName = "E-Detection-Setup.exe";
     private const string InstallerUrl =
-        "https://github.com/osGex0o0II/E-Detection/releases/download/v2.0.5/EDetection-Setup-win-x64.exe";
+        "https://github.com/osGex0o0II/E-Detection/releases/download/v2.0.5/E-Detection-Setup.exe";
 
     [Fact]
     public async Task CheckLatest_ReadsOfficialMetadataAndCachesEtag()
@@ -240,8 +240,8 @@ public sealed class UpdateCheckServiceTests
               "immutable": false,
               "assets": [
                 {
-                  "name": "EDetection-Setup-win-x64-portable.exe",
-                  "browser_download_url": "https://github.com/osGex0o0II/E-Detection/releases/download/v2.0.5/EDetection-Setup-win-x64-portable.exe",
+                  "name": "E-Detection-Setup-portable.exe",
+                  "browser_download_url": "https://github.com/osGex0o0II/E-Detection/releases/download/v2.0.5/E-Detection-Setup-portable.exe",
                   "size": 100,
                   "digest": "sha256:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
                 }

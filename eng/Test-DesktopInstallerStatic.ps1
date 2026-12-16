@@ -60,7 +60,7 @@ $requiredLiterals = @(
     @{ Text = "VersionInfoCopyright=Copyright (C) E-Detection OSS"; Message = "Setup executable must carry the copyright notice." },
     @{ Text = "CloseApplications=yes"; Message = "Setup must keep the standard close-applications behavior." },
     @{ Text = "RestartApplications=no"; Message = "Setup must not silently restart the application." },
-    @{ Text = "OutputBaseFilename=EDetection-Setup-{#RuntimeIdentifier}"; Message = "Output filename must use the stable native runtime name." },
+    @{ Text = "OutputBaseFilename=E-Detection-Setup"; Message = "Output filename must use the stable native runtime name." },
     @{ Text = "[Languages]"; Message = "The installer must declare its Simplified Chinese language." },
     @{ Text = 'Name: "chinesesimplified"; MessagesFile: "compiler:Languages\ChineseSimplified.isl"'; Message = "The installer must use the built-in Simplified Chinese language file." },
     @{ Text = "[InstallDelete]"; Message = "InstallDelete section is required to clean stale product directories." },

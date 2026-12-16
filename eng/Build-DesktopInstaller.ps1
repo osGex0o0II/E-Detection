@@ -183,7 +183,7 @@ if ($LASTEXITCODE -ne 0) {
     throw "Installer build failed with exit code $LASTEXITCODE."
 }
 
-$installerPath = Join-Path $outputFull "EDetection-Setup-$RuntimeIdentifier.exe"
+$installerPath = Join-Path $outputFull "E-Detection-Setup.exe"
 if (!(Test-Path $installerPath)) {
     throw "Installer build failed: expected installer was not found at $installerPath"
 }

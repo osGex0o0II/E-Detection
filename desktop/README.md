@@ -50,10 +50,10 @@ pwsh -File .\desktop\scripts\Test-DesktopSettingsTextScaleSmoke.ps1 -PackagePath
 pwsh -File .\eng\Publish-Desktop.ps1 -RuntimeIdentifier win-x64
 pwsh -File .\desktop\scripts\Test-DesktopPackageHealth.ps1 -PackagePath .\artifacts\desktop\win-x64\publish
 pwsh -File .\eng\Build-DesktopInstaller.ps1 -RuntimeIdentifier win-x64
-pwsh -File .\eng\Test-DesktopInstallerSmoke.ps1 -InstallerPath .\artifacts\desktop\win-x64\installer\EDetection-Setup-win-x64.exe
+pwsh -File .\eng\Test-DesktopInstallerSmoke.ps1 -InstallerPath .\artifacts\desktop\win-x64\installer\E-Detection-Setup.exe
 ```
 
-产物位于 `artifacts/desktop/win-x64/`：`publish/`、`EDetection-win-x64.zip` 与 `installer/EDetection-Setup-win-x64.exe`。
+产物位于 `artifacts/desktop/win-x64/`：`publish/` 与 `installer/E-Detection-Setup.exe`。
 
 安装器按用户安装，默认路径 `%LOCALAPPDATA%\Programs\EDetection`。向导为简体中文，使用现代动态 Windows 11 样式，并提供中文软件特色页；检测到已安装版本时显示维护页，可修复/重新安装或卸载。卸载默认保留 `%LOCALAPPDATA%\E-Detection\Desktop` 中的设置与报告，运行 `Uninstall-Desktop.ps1 -RemoveSettings` 才会删除。
 

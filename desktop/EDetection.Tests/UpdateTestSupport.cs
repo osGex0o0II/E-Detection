@@ -134,13 +134,13 @@ internal sealed class ManualTimeProvider(DateTimeOffset now) : TimeProvider
 
 internal static class UpdateTestData
 {
-    public const string InstallerName = "EDetection-Setup-win-x64.exe";
+    public const string InstallerName = "E-Detection-Setup.exe";
     public const string InstallerUrl =
-        "https://github.com/osGex0o0II/E-Detection/releases/download/v2.0.5/EDetection-Setup-win-x64.exe";
+        "https://github.com/osGex0o0II/E-Detection/releases/download/v2.0.5/E-Detection-Setup.exe";
     public const string ReleaseUrl =
         "https://github.com/osGex0o0II/E-Detection/releases/tag/v2.0.5";
     public const string ChecksumUrl =
-        "https://github.com/osGex0o0II/E-Detection/releases/download/v2.0.5/EDetection-Setup-win-x64.exe.sha256.txt";
+        "https://github.com/osGex0o0II/E-Detection/releases/download/v2.0.5/E-Detection-Setup.exe.sha256.txt";
 
     public static string Sha256(byte[] bytes) =>
         $"sha256:{Convert.ToHexString(SHA256.HashData(bytes))}";

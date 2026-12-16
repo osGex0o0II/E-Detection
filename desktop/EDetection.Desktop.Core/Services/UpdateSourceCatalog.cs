@@ -13,7 +13,7 @@ public static class UpdateSourceCatalog
 {
     public const string Owner = "osGex0o0II";
     public const string Repository = "E-Detection";
-    public const string InstallerFileName = "EDetection-Setup-win-x64.exe";
+    public const string InstallerFileName = "E-Detection-Setup.exe";
 
     public static readonly Uri RepositoryUri =
         new($"https://github.com/{Owner}/{Repository}/");

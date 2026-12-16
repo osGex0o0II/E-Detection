@@ -4,7 +4,7 @@ using EDetection.Desktop.Models;
 namespace EDetection.Desktop.Services;
 
 /// <summary>
-/// Downloads the exact <c>EDetection-Setup-win-x64.exe</c> asset and validates
+/// Downloads the exact <c>E-Detection-Setup.exe</c> asset and validates
 /// its size and SHA-256 before moving it out of the <c>.download</c> staging
 /// file.  Mirrors only supply bytes; the expected digest comes from official
 /// GitHub metadata or the official checksum asset.

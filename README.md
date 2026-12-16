@@ -28,7 +28,7 @@ Windows 10（1809+）/ 11 · x64 · 本地运行。
 
 ## 快速开始
 
-1. 从 [Releases](https://github.com/osGex0o0II/E-Detection/releases/latest) 下载安装器或便携 ZIP；便携版解压后运行 `Install-Desktop.ps1`。
+1. 从 [Releases](https://github.com/osGex0o0II/E-Detection/releases/latest) 下载并运行 Windows x64 安装包。
 2. 选择 CSV 输入、报告输出目录，按需调整阈值。
 3. 导出时开启“生成 Excel 报告”，点击“开始检测”。
 
@@ -42,4 +42,4 @@ CSV 只读，不覆盖原文件。
 
 签名状态见 [Releases](https://github.com/osGex0o0II/E-Detection/releases/latest)；未签名安装包可能触发安全提示。SHA-256 仅验证文件完整性，不能验证发布者身份。
 
-本项目使用 [MIT 许可证](LICENSE)，版权归 E-Detection contributors 所有。v2.0.3 及更早版本的二进制发布包在 MIT 许可证引入仓库之前构建，未随包附带 `LICENSE`；从 2.0.4 起，安装器与便携 ZIP 均附带 `LICENSE` 和 `THIRD-PARTY-NOTICES.md`。安全漏洞请按 [安全策略](.github/SECURITY.md) 私下报告，不要公开 Issue。参与与支持见 [贡献指南](.github/CONTRIBUTING.md)、[行为准则](.github/CODE_OF_CONDUCT.md) 与 [支持](.github/SUPPORT.md)。
+本项目使用 [MIT 许可证](LICENSE)，版权归 E-Detection contributors 所有。v2.0.3 及更早版本的二进制发布包在 MIT 许可证引入仓库之前构建，未随包附带 `LICENSE`；从 2.0.4 起，安装器附带 `LICENSE` 和 `THIRD-PARTY-NOTICES.md`。安全漏洞请按 [安全策略](.github/SECURITY.md) 私下报告，不要公开 Issue。参与与支持见 [贡献指南](.github/CONTRIBUTING.md)、[行为准则](.github/CODE_OF_CONDUCT.md) 与 [支持](.github/SUPPORT.md)。

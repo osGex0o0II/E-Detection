@@ -8,4 +8,4 @@ contact_links:
     about: 请私下报告安全漏洞，不要创建公开 Issue
   - name: 最新发布
     url: https://github.com/osGex0o0II/E-Detection/releases/latest
-    about: 下载安装器或便携版，查看发布说明
+    about: 下载 Windows 安装包，查看发布说明

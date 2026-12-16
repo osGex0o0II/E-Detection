@@ -5,10 +5,12 @@ namespace EDetection.Tests;
 public sealed class UpdateTrustPolicyTests
 {
     [Theory]
-    [InlineData("EDetection-Setup-win-x64.exe", true)]
-    [InlineData("edetection-setup-win-x64.exe", true)]
+    [InlineData("E-Detection-Setup.exe", true)]
+    [InlineData("e-detection-setup.exe", true)]
     [InlineData("EDetection-Setup-win-arm64.exe", false)]
-    [InlineData("EDetection-Setup-win-x64-portable.exe", false)]
+    [InlineData("E-Detection-Setup-portable.exe", false)]
+    [InlineData("EDetection-Setup-win-x64.exe", false)]
+    [InlineData("E-Detection.exe", false)]
     [InlineData("other.exe", false)]
     public void OnlyTheExactInstallerNameIsAccepted(string name, bool expected)
     {
@@ -33,7 +35,7 @@ public sealed class UpdateTrustPolicyTests
         var second = new string('B', 64);
         var text = $"""
             {first}  other.exe
-            {second}  EDetection-Setup-win-x64.exe
+            {second}  E-Detection-Setup.exe
             """;
 
         Assert.True(UpdateTrustPolicy.TryParseChecksumText(
@@ -44,10 +46,10 @@ public sealed class UpdateTrustPolicyTests
     }
 
     [Theory]
-    [InlineData("https://github.com/osGex0o0II/E-Detection/releases/download/v2.0.5/EDetection-Setup-win-x64.exe", true)]
+    [InlineData("https://github.com/osGex0o0II/E-Detection/releases/download/v2.0.5/E-Detection-Setup.exe", true)]
     [InlineData("https://github.com/osGex0o0II/E-Detection/releases/download/v2.0.5/Other.exe", false)]
-    [InlineData("https://example.test/EDetection-Setup-win-x64.exe", false)]
-    [InlineData("http://github.com/osGex0o0II/E-Detection/releases/download/v2.0.5/EDetection-Setup-win-x64.exe", false)]
+    [InlineData("https://example.test/E-Detection-Setup.exe", false)]
+    [InlineData("http://github.com/osGex0o0II/E-Detection/releases/download/v2.0.5/E-Detection-Setup.exe", false)]
     public void OnlyOfficialHttpsAssetsAreEligible(string url, bool expected)
     {
         Assert.Equal(
@@ -67,7 +69,7 @@ public sealed class UpdateTrustPolicyTests
         Assert.False(UpdateTrustPolicy.CanAutoDownload(metadata with { InstallerDigest = "" }));
         Assert.False(UpdateTrustPolicy.CanAutoDownload(metadata with
         {
-            InstallerDownloadUrl = "https://example.test/EDetection-Setup-win-x64.exe",
+            InstallerDownloadUrl = "https://example.test/E-Detection-Setup.exe",
         }));
         Assert.False(UpdateTrustPolicy.CanAutoDownload(metadata with
         {

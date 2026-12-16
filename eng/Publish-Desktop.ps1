@@ -5,9 +5,7 @@ param(
     [ValidateSet("Debug", "Release")]
     [string]$Configuration = "Release",
 
-    [string]$DotNetPath = "",
-
-    [switch]$NoZip
+    [string]$DotNetPath = ""
 )
 
 $ErrorActionPreference = "Stop"
@@ -26,8 +24,7 @@ $projectPath = Join-Path $repoRoot "desktop\EDetection.Desktop\EDetection.Deskto
 $solutionPath = Join-Path $repoRoot "desktop\EDetection.Desktop.slnx"
 $artifactRoot = Join-Path $repoRoot "artifacts\desktop\$RuntimeIdentifier"
 $publishDir = Join-Path $artifactRoot "publish"
-$zipPath = Join-Path $artifactRoot "EDetection-$RuntimeIdentifier.zip"
-$installerName = "EDetection-Setup-$RuntimeIdentifier.exe"
+$installerName = "E-Detection-Setup.exe"
 $installFilesManifestName = "install-files.txt"
 
 function Get-RelativePackageFiles([string]$Path) {
@@ -65,6 +62,7 @@ New-Item -ItemType Directory -Force -Path $publishDirFull | Out-Null
 Write-Host "Using dotnet: $DotNetPath"
 Write-Host "Restoring desktop solution..."
 & $DotNetPath restore $solutionPath
+if ($LASTEXITCODE -ne 0) { throw "Desktop restore failed with exit code $LASTEXITCODE." }
 
 Write-Host "Publishing native .NET desktop app for $RuntimeIdentifier..."
 & $DotNetPath publish $projectPath `
@@ -219,19 +217,6 @@ $installTextPath = Join-Path $publishDir "INSTALL.txt"
     "  To update, run the newer setup wizard and follow the on-screen prompts."
     "  To uninstall, use Windows Settings > Installed apps, or run unins000.exe from the install folder."
     ""
-    "Advanced portable install for the current Windows user:"
-    "  powershell -ExecutionPolicy Bypass -File .\Install-Desktop.ps1"
-    ""
-    "Advanced install without shortcuts:"
-    "  powershell -ExecutionPolicy Bypass -File .\Install-Desktop.ps1 -NoDesktopShortcut -NoStartMenuShortcut"
-    ""
-    "Advanced install to a custom location:"
-    "  powershell -ExecutionPolicy Bypass -File .\Install-Desktop.ps1 -InstallDirectory ""D:\Apps\EDetection"""
-    ""
-    "Advanced portable uninstall:"
-    "  powershell -ExecutionPolicy Bypass -File .\Uninstall-Desktop.ps1"
-    "  If this command is run inside a setup-wizard install, it delegates to the Windows setup uninstaller."
-    ""
     "This package runs the native C# + .NET detection backend."
     "Release assets may be signed or intentionally unsigned. Check the corresponding GitHub Release; unsigned installers may trigger Unknown Publisher or SmartScreen warnings."
     "SHA-256 verifies file integrity, not publisher identity."
@@ -268,21 +253,4 @@ if (Test-Path $smokeResultsPath) {
     Remove-Item -LiteralPath $smokeResultsPath -Recurse -Force
 }
 
-if (!$NoZip) {
-    $legacyZipPaths = Get-ChildItem -LiteralPath $artifactRoot -File -Filter "E-Detection.Desktop-$RuntimeIdentifier*.zip"
-    foreach ($legacyZipPath in $legacyZipPaths) {
-        Remove-Item -LiteralPath $legacyZipPath.FullName -Force
-    }
-
-    if (Test-Path $zipPath) {
-        Remove-Item -LiteralPath $zipPath -Force
-    }
-
-    Write-Host "Creating archive..."
-    Compress-Archive -Path (Join-Path $publishDir "*") -DestinationPath $zipPath
-}
-
 Write-Host "Publish output: $publishDir"
-if (!$NoZip) {
-    Write-Host "Archive: $zipPath"
-}

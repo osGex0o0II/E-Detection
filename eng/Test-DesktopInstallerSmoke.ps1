@@ -207,7 +207,7 @@ $scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $repoRoot = Resolve-Path (Join-Path $scriptDir "..")
 
 if ([string]::IsNullOrWhiteSpace($InstallerPath)) {
-    $InstallerPath = Join-Path $repoRoot "artifacts\desktop\win-x64\installer\EDetection-Setup-win-x64.exe"
+    $InstallerPath = Join-Path $repoRoot "artifacts\desktop\win-x64\installer\E-Detection-Setup.exe"
 }
 
 $installerFull = Resolve-FullPath ((Resolve-Path $InstallerPath).Path)

@@ -23,8 +23,8 @@ body:
     attributes:
       label: 安装方式
       options:
-        - 安装器（EDetection-Setup-win-x64.exe）
-        - 便携 ZIP
+        - 安装器（E-Detection-Setup.exe）
+        - 旧版便携 ZIP
         - 源码构建
     validations:
       required: true
