@@ -6,7 +6,7 @@
 
 E-Detection 是 Windows 桌面工作台，输入 SCADA/电力监控 CSV 日报，输出电气异常 Excel 报告。UI 使用 WinUI 3 + Windows App SDK 2.7.0，自包含发布，不依赖预装 Windows App Runtime；`native` 是唯一运行后端，不存在 Python 运行时、wheelhouse 或双后端分支。
 
-`EDetection.Domain` 目前仅为标记程序集，业务模型主要位于 `EDetection.NativeCore` 与 `EDetection.Desktop.Core`。
+`EDetection.Domain` 包含运行结果、终态、设备档案、测量质量策略和同表回路比较规则，业务模型主要位于 `EDetection.NativeCore` 与 `EDetection.Desktop.Core`。
 
 ## 分层与依赖
 
@@ -18,20 +18,22 @@ Desktop
 │                └─► NativeCore
 ├── Infrastructure ──► Domain
 │                  └─► NativeCore
-└── NativeCore          （无项目引用）
+└── NativeCore ──► Domain
     ├── Services/       （CSV、编排、汇总、报告）
     └── Detection/      （纯行级规则管线）
 ```
 
 | 项目 | 目标框架 | 直接项目引用 | 关键约束 |
 | --- | --- | --- | --- |
-| `EDetection.Domain` | `net11.0` | — | 仅 `DomainAssemblyMarker`；不得引用 WinUI / Windows App SDK。 |
-| `EDetection.NativeCore` | `net11.0` | — | 纯检测核心；不得引用 WinUI、Windows App SDK 或 `Desktop.Core`；`Detection/` 规则管线不依赖后端服务或文件 IO。 |
+| `EDetection.Domain` | `net11.0` | — | 运行终态、设备档案、测量质量与高压比较规则；不得引用 WinUI / Windows App SDK。 |
+| `EDetection.NativeCore` | `net11.0` | `Domain` | 纯检测核心；不得引用 WinUI、Windows App SDK 或 `Desktop.Core`；`Detection/` 规则管线不依赖后端服务或文件 IO。 |
 | `EDetection.Infrastructure` | `net11.0` | `Domain`、`NativeCore` | 只做 DI 适配，不承载规则。 |
 | `EDetection.Desktop.Core` | `net11.0` | `Domain`、`NativeCore` | WinUI-free；不得引用 `Infrastructure`。 |
 | `EDetection.Desktop` | `net11.0-windows10.0.26100.0` | `Desktop.Core`、`Infrastructure`、`NativeCore` | 唯一 WinUI 壳；不承载规则。 |
 | `EDetection.Tests` | `net11.0` | `Desktop.Core`、`Domain`、`Infrastructure` | xUnit v3，组合根与架构测试。 |
 | `EDetection.SmokeTests` | `net11.0` | `Desktop.Core`、`NativeCore` | 无界面控制台冒烟；启动时断言未加载 UI 运行时。 |
+
+`WindowPlacementController` 管理窗口位置、DPI 和最小尺寸。`ReportDetailViewModel` 负责明细分组、排序和筛选项同步，按类型名称保留选择，类型消失时回到全部类型。
 
 依赖方向只允许向下。新增引用前，确认不破坏 `Domain` / `Desktop.Core` 的 WinUI-free 约束与 `NativeCore` 的独立运行能力。
 
@@ -39,7 +41,7 @@ Desktop
 
 `EDetection.Domain`、`EDetection.Infrastructure` 与 `Desktop.Core` 的名称是刻意保留的架构接缝，不是待清理的历史包袱：
 
-- `EDetection.Domain` 固定领域类型的归属；即使当前只有标记程序集，也用于阻止核心逻辑向 WinUI 或宿主层反向渗透。
+- `EDetection.Domain` 固定领域类型的归属；用于阻止核心逻辑向 WinUI 或宿主层反向渗透。
 - `EDetection.Infrastructure` 隔离 DI 与宿主适配，使 `NativeCore` 不依赖桌面运行时；替换后端或接入新宿主时只改这一层。
 - `Desktop.Core` 承载可无界面测试的应用服务，明确 WinUI 壳之外的可测试边界。
 
@@ -53,7 +55,10 @@ Desktop
 | --- | --- |
 | `NativeDetectionBackendService.Detection.cs` | `RunDetectionAsync` 入口、输入校验、文件枚举、事件发出、汇总与报告。 |
 | `NativeDetectionBackendService.Configuration.cs` | 配置加载、阈值校验、CSV 递归枚举。 |
-| `NativeDetectionBackendService.Csv.cs` | 编码候选、CSV 分词、列名归一化、无效值与统计尾行。 |
+| `TelemetryCsv.cs` | 共用编码识别、CSV 分词、统计行过滤和数值解析，调用领域层质量策略。 |
+| `NativeDetectionBackendService.Csv.cs` | 变压器列名、单位和测量字段识别。 |
+| `FeederReportReader.cs` | 高压八列回路识别、设备档案匹配和同表同等级比较。 |
+| `HourlySeries.cs` | 高低压共用的整点解析、重复时点检查与全天覆盖判断。 |
 | `NativeDetectionBackendService.Analysis.cs` | 单文件分析：解析行、组装 `DetectionRowContext`、调用管线、判定离线与传感器状态。 |
 | `NativeDetectionBackendService.RuleOptions.cs` | `NativeDetectionConfig` → `DetectionRuleOptions` 映射；配置与纯规则管线的适配层。 |
 | `NativeDetectionBackendService.Rules.cs` | 仅保留离线无效观测计数与传感器状态辅助；规则实现已移入 `Detection/`。 |
@@ -63,8 +68,11 @@ Desktop
 | `Detection/FreezeRowDetector.cs` | 行序列冻结/恒定检测、待机行抑制与 `FreezeDetectionRow`。 |
 | `Detection/DetectionMath.cs` | 相别映射、中位数、电流活跃判断等辅助。 |
 | `NativeDetectionBackendService.Details.cs` | 异常详情、PT/不平衡/CT 文本、HMAC 对等追踪。 |
-| `NativeDetectionBackendService.Summaries.cs` | 设备分组与汇总（完整规范化业务位置 + 设备身份，编号变压器保留完整相对目录/文件名前缀）、问题类型统计、严重等级、首末时间、报告日期提取。 |
-| `NativeDetectionBackendService.Reporting.cs` | 六表 OpenXML 工作簿、样式、冻结/筛选、XML 与工作表契约校验、原子发布。 |
+| `NativeDetectionBackendService.Summaries.cs` | 明细生成、严重等级、建议、设备位置与日期提取。 |
+| `NativeDetectionBackendService.Reporting.cs` | 将内部配置和传感器状态转换为报告行。 |
+| `ReportComposer.Statistics.cs` | 按设备身份分组，汇总问题类型和首末时间。工作台与报告共用本次统计结果。 |
+| `ReportComposer.cs`、`ReportDocument.cs` | 用完整明细生成六张按需读取的数据表。受影响字段与严重等级使用业务标记，Excel 写入器负责映射到样式。 |
+| `ExcelReportWriter.cs` | 在 NativeCore 内独立处理 OpenXML、样式、冻结与筛选、工作表校验和原子发布。 |
 | `NativeDetectionBackendService.Models.cs` | 内部配置、列组、位置、行/文件分析与传感器状态记录（含跳过行）。 |
 
 公开类型包括 `DetectionRequest`、`DetectionBackendEvent`、`IDetectionBackendService`、`DetectionExecutionService`、`NativeDetectionBackendService`、`DetectionBackendServiceFactory`、`NativeParityTrace`、`ReportDetailPreview`、`ReportDeviceSummary`、`ReportIssueType`、`ReportSensorOverview`、`DetectionRowContext`、`DetectionRuleOptions`、`IDetectionRowRule`、`DetectionRowRulePipeline`、`FreezeDetectionRow`、`FreezeRowDetector` 与 `SemanticVersionComparer`。配置、列组、行与文件分析、设备分组、传感器状态等辅助类型保持 `private`；规则可脱离后端服务独立测试。
@@ -76,7 +84,7 @@ Desktop
 ```text
 NativeDetectionBackendService.Analysis.cs
   ├─ BuildRowVoltageValues / BuildRowNumericValues
-  │     └─ 重复列组先取平均；只保留本行存在且未被无效值规则剔除的数值
+  │     └─ 重复测点跳过文件，每个测量单元格只解析一次，按测量类型判断有效性
   ├─ new DetectionRowContext(电压、电流、有功、功率因数、温度, 电压列数)
   ├─ DetectionRowRulePipeline.Default.Evaluate(context, ToRuleOptions(config))
   │     ├─ VoltageAnomalyRule
@@ -197,7 +205,7 @@ services.AddSingleton<MainWindow>();
 
 `AddDesktopCore()` 注册设置、报告、运行状态与可选网络服务；`AddInfrastructure()` 注册 `IDetectionBackendService` 的原生实现。`AppHost` 另外注册凭据存储、启动集成与 UI 对象。
 
-所有服务均为单例。`MainViewModel` 目前通过 `DetectionBackendServiceFactory.CreateDefault()` 创建检测后端；容器中的 `IDetectionBackendService` 与工厂返回同一实现，便于组合根测试与无界面替换。
+桌面组合根向 `MainViewModel` 注入 `IDetectionBackendService`。每次启动都会创建独立的事件队列，工厂仅保留给兼容调用方。
 
 ## 启动与单实例
 
@@ -222,25 +230,21 @@ App.OnLaunched
 ```text
 MainWindow / RunSetupView
   └─ MainViewModel.StartCommand
-      ├─ EnsureReadyToStartAsync        # 输入、配置、输出目录检查
-      ├─ FlushDetectionConfig()         # 提交并保存用户阈值
-      ├─ EnsureEffectiveConfigPath()    # 确保存在用户 config
-      ├─ ValidateReportFileNameTemplateForRun() # WriteReport=true 时校验模板
-      ├─ ResetRunState()                # 清理上次摘要、筛选、运行记录筛选、进度（保留运行记录）
-      ├─ new DetectionRequest { ... }
-      ├─ new CancellationTokenSource()
-      ├─ new Progress<DetectionBackendEvent>(HandleBackendEvent)
-      └─ DetectionExecutionService.RunAsync(
-             DetectionBackendServiceFactory.CreateDefault(),
-             request, progress, token)
-             └─ Task.Run(...)
-                 └─ NativeDetectionBackendService.RunDetectionAsync
+      ├─ FlushDetectionConfig()
+      ├─ EnsureReadyToStartAsync()
+      ├─ TryValidateReportFileNameTemplateForRun()
+      ├─ ResetRunState()
+      └─ DetectionRunSession.ExecuteAsync(_backend, request, HandleBackendEvent, token)
+          └─ DetectionExecutionService.RunAsync
+              └─ NativeDetectionBackendService.RunDetectionAsync
 ```
+
+每个会话独立接收事件。消费者按顺序应用进度，等待后台任务成功返回后才提交首个完成事件。发生错误或取消时丢弃待提交的完成事件。缺少完成事件时不能显示成功。成功后缓存汇报文本，释放本次完整明细，保留界面预览。报告写入事件更新路径，完成时才写入历史。
 
 `RunDetectionAsync` 的顺序：
 
 1. 校验 `InputDirectory` 非空且存在，解析输入/输出根目录。
-2. 加载 `ConfigPath`；缺失时使用默认值，JSON 无效或阈值倒置时发出 `error` 并返回 1。
+2. 未指定 `ConfigPath` 时使用默认值。已指定路径不存在、JSON 无效或阈值倒置时发出 `error` 并返回 1。
 3. 枚举 `*.csv`（递归、忽略不可访问目录、跳过 reparse point、按 `OrdinalIgnoreCase` 排序）。
 4. 发出 `run_started`。
 5. 逐文件分析，每个文件发出 `file_result` 与 `file_progress`。
@@ -276,7 +280,7 @@ MainWindow / RunSetupView
 ## 报告生成与 OpenXML 工作簿
 
 ```text
-reportDetails（按严重等级排序的全部明细）
+FullDetails（按严重等级排序的全部明细）
 sensorStatusRows + skippedStatusRows（每个文件的传感器/跳过状态）
   ├─ BuildDeviceGroups        → 完整规范化业务位置 + 设备身份分组（工作台与本表共用）
   ├─ BuildOverviewRows        → 检测概览
