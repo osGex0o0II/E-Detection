@@ -149,11 +149,19 @@ function LooksLikeExistingProductDirectory(Dir: string): Boolean;
 begin
   Result :=
     (
-      (FileExists(AddBackslash(Dir) + '{#AppExeName}') or FileExists(AddBackslash(Dir) + 'EDetection.exe')) and
+      FileExists(AddBackslash(Dir) + '{#AppExeName}') and
       (
         FileExists(AddBackslash(Dir) + 'release-info.txt') or
         FileExists(AddBackslash(Dir) + 'unins000.dat') or
-        FileExists(AddBackslash(Dir) + 'E-Detection.dll') or FileExists(AddBackslash(Dir) + 'EDetection.dll')
+        FileExists(AddBackslash(Dir) + 'E-Detection.dll')
+      )
+    ) or
+    (
+      FileExists(AddBackslash(Dir) + 'EDetection.exe') and
+      (
+        FileExists(AddBackslash(Dir) + 'release-info.txt') or
+        FileExists(AddBackslash(Dir) + 'unins000.dat') or
+        FileExists(AddBackslash(Dir) + 'EDetection.dll')
       )
     ) or
     (

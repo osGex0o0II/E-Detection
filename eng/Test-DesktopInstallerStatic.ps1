@@ -126,10 +126,17 @@ Assert-DoesNotMatch `
     "ExpandConstant\('\{autopf\}'\)" `
     "The default per-user directory under {localappdata}\Programs must not be rejected as an unsafe Program Files location."
 
-Assert-MatchesRegex `
-    $content `
-    "function\s+LooksLikeExistingProductDirectory[\s\S]*?EDetection\.Desktop\.exe[\s\S]*?EDetection\.Desktop\.dll[\s\S]*?EDetection\.dll" `
-    "Product directory detection must require the app executable and product marker files."
+Assert-ContainsLiteral $content '#define AppExeName "E-Detection.exe"' "Unexpected desktop entry point."
+$recognition = [regex]::Match($content, '(?s)function LooksLikeExistingProductDirectory.*?end;').Value
+foreach ($pair in @(
+    @{ Exe = '{#AppExeName}'; Dll = 'E-Detection.dll' },
+    @{ Exe = 'EDetection.exe'; Dll = 'EDetection.dll' },
+    @{ Exe = 'EDetection.Desktop.exe'; Dll = 'EDetection.Desktop.dll' }
+)) {
+    $exe = [regex]::Escape("FileExists(AddBackslash(Dir) + '$($pair.Exe)')")
+    $dll = [regex]::Escape("FileExists(AddBackslash(Dir) + '$($pair.Dll)')")
+    Assert-MatchesRegex $recognition "(?s)$exe\s+and\s+\((?:(?!\)\s+or\s+\().)*?$dll" "Missing executable and marker check for $($pair.Exe)."
+}
 
 Assert-MatchesRegex `
     $content `
