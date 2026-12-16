@@ -116,6 +116,16 @@ internal static class TransformerFileAnalyzer
             static group => group.Name,
             static _ => new NativeSensorColumnState(),
             StringComparer.Ordinal);
+        // Only the synchronous row rules see these buffers. Retained evidence owns a separate snapshot.
+        var rowVoltageValues = new Dictionary<string, double>(StringComparer.Ordinal);
+        var rowCurrentValues = new Dictionary<string, double>(StringComparer.Ordinal);
+        var rowActivePowerValues = new Dictionary<string, double>(StringComparer.Ordinal);
+        var rowPowerFactorValues = new Dictionary<string, double>(StringComparer.Ordinal);
+        var rowTemperatureValues = new Dictionary<string, double>(StringComparer.Ordinal);
+        var reactive = new Dictionary<string, double>(StringComparer.Ordinal);
+        var context = new DetectionRowContext(rowVoltageValues, rowCurrentValues, rowActivePowerValues,
+            rowPowerFactorValues, rowTemperatureValues, voltageColumns.Count);
+        var allLineVoltages = lineColumns.Count == voltageColumns.Count;
         var dataRows = 0;
         foreach (var cells in Records(lines, timeIndex, matchedTimeHeader, cancellationToken))
         {
@@ -126,37 +136,27 @@ internal static class TransformerFileAnalyzer
 
             var rowTime = timeIndex < cells.Count ? cells[timeIndex] : "";
             dataRows++;
-            var rowVoltageValues = MeasurementReader.ReadMeasurements(cells, voltageColumns, offlineInvalidCounts, sensorStates);
-            var rowCurrentValues = MeasurementReader.ReadMeasurements(cells, currentColumns, offlineInvalidCounts, sensorStates);
-            var rowActivePowerValues = MeasurementReader.ReadMeasurements(cells, activePowerColumns, offlineInvalidCounts, sensorStates);
-            var rowPowerFactorValues = MeasurementReader.ReadMeasurements(cells, powerFactorColumns, offlineInvalidCounts, sensorStates);
-            var rowTemperatureValues = MeasurementReader.ReadMeasurements(cells, temperatureColumns, offlineInvalidCounts, sensorStates);
-            var reactive = MeasurementReader.ReadMeasurements(cells, reactivePowerColumns, offlineInvalidCounts, sensorStates);
-            var rowFreezeCoreValues = MeasurementReader.BuildReportValues(rowVoltageValues, rowCurrentValues, rowActivePowerValues);
-            var rowFreezeAuxValues = MeasurementReader.BuildReportValues(reactive, rowPowerFactorValues);
-            var rowLineVoltageValues = rowVoltageValues.Where(p => lineColumns.Contains(p.Key))
-                .ToDictionary(StringComparer.Ordinal);
-            var rowTypes = DetectionRowRulePipeline.Default
-                .Evaluate(
-                    new DetectionRowContext(
-                        rowVoltageValues,
-                        rowCurrentValues,
-                        rowActivePowerValues,
-                        rowPowerFactorValues,
-                        rowTemperatureValues,
-                        voltageColumns.Count),
-                    config)
-                .ToList();
+            MeasurementReader.ReadMeasurements(rowVoltageValues, cells, voltageColumns, offlineInvalidCounts, sensorStates);
+            MeasurementReader.ReadMeasurements(rowCurrentValues, cells, currentColumns, offlineInvalidCounts, sensorStates);
+            MeasurementReader.ReadMeasurements(rowActivePowerValues, cells, activePowerColumns, offlineInvalidCounts, sensorStates);
+            MeasurementReader.ReadMeasurements(rowPowerFactorValues, cells, powerFactorColumns, offlineInvalidCounts, sensorStates);
+            MeasurementReader.ReadMeasurements(rowTemperatureValues, cells, temperatureColumns, offlineInvalidCounts, sensorStates);
+            MeasurementReader.ReadMeasurements(reactive, cells, reactivePowerColumns, offlineInvalidCounts, sensorStates);
+            var rowTypes = DetectionRowRulePipeline.Default.Evaluate(context, config);
             trace?.RecordRaw(rowTypes);
-            var reportValues = MeasurementReader.BuildReportValues(
-                rowVoltageValues,
-                rowCurrentValues,
-                rowActivePowerValues,
-                rowPowerFactorValues,
-                rowTemperatureValues,
-                reactive);
+            var reportValues = new Dictionary<string, double>(measurements.Count, StringComparer.Ordinal);
+            CopyValues(rowVoltageValues, reportValues);
+            CopyValues(rowCurrentValues, reportValues);
+            CopyValues(rowActivePowerValues, reportValues);
+            CopyValues(rowPowerFactorValues, reportValues);
+            CopyValues(rowTemperatureValues, reportValues);
+            CopyValues(reactive, reportValues);
+
+            // Freeze checks read fixed sets of keys. Phase aliases must stay out of line-voltage checks.
+            var lineValues = allLineVoltages ? reportValues : rowVoltageValues
+                .Where(pair => lineColumns.Contains(pair.Key)).ToDictionary(StringComparer.Ordinal);
             rowAnalyses.Add(new NativeRowAnalysis(rowTime, rowTypes,
-                new FreezeDetectionRow(rowFreezeCoreValues, rowFreezeAuxValues, rowLineVoltageValues), reportValues));
+                new FreezeDetectionRow(reportValues, reportValues, lineValues), reportValues));
         }
 
         if (dataRows == 0)
@@ -171,6 +171,7 @@ internal static class TransformerFileAnalyzer
         for (var rowIndex = 0; rowIndex < rowAnalyses.Count; rowIndex++)
         {
             cancellationToken.ThrowIfCancellationRequested();
+            if (rowAnalyses[rowIndex].AnomalyTypes.Count == 0 && freezeResults[rowIndex].Labels.Count == 0) continue;
             var rowTypes = rowAnalyses[rowIndex]
                 .AnomalyTypes
                 .Concat(freezeResults[rowIndex].Labels)
@@ -291,5 +292,10 @@ internal static class TransformerFileAnalyzer
                 detailPreview,
                 parityTrace)
             : NativeFileAnalysis.Normal(fileName, sensorMissing, sensorStatus, parityTrace);
+    }
+
+    private static void CopyValues(Dictionary<string, double> source, Dictionary<string, double> target)
+    {
+        foreach (var (name, value) in source) target.Add(name, value);
     }
 }

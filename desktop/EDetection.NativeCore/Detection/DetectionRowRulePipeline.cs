@@ -71,12 +71,13 @@ public sealed class VoltageAnomalyRule : IDetectionRowRule
                 foreach (var (name, value) in values)
                 {
                     var deviation = Math.Abs(value - median) / median;
+                    if (!(deviation > 0.30)) continue;
                     var otherDeviation = values
                         .Where(pair => pair.Key != name)
                         .Select(pair => Math.Abs(pair.Value - median) / median)
                         .DefaultIfEmpty(0)
                         .Max();
-                    if (deviation > 0.30 && otherDeviation < 0.15)
+                    if (otherDeviation < 0.15)
                     {
                         hasPtAnomaly = true;
                         if (options.DetailOutputEnabled)
@@ -98,27 +99,19 @@ public sealed class VoltageAnomalyRule : IDetectionRowRule
 
         if (values.Count >= 2 && active && !allOff && !hasPtAnomaly && mean != 0)
         {
-            var imbalancedValues = values
-                .Select(pair => new
-                {
-                    pair.Key,
-                    pair.Value,
-                    Deviation = Math.Abs(pair.Value - mean) / mean,
-                })
-                .Where(pair => pair.Deviation > options.VoltageImbalanceThreshold)
-                .ToList();
-            if (options.DetailOutputEnabled)
+            foreach (var (name, value) in values)
             {
-                foreach (var pair in imbalancedValues)
+                var deviation = Math.Abs(value - mean) / mean;
+                if (!(deviation > options.VoltageImbalanceThreshold)) continue;
+                if (!options.DetailOutputEnabled)
                 {
-                    var phase = DetectionMath.PhaseForVoltageColumn(pair.Key);
-                    issueTypes.Add(
-                        $"{phase}电压电压不平衡:{pair.Value.ToString("F1", CultureInfo.InvariantCulture)}:偏差{pair.Deviation.ToString("F3", CultureInfo.InvariantCulture)}");
+                    issueTypes.Add("相电压不平衡");
+                    break;
                 }
-            }
-            else if (imbalancedValues.Count > 0)
-            {
-                issueTypes.Add("相电压不平衡");
+
+                var phase = DetectionMath.PhaseForVoltageColumn(name);
+                issueTypes.Add(
+                    $"{phase}电压电压不平衡:{value.ToString("F1", CultureInfo.InvariantCulture)}:偏差{deviation.ToString("F3", CultureInfo.InvariantCulture)}");
             }
         }
 

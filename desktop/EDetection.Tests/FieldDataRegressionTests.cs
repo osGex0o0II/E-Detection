@@ -50,6 +50,26 @@ public sealed class FieldDataRegressionTests
         }
     }
 
+    [Fact]
+    public async Task ReusedMeasurementBuffersDoNotCarryMissingValuesAcrossHours()
+    {
+        var events = await Detect("time,Uab,Ubc,Uca,Ia\n0,315,380,381,27\n1,316,380,381,\n2,317,380,381,35");
+        var details = events.Single(e => e.EventName == "report_summary").FullDetails!;
+        var day = Assert.IsType<EDetection.NativeCore.Detection.PhaseDay>(details.First().PhaseDay);
+        Assert.Equal(27d, day[3, 0]);
+        Assert.Null(day[3, 1]);
+        Assert.Equal(35d, day[3, 2]);
+        Assert.Contains(details, d => d.ReportValues["Uab"] == 316 && !d.ReportValues.ContainsKey("Ia"));
+    }
+
+    [Fact]
+    public void PlainAndQuotedRecordsPreserveEmptyAndTrimmedFields()
+    {
+        string[] expected = ["", "123", "", "值", ""];
+        Assert.Equal(expected, TelemetryCsv.SplitCsvLine(", 123 , , 值 ,"));
+        Assert.Equal(expected, TelemetryCsv.SplitCsvLine(",\" 123 \", ,\" 值 \","));
+    }
+
     [Theory]
     [InlineData("time,Uab\n\n", "skipped")]
     [InlineData("time,Uab\n平均值,380\n", "skipped")]

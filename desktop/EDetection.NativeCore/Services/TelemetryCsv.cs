@@ -58,6 +58,13 @@ internal static class TelemetryCsv
         while (reader.ReadLine() is { } line)
         {
             cancellationToken.ThrowIfCancellationRequested();
+            if (!quoted && !line.Contains('"'))
+            {
+                lines.Add(line);
+                if (headerOnly) break;
+                continue;
+            }
+
             if (quoted)
             {
                 record.Append('\n');
@@ -205,13 +212,21 @@ internal static class TelemetryCsv
     internal static bool IsStatisticsTailRow(string value)
     {
         var trimmed = value.Trim().TrimEnd(':', '：').TrimEnd();
-        return trimmed.Length > 0
-            && StatisticsFooterLabels.Any(label =>
-                string.Equals(trimmed, label, StringComparison.OrdinalIgnoreCase));
+        if (trimmed.Length == 0) return false;
+        foreach (var label in StatisticsFooterLabels)
+        {
+            if (string.Equals(trimmed, label, StringComparison.OrdinalIgnoreCase)) return true;
+        }
+        return false;
     }
 
     internal static IReadOnlyList<string> SplitCsvLine(string line)
     {
+        if (!line.Contains('"'))
+        {
+            return line.Split(',', StringSplitOptions.TrimEntries);
+        }
+
         var cells = new List<string>();
         var current = new List<char>();
         var inQuotes = false;

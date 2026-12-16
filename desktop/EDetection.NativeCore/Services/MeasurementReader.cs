@@ -6,13 +6,14 @@ internal static class MeasurementReader
 {
     // Column uniqueness and record width have been checked before this point.
     // Each numeric cell is parsed once, with the same quality decision for every consumer.
-    internal static Dictionary<string, double> ReadMeasurements(
+    internal static void ReadMeasurements(
+        Dictionary<string, double> values,
         IReadOnlyList<string> cells,
-        IReadOnlyList<MeasurementColumn> groups,
+        List<MeasurementColumn> groups,
         Dictionary<string, int> invalidCounts,
         Dictionary<string, NativeSensorColumnState> sensorStates)
     {
-        var values = new Dictionary<string, double>(StringComparer.Ordinal);
+        values.Clear();
         foreach (var group in groups)
         {
             var key = group.Name;
@@ -36,21 +37,5 @@ internal static class MeasurementReader
                 state.HasNonZeroValidValue |= quality == MeasurementQuality.Valid && Math.Abs(value) > 0.000_001;
             }
         }
-        return values;
-    }
-
-    internal static Dictionary<string, double> BuildReportValues(
-        params IReadOnlyDictionary<string, double>[] valueSets)
-    {
-        var values = new Dictionary<string, double>(StringComparer.Ordinal);
-        foreach (var valueSet in valueSets)
-        {
-            foreach (var (key, value) in valueSet)
-            {
-                values[key] = value;
-            }
-        }
-
-        return values;
     }
 }

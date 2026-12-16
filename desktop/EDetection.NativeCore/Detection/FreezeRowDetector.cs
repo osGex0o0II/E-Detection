@@ -37,6 +37,7 @@ public static class FreezeRowDetector
     private static readonly string[] NoConstantColumns = [];
     private static readonly string[] FreezeCoreColumns =
         ["Uab", "Ubc", "Uca", "Ia", "Ib", "Ic", "有功功率"];
+    private static readonly string[] CurrentColumns = ["Ia", "Ib", "Ic"];
     private static readonly string[] FreezeNonVoltageColumns =
         ["Ia", "Ib", "Ic", "有功功率"];
 
@@ -96,13 +97,7 @@ public static class FreezeRowDetector
         DetectionRuleOptions options,
         CancellationToken cancellationToken)
     {
-        var results = rows
-            .Select(static _ => new List<FreezeDetectionResult>())
-            .ToList();
-        if (rows.Count == 0)
-        {
-            return results.Select(static _ => new FreezeDetectionResult([], false, [])).ToList();
-        }
+        if (rows.Count == 0) return [];
 
         var scope = NormalizeConstantScope(options.FreezeConstantScope);
 
@@ -178,13 +173,15 @@ public static class FreezeRowDetector
         {
             cancellationToken.ThrowIfCancellationRequested();
             var standby = IsStandbyRow(rows[rowIndex], options);
-            var flatCoreColumns = coreMasks
-                .Where(mask => mask.Mask[rowIndex])
-                .Select(static mask => mask.Column)
-                .ToList();
-            var frozen = flatCoreColumns.Count >= 2 && !standby;
-            var nonVoltageFreeze = flatCoreColumns.Any(column =>
-                FreezeNonVoltageColumns.Contains(column, StringComparer.Ordinal));
+            var flatCount = 0;
+            var nonVoltageFreeze = false;
+            foreach (var (column, mask) in coreMasks)
+            {
+                if (!mask[rowIndex]) continue;
+                flatCount++;
+                nonVoltageFreeze |= Array.IndexOf(FreezeNonVoltageColumns, column) >= 0;
+            }
+            var frozen = flatCount >= 2 && !standby;
 
             var voltageConstant = scope != ConstantScopeDisabled
                 && voltageMasks.Count == VoltageConstantColumns.Length
@@ -195,34 +192,21 @@ public static class FreezeRowDetector
                 // When only they are flat, the row is a voltage constant; when
                 // a current/active-power column is flat too, freeze wins.
                 && !(frozen && nonVoltageFreeze);
-            var auxiliaryColumns = auxiliaryMasks
-                .Where(mask => mask.Value[rowIndex])
-                .Select(static mask => mask.Key)
-                .ToList();
-
-            var labels = new List<string>();
-            var constantColumns = new List<string>();
             if (frozen && (nonVoltageFreeze || !voltageConstant))
             {
-                labels.Add("数据冻结");
+                detailed.Add(new FreezeDetectionResult(["数据冻结"], false, []));
+                continue;
             }
-            else if (voltageConstant || auxiliaryColumns.Count > 0)
+
+            List<string>? constants = voltageConstant ? [.. VoltageConstantColumns] : null;
+            foreach (var (column, mask) in auxiliaryMasks)
             {
-                labels.Add("数据恒定");
-                if (voltageConstant)
-                {
-                    constantColumns.AddRange(VoltageConstantColumns);
-                }
-
-                constantColumns.AddRange(auxiliaryColumns);
+                if (mask[rowIndex]) (constants ??= []).Add(column);
             }
 
-            detailed.Add(new FreezeDetectionResult(
-                labels,
-                VoltageConstant: voltageConstant,
-                ConstantColumns: labels.Contains("数据恒定", StringComparer.Ordinal)
-                    ? constantColumns
-                    : []));
+            detailed.Add(constants is null
+                ? new FreezeDetectionResult([], false, [])
+                : new FreezeDetectionResult(["数据恒定"], voltageConstant, constants));
         }
 
         return detailed;
@@ -233,13 +217,12 @@ public static class FreezeRowDetector
 
     private static bool HasActiveCurrent(FreezeDetectionRow row, DetectionRuleOptions options)
     {
-        var currentColumns = new[] { "Ia", "Ib", "Ic" }
-            .Where(column => row.CoreValues.ContainsKey(column))
-            .ToList();
-        return currentColumns.Count > 0
-               && currentColumns.Any(column =>
-                   (DetectionMath.GetOptionalValue(row.CoreValues, column) ?? 0)
-                   >= options.CurrentActiveMinThreshold);
+        foreach (var column in CurrentColumns)
+        {
+            if (row.CoreValues.TryGetValue(column, out var current) && current >= options.CurrentActiveMinThreshold)
+                return true;
+        }
+        return false;
     }
 
     private static IReadOnlyList<bool> DetectConstantRun(
@@ -364,29 +347,21 @@ public static class FreezeRowDetector
 
     private static bool IsStandbyRow(FreezeDetectionRow row, DetectionRuleOptions options)
     {
-        var currentColumns = new[] { "Ia", "Ib", "Ic" }
-            .Where(column => row.CoreValues.ContainsKey(column))
-            .ToList();
-        if (currentColumns.Count == 0)
+        var hasCurrent = false;
+        foreach (var column in CurrentColumns)
         {
-            return false;
+            if (!row.CoreValues.TryGetValue(column, out var current)) continue;
+            if (!(Math.Abs(current) < options.CurrentActiveMinThreshold)) return false;
+            hasCurrent = true;
         }
+        if (!hasCurrent) return false;
 
-        var allCurrentLow = currentColumns.All(column =>
-            Math.Abs(DetectionMath.GetOptionalValue(row.CoreValues, column) ?? 0)
-            < options.CurrentActiveMinThreshold);
-        if (!allCurrentLow)
+        foreach (var column in VoltageConstantColumns)
         {
-            return false;
+            if (row.CoreValues.TryGetValue(column, out var voltage)
+                && !(voltage >= options.VoltageMinThreshold && voltage <= options.VoltageMaxThreshold))
+                return false;
         }
-
-        var voltageColumns = new[] { "Uab", "Ubc", "Uca" }
-            .Where(column => row.CoreValues.ContainsKey(column))
-            .ToList();
-        return voltageColumns.Count == 0
-            || voltageColumns.All(column =>
-                DetectionMath.GetOptionalValue(row.CoreValues, column) is { } value
-                && value >= options.VoltageMinThreshold
-                && value <= options.VoltageMaxThreshold);
+        return true;
     }
 }

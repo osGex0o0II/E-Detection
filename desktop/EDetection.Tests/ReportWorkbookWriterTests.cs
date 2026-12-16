@@ -10,6 +10,24 @@ public sealed class ReportWorkbookWriterTests
         "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
 
     [Fact]
+    public void BufferedWorksheetKeepsRowOrderAndEscapingAcrossFlushes()
+    {
+        var rows = Enumerable.Range(1, 600)
+            .Select(i => new object?[] { i, $"采样 & <{i}> 🔌" }).ToArray();
+        var xml = ExcelReportWriter.BuildWorksheetXml(rows, CancellationToken.None, autoFilter: true);
+        var sheet = XDocument.Parse(xml);
+        var written = sheet.Descendants(Spreadsheet + "row").ToList();
+        Assert.Equal(rows.Length, written.Count);
+        for (var i = 0; i < written.Count; i++)
+        {
+            var cell = written[i].Elements(Spreadsheet + "c").Last();
+            Assert.Equal($"B{i + 1}", (string?)cell.Attribute("r"));
+            Assert.Equal(rows[i][1], cell.Value);
+        }
+        Assert.Equal("A1:B600", (string?)sheet.Descendants(Spreadsheet + "autoFilter").Single().Attribute("ref"));
+    }
+
+    [Fact]
     public void InlineStringCellsKeepFormulaLikeTextVerbatim()
     {
         var xml = ExcelReportWriter.BuildWorksheetXml(

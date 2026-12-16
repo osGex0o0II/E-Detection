@@ -63,7 +63,7 @@ Desktop
 | `HourlySeries.cs` | 高低压共用的整点解析、重复时点检查与全天覆盖判断。 |
 | `TransformerFileAnalyzer.cs` | 单文件分析：解析行、组装 `DetectionRowContext`、调用管线、判定离线与传感器状态。 |
 | `DetectionBatch.cs` | 按文件调度变压器与高压分析，收集结果，发出文件级进度事件。 |
-| `MeasurementReader.cs` | 解析测量值并更新无效观测次数和传感器状态。 |
+| `MeasurementReader.cs` | 每个文件复用测量缓冲区，每行先清空再解析。同步规则执行后保存独立快照，冻结检测和报告共用该快照。 |
 | `Detection/DetectionRowContext.cs` | 行上下文与规则接口定义。 |
 | `Detection/DetectionRuleOptions.cs` | 检测、报告与历史策略共用的阈值与开关。 |
 | `Detection/DetectionRowRulePipeline.cs` | 固定顺序规则管线及电压、电流、有功功率、功率因数、温度规则实现。 |
@@ -77,7 +77,7 @@ Desktop
 | `DetectionReportRows.cs` | 将内部配置和传感器状态转换为报告行。 |
 | `ReportComposer.Statistics.cs` | 按设备身份分组，汇总问题类型和首末时间。工作台与报告共用本次统计结果。 |
 | `ReportComposer.cs`、`ReportDocument.cs` | 用完整明细生成六张按需读取的数据表。受影响字段与严重等级使用业务标记，Excel 写入器负责映射到样式。 |
-| `ExcelReportWriter.cs` | 在 NativeCore 内独立处理 OpenXML、样式、冻结与筛选、工作表校验和原子发布。 |
+| `ExcelReportWriter.cs` | 按表计算列宽，将工作表 XML 分块写入 ZIP，逐项校验后原子发布。 |
 | `DetectionModels.cs` | 内部配置、列组、位置、行/文件分析与传感器状态记录（含跳过行）。 |
 
 公开类型包括 `DetectionRequest`、`DetectionBackendEvent`、`IDetectionBackendService`、`DetectionExecutionService`、`NativeDetectionBackendService`、`DetectionBackendServiceFactory`、`NativeParityTrace`、`ReportDetailPreview`、`ReportDeviceSummary`、`ReportIssueType`、`ReportSensorOverview`、`DetectionRowContext`、`DetectionRuleOptions`、`IDetectionRowRule`、`DetectionRowRulePipeline`、`FreezeDetectionRow`、`FreezeRowDetector` 与 `SemanticVersionComparer`。列组、行与文件分析、传感器状态等辅助类型保持 `internal`；规则可脱离后端服务独立测试。

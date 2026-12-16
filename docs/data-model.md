@@ -530,7 +530,7 @@ generated_at
 ### 发布安全
 
 - 临时文件名：`.ed-tmp-{guid}.tmp`（路径过长时使用 `.t{guid}.tmp`）；成功校验后 `File.Move` 到最终名，并发目标被占用时重新选择唯一路径。
-- 校验 11 个必需 ZIP 条目存在（`[Content_Types].xml`、`_rels/.rels`、`xl/workbook.xml`、`xl/_rels/workbook.xml.rels`、`xl/styles.xml`、`xl/worksheets/sheet1.xml`…`sheet6.xml`），且每个 XML 条目可被 `XDocument.Load` 解析；工作表名称与顺序固定为六表契约。
+- 校验 11 个必需 ZIP 条目存在（`[Content_Types].xml`、`_rels/.rels`、`xl/workbook.xml`、`xl/_rels/workbook.xml.rels`、`xl/styles.xml`、`xl/worksheets/sheet1.xml`…`sheet6.xml`），用 `XmlReader` 逐个读至末尾验证 XML 格式，再读取工作簿索引核对六张工作表的名称和顺序。
 - 失败时删除临时文件；不会留下最终名半成品。
 - 文本单元格使用 `inlineStr` 并做 XML 转义；不添加可见前导撇号，保留公式字符原样；XML 1.0 非法控制字符丢弃，合法代理对保留。
 - 首行冻结（`A2`）、数据表启用自动筛选（概览与检测配置不启用）、列宽按内容截断到 42；六表均无合并单元格。

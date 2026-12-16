@@ -8,7 +8,7 @@ namespace EDetection.NativeCore.Services;
 
 internal static class ExcelReportWriter
 {
-    // Render one sheet at a time so the six XML strings do not coexist in memory.
+    // Keep the current table for column sizing, then stream its XML into the archive.
     internal static string Write(string outputRoot, string? reportFileNameTemplate, TimeSpan elapsed,
         ReportDocument document, CancellationToken cancellationToken)
     {
@@ -80,7 +80,9 @@ internal static class ExcelReportWriter
                 {
                     cancellationToken.ThrowIfCancellationRequested();
                     var table = sheets[index];
-                    var xml = BuildWorksheetXml(table.Rows(), cancellationToken,
+                    var entry = archive.CreateEntry($"xl/worksheets/sheet{index + 1}.xml");
+                    using var writer = new StreamWriter(entry.Open(), new UTF8Encoding(false));
+                    WriteWorksheetXml(writer, table.Rows(), cancellationToken,
                         table.Role is null ? null : (row, column, _) => table.Role(row - 2, column - 1) switch
                         {
                             ReportCellRole.High => 2,
@@ -89,12 +91,11 @@ internal static class ExcelReportWriter
                             ReportCellRole.Affected => 5,
                             _ => 0,
                         }, autoFilter: index is >= 1 and <= 4);
-                    AddZipEntry(archive, $"xl/worksheets/sheet{index + 1}.xml", xml);
                 }
                 cancellationToken.ThrowIfCancellationRequested();
             }
 
-            ValidateWorkbookArchive(temporaryPath);
+            ValidateWorkbookArchive(temporaryPath, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
             reportPath = PublishReportFile(
                 temporaryPath,
@@ -159,7 +160,7 @@ internal static class ExcelReportWriter
         throw new IOException("报告文件重名冲突过多，无法写入。");
     }
 
-    private static void ValidateWorkbookArchive(string path)
+    private static void ValidateWorkbookArchive(string path, CancellationToken cancellationToken)
     {
         string[] requiredEntries =
         [
@@ -190,7 +191,8 @@ internal static class ExcelReportWriter
             try
             {
                 using var stream = entry.Open();
-                _ = XDocument.Load(stream);
+                using var reader = System.Xml.XmlReader.Create(stream);
+                while (reader.Read()) cancellationToken.ThrowIfCancellationRequested();
             }
             catch (System.Xml.XmlException ex)
             {
@@ -315,7 +317,18 @@ internal static class ExcelReportWriter
         bool autoFilter = false)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var materializedRows = rows.ToList();
+        using var output = new StringWriter(CultureInfo.InvariantCulture);
+        WriteWorksheetXml(output, rows.ToList(), cancellationToken, styleSelector, autoFilter);
+        return output.ToString();
+    }
+
+    private static void WriteWorksheetXml(
+        TextWriter writer,
+        IReadOnlyList<IReadOnlyList<object?>> materializedRows,
+        CancellationToken cancellationToken,
+        Func<int, int, object?, int?>? styleSelector,
+        bool autoFilter)
+    {
         cancellationToken.ThrowIfCancellationRequested();
         var maxColumns = materializedRows.Count == 0 ? 0 : materializedRows.Max(static row => row.Count);
         var maxRows = materializedRows.Count;
@@ -326,6 +339,7 @@ internal static class ExcelReportWriter
         AppendColumns(builder, materializedRows, maxColumns, cancellationToken);
         builder.AppendLine("<sheetData>");
 
+        var columnNames = Enumerable.Range(1, maxColumns).Select(ColumnName).ToArray();
         var rowIndex = 1;
         foreach (var row in materializedRows)
         {
@@ -338,10 +352,15 @@ internal static class ExcelReportWriter
                 var styleIndex = rowIndex == 1
                     ? 1
                     : styleSelector?.Invoke(rowIndex, columnIndex + 1, value) ?? 0;
-                AppendCell(builder, value, ColumnName(columnIndex + 1), rowIndex, styleIndex);
+                AppendCell(builder, value, columnNames[columnIndex], rowIndex, styleIndex);
             }
 
             builder.AppendLine("</row>");
+            if (builder.Length >= 16 * 1024)
+            {
+                writer.Write(builder);
+                builder.Clear();
+            }
             rowIndex++;
         }
 
@@ -355,7 +374,7 @@ internal static class ExcelReportWriter
         }
 
         builder.AppendLine("</worksheet>");
-        return builder.ToString();
+        writer.Write(builder);
     }
 
     private static void AppendColumns(
