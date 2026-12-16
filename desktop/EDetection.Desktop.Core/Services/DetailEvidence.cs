@@ -1,10 +1,25 @@
 using System.Text;
 using EDetection.Desktop.Models;
+using EDetection.NativeCore.Detection;
 
 namespace EDetection.Desktop.Services;
 
 public static class DetailEvidence
 {
+    public static string FormatHourlyReadings(PhaseDay day)
+    {
+        var text = new StringBuilder();
+        for (int hour = 0; hour < 24; hour++)
+        {
+            string Reading(int channel) => day[channel, hour]?.ToString() ?? "缺测";
+            text.AppendLine($"{hour:00}:00")
+                .AppendLine($"线电压 (V)   Uab {Reading(0)}   Ubc {Reading(1)}   Uca {Reading(2)}")
+                .AppendLine($"相电流 (A)   Ia {Reading(3)}   Ib {Reading(4)}   Ic {Reading(5)}")
+                .AppendLine();
+        }
+        return text.ToString().TrimEnd();
+    }
+
     public static string Format(DetailRangeGroup group)
     {
         var text = new StringBuilder().AppendLine(group.Device).AppendLine(group.TimeRangeText);

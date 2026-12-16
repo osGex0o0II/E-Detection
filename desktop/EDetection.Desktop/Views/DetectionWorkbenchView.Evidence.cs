@@ -42,7 +42,21 @@ public sealed partial class DetectionWorkbenchView
                 AddPhaseChart(body, day, true);
                 AddPhaseChart(body, day, false);
                 if (day.HasRejectedTimes)
-                    body.Children.Add(new TextBlock { Text = "已排除重复整点和非整点记录。", TextWrapping = TextWrapping.Wrap });
+                    body.Children.Add(new TextBlock { Text = "已排除重复整点或无法识别为整点的记录。", TextWrapping = TextWrapping.Wrap });
+                var readings = new Expander
+                {
+                    Header = "逐时读数（24 小时）",
+                    HorizontalAlignment = HorizontalAlignment.Stretch,
+                    HorizontalContentAlignment = HorizontalAlignment.Stretch,
+                    Content = new TextBlock
+                    {
+                        Text = DetailEvidence.FormatHourlyReadings(day),
+                        TextWrapping = TextWrapping.Wrap,
+                        IsTextSelectionEnabled = true,
+                    },
+                };
+                AutomationProperties.SetAutomationId(readings, "HourlyReadings");
+                body.Children.Add(readings);
             }
             body.Children.Add(text);
             var dialog = new ContentDialog

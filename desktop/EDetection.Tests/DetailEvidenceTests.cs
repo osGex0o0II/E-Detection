@@ -1,12 +1,27 @@
 using EDetection.Desktop.Models;
 using EDetection.Desktop.Services;
 using EDetection.NativeCore.Models;
+using EDetection.NativeCore.Detection;
 using Xunit;
 
 namespace EDetection.Tests;
 
 public sealed class DetailEvidenceTests
 {
+    [Fact]
+    public void HourlyReadingsKeepZeroAndRejectConflictingHours()
+    {
+        var values = new Dictionary<string, double> { ["Ubc"] = 381, ["Ia"] = 0, ["Ic"] = 17 };
+        var day = PhaseDay.Capture([("00:00", values), ("0", values), ("23:00", values)], new());
+        var text = DetailEvidence.FormatHourlyReadings(day);
+        Assert.StartsWith("00:00", text);
+        Assert.Equal(24, text.Split("线电压 (V)").Length - 1);
+        var last = text.IndexOf("23:00", StringComparison.Ordinal);
+        Assert.DoesNotContain("381", text[..last]);
+        Assert.Contains("Uab 缺测   Ubc 381   Uca 缺测", text[last..]);
+        Assert.EndsWith("Ia 0   Ib 缺测   Ic 17", text);
+    }
+
     [Fact]
     public void LegacyRowsDoNotInventThresholdsOrValues()
     {
