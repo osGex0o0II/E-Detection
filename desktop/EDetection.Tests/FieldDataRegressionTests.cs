@@ -81,6 +81,8 @@ public sealed class FieldDataRegressionTests
         var detail = Assert.Single(summary.FullDetails!);
         Assert.Equal("反向有功功率", detail.IssueType);
         Assert.Contains("光伏", detail.RuleEvidence);
+        Assert.NotNull(detail.PhaseDay);
+        Assert.Equal(10d, detail.PhaseDay[3, 8]);
         Assert.Equal(-1, detail.ReportValues["功率因数"]);
         Assert.Equal(-1, detail.ReportValues["有功功率"]);
         Assert.NotEqual("高", detail.Severity);

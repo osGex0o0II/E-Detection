@@ -1,10 +1,8 @@
-using EDetection.NativeCore.Detection;
+namespace EDetection.NativeCore.Detection;
 
-namespace EDetection.NativeCore.Services;
-
-public sealed partial class NativeDetectionBackendService
+internal static class RuleEvidence
 {
-    private static string DescribeRules(IEnumerable<string> issues, NativeDetectionConfig config)
+    public static string Describe(IEnumerable<string> issues, DetectionRuleOptions config)
     {
         var labels = string.Join("；", issues);
         bool Has(string name) => labels.Contains(name, StringComparison.Ordinal);

@@ -222,7 +222,7 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
                     rowAnalyses[rowIndex].ReportValues,
                     reportDate);
                 preview.SourceIssueTypes = reportableRowTypes.ToList();
-                preview.RuleEvidence = DescribeRules(reportableRowTypes, config);
+                preview.RuleEvidence = RuleEvidence.Describe(reportableRowTypes, ruleOptions);
                 if (reportableRowTypes.Any(static type =>
                         type.Contains("数据恒定", StringComparison.Ordinal)))
                 {
@@ -250,7 +250,7 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
                     rowAnalyses[rowIndex].ReportValues,
                     reportDate);
                 preview.SourceIssueTypes = SplitIssueTypes(type).ToList();
-                preview.RuleEvidence = DescribeRules(preview.SourceIssueTypes, config);
+                preview.RuleEvidence = RuleEvidence.Describe(preview.SourceIssueTypes, ruleOptions);
                 if (type.Contains("数据恒定", StringComparison.Ordinal))
                 {
                     preview.ConstantColumns = freezeResults[rowIndex].ConstantColumns;
@@ -331,6 +331,12 @@ public sealed partial class NativeDetectionBackendService : IDetectionBackendSer
             anomalyTypes = string.IsNullOrWhiteSpace(anomalyTypes)
                 ? sensorTypes
                 : $"{anomalyTypes}; {sensorTypes}";
+        }
+
+        if (matchedTimeHeader && detailPreview.Count > 0)
+        {
+            var day = PhaseDay.Capture(rowAnalyses.Select(row => (row.Time, row.ReportValues)), ruleOptions);
+            foreach (var detail in detailPreview) detail.PhaseDay = day;
         }
 
         evidence.Observe(relativePath, reportDate, profile,

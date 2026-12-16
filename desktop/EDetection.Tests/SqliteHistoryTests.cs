@@ -84,7 +84,13 @@ public sealed class SqliteHistoryTests : IDisposable
         for (var i = 1; i <= 7; i++) await Detect(i);
         await Detect(8);
         var events = await Detect(8);
-        var notes = events.Single(e => e.EventName == "report_summary").EvidenceNotes;
+        var summary = events.Single(e => e.EventName == "report_summary");
+        var sample = Assert.Single(summary.FullDetails!, d => d.SourceIssueTypes.Contains("反向有功功率"));
+        Assert.NotNull(sample.PhaseDay);
+        Assert.Equal(380d, sample.PhaseDay[0, 0]);
+        Assert.Equal(383d, sample.PhaseDay[0, 23]);
+        Assert.Contains("7 个有效日", sample.HistoryEvidence);
+        var notes = summary.EvidenceNotes;
         Assert.Contains(notes, n => n.Contains("7 个完整日中位数"));
         Assert.Contains(notes, n => n.Contains("每个对照日均为负"));
         Assert.Equal(8, Store.Recent().Count);

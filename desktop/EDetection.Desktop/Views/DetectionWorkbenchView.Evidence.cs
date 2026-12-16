@@ -34,6 +34,17 @@ public sealed partial class DetectionWorkbenchView
                 IsTextSelectionEnabled = true,
             };
             AutomationProperties.SetAutomationId(text, "EvidenceText");
+            var body = new StackPanel { Spacing = 12, Width = Math.Clamp(XamlRoot.Size.Width - 110, 220, 456) };
+            var days = group.Details.Select(d => d.PhaseDay).Distinct().Take(2).ToArray();
+            if (days.Length == 1 && days[0] is { } day)
+            {
+                body.Children.Add(new TextBlock { Text = $"{group.Device} · {group.DateText}", TextWrapping = TextWrapping.Wrap });
+                AddPhaseChart(body, day, true);
+                AddPhaseChart(body, day, false);
+                if (day.HasRejectedTimes)
+                    body.Children.Add(new TextBlock { Text = "已排除重复整点和非整点记录。", TextWrapping = TextWrapping.Wrap });
+            }
+            body.Children.Add(text);
             var dialog = new ContentDialog
             {
                 Title = "判定依据",
@@ -42,7 +53,7 @@ public sealed partial class DetectionWorkbenchView
                 RequestedTheme = ActualTheme,
                 Content = new ScrollViewer
                 {
-                    Content = text,
+                    Content = body,
                     MaxHeight = Math.Clamp(XamlRoot.Size.Height - 200, 140, 480),
                     HorizontalScrollMode = ScrollMode.Disabled,
                     HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,

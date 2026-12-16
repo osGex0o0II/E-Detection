@@ -46,6 +46,9 @@ public sealed class ReportDetailPreview
     public string? RuleEvidence { get; set; }
 
     [JsonIgnore]
+    public EDetection.NativeCore.Detection.PhaseDay? PhaseDay { get; set; }
+
+    [JsonIgnore]
     public string? HistoryEvidence { get; set; }
 
     [JsonIgnore]
