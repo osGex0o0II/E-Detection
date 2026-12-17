@@ -6,4 +6,5 @@
   <Project Path="EDetection.Desktop/EDetection.Desktop.csproj" />
   <Project Path="EDetection.SmokeTests/EDetection.SmokeTests.csproj" />
   <Project Path="EDetection.Tests/EDetection.Tests.csproj" />
+  <Project Path="EDetection.UiTests/EDetection.UiTests.csproj" />
 </Solution>

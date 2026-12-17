@@ -242,6 +242,13 @@ jobs:
         shell: pwsh
         run: ./artifacts/desktop/win-x64/publish/Test-DesktopPackageHealth.ps1 -PackagePath ./artifacts/desktop/win-x64/publish
 
+      - name: Verify published tray icons
+        run: dotnet desktop/EDetection.UiTests/bin/Debug/net11.0-windows/EDetection.UiTests.dll tray ./artifacts/desktop/win-x64/publish
+
+      - name: Report and high-risk list smoke
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_desktop_ui_smoke == true }}
+        run: dotnet desktop/EDetection.UiTests/bin/Debug/net11.0-windows/EDetection.UiTests.dll report ./artifacts/desktop/win-x64/publish/E-Detection.exe ./artifacts/desktop/native-run-report-smoke 960 700
+
       - name: Startup visibility smoke
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_desktop_ui_smoke == true }}
         shell: pwsh
@@ -265,7 +272,7 @@ jobs:
       - name: Settings page 200% text smoke
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_desktop_ui_smoke == true }}
         shell: pwsh
-        run: ./artifacts/desktop/win-x64/publish/Test-DesktopSettingsTextScaleSmoke.ps1 -PackagePath ./artifacts/desktop/win-x64/publish -OutputDirectory ./artifacts/desktop/settings-textscale-smoke -Width 920 -Height 580 -TextScalePercent 200
+        run: dotnet desktop/EDetection.UiTests/bin/Debug/net11.0-windows/EDetection.UiTests.dll settings-200 ./artifacts/desktop/win-x64/publish/E-Detection.exe ./artifacts/desktop/settings-textscale-smoke 920 580
 
       - name: Visual smoke (920x580)
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_desktop_ui_smoke == true }}
@@ -323,6 +330,7 @@ jobs:
             artifacts/desktop/settings-smoke-920x580/**
             artifacts/desktop/settings-smoke-1120x720/**
             artifacts/desktop/settings-smoke-960x700/**
+            artifacts/desktop/native-run-report-smoke/**
             artifacts/desktop/settings-textscale-smoke/**
             artifacts/desktop/visual-smoke/**
             artifacts/desktop/visual-smoke-920x580/**

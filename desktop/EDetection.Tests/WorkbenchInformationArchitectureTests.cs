@@ -3,6 +3,22 @@ namespace EDetection.Tests;
 public sealed class WorkbenchInformationArchitectureTests
 {
     [Fact]
+    public void TrayCommandsAreWiredToTheMainWindow()
+    {
+        var tray = ReadSource("desktop/EDetection.Desktop.Core/Services/TrayIconService.cs");
+        var window = ReadSource("desktop/EDetection.Desktop/MainWindow.xaml.cs");
+        foreach (var label in new[] { "开始检测", "取消检测", "打开最新报告", "打开选中报告", "ResolveCurrentIconHandle" })
+            Assert.Contains(label, tray);
+        foreach (var action in new[] { "StartRequested", "CancelRequested", "OpenReportRequested" })
+        {
+            Assert.Contains(action, tray);
+            Assert.Contains($"_trayIcon.{action} +=", window);
+        }
+        foreach (var token in new[] { "ViewModel.StartCommand", "ViewModel.CancelCommand", "ViewModel.OpenCurrentReportCommand", "running.ico", "UpdateWindowIcon", "UpdateTrayCommands" })
+            Assert.Contains(token, window);
+    }
+
+    [Fact]
     public void HighRiskListAlwaysShowsTheFullReport()
     {
         var xaml = ReadSource("desktop/EDetection.Desktop/Views/DetectionWorkbenchView.xaml");

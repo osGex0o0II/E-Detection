@@ -17,12 +17,13 @@ and must stay directly under `desktop/scripts/`:
 | `Uninstall-Desktop.ps1` | Portable uninstall and cleanup. |
 | `Test-DesktopPackageHealth.ps1` | Package integrity checks used during publish, install, and release verification. |
 | `Test-DesktopVisualSmoke.ps1` | Interactive visual smoke. |
-| `Test-DesktopTrayMenuSmoke.ps1` | Tray-menu smoke. |
+| `EDetection.UiTests tray` | Tray-menu smoke. |
 | `Test-DesktopSingleInstanceSmoke.ps1` | Single-instance and startup-visibility smoke. |
 | `Test-DesktopSessionEndingSmoke.ps1` | Session-ending smoke. |
 | `Test-DesktopRunStateSmoke.ps1` | Run-state smoke. |
 | `Test-DesktopRunCompletionSmoke.ps1` | Run-completion smoke. |
-| `Test-DesktopNativeRunReportSmoke.ps1` | Native run and report smoke. |
+| EDetection.UiTests report | Workbench, high-risk list, Excel and recent report history. |
+| EDetection.UiTests settings-200 | Interactive settings layout at 200% text scaling. |
 | `Test-DesktopSettingsSmoke.ps1` | Settings-page smoke. |
 | `Test-DesktopStartupIntegrationSmoke.ps1` | Startup-integration smoke. |
 | `Test-DesktopInstallSmoke.ps1` | Portable install/uninstall smoke. |

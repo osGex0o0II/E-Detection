@@ -31,7 +31,11 @@ dotnet test .\desktop\EDetection.Tests\EDetection.Tests.csproj -c Debug --no-bui
 pwsh -File .\eng\Test-DesktopArchitecture.ps1 -NoBuild
 dotnet desktop/EDetection.SmokeTests/bin/Debug/net11.0/EDetection.SmokeTests.dll --verify
 pwsh -File .\desktop\scripts\Test-DesktopSettingsSmoke.ps1 -PackagePath .\artifacts\desktop\win-x64\publish -Width 920 -Height 580
-pwsh -File .\desktop\scripts\Test-DesktopSettingsTextScaleSmoke.ps1 -PackagePath .\artifacts\desktop\win-x64\publish -Width 920 -Height 580 -TextScalePercent 200
+# 从仓库根目录执行。请先构建 Debug 解决方案和发布目录。
+dotnet desktop/EDetection.UiTests/bin/Debug/net11.0-windows/EDetection.UiTests.dll tray ./artifacts/desktop/win-x64/publish
+dotnet desktop/EDetection.UiTests/bin/Debug/net11.0-windows/EDetection.UiTests.dll report ./artifacts/desktop/win-x64/publish/E-Detection.exe ./artifacts/desktop/native-run-report-smoke 960 700
+# 需要交互式桌面。此项临时将 Windows 文字大小设为 200%，结束后恢复原值，执行时请勿强制中断。
+dotnet desktop/EDetection.UiTests/bin/Debug/net11.0-windows/EDetection.UiTests.dll settings-200 ./artifacts/desktop/win-x64/publish/E-Detection.exe ./artifacts/desktop/settings-textscale-smoke 920 580
 ```
 
 检查见 [Windows CI 工作流](../.github/workflows/desktop.yml)；UI 检查需 Windows 桌面会话，`-PackagePath` 可指向本地 `desktop\EDetection.Desktop\bin\Debug\net11.0-windows10.0.26100.0\win-x64` 或发布目录。
