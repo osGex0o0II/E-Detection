@@ -334,7 +334,7 @@ sensorStatusRows + skippedStatusRows（每个文件的传感器/跳过状态）
 
 ## 架构门禁与已知约束
 
-`eng/Test-DesktopArchitecture.ps1` 检查模块依赖、中央包管理、源文件行数上限与旧构建产物。规则、设置迁移或发布流程变更后应执行回归测试；当前限制见 [状态](status.md)。
+`EDetection.Tests` 与 CI 检查模块依赖、中央包管理、源文件行数上限与旧构建产物。规则、设置迁移或发布流程变更后应执行回归测试；当前限制见 [状态](status.md)。
 
 ## 跨次运行的设备历史
 

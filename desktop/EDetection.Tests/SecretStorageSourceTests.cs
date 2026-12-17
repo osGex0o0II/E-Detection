@@ -101,17 +101,9 @@ public sealed class SecretStorageSourceTests
     [Fact]
     public void UninstallRemovesSecretsButKeepsSettingsAndReports()
     {
-        var uninstall = ReadSource("desktop/scripts/Uninstall-Desktop.ps1");
         var installer = ReadSource("desktop/installer/E-Detection.Desktop.iss");
-
-        Assert.Contains("function Remove-SavedSecrets", uninstall);
-        Assert.Contains("secrets.dat", uninstall);
-        Assert.Contains("secrets.migrated", uninstall);
-        Assert.Contains("secrets.dat.*.tmp", uninstall);
-        Assert.Contains("secrets.dat.corrupt-*", uninstall);
-        Assert.Contains("PasswordVault", uninstall);
-        Assert.DoesNotContain("Remove-Item -LiteralPath $settingsDirectory -Recurse -Force\" -ErrorAction", uninstall);
-
+        Assert.Contains("secrets.dat.*.tmp", installer);
+        Assert.Contains("secrets.dat.corrupt-*", installer);
         Assert.Contains("[UninstallDelete]", installer);
         Assert.Contains(
             "Type: files; Name: \"{%LOCALAPPDATA|{localappdata}}\\E-Detection\\Desktop\\secrets.dat\"",

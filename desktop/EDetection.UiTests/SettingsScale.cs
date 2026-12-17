@@ -68,6 +68,7 @@ internal static class SettingsScale
 
     private static object Verify(Window w, string output)
     {
+        Lifecycle.Workbench(w, output);
         var effectiveWidth = w.Client.Width / w.Scale / 2;
         void CheckPoem() => Until(() => (w.Find("PoetryStatusText")?.Current.IsOffscreen == false) == (effectiveWidth >= 900), "poem visibility");
         CheckPoem();

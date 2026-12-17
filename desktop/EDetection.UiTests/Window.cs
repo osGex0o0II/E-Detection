@@ -19,6 +19,17 @@ internal sealed class Window : IDisposable
     private readonly AutomationElement root;
     public Rect Client { get; }
     public double Scale { get; }
+    public nint Handle => handle;
+    public bool Exited => process.HasExited;
+    public void Close() => Require(process.CloseMainWindow(), "Close request");
+    public AutomationElement NumberBox(string name) =>
+        root.FindFirst(TreeScope.Descendants, new AndCondition(
+            new PropertyCondition(AutomationElement.NameProperty, name),
+            new PropertyCondition(AutomationElement.IsRangeValuePatternAvailableProperty, true))) ?? throw new InvalidOperationException(name);
+    public AutomationElement Editor(string name) =>
+        root.FindFirst(TreeScope.Descendants, new AndCondition(
+            new PropertyCondition(AutomationElement.NameProperty, name),
+            new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Edit))) ?? throw new InvalidOperationException(name);
     public int ProcessId => process.Id;
 
     public Window(string app, string settings, int width, int height)

@@ -6,8 +6,7 @@
 
 - Windows 10（1809 及以上）或 Windows 11（x64）。
 - .NET SDK 11.0.100，版本由 `global.json` 约束。
-- PowerShell 7（`pwsh`，脚本要求 7.4 及以上）。
-- Inno Setup 7.1.1（仅构建安装器时需要，兼容 Inno Setup 6）。
+- Inno Setup 7.1.1（仅构建安装器时需要）。
 
 ## 构建与验证
 
@@ -18,7 +17,6 @@ dotnet restore .\desktop\EDetection.Desktop.slnx
 dotnet build .\desktop\EDetection.Desktop.slnx -c Debug --no-restore
 dotnet format .\desktop\EDetection.Desktop.slnx --verify-no-changes --no-restore
 dotnet test .\desktop\EDetection.Tests\EDetection.Tests.csproj -c Debug --no-build
-pwsh -File .\eng\Test-DesktopArchitecture.ps1 -NoBuild
 dotnet desktop/EDetection.SmokeTests/bin/Debug/net11.0/EDetection.SmokeTests.dll --verify
 ```
 
@@ -52,7 +50,6 @@ dotnet run --project .\desktop\EDetection.Desktop\EDetection.Desktop.csproj -c D
 
 - 遵循 `.editorconfig` 与现有代码风格；提交前运行 `dotnet format`。
 - 保持 nullable 与 implicit usings 开启，依赖版本统一由 `Directory.Packages.props` 管理。
-- PowerShell 脚本使用 `pwsh` 7，不使用 Windows PowerShell 5.1 专有行为。
 - 不修改无关代码或进行大范围格式化，避免掩盖行为变更。
 
 ## 文档

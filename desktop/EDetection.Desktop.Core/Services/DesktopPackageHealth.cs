@@ -3,7 +3,7 @@ namespace EDetection.Desktop.Services;
 /// <summary>
 /// Distinguishes a published package from a development output before checking
 /// application files.  Debug/bin runs do not carry release-info.txt,
-/// install-files.txt or the release smoke scripts, so treating every missing
+/// or install-files.txt, so treating every missing
 /// optional release file as damage produced a false "应用文件不完整" warning in
 /// About.  Core UI files are still checked in both modes.
 /// </summary>
@@ -55,7 +55,7 @@ public static class DesktopPackageHealth
         if (IsDevelopmentBuild(packageRoot))
         {
             // A development output may legitimately lack the published
-            // helper scripts and release metadata.  Only the pieces required
+            // release metadata.  Only the pieces required
             // to launch the UI are checked, and the result says so instead of
             // recommending a reinstall.
             return HasMissingFiles(packageRoot, CorePackageFiles)

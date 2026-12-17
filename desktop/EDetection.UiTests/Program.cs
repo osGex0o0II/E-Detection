@@ -10,10 +10,10 @@ if (args is ["tray", var package])
     return 0;
 }
 
-if (args.Length != 5 || args[0] is not ("report" or "settings-200") ||
+if (args.Length != 5 || args[0] is not ("report" or "settings-200" or "settings" or "visual" or "layout-200" or "contrast" or "motion" or "instance" or "session" or "edits" or "close" or "preflight") ||
     !int.TryParse(args[3], out var width) || !int.TryParse(args[4], out var height) || width <= 0 || height <= 0)
 {
-    Console.Error.WriteLine("EDetection.UiTests report|settings-200 <exe> <output> <width> <height>");
+    Console.Error.WriteLine("EDetection.UiTests report|settings-200|settings|visual|layout-200|contrast|motion|instance|session|edits|close|preflight <exe> <output> <width> <height>");
     Console.Error.WriteLine("EDetection.UiTests tray <package>");
     return 2;
 }
@@ -25,7 +25,14 @@ var settings = Directory.CreateDirectory(Path.Combine(run.FullName, "settings"))
 var settingsFile = Path.Combine(settings, "settings.json");
 try
 {
-    var evidence = args[0] == "report" ? Report() : SettingsScale.Check(app, settingsFile, width, height, run.FullName);
+    var evidence = args[0] switch
+    {
+        "report" => Report(),
+        "instance" => Lifecycle.Instance(app, settingsFile),
+        "settings-200" or "layout-200" or "contrast" or "motion" =>
+            EDetection.UiTests.Accessibility.Check(args[0], () => SettingsScale.Check(app, settingsFile, width, height, run.FullName)),
+        _ => Lifecycle.Check(args[0], app, settingsFile, width, height, run.FullName)
+    };
     var result = new { Passed = true, Scenario = args[0], AppPath = app, Width = width, Height = height, CapturedAt = DateTimeOffset.Now, Evidence = evidence };
     File.WriteAllText(Path.Combine(run.FullName, "result.json"), JsonSerializer.Serialize(result));
     Console.WriteLine($"PASS {args[0]} {run.FullName}");
@@ -73,6 +80,10 @@ object Report()
     var status = w.Get("StatusBandStatusText");
     Until(() => Regex.IsMatch(status.Current.Name, @"^检测完成，检测时间 \d{4}-\d{2}-\d{2} \d{2}:\d{2}$"), "report completion", 30);
     w.Named("打开报告");
+    w.Get("CopyCompletionSummaryButton");
+    Require(w.Find("StatusBandProgressBar")?.Current.IsOffscreen != false, "Progress still visible after completion");
+    var percent = w.Find("RunTelemetryProgressPercentText");
+    Require(percent == null || percent.Current.IsOffscreen || percent.Current.Name == "100%", "Incomplete progress");
     w.Named("高风险设备");
     foreach (var device in devices) w.Named(device);
     Require(w.Find("RiskToggle") == null, "Unexpected collapsed risk list");

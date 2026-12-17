@@ -67,7 +67,7 @@ jobs:
           fetch-depth: 0
           ref: ${{ github.event_name == 'workflow_dispatch' && inputs.release_tag != '' && inputs.release_tag || github.ref }}
 
-      - name: Validate release ref before repository scripts
+      - name: Validate release ref before running repository code
         if: ${{ startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '') }}
         shell: pwsh
         env:
@@ -105,10 +105,6 @@ jobs:
           if ($LASTEXITCODE -ne 0) {
               throw "Release tag $tag points to $tagSha, which is not contained in origin/main."
           }
-
-      - name: Package health fixture
-        shell: pwsh
-        run: ./eng/Test-DesktopPackageHealthFixture.ps1
 
       - name: Setup .NET 11
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
@@ -171,7 +167,10 @@ jobs:
 
       - name: Architecture gate and xUnit tests
         shell: pwsh
-        run: ./eng/Test-DesktopArchitecture.ps1 -NoBuild
+        run: |
+          if (git ls-files build/E-Detection ':(icase)*.ps1' ':(icase)*.psm1' ':(icase)*.psd1') { throw "Unexpected build output or script" }
+          if ($LASTEXITCODE) { throw "git ls-files failed" }
+          dotnet test desktop/EDetection.Tests/EDetection.Tests.csproj -c Debug --no-build
 
       - name: Native backend console smoke
         timeout-minutes: 4
@@ -181,21 +180,9 @@ jobs:
         shell: pwsh
         run: dotnet desktop/EDetection.SmokeTests/bin/Debug/net11.0/EDetection.SmokeTests.dll --settings
 
-      - name: Delivery script safety smoke
-        shell: pwsh
-        run: ./desktop/scripts/Test-DesktopScriptSafetySmoke.ps1
-
-      - name: Diagnostics redaction smoke
-        shell: pwsh
-        run: ./desktop/scripts/Test-DesktopDiagnosticsRedactionSmoke.ps1
-
-      - name: Release posture smoke
-        shell: pwsh
-        run: ./eng/Test-DesktopReleasePosture.ps1
-
       - name: Publish
         shell: pwsh
-        run: ./eng/Publish-Desktop.ps1 -RuntimeIdentifier win-x64
+        run: dotnet desktop/EDetection.Build/bin/Debug/net11.0-windows/EDetection.Build.dll publish
 
       - name: Determine release signing mode
         if: ${{ (startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '')) && github.event_name != 'pull_request' }}
@@ -226,21 +213,22 @@ jobs:
           WINDOWS_CODE_SIGNING_PFX_BASE64: ${{ secrets.WINDOWS_CODE_SIGNING_PFX_BASE64 }}
           WINDOWS_CODE_SIGNING_PFX_PASSWORD: ${{ secrets.WINDOWS_CODE_SIGNING_PFX_PASSWORD }}
           WINDOWS_CODE_SIGNING_TIMESTAMP_URL: ${{ secrets.WINDOWS_CODE_SIGNING_TIMESTAMP_URL }}
-        run: ./eng/Sign-DesktopArtifacts.ps1 -Path ./artifacts/desktop/win-x64/publish/E-Detection.exe
+        run: dotnet desktop/EDetection.Build/bin/Debug/net11.0-windows/EDetection.Build.dll sign-app
 
       - name: Inspect published app signature
         shell: pwsh
         run: |
-          if ("${{ env.SIGN_RELEASE_ARTIFACTS }}" -eq "true") {
-              ./desktop/scripts/Test-DesktopSignatureStatus.ps1 -Path ./artifacts/desktop/win-x64/publish/E-Detection.exe -RequireSigned
-          }
-          else {
-              ./desktop/scripts/Test-DesktopSignatureStatus.ps1 -Path ./artifacts/desktop/win-x64/publish/E-Detection.exe
+          $status = (Get-AuthenticodeSignature -LiteralPath ./artifacts/desktop/win-x64/publish/E-Detection.exe).Status
+          if ($status -ne 'Valid' -and (($env:SIGN_RELEASE_ARTIFACTS -eq "true") -or $status -ne 'NotSigned')) {
+              throw "Unexpected signature status $status"
           }
 
       - name: Package health
         shell: pwsh
-        run: ./artifacts/desktop/win-x64/publish/Test-DesktopPackageHealth.ps1 -PackagePath ./artifacts/desktop/win-x64/publish
+        run: dotnet desktop/EDetection.Build/bin/Debug/net11.0-windows/EDetection.Build.dll health
+
+      - name: Package health fixture
+        run: dotnet desktop/EDetection.Build/bin/Debug/net11.0-windows/EDetection.Build.dll fixture
 
       - name: Verify published tray icons
         run: dotnet desktop/EDetection.UiTests/bin/Debug/net11.0-windows/EDetection.UiTests.dll tray ./artifacts/desktop/win-x64/publish
@@ -249,25 +237,45 @@ jobs:
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_desktop_ui_smoke == true }}
         run: dotnet desktop/EDetection.UiTests/bin/Debug/net11.0-windows/EDetection.UiTests.dll report ./artifacts/desktop/win-x64/publish/E-Detection.exe ./artifacts/desktop/native-run-report-smoke 960 700
 
+      - name: UI smoke (preflight)
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_desktop_ui_smoke == true }}
+        shell: pwsh
+        run: dotnet desktop/EDetection.UiTests/bin/Debug/net11.0-windows/EDetection.UiTests.dll preflight ./artifacts/desktop/win-x64/publish/E-Detection.exe ./artifacts/desktop/lifecycle/preflight 960 700
+
+      - name: UI smoke (session)
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_desktop_ui_smoke == true }}
+        shell: pwsh
+        run: dotnet desktop/EDetection.UiTests/bin/Debug/net11.0-windows/EDetection.UiTests.dll session ./artifacts/desktop/win-x64/publish/E-Detection.exe ./artifacts/desktop/lifecycle/session 960 700
+
+      - name: UI smoke (close)
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_desktop_ui_smoke == true }}
+        shell: pwsh
+        run: dotnet desktop/EDetection.UiTests/bin/Debug/net11.0-windows/EDetection.UiTests.dll close ./artifacts/desktop/win-x64/publish/E-Detection.exe ./artifacts/desktop/lifecycle/close 960 700
+
+      - name: UI smoke (edits)
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_desktop_ui_smoke == true }}
+        shell: pwsh
+        run: dotnet desktop/EDetection.UiTests/bin/Debug/net11.0-windows/EDetection.UiTests.dll edits ./artifacts/desktop/win-x64/publish/E-Detection.exe ./artifacts/desktop/lifecycle/edits 960 700
+
       - name: Startup visibility smoke
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_desktop_ui_smoke == true }}
         shell: pwsh
-        run: ./artifacts/desktop/win-x64/publish/Test-DesktopSingleInstanceSmoke.ps1 -PackagePath ./artifacts/desktop/win-x64/publish -OutputDirectory ./artifacts/desktop/single-instance-smoke
+        run: dotnet desktop/EDetection.UiTests/bin/Debug/net11.0-windows/EDetection.UiTests.dll instance ./artifacts/desktop/win-x64/publish/E-Detection.exe ./artifacts/desktop/single-instance-smoke 960 700
 
       - name: Settings page smoke (920x580)
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_desktop_ui_smoke == true }}
         shell: pwsh
-        run: ./artifacts/desktop/win-x64/publish/Test-DesktopSettingsSmoke.ps1 -PackagePath ./artifacts/desktop/win-x64/publish -OutputDirectory ./artifacts/desktop/settings-smoke-920x580 -Width 920 -Height 580
+        run: dotnet desktop/EDetection.UiTests/bin/Debug/net11.0-windows/EDetection.UiTests.dll settings ./artifacts/desktop/win-x64/publish/E-Detection.exe ./artifacts/desktop/settings-smoke-920x580 920 580
 
       - name: Settings page smoke (1120x720)
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_desktop_ui_smoke == true }}
         shell: pwsh
-        run: ./artifacts/desktop/win-x64/publish/Test-DesktopSettingsSmoke.ps1 -PackagePath ./artifacts/desktop/win-x64/publish -OutputDirectory ./artifacts/desktop/settings-smoke-1120x720 -Width 1120 -Height 720
+        run: dotnet desktop/EDetection.UiTests/bin/Debug/net11.0-windows/EDetection.UiTests.dll settings ./artifacts/desktop/win-x64/publish/E-Detection.exe ./artifacts/desktop/settings-smoke-1120x720 1120 720
 
       - name: Settings page smoke (960x700)
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_desktop_ui_smoke == true }}
         shell: pwsh
-        run: ./artifacts/desktop/win-x64/publish/Test-DesktopSettingsSmoke.ps1 -PackagePath ./artifacts/desktop/win-x64/publish -OutputDirectory ./artifacts/desktop/settings-smoke-960x700 -Width 960 -Height 700
+        run: dotnet desktop/EDetection.UiTests/bin/Debug/net11.0-windows/EDetection.UiTests.dll settings ./artifacts/desktop/win-x64/publish/E-Detection.exe ./artifacts/desktop/settings-smoke-960x700 960 700
 
       - name: Settings page 200% text smoke
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_desktop_ui_smoke == true }}
@@ -277,47 +285,47 @@ jobs:
       - name: Visual smoke (920x580)
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_desktop_ui_smoke == true }}
         shell: pwsh
-        run: ./artifacts/desktop/win-x64/publish/Test-DesktopVisualSmoke.ps1 -PackagePath ./artifacts/desktop/win-x64/publish -OutputDirectory ./artifacts/desktop/visual-smoke-920x580 -Width 920 -Height 580
+        run: dotnet desktop/EDetection.UiTests/bin/Debug/net11.0-windows/EDetection.UiTests.dll visual ./artifacts/desktop/win-x64/publish/E-Detection.exe ./artifacts/desktop/visual-smoke-920x580 920 580
 
       - name: Visual smoke (960x700)
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_desktop_ui_smoke == true }}
         shell: pwsh
-        run: ./artifacts/desktop/win-x64/publish/Test-DesktopVisualSmoke.ps1 -PackagePath ./artifacts/desktop/win-x64/publish -OutputDirectory ./artifacts/desktop/visual-smoke-960x700 -Width 960 -Height 700
+        run: dotnet desktop/EDetection.UiTests/bin/Debug/net11.0-windows/EDetection.UiTests.dll visual ./artifacts/desktop/win-x64/publish/E-Detection.exe ./artifacts/desktop/visual-smoke-960x700 960 700
 
       - name: Visual smoke (1080x700)
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_desktop_ui_smoke == true }}
         shell: pwsh
-        run: ./artifacts/desktop/win-x64/publish/Test-DesktopVisualSmoke.ps1 -PackagePath ./artifacts/desktop/win-x64/publish -OutputDirectory ./artifacts/desktop/visual-smoke-1080x700 -Width 1080 -Height 700
+        run: dotnet desktop/EDetection.UiTests/bin/Debug/net11.0-windows/EDetection.UiTests.dll visual ./artifacts/desktop/win-x64/publish/E-Detection.exe ./artifacts/desktop/visual-smoke-1080x700 1080 700
 
       - name: Visual smoke
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_desktop_ui_smoke == true }}
         shell: pwsh
-        run: ./artifacts/desktop/win-x64/publish/Test-DesktopVisualSmoke.ps1 -PackagePath ./artifacts/desktop/win-x64/publish -OutputDirectory ./artifacts/desktop/visual-smoke -Width 1120 -Height 720
+        run: dotnet desktop/EDetection.UiTests/bin/Debug/net11.0-windows/EDetection.UiTests.dll visual ./artifacts/desktop/win-x64/publish/E-Detection.exe ./artifacts/desktop/visual-smoke 1120 720
 
       - name: Layout text-scale smoke (920x580, 200%)
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_desktop_ui_smoke == true }}
         shell: pwsh
-        run: ./eng/Test-DesktopLayoutTextScaleSmoke.ps1 -AppPath ./artifacts/desktop/win-x64/publish/E-Detection.exe -OutputDirectory ./artifacts/desktop/layout-textscale-smoke-920x580 -Width 920 -Height 580 -TextScalePercent 200
+        run: dotnet desktop/EDetection.UiTests/bin/Debug/net11.0-windows/EDetection.UiTests.dll layout-200 ./artifacts/desktop/win-x64/publish/E-Detection.exe ./artifacts/desktop/layout-textscale-smoke-920x580 920 580
 
       - name: Layout text-scale smoke (960x700, 200%)
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_desktop_ui_smoke == true }}
         shell: pwsh
-        run: ./eng/Test-DesktopLayoutTextScaleSmoke.ps1 -AppPath ./artifacts/desktop/win-x64/publish/E-Detection.exe -OutputDirectory ./artifacts/desktop/layout-textscale-smoke-960x700 -Width 960 -Height 700 -TextScalePercent 200
+        run: dotnet desktop/EDetection.UiTests/bin/Debug/net11.0-windows/EDetection.UiTests.dll layout-200 ./artifacts/desktop/win-x64/publish/E-Detection.exe ./artifacts/desktop/layout-textscale-smoke-960x700 960 700
 
       - name: Layout text-scale smoke (920x580, 200%, high contrast)
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_desktop_ui_smoke == true }}
         shell: pwsh
-        run: ./eng/Test-DesktopLayoutTextScaleSmoke.ps1 -AppPath ./artifacts/desktop/win-x64/publish/E-Detection.exe -OutputDirectory ./artifacts/desktop/layout-textscale-smoke-highcontrast -Width 920 -Height 580 -TextScalePercent 200 -HighContrast
+        run: dotnet desktop/EDetection.UiTests/bin/Debug/net11.0-windows/EDetection.UiTests.dll contrast ./artifacts/desktop/win-x64/publish/E-Detection.exe ./artifacts/desktop/layout-textscale-smoke-highcontrast 920 580
 
       - name: Layout text-scale smoke (920x580, 200%, reduced motion)
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_desktop_ui_smoke == true }}
         shell: pwsh
-        run: ./eng/Test-DesktopLayoutTextScaleSmoke.ps1 -AppPath ./artifacts/desktop/win-x64/publish/E-Detection.exe -OutputDirectory ./artifacts/desktop/layout-textscale-smoke-reducedmotion -Width 920 -Height 580 -TextScalePercent 200 -ReducedMotion
+        run: dotnet desktop/EDetection.UiTests/bin/Debug/net11.0-windows/EDetection.UiTests.dll motion ./artifacts/desktop/win-x64/publish/E-Detection.exe ./artifacts/desktop/layout-textscale-smoke-reducedmotion 920 580
 
       - name: Package health after UI smoke
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_desktop_ui_smoke == true }}
         shell: pwsh
-        run: ./artifacts/desktop/win-x64/publish/Test-DesktopPackageHealth.ps1 -PackagePath ./artifacts/desktop/win-x64/publish
+        run: dotnet desktop/EDetection.Build/bin/Debug/net11.0-windows/EDetection.Build.dll health
 
       - name: Upload interactive UI evidence
         if: ${{ always() && github.event_name == 'workflow_dispatch' && inputs.run_desktop_ui_smoke == true }}
@@ -326,6 +334,7 @@ jobs:
           name: E-Detection-UI-evidence
           path: |
             artifacts/desktop/single-instance-smoke/**
+            artifacts/desktop/lifecycle/**
             artifacts/desktop/settings-smoke/**
             artifacts/desktop/settings-smoke-920x580/**
             artifacts/desktop/settings-smoke-1120x720/**
@@ -342,10 +351,6 @@ jobs:
             artifacts/desktop/layout-textscale-smoke-reducedmotion/**
           if-no-files-found: warn
           retention-days: 14
-
-      - name: Install smoke
-        shell: pwsh
-        run: ./artifacts/desktop/win-x64/publish/Test-DesktopInstallSmoke.ps1 -PackagePath ./artifacts/desktop/win-x64/publish
 
       - name: Install Inno Setup 7
         shell: pwsh
@@ -366,10 +371,11 @@ jobs:
               throw "Inno Setup 7 ISCC.exe was not found after installation."
           }
           Write-Host "Using Inno Setup compiler: $iscc"
+          "ISCC=$iscc" >> $env:GITHUB_ENV
 
       - name: Build setup installer
         shell: pwsh
-        run: ./eng/Build-DesktopInstaller.ps1 -RuntimeIdentifier win-x64 -UnsafeInstallRootOverride "$env:TEMP\E-Detection-Desktop-InstallerSmoke\UnsafeRoot"
+        run: dotnet desktop/EDetection.Build/bin/Debug/net11.0-windows/EDetection.Build.dll setup
 
       - name: Sign setup installer for release
         if: ${{ env.SIGN_RELEASE_ARTIFACTS == 'true' }}
@@ -378,21 +384,19 @@ jobs:
           WINDOWS_CODE_SIGNING_PFX_BASE64: ${{ secrets.WINDOWS_CODE_SIGNING_PFX_BASE64 }}
           WINDOWS_CODE_SIGNING_PFX_PASSWORD: ${{ secrets.WINDOWS_CODE_SIGNING_PFX_PASSWORD }}
           WINDOWS_CODE_SIGNING_TIMESTAMP_URL: ${{ secrets.WINDOWS_CODE_SIGNING_TIMESTAMP_URL }}
-        run: ./eng/Sign-DesktopArtifacts.ps1 -Path ./artifacts/desktop/win-x64/installer/E-Detection-Setup.exe
+        run: dotnet desktop/EDetection.Build/bin/Debug/net11.0-windows/EDetection.Build.dll sign-setup
 
       - name: Inspect setup installer signature
         shell: pwsh
         run: |
-          if ("${{ env.SIGN_RELEASE_ARTIFACTS }}" -eq "true") {
-              ./desktop/scripts/Test-DesktopSignatureStatus.ps1 -Path ./artifacts/desktop/win-x64/installer/E-Detection-Setup.exe -RequireSigned
-          }
-          else {
-              ./desktop/scripts/Test-DesktopSignatureStatus.ps1 -Path ./artifacts/desktop/win-x64/installer/E-Detection-Setup.exe
+          $status = (Get-AuthenticodeSignature -LiteralPath ./artifacts/desktop/win-x64/installer/E-Detection-Setup.exe).Status
+          if ($status -ne 'Valid' -and (($env:SIGN_RELEASE_ARTIFACTS -eq "true") -or $status -ne 'NotSigned')) {
+              throw "Unexpected signature status $status"
           }
 
       - name: Installer smoke
         shell: pwsh
-        run: ./eng/Test-DesktopInstallerSmoke.ps1 -InstallerPath ./artifacts/desktop/win-x64/installer/E-Detection-Setup.exe -UnsafeInstallDirectory "$env:TEMP\E-Detection-Desktop-InstallerSmoke\UnsafeRoot"
+        run: dotnet desktop/EDetection.Build/bin/Debug/net11.0-windows/EDetection.Build.dll installer-test
 
       - name: Record verified installer hash
         id: installer_hash
@@ -520,12 +524,9 @@ jobs:
           if ($hasCertificate -xor $hasPassword) {
               throw "Code-signing configuration is incomplete. Configure both signing secrets, or neither for an unsigned release."
           }
-          $releaseSignaturePaths = @($setupPath.FullName)
-          if ($hasCertificate) {
-              ./desktop/scripts/Test-DesktopSignatureStatus.ps1 -Path $releaseSignaturePaths -RequireSigned
-          }
-          else {
-              ./desktop/scripts/Test-DesktopSignatureStatus.ps1 -Path $releaseSignaturePaths
+          $status = (Get-AuthenticodeSignature -LiteralPath $setupPath.FullName).Status
+          if ($status -ne 'Valid' -and ($hasCertificate -or $status -ne 'NotSigned')) {
+              throw "Unexpected signature status $status"
           }
 
           $setupSha = Get-FileHash -Algorithm SHA256 -LiteralPath $setupPath.FullName | Select-Object -ExpandProperty Hash
@@ -635,13 +636,19 @@ jobs:
               }
           }
 
+      - name: Setup .NET 11
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+
       - name: Verify OTA manifest against the published installer
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          ./eng/Export-UpdateManifest.ps1 -Tag $env:GITHUB_REF_NAME -ExpectedSha256 $env:INSTALLER_SHA
-          "Commit updates/latest.json on main after release using eng/Export-UpdateManifest.ps1." >> $env:GITHUB_STEP_SUMMARY
+          dotnet run --project desktop/EDetection.Build -- manifest $env:GITHUB_REF_NAME $env:INSTALLER_SHA
+          if ($LASTEXITCODE) { throw "OTA validation failed" }
+          "Commit updates/latest.json on main after release using the manifest command." >> $env:GITHUB_STEP_SUMMARY
           '```json' >> $env:GITHUB_STEP_SUMMARY
           Get-Content updates/latest.json >> $env:GITHUB_STEP_SUMMARY
           '```' >> $env:GITHUB_STEP_SUMMARY

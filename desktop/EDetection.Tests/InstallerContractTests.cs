@@ -7,7 +7,6 @@ public sealed class InstallerContractTests
 {
     private static readonly string Desktop = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../.."));
     private static readonly string Setup = File.ReadAllText(Path.Combine(Desktop, "installer/E-Detection.Desktop.iss"));
-    private static readonly string Cleanup = File.ReadAllText(Path.Combine(Desktop, "scripts/Uninstall-Desktop.ps1"));
 
     [Fact]
     public void SetupRetainsProductIdentityAndMaintenanceGuards()
@@ -52,7 +51,7 @@ public sealed class InstallerContractTests
             "[UninstallRun]",
             "--cleanup-startup",
             "--migrate-startup",
-            "Excludes: \"*.ps1,install-files.txt\"",
+            "Excludes: \"*.ps1,*.psm1,*.psd1\"",
             "Flags: runhidden waituntilterminated",
             "RunOnceId: \"CleanupUserStartupEntries\"",
             "[UninstallDelete]",
@@ -86,14 +85,10 @@ public sealed class InstallerContractTests
     [Fact]
     public void CleanupPreservesSettingsUnlessExplicitlyRequested()
     {
-        Assert.Contains("[switch]$RemoveSettings", Cleanup, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("Remove-Item -LiteralPath $settingsDirectory -Recurse -Force", Cleanup, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("function Remove-SavedSecrets", Cleanup, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("secrets.dat", Cleanup, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("secrets.migrated", Cleanup, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("secrets.dat.corrupt-*", Cleanup, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("Windows.Security.Credentials.PasswordVault", Cleanup, StringComparison.OrdinalIgnoreCase);
-        Assert.Matches(@"(?i)if\s*\(Invoke-InnoUninstallerIfAvailable\)\s*\{[\s\S]*?\$RemoveSettings[\s\S]*?Remove-Item -LiteralPath \$settingsDirectory", Cleanup);
+        Assert.Contains("CompareText(ParamStr(I), '/RemoveSettings')", Setup);
+        Assert.Contains("and RemoveSettingsRequested then", Setup);
+        Assert.Contains("DelTree(Settings, True, True, True)", Setup);
+        Assert.Contains("secrets.dat.corrupt-*", Setup);
     }
 
     [Fact]
@@ -108,7 +103,6 @@ public sealed class InstallerContractTests
         Assert.Matches(@"(?i)procedure\s+DeletePreviousInstallManifestFiles[\s\S]*?IsSafeInstallManifestPath\(RelativePath\)[\s\S]*?not ShouldPreserveInstallMarker\(RelativePath\)[\s\S]*?DeleteFile\(TargetPath\)", Setup);
         Assert.Matches(@"(?i)function\s+NextButtonClick[\s\S]*?CurPageID\s*=\s*MaintenancePage\.ID[\s\S]*?MaintenancePage\.SelectedValueIndex\s*=\s*1[\s\S]*?UninstallExistingProduct[\s\S]*?Abort", Setup);
         Assert.DoesNotMatch(@"(?i)(?m)^\s*AppMutex\s*=", Setup);
-        Assert.Matches(@"(?i)(?ms)Assert-SafeInstallDirectory \$installFull\s*\r?\nRemove-SavedSecrets", Cleanup);
         Assert.DoesNotContain("powershell.exe", Setup, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("if (CurUninstallStep = usPostUninstall) and RemoveSettingsRequested then", Setup);
         Assert.DoesNotMatch(@"(?i)Parameters:.*-RemoveSettings", Setup);

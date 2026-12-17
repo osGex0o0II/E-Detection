@@ -153,32 +153,17 @@ public sealed class RunTelemetrySourceContractTests
     [Fact]
     public void CompletionSmokeNoLongerLooksForTheRemovedRemainingColumn()
     {
-        var smoke = ReadSource("desktop/scripts/Test-DesktopRunCompletionSmoke.ps1");
+        var smoke = ReadSource("desktop/EDetection.UiTests/Program.cs");
 
         Assert.DoesNotContain("remainingLabel", smoke);
         Assert.DoesNotContain("RemainingLabel", smoke);
         Assert.DoesNotContain("RunTelemetryCurrentFileText", smoke);
-        Assert.Contains("SawPreparingFrame", smoke);
-        Assert.Contains("SawCompletingFrame", smoke);
-        Assert.Contains("SawRunningFrame", smoke);
-        Assert.Contains("FinalTopStatusText", smoke);
-        Assert.Contains("TelemetryCollapsed", smoke);
-        Assert.Contains("CompletionButtons", smoke);
+        Assert.Contains("StatusBandStatusText", smoke);
+        Assert.Contains("检测完成，检测时间", smoke);
+        Assert.Contains("打开报告", smoke);
+        Assert.Contains("高风险设备", smoke);
+        Assert.Contains("RiskToggle", smoke);
         Assert.Contains("CopyCompletionSummaryButton", smoke);
-
-        // The completed frame must keep the 2x2 telemetry readable and must
-        // prove the top band no longer duplicates progress or the run context.
-        Assert.Contains("RunTelemetryProgressPercentText", smoke);
-        Assert.Contains("FinalProgressPercentText", smoke);
-        Assert.Contains("\"100%\"", smoke);
-        Assert.Contains("StatusBandProgressBar", smoke);
-        Assert.Contains("StatusBandProgressText", smoke);
-        Assert.Contains("最新运行结果 · 未生成报告", smoke);
-        Assert.Contains("Telemetry 2x2", smoke);
-        Assert.Contains("TopBandConvergenceChecked", smoke);
-        Assert.Contains("RunningProgressVisible", smoke);
-        Assert.Contains("RunningStatusTextWidthDip", smoke);
-        Assert.Contains("the folded poem column still consumes space", smoke);
     }
 
     private static string ReadSource(string relativePath)

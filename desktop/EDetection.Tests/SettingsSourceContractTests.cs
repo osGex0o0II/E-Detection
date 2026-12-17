@@ -302,7 +302,7 @@ public sealed class SettingsSourceContractTests
     public void SettingsNavigation_ExposesStableUiAutomationIdentifiers()
     {
         var xaml = ReadSource("desktop/EDetection.Desktop/Views/SettingsView.xaml");
-        var smoke = ReadSource("desktop/scripts/Test-DesktopSettingsSmoke.ps1");
+        var smoke = ReadSource("desktop/EDetection.UiTests/Window.cs");
 
         foreach (var id in new[]
         {
@@ -313,7 +313,7 @@ public sealed class SettingsSourceContractTests
         })
         {
             Assert.Contains($"AutomationProperties.AutomationId=\"{id}\"", xaml);
-            Assert.Contains($"\"{id}\"", smoke);
+            Assert.Contains("\"SettingsNav_\" + id", smoke);
         }
 
         // The About navigation item is part of the pane now; the interactive

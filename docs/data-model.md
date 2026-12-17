@@ -384,7 +384,7 @@ $env:EDETECTION_NATIVE_PARITY_TRACE = "<本地随机密钥>"
 
 写入使用临时文件 `secrets.dat.<guid>.tmp`、`Flush(true)` 与 `File.Replace`/`File.Move` 原子替换，读写锁保护进程内访问；文件上限 256 KiB、单密钥上限 16 KiB。损坏的 JSON/版本/长度会重命名为 `secrets.dat.corrupt-*` 并按空存储继续；DPAPI 不可用或跨用户解密失败抛可读错误且保留原文件。
 
-首次启动若既无 `secrets.dat` 也无 `secrets.migrated`，会枚举旧 `PasswordVault` 中的推送渠道、ntfy 与 Bark 资源，批量写入并读回校验后逐条删除旧资源并写 marker；失败时保留旧资源且不写 marker，下次重试。marker 存在但文件不存在时绝不重新导入。`清除已保存的密钥` 删除整个 `secrets.dat`（保留 marker）；卸载脚本与 Inno `[UninstallDelete]` 删除 `secrets.dat`、临时/损坏文件与 marker，但保留 `settings.json`、报告和日志。
+首次启动若既无 `secrets.dat` 也无 `secrets.migrated`，会枚举旧 `PasswordVault` 中的推送渠道、ntfy 与 Bark 资源，批量写入并读回校验后逐条删除旧资源并写 marker；失败时保留旧资源且不写 marker，下次重试。marker 存在但文件不存在时绝不重新导入。`清除已保存的密钥` 删除整个 `secrets.dat`（保留 marker）；Inno `[UninstallDelete]` 删除 `secrets.dat`、临时/损坏文件与 marker，但保留 `settings.json`、报告和日志。
 
 ### 检测阈值：`DetectionConfigSettings`
 

@@ -62,7 +62,7 @@ public sealed class DesktopPackageHealthTests
     }
 
     [Fact]
-    public void PublishedHealthListsStayAlignedWithThePackageScriptAndFixture()
+    public void PublishedHealthRequiresRuntimeAssembliesAndManifest()
     {
         var publishedFiles = new[]
         {
@@ -71,15 +71,11 @@ public sealed class DesktopPackageHealthTests
             "install-files.txt",
         };
         var healthSource = ReadSource("desktop/EDetection.Desktop.Core/Services/DesktopPackageHealth.cs");
-        var packageHealthSource = ReadSource("desktop/scripts/Test-DesktopPackageHealth.ps1");
-        var fixtureSource = ReadSource("eng/Test-DesktopPackageHealthFixture.ps1");
 
         foreach (var file in publishedFiles)
         {
             var escaped = file.Replace("\\", "\\\\");
             Assert.Contains(escaped, healthSource, StringComparison.Ordinal);
-            Assert.Contains(file, packageHealthSource, StringComparison.Ordinal);
-            Assert.Contains(file, fixtureSource, StringComparison.Ordinal);
         }
     }
 
@@ -119,12 +115,11 @@ public sealed class DesktopPackageHealthTests
                            && !path.Contains($"{IOPath.DirectorySeparatorChar}obj{IOPath.DirectorySeparatorChar}", StringComparison.Ordinal))
             .ToArray();
         var healthSource = ReadSource("desktop/EDetection.Desktop.Core/Services/DesktopPackageHealth.cs");
-        var publishSource = ReadSource("eng/Publish-Desktop.ps1");
-        var packageHealthSource = ReadSource("desktop/scripts/Test-DesktopPackageHealth.ps1");
+        var publishSource = ReadSource("desktop/EDetection.Build/Program.cs");
 
         Assert.NotEmpty(xamlFiles);
-        Assert.Contains("Filter *.xaml", publishSource, StringComparison.Ordinal);
-        Assert.Contains("ChangeExtension($_, \".xbf\")", publishSource, StringComparison.Ordinal);
+        Assert.Contains("*.xaml", publishSource, StringComparison.Ordinal);
+        Assert.Contains("ChangeExtension(file, \".xbf\")", publishSource, StringComparison.Ordinal);
         foreach (var xaml in xamlFiles)
         {
             var relativeXbf = IOPath.GetRelativePath(desktopRoot, xaml);
@@ -133,7 +128,6 @@ public sealed class DesktopPackageHealthTests
                 relativeXbf.Replace("\\", "\\\\"),
                 healthSource,
                 StringComparison.Ordinal);
-            Assert.Contains(relativeXbf, packageHealthSource, StringComparison.OrdinalIgnoreCase);
         }
     }
 

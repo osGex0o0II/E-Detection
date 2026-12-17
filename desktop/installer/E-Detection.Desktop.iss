@@ -67,8 +67,7 @@ Name: "chinesesimplified"; MessagesFile: "compiler:Languages\ChineseSimplified.i
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
 [Files]
-Source: "{#OutputDir}\install-files.txt"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#SourceDir}\*"; Excludes: "*.ps1,install-files.txt"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#SourceDir}\*"; Excludes: "*.ps1,*.psm1,*.psd1"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [InstallDelete]
 Type: filesandordirs; Name: "{app}\Assets"; Check: ShouldCleanExistingProductDirectory
