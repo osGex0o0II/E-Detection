@@ -118,6 +118,38 @@ public sealed class TaskSchedulerStartupIntegrationProvider : IStartupIntegratio
         }
     }
 
+    internal static void Maintain(string current, string legacy, bool uninstall)
+    {
+        var query = RunSchtasks("/Query", "/TN", TaskName, "/XML");
+        if (query.ExitCode != 0) return;
+        var task = XDocument.Parse(query.StandardOutput);
+        using var user = WindowsIdentity.GetCurrent();
+        XNamespace ns = "http://schemas.microsoft.com/windows/2004/02/mit/task";
+        var actions = task.Root?.Element(ns + "Actions")?.Elements().ToArray();
+        var principal = task.Descendants(ns + "UserId").SingleOrDefault()?.Value;
+        if (actions is not [var action] || action.Name != ns + "Exec"
+            || !(string.Equals(principal, user.Name, StringComparison.OrdinalIgnoreCase) || principal == user.User?.Value)
+            || action.Element(ns + "Arguments")?.Value != StartupArgument
+            || action.Element(ns + "Command") is not { } command) return;
+        var executable = command.Value.Trim('"');
+        var old = executable.Equals(legacy, StringComparison.OrdinalIgnoreCase);
+        if (uninstall)
+        {
+            if (old || executable.Equals(current, StringComparison.OrdinalIgnoreCase)) DeleteTaskIfExists();
+            return;
+        }
+        if (!old) return;
+        command.Value = current;
+        var path = Path.Combine(Path.GetTempPath(), $"EDetectionTask-{Guid.NewGuid():N}.xml");
+        try
+        {
+            File.WriteAllText(path, task.ToString(SaveOptions.DisableFormatting), Encoding.Unicode);
+            if (RunSchtasks("/Create", "/TN", TaskName, "/XML", path, "/F").ExitCode != 0)
+                throw new InvalidOperationException("无法更新原有启动任务。");
+        }
+        finally { File.Delete(path); }
+    }
+
     private static string BuildTaskXml(string executablePath)
     {
         XNamespace ns = "http://schemas.microsoft.com/windows/2004/02/mit/task";
@@ -190,7 +222,7 @@ public sealed class TaskSchedulerStartupIntegrationProvider : IStartupIntegratio
         {
             StartInfo = new ProcessStartInfo
             {
-                FileName = "schtasks.exe",
+                FileName = Path.Combine(Environment.SystemDirectory, "schtasks.exe"),
                 UseShellExecute = false,
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,

@@ -12,6 +12,26 @@ public sealed class NativeDetailOutputAndReportTests
         "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
 
     [Fact]
+    public async Task ReportsAllHighRiskDevicesWithoutPreviewCap()
+    {
+        var root = CreateDirectory("all-high-risk");
+        try
+        {
+            for (var i = 1; i <= 12; i++)
+                File.WriteAllText(Path.Combine(root, $"20260712_1TM{i}.csv"),
+                    "time,Uab,Ubc,Uca\n0,,,\n1,,,\n2,,,\n", Encoding.UTF8);
+            var events = new List<DetectionBackendEvent>();
+            var code = await new NativeDetectionBackendService().RunDetectionAsync(
+                new DetectionRequest { InputDirectory = root, WriteReport = false },
+                new ImmediateProgress(events), TestContext.Current.CancellationToken);
+            Assert.Equal(0, code);
+            var summary = Assert.Single(events, e => e.EventName == "report_summary");
+            Assert.Equal(12, summary.HighRiskDevices?.Count);
+        }
+        finally { Directory.Delete(root, true); }
+    }
+
+    [Fact]
     public async Task DetailOutputTrueCountsExpandedDetailRowsConsistently()
     {
         var root = CreateDirectory("detail-output-counts");

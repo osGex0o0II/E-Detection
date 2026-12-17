@@ -597,7 +597,7 @@
                         </StackPanel>
                     </Grid>
                     <StackPanel Grid.Row="1" Spacing="4">
-                    <ItemsRepeater ItemsSource="{Binding VisibleRiskDevices}"
+                    <ItemsRepeater ItemsSource="{Binding WorkbenchHighRiskDevices}"
                                    AutomationProperties.Name="高风险设备列表">
                         <ItemsRepeater.ItemTemplate>
                             <DataTemplate>
@@ -626,9 +626,6 @@
                             </DataTemplate>
                         </ItemsRepeater.ItemTemplate>
                     </ItemsRepeater>
-                    <Button Command="{Binding ToggleRiskDevicesCommand}" Content="{Binding RiskToggleText}"
-                            Visibility="{Binding RiskToggleVisibility}" HorizontalAlignment="Stretch"
-                            AutomationProperties.AutomationId="RiskToggle" />
                     </StackPanel>
                 </Grid>
 

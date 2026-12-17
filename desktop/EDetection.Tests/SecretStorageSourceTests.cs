@@ -119,9 +119,11 @@ public sealed class SecretStorageSourceTests
         Assert.Contains(
             "Type: files; Name: \"{localappdata}\\E-Detection\\Desktop\\secrets.migrated\"",
             installer);
-        Assert.DoesNotContain(
-            "Type: filesandordirs; Name: \"{localappdata}\\E-Detection\\Desktop\"",
-            installer);
+        var deletes = installer.Split('\n').Where(line => line.StartsWith(
+            "Type: filesandordirs; Name: \"{localappdata}\\E-Detection\\Desktop\"", StringComparison.OrdinalIgnoreCase));
+        Assert.EndsWith("; Check: RemoveSettingsRequested", Assert.Single(deletes).TrimEnd());
+        Assert.Contains("CompareText(ParamStr(I), '/RemoveSettings') = 0", installer);
+        Assert.DoesNotContain("/RemoveSettings", installer[..installer.IndexOf("[Code]", StringComparison.Ordinal)]);
     }
 
     [Fact]

@@ -179,7 +179,7 @@ jobs:
 
       - name: Settings migration and optional network smoke
         shell: pwsh
-        run: ./eng/Test-DesktopSettingsMigrationSmoke.ps1
+        run: dotnet desktop/EDetection.SmokeTests/bin/Debug/net11.0/EDetection.SmokeTests.dll --settings
 
       - name: Delivery script safety smoke
         shell: pwsh

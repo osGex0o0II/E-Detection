@@ -75,6 +75,9 @@ jobs:
           Set-ItemProperty $runKey -Name EDetection -Value ('"{0}" --background-startup' -f $old)
           Invoke-Setup $candidate "/DIR=`"$dir`""
           if (!(Test-Path $new) -or (Test-Path $old)) { throw 'Entry point migration failed' }
+          if (Get-ChildItem -LiteralPath $dir -Recurse -File -Filter '*.ps1') {
+              throw 'Upgrade left a PowerShell script in the runtime'
+          }
           $installed = (Get-Item $new).VersionInfo.FileVersion.Trim()
           if ($installed -ne "$version.0") { throw "Expected $version.0, installed $installed" }
           if ((Get-FileHash $settings).Hash -ne $hash) { throw 'Settings changed on upgrade' }

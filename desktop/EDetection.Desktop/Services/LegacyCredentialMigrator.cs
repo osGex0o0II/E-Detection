@@ -14,6 +14,15 @@ public sealed class LegacyCredentialMigrator(FileSecretVault vault)
     public bool MigrateIfNeeded() =>
         LegacySecretMigration.Migrate(vault, new PasswordVaultCredentialSource());
 
+    internal static void RemoveLegacyCredentials()
+    {
+        foreach (var credential in new PasswordVaultCredentialSource().Enumerate())
+        {
+            try { credential.Remove(); }
+            catch (Exception ex) { StartupDiagnostics.WriteException("Legacy credential cleanup", ex); }
+        }
+    }
+
     private sealed class PasswordVaultCredentialSource : ILegacyCredentialSource
     {
         public IReadOnlyList<ILegacyCredential> Enumerate()

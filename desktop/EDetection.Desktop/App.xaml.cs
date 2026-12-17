@@ -32,6 +32,12 @@ public partial class App : Application
         try
         {
             var commandLineArgs = Environment.GetCommandLineArgs();
+            if (commandLineArgs is [_, "--migrate-startup" or "--cleanup-startup"])
+            {
+                InstallerMaintenance.Run(commandLineArgs[1] == "--cleanup-startup");
+                Exit();
+                return;
+            }
             var commandLineStartupMinimized = commandLineArgs.Contains(
                 StartupMinimizedArgument,
                 StringComparer.OrdinalIgnoreCase);

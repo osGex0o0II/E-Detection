@@ -7,6 +7,46 @@ Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
 Console.Error.WriteLine("[native-smoke] stage=process_started target=net11.0");
 AssertNoUiRuntimeLoaded();
 
+if (args is ["--settings"])
+{
+    await SettingsRegression.RunAsync();
+    return;
+}
+
+if (args is ["--benchmark", var directory])
+{
+    var request = new DetectionRequest { InputDirectory = Path.GetFullPath(directory), WriteReport = false };
+    var times = new List<double>();
+    var allocations = new List<long>();
+    string? baseline = null;
+    for (var run = -3; run < 15; run++)
+    {
+        var events = new List<DetectionBackendEvent>();
+        var start = System.Diagnostics.Stopwatch.GetTimestamp();
+        var allocated = GC.GetTotalAllocatedBytes(true);
+        var result = await new NativeDetectionBackendService().RunDetectionAsync(request,
+            new SynchronousProgress<DetectionBackendEvent>(events.Add), CancellationToken.None);
+        var bytes = GC.GetTotalAllocatedBytes(true) - allocated;
+        var elapsed = System.Diagnostics.Stopwatch.GetElapsedTime(start);
+        Assert(result == 0, "Benchmark detection failed.");
+        var summary = events.Single(e => e.EventName == "report_summary");
+        var data = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new
+        {
+            Files = events.Where(e => e.EventName == "file_result").Select(e => new { e.RelativePath, e.Status, e.AnomalyCount }),
+            summary.FullDetails, summary.EvidenceNotes
+        });
+        var digest = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(data));
+        baseline ??= digest;
+        Assert(baseline == digest, "Detection output changed between iterations.");
+        if (run < 0) continue;
+        times.Add(elapsed.TotalMilliseconds);
+        allocations.Add(bytes);
+    }
+    Console.WriteLine($"runs={times.Count} median_ms={times.Order().ElementAt(times.Count / 2):F2} " +
+        $"median_allocated_bytes={allocations.Order().ElementAt(times.Count / 2)} sha256={baseline}");
+    return;
+}
+
 if (args is ["--regression", var regressionName])
 {
     await RegressionSuite.RunAsync(regressionName);

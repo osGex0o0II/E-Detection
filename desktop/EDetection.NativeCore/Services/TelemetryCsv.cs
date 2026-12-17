@@ -6,7 +6,18 @@ namespace EDetection.NativeCore.Services;
 
 internal static class TelemetryCsv
 {
-    static TelemetryCsv() => Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+    private static readonly Encoding StrictUtf8 = new UTF8Encoding(true, true);
+    private static readonly Encoding StrictGbk;
+    private static readonly Encoding StrictGb18030;
+
+    static TelemetryCsv()
+    {
+        Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+        StrictGbk = GetStrictEncoding(936);
+        StrictGb18030 = GetStrictEncoding(54936);
+        Utf8First = [StrictUtf8, StrictGbk, StrictGb18030];
+        GbFirst = [StrictGb18030, StrictGbk, StrictUtf8];
+    }
 
     internal static (MeasurementQuality Quality, double Value) Measurement(string column, string cell)
     {
@@ -31,28 +42,38 @@ internal static class TelemetryCsv
         string path,
         CancellationToken cancellationToken, bool headerOnly = false)
     {
-        foreach (var encoding in GetCandidateEncodings(path, cancellationToken))
+        cancellationToken.ThrowIfCancellationRequested();
+        using var stream = File.OpenRead(path);
+        Span<byte> head = stackalloc byte[4096];
+        var length = stream.Read(head);
+        var utf8 = head[..length].StartsWith(Encoding.UTF8.Preamble)
+            || System.Text.Unicode.Utf8.IsValid(head[..length]);
+        foreach (var encoding in utf8 ? Utf8First : GbFirst)
         {
             cancellationToken.ThrowIfCancellationRequested();
             try
             {
-                return ReadAllLines(path, encoding, cancellationToken, headerOnly);
+                stream.Position = 0;
+                return ReadAllLines(stream, encoding, cancellationToken, headerOnly);
             }
             catch (DecoderFallbackException)
             {
             }
         }
-
-        return ReadAllLines(path, Encoding.UTF8, cancellationToken, headerOnly);
+        stream.Position = 0;
+        return ReadAllLines(stream, Encoding.UTF8, cancellationToken, headerOnly);
     }
 
+    private static readonly Encoding[] Utf8First;
+    private static readonly Encoding[] GbFirst;
+
     private static IReadOnlyList<string> ReadAllLines(
-        string path,
+        Stream stream,
         Encoding encoding,
         CancellationToken cancellationToken, bool headerOnly)
     {
         var lines = new List<string>();
-        using var reader = new StreamReader(path, encoding, detectEncodingFromByteOrderMarks: true);
+        using var reader = new StreamReader(stream, encoding, detectEncodingFromByteOrderMarks: true, leaveOpen: true);
         var record = new StringBuilder();
         var quoted = false;
         while (reader.ReadLine() is { } line)
@@ -114,74 +135,6 @@ internal static class TelemetryCsv
         }
 
         return lines;
-    }
-
-    private static IEnumerable<Encoding> GetCandidateEncodings(
-        string path,
-        CancellationToken cancellationToken)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
-        var encodings = new List<Encoding>();
-        AddEncoding(encodings, DetectPreferredEncoding(path));
-        foreach (var encoding in new[]
-                 {
-                     GetStrictEncoding(936),
-                     new UTF8Encoding(encoderShouldEmitUTF8Identifier: true, throwOnInvalidBytes: true),
-                     GetStrictEncoding(54936),
-                     new UTF8Encoding(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true),
-                 })
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            AddEncoding(encodings, encoding);
-        }
-
-        return encodings;
-    }
-
-    private static Encoding DetectPreferredEncoding(string path)
-    {
-        var head = new byte[4096];
-        var bytesRead = 0;
-        try
-        {
-            using var stream = File.OpenRead(path);
-            bytesRead = stream.Read(head, 0, head.Length);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException or PathTooLongException)
-        {
-            return GetStrictEncoding(54936);
-        }
-
-        if (bytesRead >= 3 && head[0] == 0xEF && head[1] == 0xBB && head[2] == 0xBF)
-        {
-            return new UTF8Encoding(encoderShouldEmitUTF8Identifier: true, throwOnInvalidBytes: true);
-        }
-
-        return CanDecodeUtf8(head.AsSpan(0, bytesRead))
-            ? new UTF8Encoding(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true)
-            : GetStrictEncoding(54936);
-    }
-
-    private static bool CanDecodeUtf8(ReadOnlySpan<byte> bytes)
-    {
-        try
-        {
-            _ = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true)
-                .GetString(bytes);
-            return true;
-        }
-        catch (DecoderFallbackException)
-        {
-            return false;
-        }
-    }
-
-    private static void AddEncoding(List<Encoding> encodings, Encoding encoding)
-    {
-        if (!encodings.Any(existing => existing.CodePage == encoding.CodePage))
-        {
-            encodings.Add(encoding);
-        }
     }
 
     private static Encoding GetStrictEncoding(int codePage) =>

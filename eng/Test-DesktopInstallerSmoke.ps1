@@ -439,12 +439,8 @@ try {
         throw "Installer smoke failed: uninstall NoRepair must be 1 because repair runs through setup."
     }
 
-    $healthScript = Join-Path $installFull "Test-DesktopPackageHealth.ps1"
-    if (!(Test-Path $healthScript)) {
-        throw "Installer smoke failed: package health script was not installed at $healthScript"
-    }
-
-    & $healthScript -PackagePath $installFull
+    $healthScript = Join-Path $PSScriptRoot "../desktop/scripts/Test-DesktopPackageHealth.ps1"
+    & $healthScript -PackagePath $installFull -Installed
 
     # Simulate an upgrade from the retired implementation. The native
     # installer must remove the former runtime directory without touching
@@ -492,7 +488,7 @@ try {
         throw "Installer smoke failed: repair did not restore the installed executable (version '$repairedVersion')."
     }
 
-    & $healthScript -PackagePath $installFull -AllowUntrackedFiles
+    & $healthScript -PackagePath $installFull -Installed -AllowUntrackedFiles
     if (!(Test-Path $userOwnedTopLevelFile)) {
         throw "Installer smoke failed: user-owned top-level file was removed during update: $userOwnedTopLevelFile"
     }
@@ -609,29 +605,11 @@ try {
         throw "Installer smoke failed: reinstall did not preserve the user settings file."
     }
 
-    # Explicit -RemoveSettings must delete the per-user settings directory even
-    # when the script delegates the program-file removal to the Inno
-    # uninstaller.
-    $removeSettingsUninstaller = Join-Path $installFull "Uninstall-Desktop.ps1"
-    if (!(Test-Path $removeSettingsUninstaller)) {
-        throw "Installer smoke failed: uninstall helper script was not installed at $removeSettingsUninstaller"
-    }
-
-    $removeSettingsProcess = Start-Process `
-        -FilePath "powershell.exe" `
-        -ArgumentList @(
-            "-NoProfile",
-            "-ExecutionPolicy", "Bypass",
-            "-File", "`"$removeSettingsUninstaller`"",
-            "-InstallDirectory", "`"$installFull`"",
-            "-RemoveSettings",
-            "-Quiet"
-        ) `
-        -Wait `
-        -PassThru `
-        -NoNewWindow
+    $removeSettingsUninstaller = Join-Path $installFull "unins000.exe"
+    $removeSettingsProcess = Start-Process -FilePath $removeSettingsUninstaller -WindowStyle Hidden `
+        -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /RemoveSettings" -Wait -PassThru
     if ($removeSettingsProcess.ExitCode -ne 0) {
-        throw "Installer smoke failed: Uninstall-Desktop.ps1 -RemoveSettings exited with $($removeSettingsProcess.ExitCode)."
+        throw "Installer smoke failed: unins000.exe /RemoveSettings exited with $($removeSettingsProcess.ExitCode)."
     }
 
     if (Test-Path $installedExe) {

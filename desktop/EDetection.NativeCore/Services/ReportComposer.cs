@@ -69,7 +69,7 @@ internal static partial class ReportComposer
             new object?[] { "跳过文件", summary.SkippedFiles },
             new object?[] { "生成时间", generatedAt },
             Array.Empty<object?>(),
-            new object?[] { "高风险设备 Top 10", "异常记录数" },
+            new object?[] { "高风险设备", "异常记录数" },
         };
 
         foreach (var device in summary.HighRiskDevices ?? [])

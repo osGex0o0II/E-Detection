@@ -1,69 +1,3 @@
-[CmdletBinding()]
-param(
-    [ValidateSet('All', 'Migration', 'Poetry')]
-    [string]$CaseName = 'All'
-)
-
-$ErrorActionPreference = 'Stop'
-$repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
-$artifactRoot = [System.IO.Path]::GetFullPath((Join-Path $repoRoot 'artifacts\desktop\settings-migration-smoke'))
-$expectedRoot = [System.IO.Path]::GetFullPath((Join-Path $repoRoot 'artifacts\desktop'))
-$expectedPrefix = $expectedRoot.TrimEnd([System.IO.Path]::DirectorySeparatorChar) + [System.IO.Path]::DirectorySeparatorChar
-if (-not $artifactRoot.StartsWith($expectedPrefix, [System.StringComparison]::OrdinalIgnoreCase)) {
-    throw "Refusing to use a settings smoke directory outside '$expectedRoot': $artifactRoot"
-}
-
-if (Test-Path -LiteralPath $artifactRoot) {
-    Remove-Item -LiteralPath $artifactRoot -Recurse -Force
-}
-
-$harnessRoot = Join-Path $artifactRoot 'harness'
-$settingsRoot = Join-Path $artifactRoot 'settings'
-New-Item -ItemType Directory -Path $harnessRoot, $settingsRoot -Force | Out-Null
-
-function ConvertTo-XmlAttribute([string]$Value) {
-    return [System.Security.SecurityElement]::Escape($Value)
-}
-
-$nativeProject = ConvertTo-XmlAttribute (Join-Path $repoRoot 'desktop\EDetection.NativeCore\EDetection.NativeCore.csproj')
-$linkedSources = @(
-    'desktop\EDetection.Desktop.Core\GlobalUsings.cs',
-    'desktop\EDetection.Desktop.Core\Models\AppSettings.cs',
-    'desktop\EDetection.Desktop.Core\Models\PushChannelSettings.cs',
-    'desktop\EDetection.Desktop.Core\Models\RecentReport.cs',
-    'desktop\EDetection.Desktop.Core\Models\PoetryStatusSnapshot.cs',
-    'desktop\EDetection.Desktop.Core\Models\SettingsServiceVersion.cs',
-    'desktop\EDetection.Desktop.Core\Services\SettingsService.cs',
-    'desktop\EDetection.Desktop.Core\Services\SettingsLegacyMigration.cs',
-    'desktop\EDetection.Desktop.Core\Services\PushChannelSettingsMigration.cs',
-    'desktop\EDetection.Desktop.Core\Services\BackdropSupportPolicy.cs',
-    'desktop\EDetection.Desktop.Core\Services\PoetryGenreCatalog.cs',
-    'desktop\EDetection.Desktop.Core\Services\PoetryStatusService.cs',
-    'desktop\EDetection.Desktop.Core\Services\RunDurationFormatter.cs',
-    'desktop\EDetection.Desktop.Core\Services\EndpointSecurity.cs'
-)
-$compileItems = ($linkedSources | ForEach-Object {
-    $sourcePath = ConvertTo-XmlAttribute (Join-Path $repoRoot $_)
-    "    <Compile Include=`"$sourcePath`" Link=`"$([System.IO.Path]::GetFileName($_))`" />"
-}) -join [Environment]::NewLine
-
-$projectText = @"
-<Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup>
-    <OutputType>Exe</OutputType>
-    <TargetFramework>net11.0</TargetFramework>
-    <Nullable>enable</Nullable>
-    <ImplicitUsings>enable</ImplicitUsings>
-  </PropertyGroup>
-  <ItemGroup>
-    <ProjectReference Include="$nativeProject" />
-$compileItems
-  </ItemGroup>
-</Project>
-"@
-Set-Content -LiteralPath (Join-Path $harnessRoot 'SettingsSmoke.csproj') -Value $projectText -Encoding utf8NoBOM
-
-$programText = @'
 using System.Net;
 using System.Reflection;
 using System.Text;
@@ -71,19 +5,25 @@ using System.Text.Json;
 using EDetection.Desktop.Models;
 using EDetection.Desktop.Services;
 
-var caseName = args[0];
-var settingsRoot = args[1];
-if (caseName is "All" or "Migration")
+internal static class SettingsRegression
 {
-    RunMigration(settingsRoot);
-    Console.WriteLine("PASS settings-migration-keeps-poetry-disabled");
-}
-
-if (caseName is "All" or "Poetry")
-{
-    await RunPoetryAsync();
-    Console.WriteLine("PASS poetry-handler-and-endpoint-policy");
-}
+    public static async Task RunAsync()
+    {
+        var sandbox = Directory.CreateTempSubdirectory("EDetectionSettings-");
+        var previous = Environment.GetEnvironmentVariable("EDETECTION_DESKTOP_SETTINGS_DIR");
+        try
+        {
+            RunMigration(sandbox.FullName);
+            Console.WriteLine("PASS settings-migration-keeps-poetry-disabled");
+            await RunPoetryAsync();
+            Console.WriteLine("PASS poetry-handler-and-endpoint-policy");
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("EDETECTION_DESKTOP_SETTINGS_DIR", previous);
+            sandbox.Delete(true);
+        }
+    }
 
 static void RunMigration(string settingsRoot)
 {
@@ -386,12 +326,4 @@ sealed class RecordingHandler : HttpMessageHandler
         return Task.FromResult(response);
     }
 }
-'@
-Set-Content -LiteralPath (Join-Path $harnessRoot 'Program.cs') -Value $programText -Encoding utf8NoBOM
-
-& dotnet run --project (Join-Path $harnessRoot 'SettingsSmoke.csproj') -c Debug -- $CaseName $settingsRoot
-if ($LASTEXITCODE -ne 0) {
-    throw "Settings migration smoke failed with exit code $LASTEXITCODE."
 }
-
-Write-Host "Desktop settings and optional-network smoke passed: $CaseName"

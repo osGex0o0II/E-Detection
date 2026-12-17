@@ -23,28 +23,12 @@ internal static class DetectionBatch
         var skippedStatusRows = new List<NativeSensorStatusRow>();
         var detailPreview = new List<ReportDetailPreview>();
 
-        for (var index = 0; index < files.Count; index++)
+        var index = 0;
+        foreach (var (source, result) in AnalyzeInOrder(files, inputRoot, config, profiles, evidence, parityTraceKey, cancellationToken))
         {
             cancellationToken.ThrowIfCancellationRequested();
-
-            var path = files[index];
-            var fileName = Path.GetFileName(path);
-            var relativePath = Path.GetRelativePath(inputRoot, path);
-            var location = DetectionSource.ExtractLocation(path, inputRoot);
-            var reportDate = DetectionSource.ExtractReportDate(fileName, Path.GetDirectoryName(path) ?? inputRoot);
-            var isHighVoltage = fileName.Contains("高压", StringComparison.OrdinalIgnoreCase);
-            var key = DeviceProfiles.Key(relativePath);
-            profiles.TryGetValue(key, out var profile);
-            var source = new DetectionSourceInfo(path, fileName, relativePath, location, reportDate);
-            var analysis = isHighVoltage
-                ? FeederReportReader.Inspect(source, key, profiles, evidence, cancellationToken)
-                : TransformerFileAnalyzer.AnalyzeFile(
-                    source,
-                    config,
-                    evidence,
-                    profile,
-                    parityTraceKey,
-                    cancellationToken);
+            var (_, fileName, relativePath, location, _) = source;
+            var analysis = result;
             if (parityTraceKey is not null && analysis.ParityTrace is null)
             {
                 analysis = analysis with
@@ -95,9 +79,50 @@ internal static class DetectionBatch
                 TotalFiles = files.Count,
                 Percent = files.Count == 0 ? 1.0 : (double)(index + 1) / files.Count,
             });
+            index++;
         }
 
         return new(normalFiles, skippedFiles, anomalyFiles, sensorStatusRows, skippedStatusRows, detailPreview);
+    }
+
+    // Only independent transformer work runs concurrently. Commit history, feeder comparisons
+    // and progress in source order, retaining at most one small window of row data.
+    private static IEnumerable<(DetectionSourceInfo Source, NativeFileAnalysis Analysis)> AnalyzeInOrder(
+        IReadOnlyList<string> files, string inputRoot, DetectionRuleOptions config,
+        IReadOnlyDictionary<string, DeviceProfile> profiles, DailyEvidence evidence, string? traceKey,
+        CancellationToken token)
+    {
+        var width = files.Count >= 8 && traceKey is null ? Math.Min(4, Environment.ProcessorCount) : 1;
+        var options = new ParallelOptions { MaxDegreeOfParallelism = width, CancellationToken = token };
+        var pending = new (DetectionSourceInfo Source, string Key, NativeFileAnalysis? Result, Action<DailyEvidence>? Observe)[width];
+        for (var start = 0; start < files.Count; start += width)
+        {
+            token.ThrowIfCancellationRequested();
+            var count = Math.Min(width, files.Count - start);
+            void Analyze(int slot)
+            {
+                var path = files[start + slot];
+                var file = Path.GetFileName(path);
+                var relative = Path.GetRelativePath(inputRoot, path);
+                var key = DeviceProfiles.Key(relative);
+                var source = new DetectionSourceInfo(path, file, relative, DetectionSource.ExtractLocation(path, inputRoot),
+                    DetectionSource.ExtractReportDate(file, Path.GetDirectoryName(path) ?? inputRoot));
+                Action<DailyEvidence>? observe = null;
+                var analysis = file.Contains("高压", StringComparison.OrdinalIgnoreCase) ? null :
+                    TransformerFileAnalyzer.AnalyzeFile(source, config, out observe, profiles.GetValueOrDefault(key), traceKey, token);
+                pending[slot] = (source, key, analysis, observe);
+            }
+            if (count == 1) Analyze(0);
+            else Parallel.For(0, count, options, Analyze);
+            for (var slot = 0; slot < count; slot++)
+            {
+                token.ThrowIfCancellationRequested();
+                var (source, key, result, observe) = pending[slot];
+                pending[slot] = default;
+                observe?.Invoke(evidence);
+                yield return (source, result ?? FeederReportReader.Inspect(source, key, profiles, evidence, token));
+            }
+        }
     }
 
     private static void AddSensorStatusRow(

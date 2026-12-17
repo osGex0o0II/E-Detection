@@ -200,8 +200,6 @@ $infoPath = Join-Path $publishDir "release-info.txt"
     "PublishedAt=$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss zzz')"
     "EntryPoint=E-Detection.exe"
     "RecommendedInstaller=$installerName"
-    "InstallScript=Install-Desktop.ps1"
-    "UninstallScript=Uninstall-Desktop.ps1"
     "PackageContents=Native C# + .NET runtime only"
     "CodeSigning=Release assets may be signed or intentionally unsigned; consult the matching GitHub Release."
     "ChecksumTrust=SHA-256 verifies file integrity, not publisher identity."
@@ -224,8 +222,6 @@ $installTextPath = Join-Path $publishDir "INSTALL.txt"
     "Checksum command:"
     "  Get-FileHash .\$installerName -Algorithm SHA256"
     ""
-    "Validate install/uninstall without keeping user artifacts:"
-    "  powershell -ExecutionPolicy Bypass -File .\Test-DesktopInstallSmoke.ps1"
 ) | Set-Content -Path $installTextPath -Encoding UTF8
 
 foreach ($scriptName in $deliveryScripts) {

@@ -146,7 +146,6 @@ internal static class DetectionRun
                 DeviceCount = statistics.Devices.Count,
                 HighRiskDevices = statistics.Devices.Select(group => group.Summary)
                     .Where(static device => device.HighestSeverity == "高")
-                    .Take(10)
                     .ToList(),
                 TopIssueTypes = statistics.Issues.Take(8).ToList(),
                 SensorOverview = new ReportSensorOverview

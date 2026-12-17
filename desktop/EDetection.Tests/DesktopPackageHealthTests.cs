@@ -68,7 +68,7 @@ public sealed class DesktopPackageHealthTests
         {
             "EDetection.Domain.dll",
             "EDetection.Infrastructure.dll",
-            "DesktopUiAutomation.ps1",
+            "install-files.txt",
         };
         var healthSource = ReadSource("desktop/EDetection.Desktop.Core/Services/DesktopPackageHealth.cs");
         var packageHealthSource = ReadSource("desktop/scripts/Test-DesktopPackageHealth.ps1");

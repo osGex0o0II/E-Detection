@@ -148,6 +148,12 @@ if ([string]::IsNullOrWhiteSpace($appVersion)) {
 Write-Host "Using Inno Setup compiler: $isccFull"
 Write-Host "Building native installer for $RuntimeIdentifier..."
 
+# Validation tools belong to the CI staging directory only.
+$runtimeManifest = Join-Path $outputFull "install-files.txt"
+Get-Content -LiteralPath (Join-Path $sourceFull "install-files.txt") |
+    Where-Object { $_ -notmatch '\.ps1$' } |
+    Set-Content -LiteralPath $runtimeManifest -Encoding utf8BOM
+
 $compilerArguments = @(
     "/DSourceDir=$sourceFull",
     "/DOutputDir=$outputFull",
@@ -177,7 +183,12 @@ if (![string]::IsNullOrWhiteSpace($UnsafeInstallRootOverride)) {
 
 $compilerArguments += $installerScript
 
-& $isccFull @compilerArguments
+try {
+    & $isccFull @compilerArguments
+}
+finally {
+    Remove-Item -LiteralPath $runtimeManifest -Force
+}
 
 if ($LASTEXITCODE -ne 0) {
     throw "Installer build failed with exit code $LASTEXITCODE."

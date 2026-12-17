@@ -78,7 +78,7 @@ internal static partial class RegressionSuite
                 .Select(cell => cell.Value)
                 .ToArray();
             TestSupport.True(
-                overviewValues.Contains("高风险设备 Top 10", StringComparer.Ordinal),
+                overviewValues.Contains("高风险设备", StringComparer.Ordinal),
                 "The overview must list the high-risk device top ten.");
             TestSupport.True(
                 overviewValues.Any(value => value.Contains("1TM", StringComparison.Ordinal)),

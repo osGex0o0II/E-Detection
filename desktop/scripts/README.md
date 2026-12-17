@@ -52,7 +52,7 @@ release, or audit the repository and are not part of the installed application:
 | `Test-DesktopPackageHealthFixture.ps1` | Negative fixtures for package-health checks. |
 | `Test-DesktopPendingEditsSmoke.ps1` | Close/tray persistence probe for TextBox/PasswordBox edits. |
 | `Test-DesktopReleasePosture.ps1` | Release workflow and documentation posture gate. |
-| `Test-DesktopSettingsMigrationSmoke.ps1` | Settings migration and optional-network regressions. |
+| `EDetection.SmokeTests --settings` | Settings migration and optional-network regressions. |
 
 Run repository-only scripts from the repository root, for example:
 

@@ -560,7 +560,6 @@ public partial class MainViewModel
         }
 
         DetailPreviewTotalCount = snapshot.DetailPreviewCount;
-        UpdateRiskPreview();
     }
 
     private void RefreshDetailPreview()
@@ -630,7 +629,6 @@ public partial class MainViewModel
         OnPropertyChanged(nameof(WorkbenchReportButtonText));
         OnPropertyChanged(nameof(WorkbenchReportDeviceCount));
         OnPropertyChanged(nameof(WorkbenchHighRiskDevices));
-        UpdateRiskPreview();
         OnPropertyChanged(nameof(WorkbenchTopIssueTypes));
         OnPropertyChanged(nameof(WorkbenchSensorOverviewText));
         OnPropertyChanged(nameof(WorkbenchDetailPreviewTotalCount));

@@ -13,11 +13,12 @@ internal static class TransformerFileAnalyzer
     internal static NativeFileAnalysis AnalyzeFile(
         DetectionSourceInfo source,
         DetectionRuleOptions config,
-        DailyEvidence evidence,
+        out Action<DailyEvidence>? observe,
         DeviceProfile? profile,
         string? parityTraceKey,
         CancellationToken cancellationToken)
     {
+        observe = null;
         var (path, fileName, relativePath, location, reportDate) = source;
         IReadOnlyList<string> lines;
         try
@@ -276,7 +277,7 @@ internal static class TransformerFileAnalyzer
             foreach (var detail in detailPreview) detail.PhaseDay = day;
         }
 
-        evidence.Observe(relativePath, reportDate, profile,
+        observe = evidence => evidence.Observe(relativePath, reportDate, profile,
             rowAnalyses.Select(row => (matchedTimeHeader ? row.Time : "", row.ReportValues)),
             detailPreview, measurements.Select(c => c.Name).ToArray());
 

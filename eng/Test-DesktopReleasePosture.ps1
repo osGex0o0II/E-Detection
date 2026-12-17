@@ -175,7 +175,7 @@ if ($fileVersion -ne $expectedFileVersion) {
 }
 
 Assert-StepContains $workflow "Publish" "run: ./eng/Publish-Desktop.ps1 -RuntimeIdentifier win-x64" "workflow must publish the native package."
-Assert-StepContains $workflow "Settings migration and optional network smoke" "run: ./eng/Test-DesktopSettingsMigrationSmoke.ps1" "workflow must run settings migration and optional-network regressions."
+Assert-StepContains $workflow "Settings migration and optional network smoke" "run: dotnet desktop/EDetection.SmokeTests/bin/Debug/net11.0/EDetection.SmokeTests.dll --settings" "workflow must run settings migration and optional-network regressions."
 Assert-StepContains $workflow "Delivery script safety smoke" "run: ./desktop/scripts/Test-DesktopScriptSafetySmoke.ps1" "workflow must run destructive path and startup ownership regressions."
 Assert-StepContains $workflow "Verify formatting" "run: dotnet format desktop/EDetection.Desktop.slnx --verify-no-changes --no-restore" "workflow must enforce repository formatting."
 Assert-StepContains $workflow "Package health" "run: ./artifacts/desktop/win-x64/publish/Test-DesktopPackageHealth.ps1 -PackagePath ./artifacts/desktop/win-x64/publish" "workflow must validate the published package."

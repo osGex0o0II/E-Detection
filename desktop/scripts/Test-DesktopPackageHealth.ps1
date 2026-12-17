@@ -4,6 +4,8 @@ param(
 
     [switch]$AllowUntrackedFiles,
 
+    [switch]$Installed,
+
     [switch]$AsJson
 )
 
@@ -96,6 +98,12 @@ $forbiddenLegacyEntries = @(
     "Test-DesktopBundledPythonSmoke.ps1"
 )
 
+if ($Installed) {
+    $requiredFiles = @($requiredFiles | Where-Object { $_ -notmatch '\.ps1$' })
+    if (Get-ChildItem -LiteralPath $packageFull -Filter '*.ps1' -Recurse -File -Force) {
+        throw "Test or delivery script found in the installed runtime."
+    }
+}
 $missing = @($requiredFiles | Where-Object { !(Test-Path (Join-Path $packageFull $_)) })
 $forbiddenEntries = @($forbiddenLegacyEntries | Where-Object { Test-Path (Join-Path $packageFull $_) })
 

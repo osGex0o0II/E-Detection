@@ -50,7 +50,9 @@ public sealed class InstallerContractTests
             "Type: filesandordirs; Name: \"{app}\\python-runtime\"; Check: ShouldCleanExistingProductDirectory",
             "Type: filesandordirs; Name: \"{app}\\python-wheelhouse\"; Check: ShouldCleanExistingProductDirectory",
             "[UninstallRun]",
-            "Uninstall-Desktop.ps1\"\" -InstallDirectory \"\"{app}\"\" -CleanupOnly -Quiet",
+            "--cleanup-startup",
+            "--migrate-startup",
+            "Excludes: \"*.ps1,install-files.txt\"",
             "Flags: runhidden waituntilterminated",
             "RunOnceId: \"CleanupUserStartupEntries\"",
             "[UninstallDelete]",
@@ -107,8 +109,10 @@ public sealed class InstallerContractTests
         Assert.Matches(@"(?i)function\s+NextButtonClick[\s\S]*?CurPageID\s*=\s*MaintenancePage\.ID[\s\S]*?MaintenancePage\.SelectedValueIndex\s*=\s*1[\s\S]*?UninstallExistingProduct[\s\S]*?Abort", Setup);
         Assert.DoesNotMatch(@"(?i)(?m)^\s*AppMutex\s*=", Setup);
         Assert.Matches(@"(?i)(?ms)Assert-SafeInstallDirectory \$installFull\s*\r?\nRemove-SavedSecrets", Cleanup);
+        Assert.DoesNotContain("powershell.exe", Setup, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Check: RemoveSettingsRequested", Setup);
         Assert.DoesNotMatch(@"(?i)Parameters:.*-RemoveSettings", Setup);
-        Assert.Matches(@"(?i)(?ms)^\[UninstallRun\].*?-CleanupOnly -Quiet", Setup);
+        Assert.Matches(@"(?i)(?ms)^\[UninstallRun\].*?--cleanup-startup", Setup);
     }
 
     [Theory]

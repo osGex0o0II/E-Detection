@@ -67,7 +67,8 @@ Name: "chinesesimplified"; MessagesFile: "compiler:Languages\ChineseSimplified.i
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
 [Files]
-Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#OutputDir}\install-files.txt"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#SourceDir}\*"; Excludes: "*.ps1,install-files.txt"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [InstallDelete]
 Type: filesandordirs; Name: "{app}\Assets"; Check: ShouldCleanExistingProductDirectory
@@ -78,11 +79,8 @@ Type: filesandordirs; Name: "{app}\python-wheelhouse"; Check: ShouldCleanExistin
 Type: filesandordirs; Name: "{app}\Styles"; Check: ShouldCleanExistingProductDirectory
 Type: filesandordirs; Name: "{app}\Views"; Check: ShouldCleanExistingProductDirectory
 
-; Application secrets live only in the per-user settings directory.  Normal
-; uninstall deletes that store (and the migration marker) but preserves
-; settings.json, reports and logs.  Uninstall-Desktop.ps1 performs the same
-; cleanup and also removes legacy Credential Locker entries.
 [UninstallDelete]
+Type: filesandordirs; Name: "{localappdata}\E-Detection\Desktop"; Check: RemoveSettingsRequested
 Type: files; Name: "{localappdata}\E-Detection\Desktop\secrets.dat"
 Type: files; Name: "{localappdata}\E-Detection\Desktop\secrets.migrated"
 Type: files; Name: "{localappdata}\E-Detection\Desktop\secrets.dat.*.tmp"
@@ -97,17 +95,24 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\App Paths\{#AppEx
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\App Paths\{#AppExeName}"; ValueType: string; ValueName: "Path"; ValueData: "{app}"
 
 [Run]
-Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\Update-DesktopEntryPoint.ps1"" -InstallDirectory ""{app}"""; Flags: runhidden waituntilterminated
+Filename: "{app}\{#AppExeName}"; Parameters: "--migrate-startup"; Flags: runhidden waituntilterminated
 Filename: "{app}\{#AppExeName}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent
 Filename: "{app}\{#AppExeName}"; Flags: nowait; Check: ShouldRestartAfterUpdate
 
-; User settings under %LOCALAPPDATA%\E-Detection\Desktop are intentionally
-; preserved by a normal uninstall.  Run Uninstall-Desktop.ps1 -RemoveSettings
-; (or unins000.exe followed by the script with -RemoveSettings) to delete them.
 [UninstallRun]
-Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\Uninstall-Desktop.ps1"" -InstallDirectory ""{app}"" -CleanupOnly -Quiet"; Flags: runhidden waituntilterminated; RunOnceId: "CleanupUserStartupEntries"
+Filename: "{app}\{#AppExeName}"; Parameters: "--cleanup-startup"; Flags: runhidden waituntilterminated skipifdoesntexist; RunOnceId: "CleanupUserStartupEntries"
 
 [Code]
+function RemoveSettingsRequested: Boolean;
+var
+  I: Integer;
+begin
+  Result := False;
+  for I := 1 to ParamCount do
+    if CompareText(ParamStr(I), '/RemoveSettings') = 0 then
+      Result := True;
+end;
+
 function ShouldRestartAfterUpdate: Boolean;
 begin
   Result := WizardSilent and (ExpandConstant('{param:OTA|0}') = '1');
@@ -342,7 +347,7 @@ begin
     begin
       if UninstallExistingProduct then
       begin
-        MsgBox('E-Detection 已卸载。默认保留了用户设置与报告；如需彻底删除，请运行安装目录中的 Uninstall-Desktop.ps1 -RemoveSettings。', mbInformation, MB_OK);
+        MsgBox('E-Detection 已卸载。默认保留了用户设置与报告。', mbInformation, MB_OK);
         Abort;
       end;
 
