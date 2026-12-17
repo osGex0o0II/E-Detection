@@ -18,11 +18,12 @@ public static class FeederComparison
                 .Where(v => v > 0 && double.IsFinite(v)).Order().ToArray();
             if (peers.Length < MinimumPeers) continue;
             comparedHours++;
-            var median = (peers[(peers.Length - 1) / 2] + peers[peers.Length / 2]) / 2;
+            var lower = peers[(peers.Length - 1) / 2];
+            var median = lower + (peers[peers.Length / 2] - lower) / 2;
             for (var i = 0; i < circuits.Count; i++)
             {
                 if (circuits[i].TryGetValue(hour, out var value) && value > 0 && double.IsFinite(value)
-                    && Math.Abs(value - median) >= median * RelativeDifference)
+                    && RatioBoundary.Compare(Math.Abs(value - median) / median, RelativeDifference) >= 0)
                 {
                     counts[i]++;
                 }

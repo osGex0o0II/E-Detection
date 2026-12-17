@@ -16,6 +16,8 @@ public static class MeasurementQualityPolicy
             return column == "功率因数" && Math.Abs(value) > 1
                 ? MeasurementQuality.Invalid : MeasurementQuality.Valid;
         }
+        if (value < 0 && column is "Uab" or "Ubc" or "Uca" or "Ia" or "Ib" or "Ic")
+            return MeasurementQuality.Invalid;
         if (Math.Abs(value - 2867.2) < 0.000_001)
         {
             return column.EndsWith("温度", StringComparison.Ordinal)

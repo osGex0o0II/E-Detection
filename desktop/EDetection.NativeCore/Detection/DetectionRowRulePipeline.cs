@@ -80,13 +80,13 @@ public sealed class VoltageAnomalyRule : IDetectionRowRule
                 foreach (var (name, value) in values)
                 {
                     var deviation = Math.Abs(value - median) / median;
-                    if (!(deviation > 0.30)) continue;
+                    if (EDetection.Domain.RatioBoundary.Compare(deviation, 0.30) <= 0) continue;
                     var otherDeviation = values
                         .Where(pair => pair.Key != name)
                         .Select(pair => Math.Abs(pair.Value - median) / median)
                         .DefaultIfEmpty(0)
                         .Max();
-                    if (otherDeviation < 0.15)
+                    if (EDetection.Domain.RatioBoundary.Compare(otherDeviation, 0.15) < 0)
                     {
                         hasPtAnomaly = true;
                         if (options.DetailOutputEnabled)
@@ -111,7 +111,7 @@ public sealed class VoltageAnomalyRule : IDetectionRowRule
             foreach (var (name, value) in values)
             {
                 var deviation = Math.Abs(value - mean) / mean;
-                if (!(deviation > options.VoltageImbalanceThreshold)) continue;
+                if (EDetection.Domain.RatioBoundary.Compare(deviation, options.VoltageImbalanceThreshold) <= 0) continue;
                 if (!options.DetailOutputEnabled)
                 {
                     issueTypes.Add("相电压不平衡");
@@ -187,7 +187,7 @@ public sealed class CurrentAnomalyRule : IDetectionRowRule
             if (mean != 0)
             {
                 var unbalance = (values.Values.Max() - values.Values.Min()) / mean;
-                if (unbalance > options.CurrentUnbalanceMaxThreshold)
+                if (EDetection.Domain.RatioBoundary.Compare(unbalance, options.CurrentUnbalanceMaxThreshold) > 0)
                 {
                     issueTypes.Add("电流不平衡");
                 }

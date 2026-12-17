@@ -102,7 +102,10 @@ public static class FeederReportReader
         var duplicates = ids.OfType<string>().GroupBy(id => id, StringComparer.OrdinalIgnoreCase)
             .Where(group => group.Count() > 1).Select(group => group.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
         foreach (var duplicate in duplicates)
+        {
             evidence.AddNote($"{source} 回路 {duplicate} 重名，未参与检测。");
+            evidence.ObserveFeeder(date, duplicate, [], 0);
+        }
         var allZero = new List<string>();
         var circuits = new List<(string Name, decimal? Kv, Dictionary<int, double> Voltages)>();
         var width = header.Count - (header[^1].Length == 0 ? 1 : 0);
@@ -143,6 +146,7 @@ public static class FeederReportReader
                 double? Read(int offset)
                 {
                     var (quality, value) = Measurement(Suffixes[offset], row[i + offset]);
+                    if (offset < 3 && !double.IsFinite(value / scale * 1000)) return null;
                     return quality == MeasurementQuality.Valid ? value : null;
                 }
                 var p = Read(6);

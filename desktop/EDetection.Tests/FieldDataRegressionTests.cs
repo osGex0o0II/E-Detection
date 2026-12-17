@@ -313,6 +313,54 @@ public sealed class FieldDataRegressionTests
     private const string FeederHeader = "time,F-Uab,F-Ubc,F-Uca,F-Ia,F-Ib,F-Ic,F-有功功率,F-无功功率\n";
 
     [Theory]
+    [InlineData("387.702", false)]
+    [InlineData("387.70201", true)]
+    public async Task StrictDeviationDoesNotFlagEquality(string high, bool expected)
+    {
+        var events = await Detect($"time,Uab,Ubc,Uca\n0,380.1,{high},372.498");
+        Assert.Equal(expected, events.Single(e => e.EventName == "report_summary").FullDetails!.Count > 0);
+    }
+
+    [Theory]
+    [InlineData(9.18, 1)]
+    [InlineData(11.22, 1)]
+    [InlineData(11.21999, 0)]
+    public void PeerComparisonIncludesExactTenPercent(double sample, int expected)
+    {
+        var (counts, _) = EDetection.Domain.FeederComparison.Compare([
+            new() { [0] = 10.2 }, new() { [0] = 10.2 }, new() { [0] = sample }]);
+        Assert.Equal(expected, counts[2]);
+    }
+
+    [Fact]
+    public async Task NegativeMagnitudesCannotCompleteAnHourOrTriggerPt()
+    {
+        var events = await Detect("time,Uab,Ubc,Uca,Ia,Ib,Ic,有功功率\n0,-380,380,380,-4,5,6,-2");
+        var summary = events.Single(e => e.EventName == "report_summary");
+        Assert.Contains(summary.EvidenceNotes, note => note.Contains("完整率 0/24"));
+        Assert.Contains(summary.EvidenceNotes, note => note.Contains("负有功 1"));
+        Assert.DoesNotContain(summary.FullDetails!, d => d.IssueType!.Contains("电压"));
+    }
+
+    [Theory]
+    [InlineData("1\0")]
+    [InlineData("1\0:00")]
+    [InlineData("24:00")]
+    [InlineData("00:30")]
+    public void CorruptHoursAreNeverCounted(string time) =>
+        Assert.False(EDetection.Domain.HourlySeries.TryHour(time, out _));
+
+    [Fact]
+    public void DuplicateUpstreamAcrossFilesCannotBeResolvedByCasing()
+    {
+        var evidence = new EDetection.NativeCore.Detection.DailyEvidence();
+        var hours = Enumerable.Range(0, 24).ToDictionary(h => h, _ => -1d);
+        evidence.ObserveFeeder("2026-12-12", "F", hours, 0);
+        evidence.ObserveFeeder("2026-12-12", "f", hours, 0);
+        Assert.Contains(evidence.Complete(), note => note.Contains("重复回路"));
+    }
+
+    [Theory]
     [InlineData("9,10,11,5,6,7", false, "")]
     [InlineData("9000,10000,11000,5,6,7", true, "")]
     [InlineData("8999,10000,11000,5,6,7", true, "高压欠压")]
@@ -321,6 +369,9 @@ public sealed class FieldDataRegressionTests
     [InlineData("0,0,0,1,1,1", false, "高压数据异常")]
     [InlineData("0,0,0,0,0,0", false, "")]
     [InlineData("10,,10,5,6,7", false, "高压数据异常")]
+    [InlineData("1e308,10,10,5,6,7", false, "高压数据异常")]
+    [InlineData("NaN,10,10,5,6,7", false, "高压数据异常")]
+    [InlineData("10,10,10,5,-8,7", false, "高压数据异常")]
     public async Task FeederLimitsUseIndependentUnitsAndStrictBoundaries(string row, bool volts, string expected)
     {
         var profiles = System.Text.Json.JsonSerializer.Serialize(new Dictionary<string, EDetection.Domain.DeviceProfile>
@@ -410,6 +461,11 @@ public sealed class FieldDataRegressionTests
         Assert.Equal("1", samples["E2"]);
         Assert.Equal("100", samples["G2"]);
         Assert.Equal("11", samples["K2"]);
+        var summary = events.Single(e => e.EventName == "report_summary");
+        Assert.Equal(1, summary.DeviceCount);
+        Assert.Empty(summary.HighRiskDevices!);
+        Assert.Equal("中", Assert.Single(summary.FullDetails!).Severity);
+        Assert.Equal(summary.AnomalyRecords.ToString(), samples["F2"]);
     }
 
     [Fact]

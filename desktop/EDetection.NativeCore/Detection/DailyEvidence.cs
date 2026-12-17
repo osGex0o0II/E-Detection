@@ -119,7 +119,11 @@ internal sealed partial class DailyEvidence
     }
 
     private static bool StableDeviation(IEnumerable<double> ratios) =>
-        Math.Abs(ratios.Average() - 1) >= 0.1 && ratios.Max() - ratios.Min() <= 0.005;
+        RatioBoundary.Compare(Math.Abs(ratios.Average() - 1), 0.1) >= 0 &&
+        RatioBoundary.Compare(ratios.Max() - ratios.Min(), 0.005) <= 0;
+
+    private static (string Date, string Circuit) FeederId(string date, string circuit) =>
+        (date, circuit.ToUpperInvariant());
 
     public void RecordUnratedFeeders(int count) => _unratedFeeders += count;
 
@@ -130,7 +134,7 @@ internal sealed partial class DailyEvidence
         if (power.Count == 0)
         {
             _notes.Add($"{circuit} 高压采样时间或数据无效，未参与上下游有功比对。");
-            _feeders[(date, circuit)] = [];
+            _feeders[FeederId(date, circuit)] = [];
             return;
         }
         _circuits++;
@@ -142,9 +146,9 @@ internal sealed partial class DailyEvidence
         {
             _notes.Add($"{circuit} 有 {inconsistent} 个采样点电流非零但三组电压与有功均为零，请核实采集范围。");
         }
-        if (!_feeders.TryAdd((date, circuit), power))
+        if (!_feeders.TryAdd(FeederId(date, circuit), power))
         {
-            _feeders[(date, circuit)] = [];
+            _feeders[FeederId(date, circuit)] = [];
             _notes.Add($"{date} {circuit} 存在重复回路，未参与上下游比对。");
         }
     }
@@ -170,7 +174,7 @@ internal sealed partial class DailyEvidence
         }
         foreach (var link in _links)
         {
-            if (_feeders.TryGetValue((link.Date, link.Circuit), out var upstream) && upstream.Count == 24 && link.Values.Count == 24)
+            if (_feeders.TryGetValue(FeederId(link.Date, link.Circuit), out var upstream) && upstream.Count == 24 && link.Values.Count == 24)
             {
                 var both = link.Values.Count(p => p.Value < 0 && upstream[p.Key] < 0);
                 var opposite = link.Values.Count(p => p.Value < 0 && upstream[p.Key] > 0);
@@ -183,7 +187,7 @@ internal sealed partial class DailyEvidence
             }
         }
         foreach (var trend in _history.Compare((day, circuit) =>
-            _feeders.GetValueOrDefault((day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), circuit))))
+            _feeders.GetValueOrDefault(FeederId(day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), circuit))))
         {
             var overlap = trend.SimultaneousUpstreamHours is int count ? $"，其中与已确认上游同时为负 {count} 个" : "";
             _notes.Add($"{trend.Device} {trend.Date:yyyy-MM-dd} 负有功 {trend.ReverseHours} 个整点{overlap}。" +

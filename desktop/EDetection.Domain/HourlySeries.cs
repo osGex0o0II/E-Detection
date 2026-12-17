@@ -32,7 +32,7 @@ public sealed class HourlySeries
         {
             value = value[..^1];
         }
-        return value.Length is 1 or 2 &&
+        return value.Length is 1 or 2 && !value.Contains('\0') &&
             int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out hour) && hour is >= 0 and < 24;
     }
 }
