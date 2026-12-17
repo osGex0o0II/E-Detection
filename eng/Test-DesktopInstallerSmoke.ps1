@@ -241,7 +241,7 @@ $previousLocalAppData = $env:LOCALAPPDATA
 $smokeLocalAppData = Join-Path $smokeRoot "localappdata"
 New-Item -ItemType Directory -Force -Path $smokeLocalAppData | Out-Null
 # Isolate settings tests from the user's real %LOCALAPPDATA%.  The installer
-# and the cleanup script both inherit this environment for child processes.
+# and uninstaller both inherit this environment for child processes.
 $env:LOCALAPPDATA = $smokeLocalAppData
 $settingsDirectory = Join-Path $smokeLocalAppData "E-Detection\Desktop"
 $settingsPath = Join-Path $settingsDirectory "settings.json"

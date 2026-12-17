@@ -56,8 +56,8 @@ public sealed class InstallerContractTests
             "Flags: runhidden waituntilterminated",
             "RunOnceId: \"CleanupUserStartupEntries\"",
             "[UninstallDelete]",
-            "Type: files; Name: \"{localappdata}\\E-Detection\\Desktop\\secrets.dat\"",
-            "Type: files; Name: \"{localappdata}\\E-Detection\\Desktop\\secrets.migrated\"",
+            "Type: files; Name: \"{%LOCALAPPDATA|{localappdata}}\\E-Detection\\Desktop\\secrets.dat\"",
+            "Type: files; Name: \"{%LOCALAPPDATA|{localappdata}}\\E-Detection\\Desktop\\secrets.migrated\"",
             "function IsUnsafeInstallDirectory",
             "function LooksLikeExistingProductDirectory",
             "function IsInstallDirectoryAllowed",
@@ -110,7 +110,7 @@ public sealed class InstallerContractTests
         Assert.DoesNotMatch(@"(?i)(?m)^\s*AppMutex\s*=", Setup);
         Assert.Matches(@"(?i)(?ms)Assert-SafeInstallDirectory \$installFull\s*\r?\nRemove-SavedSecrets", Cleanup);
         Assert.DoesNotContain("powershell.exe", Setup, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("Check: RemoveSettingsRequested", Setup);
+        Assert.Contains("if (CurUninstallStep = usPostUninstall) and RemoveSettingsRequested then", Setup);
         Assert.DoesNotMatch(@"(?i)Parameters:.*-RemoveSettings", Setup);
         Assert.Matches(@"(?i)(?ms)^\[UninstallRun\].*?--cleanup-startup", Setup);
     }

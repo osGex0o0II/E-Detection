@@ -80,11 +80,10 @@ Type: filesandordirs; Name: "{app}\Styles"; Check: ShouldCleanExistingProductDir
 Type: filesandordirs; Name: "{app}\Views"; Check: ShouldCleanExistingProductDirectory
 
 [UninstallDelete]
-Type: filesandordirs; Name: "{localappdata}\E-Detection\Desktop"; Check: RemoveSettingsRequested
-Type: files; Name: "{localappdata}\E-Detection\Desktop\secrets.dat"
-Type: files; Name: "{localappdata}\E-Detection\Desktop\secrets.migrated"
-Type: files; Name: "{localappdata}\E-Detection\Desktop\secrets.dat.*.tmp"
-Type: files; Name: "{localappdata}\E-Detection\Desktop\secrets.dat.corrupt-*"
+Type: files; Name: "{%LOCALAPPDATA|{localappdata}}\E-Detection\Desktop\secrets.dat"
+Type: files; Name: "{%LOCALAPPDATA|{localappdata}}\E-Detection\Desktop\secrets.migrated"
+Type: files; Name: "{%LOCALAPPDATA|{localappdata}}\E-Detection\Desktop\secrets.dat.*.tmp"
+Type: files; Name: "{%LOCALAPPDATA|{localappdata}}\E-Detection\Desktop\secrets.dat.corrupt-*"
 
 [Icons]
 Name: "{group}\EDetection"; Filename: "{app}\{#AppExeName}"; WorkingDir: "{app}"; IconFilename: "{app}\Assets\Icons\app.ico"
@@ -111,6 +110,19 @@ begin
   for I := 1 to ParamCount do
     if CompareText(ParamStr(I), '/RemoveSettings') = 0 then
       Result := True;
+end;
+
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+var
+  Settings: string;
+begin
+  { Evaluate the opt-in at uninstall time, not when the uninstall log is written. }
+  if (CurUninstallStep = usPostUninstall) and RemoveSettingsRequested then
+  begin
+    Settings := ExpandConstant('{%LOCALAPPDATA|{localappdata}}\E-Detection\Desktop');
+    if DirExists(Settings) and not DelTree(Settings, True, True, True) then
+      Log('Cannot remove application settings');
+  end;
 end;
 
 function ShouldRestartAfterUpdate: Boolean;

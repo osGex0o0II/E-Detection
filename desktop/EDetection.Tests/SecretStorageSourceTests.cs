@@ -114,14 +114,15 @@ public sealed class SecretStorageSourceTests
 
         Assert.Contains("[UninstallDelete]", installer);
         Assert.Contains(
-            "Type: files; Name: \"{localappdata}\\E-Detection\\Desktop\\secrets.dat\"",
+            "Type: files; Name: \"{%LOCALAPPDATA|{localappdata}}\\E-Detection\\Desktop\\secrets.dat\"",
             installer);
         Assert.Contains(
-            "Type: files; Name: \"{localappdata}\\E-Detection\\Desktop\\secrets.migrated\"",
+            "Type: files; Name: \"{%LOCALAPPDATA|{localappdata}}\\E-Detection\\Desktop\\secrets.migrated\"",
             installer);
-        var deletes = installer.Split('\n').Where(line => line.StartsWith(
-            "Type: filesandordirs; Name: \"{localappdata}\\E-Detection\\Desktop\"", StringComparison.OrdinalIgnoreCase));
-        Assert.EndsWith("; Check: RemoveSettingsRequested", Assert.Single(deletes).TrimEnd());
+        Assert.DoesNotContain("Type: filesandordirs; Name: \"{%", installer);
+        Assert.DoesNotContain("Type: filesandordirs; Name: \"{localappdata}", installer);
+        Assert.Contains("if (CurUninstallStep = usPostUninstall) and RemoveSettingsRequested then", installer);
+        Assert.Contains("DelTree(Settings, True, True, True)", installer);
         Assert.Contains("CompareText(ParamStr(I), '/RemoveSettings') = 0", installer);
         Assert.DoesNotContain("/RemoveSettings", installer[..installer.IndexOf("[Code]", StringComparison.Ordinal)]);
     }
