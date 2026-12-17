@@ -47,7 +47,7 @@ internal static partial class Program
         var info = FileVersionInfo.GetVersionInfo(Setup);
         Check(info.ProductName?.Trim() == "E-Detection" && info.CompanyName?.Trim() == "E-Detection OSS" &&
             info.FileDescription?.Contains("安装程序") == true && !string.IsNullOrWhiteSpace(info.LegalCopyright) &&
-            info.ProductVersion == Version, "Setup metadata");
+            info.ProductVersion?.Trim() == Version, $"Setup metadata for {info.ProductName?.Trim()} {info.ProductVersion?.Trim()}, expected {Version}");
 
         int Execute(string tool, params string[] args)
         {
@@ -82,7 +82,7 @@ internal static partial class Program
         void VerifyInstallation()
         {
             Health(app, true);
-            Check(FileVersionInfo.GetVersionInfo(exe).FileVersion == Version + ".0", "Installed file version");
+            Check(FileVersionInfo.GetVersionInfo(exe).FileVersion?.Trim() == Version + ".0", "Installed file version");
             Check(File.Exists(uninstaller) && File.Exists(Path.Combine(app, "unins000.dat")) && Value(paths) == exe, "App Paths or uninstaller");
             Check(Value(registration, "DisplayName") == "E-Detection" && Value(registration, "DisplayVersion") == Version &&
                 Value(registration, "Publisher") == "E-Detection OSS" && Value(registration, "NoRepair") == "1" &&
