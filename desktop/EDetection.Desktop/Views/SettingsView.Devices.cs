@@ -35,7 +35,11 @@ public sealed partial class SettingsView
             }
             var profiles = DeviceProfiles.Load(DeviceProfileStore.PathFor(input));
             var types = keys.Select(k => k.Contains('|') ? "高压回路" : "变压器").Distinct().ToArray();
-            var kind = Choice("设备类型", types);
+            var kind = Choice("管理范围", types.Contains("高压回路") ? ["高压默认阈值", .. types] : types);
+            var batch = new Button { Content = "批量编辑…" };
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(batch, "BatchProfilesButton");
+            var openBatch = false;
+            batch.Click += (_, _) => { openBatch = true; dialog.Hide(); };
             var search = new TextBox { PlaceholderText = "搜索设备、回路或所在目录" };
             var device = Choice("选择设备", []);
             var visible = Array.Empty<string>();
@@ -58,11 +62,84 @@ public sealed partial class SettingsView
             {
                 Spacing = 8,
                 Children = { unit, voltage,
-                new TextBlock { Text = "阈值留空时不检测该项。电压阈值始终按 kV 填写。不平衡率按三相最大偏差除以均值计算。", TextWrapping = TextWrapping.Wrap } }
+                new TextBlock { Text = "回路留空时使用当前目录默认值，默认值留空则不检测该项。电压阈值始终按 kV 填写。不平衡率按三相最大偏差除以均值计算。", TextWrapping = TextWrapping.Wrap } }
             };
             foreach (var field in fields) high.Children.Add(field.Box);
             var low = new StackPanel { Spacing = 12, Children = { source, export, upstream } };
             var info = new TextBlock { TextWrapping = TextWrapping.Wrap };
+            var templates = Choice("阈值模板", []);
+            var name = new TextBox { PlaceholderText = "新模板名称", MaxLength = 48 };
+            var save = new Button { Content = "另存模板" };
+            var apply = new Button { Content = "填入阈值" };
+            var library = new Expander
+            {
+                Header = "复用阈值模板",
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                Content = new StackPanel { Spacing = 8, Children = { templates, apply, name, save } }
+            };
+            high.Children.Insert(0, library);
+            DeviceProfile ReadLimits()
+            {
+                var result = new DeviceProfile();
+                foreach (var field in fields)
+                    result = new ProfileChange(field.Field, field.Box.Text).Apply(result);
+                return result;
+            }
+            void Fill(FeederLimits? limits, bool placeholders = false)
+            {
+                decimal?[] values = [limits?.MinimumKv, limits?.MaximumKv, limits?.MaximumA,
+                    limits?.VoltageDeviationPercent, limits?.CurrentDeviationPercent];
+                for (var i = 0; i < fields.Length; i++)
+                {
+                    var text = values[i]?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "";
+                    if (placeholders) fields[i].Box.PlaceholderText = text == "" ? "未启用" : $"继承 {text}";
+                    else fields[i].Box.Text = text;
+                }
+            }
+            void RefreshTemplates()
+            {
+                try
+                {
+                    var items = DeviceProfiles.Load(DeviceProfileStore.TemplatesPath);
+                    templates.ItemsSource = items.Keys.Order().ToArray();
+                    templates.SelectedIndex = items.Count > 0 ? 0 : -1;
+                    apply.IsEnabled = items.Count > 0;
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
+                {
+                    library.Header = "无法读取模板，请检查文件";
+                    library.IsEnabled = false;
+                }
+            }
+            RefreshTemplates();
+            save.Click += (_, _) =>
+            {
+                try
+                {
+                    DeviceProfileStore.SaveTemplate(DeviceProfileStore.TemplatesPath, name.Text, ReadLimits().Limits);
+                    RefreshTemplates();
+                    templates.SelectedItem = name.Text.Trim();
+                    name.Text = "";
+                    info.Text = "模板已保存。设备更改仍需点击保存。";
+                }
+                catch (ArgumentException ex) { info.Text = ex.Message; }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
+                { info.Text = "模板保存失败。"; }
+            };
+            apply.Click += (_, _) =>
+            {
+                try
+                {
+                    if (templates.SelectedItem is string selected &&
+                        DeviceProfiles.Load(DeviceProfileStore.TemplatesPath).TryGetValue(selected, out var item))
+                    {
+                        Fill(item.Limits);
+                        info.Text = "已填入模板中的五项阈值，请检查后保存。";
+                    }
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
+                { info.Text = "模板读取失败。"; }
+            };
             void LoadSelection()
             {
                 if (SelectedKey() is not string key)
@@ -75,23 +152,26 @@ public sealed partial class SettingsView
                 dialog.IsPrimaryButtonEnabled = true;
                 info.Text = "只保存当前设备。请先保存再切换设备。";
                 profiles.TryGetValue(key, out var profile);
-                var feeder = key.Contains('|');
+                var defaults = key == DeviceProfiles.Defaults;
+                var feeder = defaults || key.Contains('|');
+                unit.Visibility = voltage.Visibility = defaults ? Visibility.Collapsed : Visibility.Visible;
+                if (defaults) info.Text = "作用于当前目录所有高压回路，已单独填写的参数优先。";
                 low.Visibility = feeder ? Visibility.Collapsed : Visibility.Visible;
                 high.Visibility = feeder ? Visibility.Visible : Visibility.Collapsed;
                 voltage.Text = profile?.RatedVoltageKv?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "";
                 var limits = profile?.Limits;
                 unit.SelectedIndex = limits?.InputInVolts == true ? 1 : 0;
-                decimal?[] values = [limits?.MinimumKv, limits?.MaximumKv, limits?.MaximumA,
-                    limits?.VoltageDeviationPercent, limits?.CurrentDeviationPercent];
-                for (var i = 0; i < fields.Length; i++)
-                    fields[i].Box.Text = values[i]?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "";
+                Fill(limits);
+                Fill(defaults ? null : profiles.GetValueOrDefault(DeviceProfiles.Defaults)?.Limits, true);
                 source.SelectedIndex = Index(profile?.Photovoltaic);
                 export.SelectedIndex = Index(profile?.ExportAllowed);
                 upstream.Text = profile?.VerifiedUpstream ?? "";
             }
             void Filter()
             {
-                visible = keys.Where(k => k.Contains('|') == (kind.SelectedItem as string == "高压回路")
+                var defaults = kind.SelectedItem as string == "高压默认阈值";
+                search.Visibility = device.Visibility = defaults ? Visibility.Collapsed : Visibility.Visible;
+                visible = defaults ? [DeviceProfiles.Defaults] : keys.Where(k => k.Contains('|') == (kind.SelectedItem as string == "高压回路")
                     && k.Contains(search.Text.Trim(), StringComparison.OrdinalIgnoreCase)).ToArray();
                 device.ItemsSource = visible.Select(k => k.Replace("|", "  ›  ") + (profiles.ContainsKey(k) ? " · 已设置" : "")).ToArray();
                 device.SelectedIndex = visible.Length == 0 ? -1 : 0;
@@ -103,7 +183,7 @@ public sealed partial class SettingsView
             Filter();
             dialog.Content = new ScrollViewer
             {
-                Content = new StackPanel { Spacing = 12, Children = { kind, search, device, low, high, info } },
+                Content = new StackPanel { Spacing = 12, Children = { kind, batch, search, device, low, high, info } },
             };
             dialog.PrimaryButtonText = "保存";
             dialog.PrimaryButtonClick += (_, e) =>
@@ -117,12 +197,12 @@ public sealed partial class SettingsView
                 try
                 {
                     DeviceProfile profile;
-                    if (key.Contains('|'))
+                    if (key == DeviceProfiles.Defaults) profile = ReadLimits();
+                    else if (key.Contains('|'))
                     {
-                        profile = new DeviceProfile(RatedVoltageKv: ProfileChange.ParseVoltage(voltage.Text));
+                        profile = ReadLimits() with { RatedVoltageKv = ProfileChange.ParseVoltage(voltage.Text) };
                         profile = new ProfileChange(ProfileField.Unit, (string)unit.SelectedItem).Apply(profile);
-                        foreach (var field in fields)
-                            profile = new ProfileChange(field.Field, field.Box.Text).Apply(profile);
+
                     }
                     else
                     {
@@ -143,6 +223,11 @@ public sealed partial class SettingsView
                 }
             };
             await dialog.ShowAsync();
+            if (openBatch)
+            {
+                _editingDevice = false;
+                await EditProfilesBatchAsync();
+            }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException or ArgumentException)
         {

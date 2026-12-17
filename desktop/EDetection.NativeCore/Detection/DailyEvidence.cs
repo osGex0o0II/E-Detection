@@ -8,6 +8,7 @@ namespace EDetection.NativeCore.Detection;
 // Observations, not inferred equipment failures. Never infer upstream identity from correlation.
 internal sealed partial class DailyEvidence
 {
+    internal List<EDetection.NativeCore.Services.FeederDay> FeederDays { get; } = [];
     private readonly List<string> _notes = [];
     private int _zeroFiles;
     private int _zeroSamples;

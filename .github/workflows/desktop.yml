@@ -339,10 +339,6 @@ jobs:
         shell: pwsh
         run: ./artifacts/desktop/win-x64/publish/Test-DesktopInstallSmoke.ps1 -PackagePath ./artifacts/desktop/win-x64/publish
 
-      - name: Installer static smoke
-        shell: pwsh
-        run: ./eng/Test-DesktopInstallerStatic.ps1
-
       - name: Install Inno Setup 7
         shell: pwsh
         run: |

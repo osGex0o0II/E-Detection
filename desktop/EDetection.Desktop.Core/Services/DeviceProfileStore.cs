@@ -9,6 +9,19 @@ namespace EDetection.Desktop.Services;
 
 public static class DeviceProfileStore
 {
+    public static string TemplatesPath => Path.Combine(SettingsService.SettingsDirectory, "feeder-templates.json");
+
+    public static void SaveTemplate(string path, string name, FeederLimits? limits)
+    {
+        if (string.IsNullOrWhiteSpace(name) || name.Length > 48 || name.Contains('|') || name.Trim() == DeviceProfiles.Defaults)
+            throw new ArgumentException("请填写有效的模板名称。");
+        if (limits is null || limits with { InputInVolts = false } == new FeederLimits())
+            throw new ArgumentException("请至少填写一项阈值。");
+        Write(path, [name.Trim()], previous => previous.Limits is null
+            ? new DeviceProfile(Limits: limits with { InputInVolts = false })
+            : throw new ArgumentException("模板已存在，请更换名称。"));
+    }
+
     public static string PathFor(string input)
     {
         var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(input)).ToUpperInvariant();
@@ -64,6 +77,8 @@ public static class DeviceProfileStore
             if (profile == new DeviceProfile()) devices.Remove(key);
             else devices[key] = profile;
         }
+        if (DeviceProfiles.Conflict(devices) is { } conflict)
+            throw new ArgumentException($"回路 {conflict} 与默认范围冲突，请核对电压上下限。");
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         var temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try

@@ -46,7 +46,7 @@ release, or audit the repository and are not part of the installed application:
 | `Sign-DesktopArtifacts.ps1` | Authenticode signing helper. |
 | `Test-DesktopArchitecture.ps1` | Architecture, dependency, and source-size gate. |
 | `Test-DesktopInstallerSmoke.ps1` | Installer install/upgrade/uninstall smoke. |
-| `Test-DesktopInstallerStatic.ps1` | Inno Setup script static checks. |
+| `EDetection.Tests/InstallerContractTests.cs` | Inno Setup script static checks. |
 | `Test-DesktopCloseStateSmoke.ps1` | Close/tray confirmation, cancel and hide/show state probe. |
 | `EDetection.SmokeTests.dll --verify` | Native smoke and regression suite in a single .NET process. |
 | `Test-DesktopPackageHealthFixture.ps1` | Negative fixtures for package-health checks. |

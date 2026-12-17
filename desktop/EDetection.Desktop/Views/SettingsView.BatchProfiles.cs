@@ -7,7 +7,7 @@ namespace EDetection.Desktop.Views;
 
 public sealed partial class SettingsView
 {
-    private async void EditProfilesBatch_Click(object sender, RoutedEventArgs args)
+    private async Task EditProfilesBatchAsync()
     {
         if (_editingDevice || ViewModel is not { CanEditRunConfiguration: true } vm) return;
         _editingDevice = true;

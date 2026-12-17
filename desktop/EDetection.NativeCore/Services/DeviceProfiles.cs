@@ -7,6 +7,20 @@ namespace EDetection.NativeCore.Services;
 
 public static class DeviceProfiles
 {
+    public const string Defaults = ":feeder-defaults";
+
+    public static FeederLimits? Resolve(IReadOnlyDictionary<string, DeviceProfile> profiles, string key)
+    {
+        var local = profiles.GetValueOrDefault(key)?.Limits;
+        if (profiles.GetValueOrDefault(Defaults)?.Limits is not { } defaults) return local;
+        return new(local?.MinimumKv ?? defaults.MinimumKv, local?.MaximumKv ?? defaults.MaximumKv,
+            local?.MaximumA ?? defaults.MaximumA, local?.VoltageDeviationPercent ?? defaults.VoltageDeviationPercent,
+            local?.CurrentDeviationPercent ?? defaults.CurrentDeviationPercent, local?.InputInVolts == true);
+    }
+
+    public static string? Conflict(IReadOnlyDictionary<string, DeviceProfile> profiles) =>
+        profiles.Keys.FirstOrDefault(k => k.Contains('|') && Resolve(profiles, k) is { IsValid: false });
+
     public static string FeederKey(string fileKey, string circuit) => $"{fileKey}|{circuit}";
 
     public static string Key(string relativePath)
@@ -44,6 +58,7 @@ public static class DeviceProfiles
                 throw new JsonException("设备档案键为空、重复或高压参数无效。");
             }
         }
+        if (Conflict(result) is { } key) throw new JsonException($"回路 {key} 与默认电压范围冲突。");
         return result;
     }
 

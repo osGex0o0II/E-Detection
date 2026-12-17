@@ -23,7 +23,7 @@ public sealed record ProfileChange(ProfileField Field, string Value)
         var limits = current.Limits ?? new FeederLimits();
         decimal? Number() => string.IsNullOrWhiteSpace(Value) ? null :
             decimal.TryParse(Value.Trim(), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var v) && v > 0
-                ? v : throw new ArgumentException("阈值请填写大于零的数字，留空表示不检测。");
+                ? v : throw new ArgumentException("阈值请填写大于零的数字。");
         limits = Field switch
         {
             ProfileField.MinimumKv => limits with { MinimumKv = Number() },

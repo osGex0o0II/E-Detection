@@ -342,6 +342,15 @@ public sealed class FieldDataRegressionTests
     }
 
     [Fact]
+    public async Task FeederAppliesDefaultsWithoutOverwritingCircuitValues()
+    {
+        const string profile = """{":feeder-defaults":{"Limits":{"MinimumKv":9,"MaximumA":5}},"高压|F":{"Limits":{"MaximumA":10}}}""";
+        var events = await Detect("time,Uab\n0,380", FeederHeader + "1,8,10,10,7,7,7,1,0\n", profile);
+        var detail = Assert.Single(events.Single(e => e.EventName == "report_summary").FullDetails!);
+        Assert.Equal("高压欠压", detail.IssueType);
+    }
+
+    [Fact]
     public async Task FeederDeviationAndDuplicateTimeAreHandledIndependently()
     {
         const string profile = """{"高压|F":{"Limits":{"VoltageDeviationPercent":5,"CurrentDeviationPercent":10}}}""";
@@ -394,6 +403,13 @@ public sealed class FieldDataRegressionTests
         Assert.Equal("高压过压", cells["H2"]);
         Assert.Equal("12000", cells["K2"]);
         Assert.Contains("11 kV", cells["I2"]);
+        using var trend = archive.GetEntry("xl/worksheets/sheet7.xml")!.Open();
+        var samples = System.Xml.Linq.XDocument.Load(trend).Descendants().Where(e => e.Name.LocalName == "c")
+            .ToDictionary(e => e.Attribute("r")!.Value, e => e.Value);
+        Assert.Equal("F", samples["B2"]);
+        Assert.Equal("1", samples["E2"]);
+        Assert.Equal("100", samples["G2"]);
+        Assert.Equal("11", samples["K2"]);
     }
 
     [Fact]

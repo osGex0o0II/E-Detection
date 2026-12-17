@@ -83,13 +83,15 @@ public static class FeederReportReader
             if (duplicates.Contains(id)) continue;
             var profile = profiles.GetValueOrDefault(DeviceProfiles.FeederKey(fileKey, id));
             var kv = profile?.RatedVoltageKv;
-            var limits = profile?.Limits;
+            var limits = DeviceProfiles.Resolve(profiles, DeviceProfiles.FeederKey(fileKey, id));
             var scale = limits?.InputInVolts == true ? 1000d : 1d;
             var start = details.Count;
             var hours = new HourlySeries();
             var voltages = new Dictionary<int, double>();
             var power = new Dictionary<int, double>();
             var zeroHours = 0;
+            var abnormalHours = 0;
+            var sampled = 0;
             var inconsistent = 0;
             foreach (var row in rows)
             {
@@ -98,6 +100,7 @@ public static class FeederReportReader
                 {
                     details.RemoveRange(start, details.Count - start);
                     evidence.AddNote($"{source} {id} 时间重复、非整点或列数不匹配，未进行阈值判断。");
+                    sampled = 0;
                     zeroHours = 0;
                     power.Clear();
                     voltages.Clear();
@@ -116,7 +119,10 @@ public static class FeederReportReader
                 var ia = Read(3);
                 var ib = Read(4);
                 var ic = Read(5);
+                var before = details.Count;
                 FeederRules.Evaluate(info, id, row[0], limits, a, b, c, ia, ib, ic, details);
+                sampled++;
+                if (details.Count > before) abnormalHours++;
                 if (a > 0 && b > 0 && c > 0)
                 {
                     voltages.Add(hour, (a.Value + b.Value + c.Value) / 3);
@@ -129,6 +135,8 @@ public static class FeederReportReader
             }
             if (hours.Count > 0 && !hours.HasInvalidTime && power.Count + voltages.Count > 0)
                 checkedCircuits++;
+            if (sampled > 0 && (power.Count + voltages.Count > 0 || details.Count > start))
+                evidence.FeederDays.Add(new(fileKey, id, date, sampled, abnormalHours, details.Count - start, limits, info.RelativePath));
             if (hours.Complete && zeroHours == 24) allZero.Add(id);
             evidence.ObserveFeeder(date, id, power, inconsistent);
             circuits.Add((id, kv, voltages));

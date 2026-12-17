@@ -172,6 +172,8 @@ internal static class DetectionRun
                 var document = ReportComposer.Compose(reportSummary, generatedAt,
                     () => DetectionReportRows.BuildSensorRows(sensorStatusRows.Concat(skippedStatusRows).ToList(), cancellationToken),
                     () => DetectionReportRows.BuildConfigRows(config, reportSummary, generatedAt), cancellationToken, statistics);
+                if (evidence.FeederDays.Count > 0)
+                    document = document with { Feeders = new(() => FeederDay.Rows(evidence.FeederDays, cancellationToken)) };
                 reportPath = ExcelReportWriter.Write(outputRoot, reportFileNameTemplate,
                     DateTimeOffset.UtcNow - startedAt, document, cancellationToken);
             }
