@@ -53,10 +53,20 @@ object Report()
         """);
     File.WriteAllText(settingsFile, JsonSerializer.Serialize(new
     {
-        SettingsVersion = 9, InputDirectory = input, OutputDirectory = reports, ConfigPath = config,
-        WriteReport = true, ReportFileNameTemplate = "检测_{date}_{time}", CloseToTrayOnClose = false,
-        StartMinimizedToTray = false, AutoStartOnSignIn = false, EnableDesktopNotifications = false,
-        SelectedThemeIndex = 0, SelectedBackdropIndex = 0, SelectedRecentReportLimitIndex = 1, RecentReports = Array.Empty<object>()
+        SettingsVersion = 9,
+        InputDirectory = input,
+        OutputDirectory = reports,
+        ConfigPath = config,
+        WriteReport = true,
+        ReportFileNameTemplate = "检测_{date}_{time}",
+        CloseToTrayOnClose = false,
+        StartMinimizedToTray = false,
+        AutoStartOnSignIn = false,
+        EnableDesktopNotifications = false,
+        SelectedThemeIndex = 0,
+        SelectedBackdropIndex = 0,
+        SelectedRecentReportLimitIndex = 1,
+        RecentReports = Array.Empty<object>()
     }));
     using var w = new Window(app, settings, width, height);
     Invoke(w.Named("开始检测"));

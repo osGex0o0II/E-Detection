@@ -8,9 +8,15 @@ internal static class SettingsScale
     {
         File.WriteAllText(settingsFile, JsonSerializer.Serialize(new
         {
-            SettingsVersion = 10, SelectedThemeIndex = 0, SelectedBackdropIndex = 0,
-            WriteReport = false, EnablePoetryStatus = true, EnableDesktopNotifications = false,
-            PushPolicy = "all", AutoStartOnSignIn = false, CloseToTrayOnClose = false,
+            SettingsVersion = 10,
+            SelectedThemeIndex = 0,
+            SelectedBackdropIndex = 0,
+            WriteReport = false,
+            EnablePoetryStatus = true,
+            EnableDesktopNotifications = false,
+            PushPolicy = "all",
+            AutoStartOnSignIn = false,
+            CloseToTrayOnClose = false,
             PushChannels = new[]
             {
                 new { Id = "textscale-ntfy-1", Provider = "ntfy", Name = "ntfy 主渠道", Enabled = true, ServerUrl = "https://ntfy.sh", Topic = "edetection-textscale", PriorityIndex = 2, Group = "", CredentialSlot = 0 },
