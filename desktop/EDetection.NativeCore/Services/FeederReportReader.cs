@@ -13,19 +13,58 @@ public static class FeederReportReader
     {
         if (header[start].Length <= 4 || !header[start].EndsWith("-Uab", StringComparison.Ordinal)) return null;
         var id = header[start][..^4];
-        return Suffixes.Select(s => $"{id}-{s}").SequenceEqual(header.Skip(start).Take(8)) ? id : null;
+        for (var offset = 1; offset < Suffixes.Length; offset++)
+        {
+            var cell = header[start + offset].AsSpan();
+            if (cell.Length != id.Length + 1 + Suffixes[offset].Length || cell[id.Length] != '-' ||
+                !cell[..id.Length].SequenceEqual(id) || !cell[(id.Length + 1)..].SequenceEqual(Suffixes[offset])) return null;
+        }
+        return id;
     }
 
     public static IEnumerable<string> Discover(string path)
     {
-        var lines = ReadCsvLines(path, CancellationToken.None, headerOnly: true);
-        if (lines.Count == 0) yield break;
-        var header = SplitCsvLine(lines[0]);
+        var first = ReadCsv(path, CancellationToken.None, lines => lines.MoveNext() ? lines.Current.ToString() : null, headerOnly: true);
+        if (first == null) yield break;
+        var header = SplitCsvLine(first);
         if (FindTimeColumnIndex(header, out var matched) != 0 || !matched) yield break;
         for (var i = 1; i + 7 < header.Count; i += 8)
         {
             if (CircuitAt(header, i) is { } id) yield return id;
         }
+    }
+
+    // Every circuit uses the same clock. Validate once, keeping at most 24
+    // unique hourly samples. ReadCsv drains the rest for decoder and quote errors.
+    private sealed record Day(IReadOnlyList<string> Header)
+    {
+        internal List<(TelemetryRow Cells, string Time, int Hour)> Rows { get; } = new(24);
+        internal bool Invalid { get; set; }
+    }
+
+    private static Day? ReadDay(IEnumerator<ReadOnlyMemory<char>> lines)
+    {
+        if (!lines.MoveNext()) return null;
+        var header = SplitCsvLine(lines.Current.ToString());
+        if (!lines.MoveNext()) return null;
+        var day = new Day(header);
+        var hours = new HourlySeries();
+        do
+        {
+            if (lines.Current.Span.IsWhiteSpace()) continue;
+            var cells = new TelemetryRow(header.Count);
+            cells.Parse(lines.Current.ToString());
+            var time = cells[0].ToString();
+            if (IsStatisticsTailRow(time)) continue;
+            if (cells.Count != header.Count || !hours.Add(time, out var hour))
+            {
+                day.Invalid = true;
+                day.Rows.Clear();
+                break;
+            }
+            day.Rows.Add((cells, time, hour));
+        } while (lines.MoveNext());
+        return day;
     }
 
     internal static NativeFileAnalysis Inspect(DetectionSourceInfo info, string fileKey,
@@ -37,31 +76,30 @@ public static class FeederReportReader
             evidence.AddNote(reason);
             return NativeFileAnalysis.Skipped(reason);
         }
-        IReadOnlyList<string> lines;
+        Day? day;
         try
         {
-            lines = ReadCsvLines(path, token);
+            day = ReadCsv(path, token, ReadDay);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException)
         {
             return Skip($"{source} 高压日报读取失败，未参与核对。");
         }
 
-        if (lines.Count < 2)
+        if (day == null)
         {
             return Skip($"{source} 高压日报没有数据行，未参与核对。");
         }
-        var header = SplitCsvLine(lines[0]);
+        var header = day.Header;
         if (header.Count == 0 || FindTimeColumnIndex(header, out var matched) != 0 || !matched)
         {
             return Skip($"{source} 高压日报未识别首列时间，未参与核对。");
         }
-        var rows = Records(lines, 0, true, token).ToList();
         var details = new List<ReportDetailPreview>();
         var checkedCircuits = 0;
-        var duplicates = Enumerable.Range(0, (header.Count - 1) / 8)
-            .Select(index => CircuitAt(header, 1 + index * 8))
-            .OfType<string>().GroupBy(id => id, StringComparer.OrdinalIgnoreCase)
+        var ids = Enumerable.Range(0, (header.Count - 1) / 8)
+            .Select(index => CircuitAt(header, 1 + index * 8)).ToArray();
+        var duplicates = ids.OfType<string>().GroupBy(id => id, StringComparer.OrdinalIgnoreCase)
             .Where(group => group.Count() > 1).Select(group => group.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
         foreach (var duplicate in duplicates)
             evidence.AddNote($"{source} 回路 {duplicate} 重名，未参与检测。");
@@ -75,37 +113,33 @@ public static class FeederReportReader
         for (var i = 1; i + 7 < header.Count; i += 8)
         {
             token.ThrowIfCancellationRequested();
-            if (CircuitAt(header, i) is not { } id)
+            if (ids[(i - 1) / 8] is not { } id)
             {
                 evidence.AddNote($"{source} 第 {i + 1} 列起的回路表头不匹配，未参与核对。");
                 continue;
             }
             if (duplicates.Contains(id)) continue;
-            var profile = profiles.GetValueOrDefault(DeviceProfiles.FeederKey(fileKey, id));
+            if (day.Invalid)
+            {
+                evidence.AddNote($"{source} {id} 时间重复、非整点或列数不匹配，未进行阈值判断。");
+                evidence.ObserveFeeder(date, id, [], 0);
+                continue;
+            }
+            var key = DeviceProfiles.FeederKey(fileKey, id);
+            var profile = profiles.GetValueOrDefault(key);
             var kv = profile?.RatedVoltageKv;
-            var limits = DeviceProfiles.Resolve(profiles, DeviceProfiles.FeederKey(fileKey, id));
+            var limits = DeviceProfiles.Resolve(profiles, key);
             var scale = limits?.InputInVolts == true ? 1000d : 1d;
             var start = details.Count;
-            var hours = new HourlySeries();
-            var voltages = new Dictionary<int, double>();
-            var power = new Dictionary<int, double>();
+            var voltages = new Dictionary<int, double>(day.Rows.Count);
+            var power = new Dictionary<int, double>(day.Rows.Count);
             var zeroHours = 0;
             var abnormalHours = 0;
             var sampled = 0;
             var inconsistent = 0;
-            foreach (var row in rows)
+            foreach (var (row, time, hour) in day.Rows)
             {
                 token.ThrowIfCancellationRequested();
-                if (row.Count != header.Count || !hours.Add(row[0], out var hour))
-                {
-                    details.RemoveRange(start, details.Count - start);
-                    evidence.AddNote($"{source} {id} 时间重复、非整点或列数不匹配，未进行阈值判断。");
-                    sampled = 0;
-                    zeroHours = 0;
-                    power.Clear();
-                    voltages.Clear();
-                    break;
-                }
                 double? Read(int offset)
                 {
                     var (quality, value) = Measurement(Suffixes[offset], row[i + offset]);
@@ -120,7 +154,7 @@ public static class FeederReportReader
                 var ib = Read(4);
                 var ic = Read(5);
                 var before = details.Count;
-                FeederRules.Evaluate(info, id, row[0], limits, a, b, c, ia, ib, ic, details);
+                FeederRules.Evaluate(info, id, time, limits, a, b, c, ia, ib, ic, details);
                 sampled++;
                 if (details.Count > before) abnormalHours++;
                 if (a > 0 && b > 0 && c > 0)
@@ -133,11 +167,11 @@ public static class FeederReportReader
                     if (p == 0 && (ia > 0 || ib > 0 || ic > 0)) inconsistent++;
                 }
             }
-            if (hours.Count > 0 && !hours.HasInvalidTime && power.Count + voltages.Count > 0)
+            if (power.Count + voltages.Count > 0)
                 checkedCircuits++;
             if (sampled > 0 && (power.Count + voltages.Count > 0 || details.Count > start))
                 evidence.FeederDays.Add(new(fileKey, id, date, sampled, abnormalHours, details.Count - start, limits, info.RelativePath));
-            if (hours.Complete && zeroHours == 24) allZero.Add(id);
+            if (zeroHours == 24) allZero.Add(id);
             evidence.ObserveFeeder(date, id, power, inconsistent);
             circuits.Add((id, kv, voltages));
         }

@@ -82,9 +82,10 @@ internal static class ExcelReportWriter
                 {
                     cancellationToken.ThrowIfCancellationRequested();
                     var table = sheets[index];
+                    var rows = table.Rows();
                     var entry = archive.CreateEntry($"xl/worksheets/sheet{index + 1}.xml");
-                    using var writer = new StreamWriter(entry.Open(), new UTF8Encoding(false));
-                    WriteWorksheetXml(writer, table.Rows(), cancellationToken,
+                    using var writer = new StreamWriter(entry.Open(), new UTF8Encoding(false), 16 * 1024);
+                    WriteWorksheetXml(writer, rows, cancellationToken,
                         table.Role is null ? null : (row, column, _) => table.Role(row - 2, column - 1) switch
                         {
                             ReportCellRole.High => 2,
@@ -345,10 +346,13 @@ internal static class ExcelReportWriter
 
         var columnNames = Enumerable.Range(1, maxColumns).Select(ColumnName).ToArray();
         var rowIndex = 1;
+        Span<char> digits = stackalloc char[10];
         foreach (var row in materializedRows)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            builder.Append(CultureInfo.InvariantCulture, $"<row r=\"{rowIndex}\">");
+            rowIndex.TryFormat(digits, out var length, provider: CultureInfo.InvariantCulture);
+            var rowNumber = digits[..length];
+            builder.Append("<row r=\"").Append(rowNumber).Append("\">");
             for (var columnIndex = 0; columnIndex < row.Count; columnIndex++)
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -356,7 +360,7 @@ internal static class ExcelReportWriter
                 var styleIndex = rowIndex == 1
                     ? 1
                     : styleSelector?.Invoke(rowIndex, columnIndex + 1, value) ?? 0;
-                AppendCell(builder, value, columnNames[columnIndex], rowIndex, styleIndex);
+                AppendCell(builder, value, columnNames[columnIndex], rowNumber, styleIndex);
             }
 
             builder.AppendLine("</row>");
@@ -393,44 +397,46 @@ internal static class ExcelReportWriter
         }
 
         builder.AppendLine("<cols>");
-        for (var columnIndex = 1; columnIndex <= maxColumns; columnIndex++)
+        var widths = new int[maxColumns];
+        Array.Fill(widths, 10);
+        foreach (var row in rows)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var width = 10;
-            foreach (var row in rows)
+            for (var i = 0; i < row.Count; i++)
             {
-                cancellationToken.ThrowIfCancellationRequested();
-                if (columnIndex - 1 < row.Count)
-                {
-                    var value = row[columnIndex - 1]?.ToString() ?? "";
-                    width = Math.Max(width, Math.Min(value.Length + 2, 42));
-                }
+                if (widths[i] == 42 || row[i] == null) continue;
+                var length = row[i]?.ToString()?.Length ?? 0;
+                widths[i] = Math.Max(widths[i], Math.Min(length + 2, 42));
             }
+        }
 
+        for (var columnIndex = 1; columnIndex <= maxColumns; columnIndex++)
+        {
+            var width = widths[columnIndex - 1];
             builder.AppendLine(CultureInfo.InvariantCulture, $"<col min=\"{columnIndex}\" max=\"{columnIndex}\" width=\"{width}\" customWidth=\"1\"/>");
         }
 
         builder.AppendLine("</cols>");
     }
 
-    private static void AppendCell(StringBuilder builder, object? value, string columnName, int rowIndex, int styleIndex)
+    private static readonly string[] StyleAttributes = ["", " s=\"1\"", " s=\"2\"", " s=\"3\"", " s=\"4\"", " s=\"5\""];
+
+    private static void AppendCell(StringBuilder builder, object? value, string columnName, ReadOnlySpan<char> rowNumber, int styleIndex)
     {
-        var cellReference = $"{columnName}{rowIndex}";
-        var styleAttribute = styleIndex > 0 ? $" s=\"{styleIndex}\"" : "";
+        builder.Append("<c r=\"").Append(columnName).Append(rowNumber).Append('"');
+        if (styleIndex > 0 && styleIndex < StyleAttributes.Length) builder.Append(StyleAttributes[styleIndex]);
+        else if (styleIndex > 0) builder.Append(CultureInfo.InvariantCulture, $" s=\"{styleIndex}\"");
         switch (value)
         {
             case null:
-                builder.Append(CultureInfo.InvariantCulture, $"<c r=\"{cellReference}\"{styleAttribute}/>");
+                builder.Append("/>");
                 break;
             case int or long or double or float or decimal:
-                builder.Append(CultureInfo.InvariantCulture, $"<c r=\"{cellReference}\"{styleAttribute}><v>{Convert.ToString(value, CultureInfo.InvariantCulture)}</v></c>");
+                builder.Append(CultureInfo.InvariantCulture, $"><v>{value}</v></c>");
                 break;
             default:
-                // Every text cell is inlineStr, so Excel never evaluates "=",
-                // "+", "-" or "@" content as a formula.  The visible apostrophe
-                // previously added to those strings corrupted the published
-                // value; XML escaping is the only transformation needed.
-                builder.Append(CultureInfo.InvariantCulture, $"<c r=\"{cellReference}\"{styleAttribute} t=\"inlineStr\"><is><t>{EscapeXml(value.ToString() ?? "")}</t></is></c>");
+                // Inline text is never evaluated as a formula, even with a leading "=".
+                builder.Append(" t=\"inlineStr\"><is><t>").Append(EscapeXml(value.ToString() ?? "")).Append("</t></is></c>");
                 break;
         }
     }

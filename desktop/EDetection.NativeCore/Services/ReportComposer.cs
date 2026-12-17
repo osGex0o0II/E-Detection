@@ -86,51 +86,28 @@ internal static partial class ReportComposer
 
     private static bool IsAffectedReportColumn(ReportDetailPreview detail, string column)
     {
-        var issueText = $"{detail.IssueType} {detail.IssueDetail} {string.Join(" ", detail.SourceIssueTypes)}";
-        if (!detail.ReportValues.ContainsKey(column))
+        if (!detail.ReportValues.ContainsKey(column)) return false;
+
+        bool Has(string token)
         {
+            if (detail.IssueType?.Contains(token, StringComparison.Ordinal) == true ||
+                detail.IssueDetail?.Contains(token, StringComparison.Ordinal) == true) return true;
+            for (var i = 0; i < detail.SourceIssueTypes.Count; i++)
+                if (detail.SourceIssueTypes[i].Contains(token, StringComparison.Ordinal)) return true;
             return false;
         }
 
-        if ((issueText.Contains("电压", StringComparison.Ordinal)
-             || issueText.Contains("PT", StringComparison.Ordinal))
-            && column is "Uab" or "Ubc" or "Uca")
+        var affected = column switch
         {
-            return true;
-        }
-
-        if (issueText.Contains("电流", StringComparison.Ordinal)
-            && column is "Ia" or "Ib" or "Ic")
-        {
-            return true;
-        }
-
-        if ((issueText.Contains("CT", StringComparison.Ordinal)
-             || issueText.Contains("有功", StringComparison.Ordinal))
-            && column is "Ia" or "Ib" or "Ic" or "有功功率")
-        {
-            return true;
-        }
-
-        if (issueText.Contains("功率因数", StringComparison.Ordinal)
-            && column == "功率因数")
-        {
-            return true;
-        }
-
-        if ((issueText.Contains("温度", StringComparison.Ordinal)
-             || issueText.Contains("传感器", StringComparison.Ordinal))
-            && column is "A相温度" or "B相温度" or "C相温度")
-        {
-            return true;
-        }
-
-        if (issueText.Contains("冻结", StringComparison.Ordinal))
-        {
-            return true;
-        }
-
-        if (issueText.Contains("恒定", StringComparison.Ordinal))
+            "Uab" or "Ubc" or "Uca" => Has("电压") || Has("PT"),
+            "Ia" or "Ib" or "Ic" => Has("电流") || Has("CT") || Has("有功"),
+            "有功功率" => Has("CT") || Has("有功"),
+            "功率因数" => Has("功率因数"),
+            "A相温度" or "B相温度" or "C相温度" => Has("温度") || Has("传感器"),
+            _ => false
+        };
+        if (affected || Has("冻结")) return true;
+        if (Has("恒定"))
         {
             // The detector records the exact columns that were flat.  Fall back
             // to the default line-voltage scope for historical previews that
@@ -175,33 +152,31 @@ internal static partial class ReportComposer
         IReadOnlyList<ReportDetailPreview> details,
         CancellationToken cancellationToken)
     {
-        var rows = new List<IReadOnlyList<object?>>
+        var rows = new List<IReadOnlyList<object?>>(details.Count + 1)
         {
             new object?[] { "建筑", "相对路径", "变压器", "来源文件", "日期", "时间", "严重等级", "异常类型", "异常详情", "异常值" }
                 .Concat(ReportValueColumns.Cast<object?>())
-                .Concat(new object?[] { "建议处置" })
+                .Append("建议处置")
                 .ToArray(),
         };
         foreach (var detail in details)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            rows.Add(new object?[]
-                {
-                    DetailBusinessLocation(detail),
-                    DetailDevicePath(detail),
-                    detail.Transformer,
-                    detail.SourceFile,
-                    detail.Date,
-                    TimeDisplayFormatter.Format(detail.Time),
-                    detail.Severity,
-                    detail.IssueType,
-                    detail.IssueDetail,
-                    detail.IssueValue,
-                }
-                .Concat(ReportValueColumns.Select(column =>
-                    detail.ReportValues.TryGetValue(column, out var value) ? value : (object?)null))
-                .Concat(new object?[] { detail.RecommendedAction })
-                .ToArray());
+            var row = new object?[rows[0].Count];
+            row[0] = DetailBusinessLocation(detail);
+            row[1] = DetailDevicePath(detail);
+            row[2] = detail.Transformer;
+            row[3] = detail.SourceFile;
+            row[4] = detail.Date;
+            row[5] = TimeDisplayFormatter.Format(detail.Time);
+            row[6] = detail.Severity;
+            row[7] = detail.IssueType;
+            row[8] = detail.IssueDetail;
+            row[9] = detail.IssueValue;
+            for (var i = 0; i < ReportValueColumns.Length; i++)
+                if (detail.ReportValues.TryGetValue(ReportValueColumns[i], out var value)) row[10 + i] = value;
+            row[^1] = detail.RecommendedAction;
+            rows.Add(row);
         }
 
         return rows;

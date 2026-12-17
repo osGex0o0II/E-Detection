@@ -55,14 +55,14 @@ Desktop
 | --- | --- |
 | `NativeDetectionBackendService.cs`、`DetectionRun.cs` | 服务入口、运行校验、汇总、报告写入及历史提交。 |
 | `DetectionSettingsReader.cs` | 配置读取与校验，直接生成共享的规则配置。 |
-| `TelemetryCsv.cs` | 共用编码识别、CSV 分词、统计行过滤和数值解析，调用领域层质量策略。 |
+| `TelemetryCsv.cs` | 按逻辑记录流式解码，支持跨行引号。4,096 字节探测边界允许未读完的 UTF-8 字符。解码失败后从文件开头重新分析，成功后才提交证据。 |
 | `MeasurementColumns.cs` | 变压器列名、单位和测量字段识别。 |
-| `FeederReportReader.cs` | 高压八列回路识别、设备档案匹配、单位归一化和同表同等级比较。 |
+| `FeederReportReader.cs` | 高压八列回路识别、设备档案匹配、单位归一化和同表同等级比较。每份日报共用时间列，最多保留 24 个不重复整点，遇到重复整点或列数错误时整表退出阈值判断。 |
 | `FeederRules.cs` | 按回路独立检查线电压、相电流、三相偏差和零电压带电流等异常。 |
 | DailyPowerHistory.cs | 领域层按设备及日期保存本次运行的整点功率方向，按自然日窗口计算历史中位数和重合时段。 |
 | ProfileChange.cs、DeviceProfileStore.cs | 桌面服务按指定字段修改选中档案，统一校验后单次替换文件。 |
 | `HourlySeries.cs` | 高低压共用的整点解析、重复时点检查与全天覆盖判断。 |
-| `TransformerFileAnalyzer.cs` | 单文件分析：解析行、组装 `DetectionRowContext`、调用管线、判定离线与传感器状态。 |
+| `TransformerFileAnalyzer.cs` | 逐行解析变压器日报，保留冻结检测和证据汇总所需的测量值，判定离线与传感器状态。 |
 | `DetectionBatch.cs` | 按文件调度变压器与高压分析，收集结果，发出文件级进度事件。 |
 | `MeasurementReader.cs` | 每个文件复用测量缓冲区，每行先清空再解析。同步规则执行后保存独立快照，冻结检测和报告共用该快照。 |
 | `Detection/DetectionRowContext.cs` | 行上下文与规则接口定义。 |

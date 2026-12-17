@@ -53,4 +53,34 @@ dotnet desktop/EDetection.SmokeTests/bin/Release/net11.0/EDetection.SmokeTests.d
 
 两组均未跳过文件，各组新旧结果摘要一致。`median_allocated_bytes` 统计每次检测中整个进程累计分配的托管字节数，表中 1 MB 为 1,000,000 字节。另一次 4,096 份短日报的独立进程测试中，峰值工作集约为 86.7 MB 和 86.0 MB，差异很小。上述数据用于同机回归对照，不能据此估算包含 Excel 导出或高压回路分析的端到端耗时。
 
+### 大文件、高压回路与 Excel
+
+用同一 Release 测试程序分别运行下面的命令。每次运行独立创建临时目录并在结束后清理，预热 3 次，正式测量 7 次。
+
+```text
+dotnet desktop/EDetection.SmokeTests/bin/Release/net11.0/EDetection.SmokeTests.dll --benchmark-io large
+dotnet desktop/EDetection.SmokeTests/bin/Release/net11.0/EDetection.SmokeTests.dll --benchmark-io feeders
+dotnet desktop/EDetection.SmokeTests/bin/Release/net11.0/EDetection.SmokeTests.dll --benchmark-io excel
+```
+
+| 场景 | 合成样本 | 核对项 |
+| --- | --- | --- |
+| large | 24,000 行，每行附带 2,048 个 ASCII 备注字符 | 观察单独进程的峰值工作集。原始文本逐行释放，冻结检测仍保留测量值 |
+| feeders | 16 份带 BOM 的 UTF-8 日报，每份 96 个回路、24 个整点 | 第 7 时三组线电压为零且有电流。核对结果摘要和跳过数 |
+| excel | 8,192 行低电压记录，开启 Excel 导出 | `write_ms` 从汇总事件计至写入完成，含归档校验。`sheet_sha256` 校验解压后的明细 XML，避开生成时间和 ZIP 元数据 |
+
+无 BOM 宽表头另有回归测试。它让 4,096 字节探测区恰好停在汉字中间，检查设备档案发现和实际检测能否识别全部 96 个回路。
+
+### 2026-12-18 流式读取与导出对比
+
+基线为 `d2ffa39` 的检测引擎。新旧引擎在本机 Windows x64 环境使用同一测试程序，交替执行五轮。每轮独立启动进程，取各轮测量中位数的中位数。峰值工作集包含样本生成、检测和结果校验，按进程峰值取五轮中位数。
+
+| 场景 | 端到端耗时（旧 → 新） | 累计托管分配（旧 → 新） | 峰值工作集（旧 → 新） |
+| --- | --- | --- | --- |
+| 大文件 | 122.99 → 133.28 ms | 128.23 → 36.30 MB | 273.65 → 95.59 MB |
+| 高压日报 | 40.37 → 36.55 ms | 32.95 → 16.93 MB | 76.22 → 75.87 MB |
+| 检测并导出 Excel | 393.11 → 370.01 ms | 169.46 → 133.99 MB | 123.04 → 124.05 MB |
+
+大文件中位耗时增加 10.29 ms，各轮最大耗时的中位数从 215.89 ms 降至 155.22 ms。该样本含大量备注，普通窄行文件的内存收益可能更小。Excel 单独写入和校验耗时从 177.08 ms 降至 168.16 ms。各组新旧检测结果摘要相同，明细工作表 XML 摘要相同。
+
 项目限制见 [项目状态](status.md)。

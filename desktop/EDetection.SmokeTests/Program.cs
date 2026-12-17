@@ -19,6 +19,12 @@ if (args is ["--benchmark", var directory])
     return;
 }
 
+if (args is ["--benchmark-io", "large" or "feeders" or "excel"])
+{
+    await DetectionBenchmark.RunIoAsync(args[1]);
+    return;
+}
+
 if (args is ["--benchmark-suite"])
 {
     await DetectionBenchmark.RunSuiteAsync();

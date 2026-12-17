@@ -19,11 +19,13 @@ internal static class TransformerFileAnalyzer
         CancellationToken cancellationToken)
     {
         observe = null;
-        var (path, fileName, relativePath, location, reportDate) = source;
-        IReadOnlyList<string> lines;
+        Action<DailyEvidence>? pending = null;
         try
         {
-            lines = ReadCsvLines(path, cancellationToken);
+            var result = ReadCsv(source.Path, cancellationToken, lines =>
+                AnalyzeRows(lines, source, config, out pending, profile, parityTraceKey, cancellationToken));
+            observe = pending;
+            return result;
         }
         catch (Exception ex) when (ex is InvalidDataException
                                    or IOException
@@ -34,15 +36,23 @@ internal static class TransformerFileAnalyzer
                                    or PathTooLongException)
         {
             return NativeFileAnalysis.Skipped(
-                $"跳过空文件或读取失败: {fileName} ({ex.GetType().Name})");
+                $"跳过空文件或读取失败: {source.FileName} ({ex.GetType().Name})");
         }
+    }
 
-        if (lines.Count < 2)
+    private static NativeFileAnalysis AnalyzeRows(IEnumerator<ReadOnlyMemory<char>> lines, DetectionSourceInfo source,
+        DetectionRuleOptions config, out Action<DailyEvidence>? observe, DeviceProfile? profile,
+        string? parityTraceKey, CancellationToken cancellationToken)
+    {
+        observe = null;
+        var (_, fileName, relativePath, location, reportDate) = source;
+        var header = lines.MoveNext() ? lines.Current.ToString() : null;
+        if (header == null || !lines.MoveNext())
         {
             return NativeFileAnalysis.Skipped($"跳过空文件或读取失败: {fileName}");
         }
 
-        var headers = SplitCsvLine(lines[0]);
+        var headers = SplitCsvLine(header);
         var columns = headers
             .Select((header, index) => new
             {
@@ -99,7 +109,7 @@ internal static class TransformerFileAnalyzer
         // file is complete so a mixed row (for example voltage + frozen data)
         // retains the same composite summary as the established detection contract.
         var anomalyTypeDetails = new List<string>();
-        var rowAnalyses = new List<NativeRowAnalysis>(Math.Min(lines.Count - 1, 4096));
+        var rowAnalyses = new List<NativeRowAnalysis>();
         var trace = parityTraceKey is null ? null : new ParityTraceBuilder(parityTraceKey);
         var detailPreview = new List<ReportDetailPreview>();
         var keyColumns = voltageColumns
@@ -129,11 +139,11 @@ internal static class TransformerFileAnalyzer
         var allLineVoltages = lineColumns.Count == voltageColumns.Count;
         var dataRows = 0;
         var cells = new TelemetryRow(headers.Count);
-        for (var i = 1; i < lines.Count; i++)
+        do
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (string.IsNullOrWhiteSpace(lines[i])) continue;
-            cells.Parse(lines[i]);
+            if (lines.Current.Span.IsWhiteSpace()) continue;
+            cells.Parse(lines.Current);
             var rowTime = timeIndex < cells.Count ? cells[timeIndex].ToString() : "";
             if (matchedTimeHeader && IsStatisticsTailRow(rowTime)) continue;
             if (cells.Count != headers.Count)
@@ -163,7 +173,7 @@ internal static class TransformerFileAnalyzer
                 .Where(pair => lineColumns.Contains(pair.Key)).ToDictionary(StringComparer.Ordinal);
             rowAnalyses.Add(new NativeRowAnalysis(rowTime, rowTypes,
                 new FreezeDetectionRow(reportValues, reportValues, lineValues), reportValues));
-        }
+        } while (lines.MoveNext());
 
         if (dataRows == 0)
         {
