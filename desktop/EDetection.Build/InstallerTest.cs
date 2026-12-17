@@ -98,8 +98,19 @@ internal static partial class Program
         }
         void Uninstall(bool remove)
         {
-            string[] args = ["/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/LANG=chinesesimplified"];
+            string[] args = ["/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/LOG=" + Path.Combine(Smoke, remove ? "remove.log" : "uninstall.log")];
             Check(Execute(uninstaller, remove ? [.. args, "/RemoveSettings"] : args) == 0, "Uninstall failed");
+            // Inno can finish post-uninstall work in its temporary child process.
+            var wait = Stopwatch.StartNew();
+            while (wait.Elapsed < TimeSpan.FromSeconds(20) &&
+                (File.Exists(exe) || Value(paths) != null || Value(registration, "DisplayName") != null || (remove && Directory.Exists(settings))))
+                Thread.Sleep(200);
+            if (remove && Directory.Exists(settings))
+            {
+                Console.Error.WriteLine($"Remaining files: {string.Join(", ", Files(settings))}");
+                foreach (var line in File.ReadLines(Path.Combine(Smoke, "remove.log")).TakeLast(20))
+                    Console.Error.WriteLine(line);
+            }
             Check(!File.Exists(exe) && Value(paths) == null && Value(registration, "DisplayName") == null, "Incomplete uninstall");
         }
 
