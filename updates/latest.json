@@ -1,14 +1,14 @@
 {
-  "tag_name": "v2.1.1",
-  "published_at": "2026-12-16T19:45:50.0000000+00:00",
+  "tag_name": "v2.2.0",
+  "published_at": "2026-12-17T05:55:12.0000000+00:00",
   "immutable": true,
-  "body": "## 版本亮点\r\n\r\n- 修复 GitHub 限流时更新窗口缺少发布日期、安装包大小和版本说明的问题。\n- 确认更新后自动下载、校验、安装并重启。检测运行中或设置未保存时暂停安装。\n- 旧版用户请先下载本次安装包并覆盖安装，后续更新可在应用内完成。",
+  "body": "## 版本亮点\r\n\r\n- 高压回路可继承当前目录的默认阈值，也可以逐项覆盖。命名模板可跨目录复用。\n- Excel 新增「高压回路趋势」，按日期查看各回路的异常小时占比、较上次变化和实际生效阈值。\n\n- 高压日报按回路独立检测。可在「设置 → 检测 → 设备档案」选择日报电压单位（默认 kV，可改为 V），填写线电压上下限（kV）、每相电流上限（A）和电压、电流不平衡率上限（%）。两处均留空的阈值不参与判断，达到边界值不报越限。\n- 不平衡率按三相最大绝对偏差除以三相均值计算。三组电压同时为零且存在电流时提示核对采样数据。Excel 电压列统一用 V，异常说明和阈值使用 kV。\n- 设备档案支持按类型和名称筛选，批量修改只影响选定参数。",
   "assets": [
     {
       "name": "E-Detection-Setup.exe",
-      "size": 71103230,
-      "digest": "sha256:4d7e9e55bcab8e3fcf5d53b5c7c3fe0673ae4d8190b149b5422ba79e46d13376",
-      "browser_download_url": "https://github.com/osGex0o0II/E-Detection/releases/download/v2.1.1/E-Detection-Setup.exe"
+      "size": 71106336,
+      "digest": "sha256:caa323f980c860a98940e2ef2c117e053b1d6abdf903cdeefcef639e21878263",
+      "browser_download_url": "https://github.com/osGex0o0II/E-Detection/releases/download/v2.2.0/E-Detection-Setup.exe"
     }
   ]
 }
