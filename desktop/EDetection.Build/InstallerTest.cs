@@ -21,9 +21,23 @@ internal static partial class Program
         }
 
         Check(Env("GITHUB_ACTIONS") == "true" && Env("RUNNER_ENVIRONMENT") == "github-hosted", "Requires disposable hosted Windows runner");
-        Check(Value(registration, "DisplayName") == null && Value(paths) == null &&
-            Value(windows + "Run", startup) == null && Process.GetProcessesByName("E-Detection").Length == 0 &&
-            !Directory.Exists(Path.Combine(Env("LOCALAPPDATA"), @"E-Detection\Desktop")), "Existing user installation");
+        Check(Value(registration, "DisplayName") == null, "Existing uninstall registration");
+        Check(Value(paths) == null, "Existing App Paths registration");
+        Check(Value(windows + "Run", startup) == null, "Existing startup preference");
+        Check(Process.GetProcessesByName("E-Detection").Length == 0, "Running application");
+        Check(!File.Exists(Path.Combine(Env("LOCALAPPDATA"), @"Programs\EDetection", Entry)), "Existing executable");
+
+        // Earlier regression tests may have initialized the default profile. The
+        // installer must leave it untouched even when /RemoveSettings is used.
+        var profile = Path.Combine(Env("LOCALAPPDATA"), @"E-Detection\Desktop");
+        string[] Snapshot() => !Directory.Exists(profile) ? [] : Directory.EnumerateFiles(profile, "*", SearchOption.AllDirectories)
+            .Order(StringComparer.Ordinal).Select(file =>
+            {
+                using var stream = File.OpenRead(file);
+                return file + ":" + Convert.ToHexString(SHA256.HashData(stream));
+            }).ToArray();
+        var baseline = Snapshot();
+        Console.WriteLine($"Default profile files before isolated install: {baseline.Length}");
         Fresh(Smoke);
         var local = Directory.CreateDirectory(Path.Combine(Smoke, "localappdata")).FullName;
         var settings = Directory.CreateDirectory(Path.Combine(local, @"E-Detection\Desktop")).FullName;
@@ -47,6 +61,7 @@ internal static partial class Program
                 p.Kill(true);
                 throw new TimeoutException(tool);
             }
+            Console.WriteLine($"{Path.GetFileName(tool)} exit {p.ExitCode}");
             return p.ExitCode;
         }
         bool HasTask() => Execute("schtasks.exe", "/Query", "/TN", task) == 0;
@@ -121,6 +136,7 @@ internal static partial class Program
         Check(Install(app, "reinstall") == 0 && File.ReadAllText(config) == data, "Reinstall");
         VerifyInstallation();
         Uninstall(true);
+        Check(baseline.SequenceEqual(Snapshot()), "Default profile changed");
         Check(!Directory.Exists(settings), "Explicit settings cleanup");
     }
 }
