@@ -33,7 +33,8 @@ if (args is ["--benchmark", var directory])
         var data = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new
         {
             Files = events.Where(e => e.EventName == "file_result").Select(e => new { e.RelativePath, e.Status, e.AnomalyCount }),
-            summary.FullDetails, summary.EvidenceNotes
+            summary.FullDetails,
+            summary.EvidenceNotes
         });
         var digest = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(data));
         baseline ??= digest;

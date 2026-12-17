@@ -25,17 +25,17 @@ internal static class SettingsRegression
         }
     }
 
-static void RunMigration(string settingsRoot)
-{
-    Environment.SetEnvironmentVariable("EDETECTION_DESKTOP_SETTINGS_DIR", settingsRoot);
-    Directory.CreateDirectory(settingsRoot);
-    var settingsPath = Path.Combine(settingsRoot, "settings.json");
-    // v7 settings from before the network proxy feature was removed.  The proxy
-    // members no longer exist on AppSettings; loading must ignore them instead
-    // of throwing, and the next save must drop them.
-    File.WriteAllText(
-        settingsPath,
-        """
+    static void RunMigration(string settingsRoot)
+    {
+        Environment.SetEnvironmentVariable("EDETECTION_DESKTOP_SETTINGS_DIR", settingsRoot);
+        Directory.CreateDirectory(settingsRoot);
+        var settingsPath = Path.Combine(settingsRoot, "settings.json");
+        // v7 settings from before the network proxy feature was removed.  The proxy
+        // members no longer exist on AppSettings; loading must ignore them instead
+        // of throwing, and the next save must drop them.
+        File.WriteAllText(
+            settingsPath,
+            """
         {
           "SettingsVersion": 7,
           "EnablePoetryStatus": false,
@@ -55,16 +55,16 @@ static void RunMigration(string settingsRoot)
         }
         """);
 
-    var loaded = new SettingsService().Load();
-    Assert(!loaded.EnablePoetryStatus, "Migrating v7 settings must not opt the user into poetry networking.");
-    Assert(!loaded.AutomaticUpdateChecksEnabled, "Legacy EnableUpdateChecks=false must keep automatic checks off.");
-    Assert(loaded.SettingsVersion == SettingsService.CurrentSettingsVersion, "Migration must keep SettingsVersion at 10.");
-    using var persisted = JsonDocument.Parse(File.ReadAllText(settingsPath));
-    Assert(
-        !persisted.RootElement.GetProperty("EnablePoetryStatus").GetBoolean(),
-        "The migrated settings file must persist poetry as disabled.");
-    foreach (var removed in new[]
-             {
+        var loaded = new SettingsService().Load();
+        Assert(!loaded.EnablePoetryStatus, "Migrating v7 settings must not opt the user into poetry networking.");
+        Assert(!loaded.AutomaticUpdateChecksEnabled, "Legacy EnableUpdateChecks=false must keep automatic checks off.");
+        Assert(loaded.SettingsVersion == SettingsService.CurrentSettingsVersion, "Migration must keep SettingsVersion at 10.");
+        using var persisted = JsonDocument.Parse(File.ReadAllText(settingsPath));
+        Assert(
+            !persisted.RootElement.GetProperty("EnablePoetryStatus").GetBoolean(),
+            "The migrated settings file must persist poetry as disabled.");
+        foreach (var removed in new[]
+                 {
                  "EnableUpdateChecks",
                  "SelectedUpdateChannelIndex",
                  "UpdateFeedUrl",
@@ -78,22 +78,22 @@ static void RunMigration(string settingsRoot)
                  "LlmEndpoint",
                  "LlmModel",
              })
-    {
-        Assert(
-            !persisted.RootElement.TryGetProperty(removed, out _),
-            $"The migrated settings file must drop the removed setting '{removed}'.");
+        {
+            Assert(
+                !persisted.RootElement.TryGetProperty(removed, out _),
+                $"The migrated settings file must drop the removed setting '{removed}'.");
+        }
+
+        RunRemovedAssistantSettingsSmoke(settingsPath);
+        RunPushChannelMigration(settingsPath);
+        Console.WriteLine("PASS push-channels-migration");
     }
 
-    RunRemovedAssistantSettingsSmoke(settingsPath);
-    RunPushChannelMigration(settingsPath);
-    Console.WriteLine("PASS push-channels-migration");
-}
-
-static void RunRemovedAssistantSettingsSmoke(string settingsPath)
-{
-    File.WriteAllText(
-        settingsPath,
-        """
+    static void RunRemovedAssistantSettingsSmoke(string settingsPath)
+    {
+        File.WriteAllText(
+            settingsPath,
+            """
         {
           "SettingsVersion": 10,
           "InputDirectory": "keep-this-directory",
@@ -102,28 +102,28 @@ static void RunRemovedAssistantSettingsSmoke(string settingsPath)
           "LlmModel": "example-model"
         }
         """);
-    var service = new SettingsService();
-    var loaded = service.Load();
-    Assert(loaded.InputDirectory == "keep-this-directory", "Old assistant settings must not block loading retained values.");
-    Assert(loaded.SettingsVersion == SettingsService.CurrentSettingsVersion, "Removed assistant settings must keep SettingsVersion at 10.");
-    service.Save(loaded);
-    using var persisted = JsonDocument.Parse(File.ReadAllText(settingsPath));
-    foreach (var removed in new[] { "EnableLlmAssistant", "LlmEndpoint", "LlmModel" })
-    {
-        Assert(
-            !persisted.RootElement.TryGetProperty(removed, out _),
-            $"The next save must drop the removed setting '{removed}'.");
+        var service = new SettingsService();
+        var loaded = service.Load();
+        Assert(loaded.InputDirectory == "keep-this-directory", "Old assistant settings must not block loading retained values.");
+        Assert(loaded.SettingsVersion == SettingsService.CurrentSettingsVersion, "Removed assistant settings must keep SettingsVersion at 10.");
+        service.Save(loaded);
+        using var persisted = JsonDocument.Parse(File.ReadAllText(settingsPath));
+        foreach (var removed in new[] { "EnableLlmAssistant", "LlmEndpoint", "LlmModel" })
+        {
+            Assert(
+                !persisted.RootElement.TryGetProperty(removed, out _),
+                $"The next save must drop the removed setting '{removed}'.");
+        }
+        Console.WriteLine("PASS removed-assistant-settings-ignored");
     }
-    Console.WriteLine("PASS removed-assistant-settings-ignored");
-}
 
-static void RunPushChannelMigration(string settingsPath)
-{
-    // Legacy ntfy/Bark channels migrate once and keep the original ids so the
-    // old vault resources remain reachable.
-    File.WriteAllText(
-        settingsPath,
-        """
+    static void RunPushChannelMigration(string settingsPath)
+    {
+        // Legacy ntfy/Bark channels migrate once and keep the original ids so the
+        // old vault resources remain reachable.
+        File.WriteAllText(
+            settingsPath,
+            """
         {
           "SettingsVersion": 10,
           "EnableNtfyNotifications": true,
@@ -135,33 +135,33 @@ static void RunPushChannelMigration(string settingsPath)
           "BarkGroup": "Legacy Ops"
         }
         """);
-    var legacy = new SettingsService().Load();
-    Assert(
-        legacy.PushChannels is { Count: 2 },
-        "Legacy ntfy/Bark settings must migrate into two channels.");
-    Assert(
-        legacy.PushChannels!.Any(channel => channel.Id == "legacy-ntfy" && channel.Topic == "legacy-topic"),
-        "The legacy ntfy channel must keep its topic.");
-    Assert(
-        legacy.PushChannels!.Any(channel => channel.Id == "legacy-bark" && channel.Group == "Legacy Ops"),
-        "The legacy Bark channel must keep its group.");
-    Assert(legacy.PushPolicy == PushChannelPolicy.All, "Missing PushPolicy must migrate to all.");
-    Assert(legacy.SettingsVersion == SettingsService.CurrentSettingsVersion, "Migration must keep SettingsVersion at 10.");
-
-    using (var persisted = JsonDocument.Parse(File.ReadAllText(settingsPath)))
-    {
+        var legacy = new SettingsService().Load();
         Assert(
-            persisted.RootElement.GetProperty("PushChannels").GetArrayLength() == 2,
-            "The migrated channels must be persisted.");
+            legacy.PushChannels is { Count: 2 },
+            "Legacy ntfy/Bark settings must migrate into two channels.");
         Assert(
-            persisted.RootElement.GetProperty("PushPolicy").GetString() == "all",
-            "The migrated policy must be persisted.");
-    }
+            legacy.PushChannels!.Any(channel => channel.Id == "legacy-ntfy" && channel.Topic == "legacy-topic"),
+            "The legacy ntfy channel must keep its topic.");
+        Assert(
+            legacy.PushChannels!.Any(channel => channel.Id == "legacy-bark" && channel.Group == "Legacy Ops"),
+            "The legacy Bark channel must keep its group.");
+        Assert(legacy.PushPolicy == PushChannelPolicy.All, "Missing PushPolicy must migrate to all.");
+        Assert(legacy.SettingsVersion == SettingsService.CurrentSettingsVersion, "Migration must keep SettingsVersion at 10.");
 
-    // An explicit empty list is respected even when legacy fields are enabled.
-    File.WriteAllText(
-        settingsPath,
-        """
+        using (var persisted = JsonDocument.Parse(File.ReadAllText(settingsPath)))
+        {
+            Assert(
+                persisted.RootElement.GetProperty("PushChannels").GetArrayLength() == 2,
+                "The migrated channels must be persisted.");
+            Assert(
+                persisted.RootElement.GetProperty("PushPolicy").GetString() == "all",
+                "The migrated policy must be persisted.");
+        }
+
+        // An explicit empty list is respected even when legacy fields are enabled.
+        File.WriteAllText(
+            settingsPath,
+            """
         {
           "SettingsVersion": 10,
           "EnableNtfyNotifications": true,
@@ -170,19 +170,19 @@ static void RunPushChannelMigration(string settingsPath)
           "PushChannels": []
         }
         """);
-    var explicitEmpty = new SettingsService().Load();
-    Assert(
-        explicitEmpty.PushChannels is { Count: 0 },
-        "An explicit empty PushChannels list must not be re-migrated.");
-    Assert(
-        explicitEmpty.PushPolicy == PushChannelPolicy.StopOnSuccess,
-        "A valid PushPolicy must be preserved.");
+        var explicitEmpty = new SettingsService().Load();
+        Assert(
+            explicitEmpty.PushChannels is { Count: 0 },
+            "An explicit empty PushChannels list must not be re-migrated.");
+        Assert(
+            explicitEmpty.PushPolicy == PushChannelPolicy.StopOnSuccess,
+            "A valid PushPolicy must be preserved.");
 
-    // Unknown providers are preserved and disabled; invalid entries and bad
-    // policies do not reset the whole settings file.
-    File.WriteAllText(
-        settingsPath,
-        """
+        // Unknown providers are preserved and disabled; invalid entries and bad
+        // policies do not reset the whole settings file.
+        File.WriteAllText(
+            settingsPath,
+            """
         {
           "SettingsVersion": 10,
           "PushPolicy": "not-a-policy",
@@ -212,25 +212,25 @@ static void RunPushChannelMigration(string settingsPath)
           ]
         }
         """);
-    var tolerant = new SettingsService().Load();
-    Assert(
-        tolerant.PushChannels is { Count: 1 },
-        "Empty/invalid channel entries must be skipped without resetting the list.");
-    Assert(
-        tolerant.PushChannels![0].Provider == "webhook" && !tolerant.PushChannels[0].Enabled,
-        "Unknown providers must be preserved but disabled.");
-    Assert(
-        tolerant.PushPolicy == PushChannelPolicy.All,
-        "An invalid PushPolicy must fall back to all.");
-    Assert(
-        tolerant.SettingsVersion == SettingsService.CurrentSettingsVersion,
-        "Tolerant migration must keep SettingsVersion at 10.");
+        var tolerant = new SettingsService().Load();
+        Assert(
+            tolerant.PushChannels is { Count: 1 },
+            "Empty/invalid channel entries must be skipped without resetting the list.");
+        Assert(
+            tolerant.PushChannels![0].Provider == "webhook" && !tolerant.PushChannels[0].Enabled,
+            "Unknown providers must be preserved but disabled.");
+        Assert(
+            tolerant.PushPolicy == PushChannelPolicy.All,
+            "An invalid PushPolicy must fall back to all.");
+        Assert(
+            tolerant.SettingsVersion == SettingsService.CurrentSettingsVersion,
+            "Tolerant migration must keep SettingsVersion at 10.");
 
-    // A wrong-shaped new member must not reset old settings that are still
-    // valid in the same file.
-    File.WriteAllText(
-        settingsPath,
-        """
+        // A wrong-shaped new member must not reset old settings that are still
+        // valid in the same file.
+        File.WriteAllText(
+            settingsPath,
+            """
         {
           "SettingsVersion": 10,
           "InputDirectory": "keep-this-directory",
@@ -238,92 +238,92 @@ static void RunPushChannelMigration(string settingsPath)
           "PushChannels": "not-an-array"
         }
         """);
-    var badShape = new SettingsService().Load();
-    Assert(
-        badShape.InputDirectory == "keep-this-directory",
-        "A malformed PushChannels/PushPolicy shape must not reset unrelated settings.");
-    Assert(
-        badShape.PushChannels is { Count: 0 },
-        "A wrong-shaped PushChannels member must load as an empty list.");
-    Assert(
-        badShape.PushPolicy == PushChannelPolicy.All,
-        "A wrong-shaped PushPolicy member must fall back to all.");
+        var badShape = new SettingsService().Load();
+        Assert(
+            badShape.InputDirectory == "keep-this-directory",
+            "A malformed PushChannels/PushPolicy shape must not reset unrelated settings.");
+        Assert(
+            badShape.PushChannels is { Count: 0 },
+            "A wrong-shaped PushChannels member must load as an empty list.");
+        Assert(
+            badShape.PushPolicy == PushChannelPolicy.All,
+            "A wrong-shaped PushPolicy member must fall back to all.");
 
-    // Malformed JSON must not crash the loader or rewrite a user's file.
-    const string malformed = """{"SettingsVersion":10,"PushChannels":[""";
-    File.WriteAllText(settingsPath, malformed);
-    var fallback = new SettingsService().Load();
-    Assert(fallback.SettingsVersion == SettingsService.CurrentSettingsVersion, "Malformed JSON must fall back to defaults.");
-    Assert(fallback.PushChannels is null or { Count: 0 }, "Malformed JSON must not invent channels.");
-    Assert(File.ReadAllText(settingsPath) == malformed, "Malformed JSON must be left untouched for recovery.");
-}
-
-static async Task RunPoetryAsync()
-{
-    var method = typeof(PoetryStatusService).GetMethod(
-        "GetRandomAsync",
-        BindingFlags.Public | BindingFlags.Instance,
-        binder: null,
-        [typeof(string), typeof(int), typeof(HttpMessageHandler), typeof(CancellationToken)],
-        modifiers: null)
-        ?? throw new InvalidOperationException(
-            "PoetryStatusService.GetRandomAsync must accept an HttpMessageHandler.");
-    var service = new PoetryStatusService();
-
-    using var httpsHandler = new RecordingHandler();
-    var live = await InvokePoetryAsync(method, service, "https://poetry.example/", httpsHandler);
-    Assert(!live.IsFallback, "A valid HTTPS response must use the injected handler result.");
-    Assert(httpsHandler.RequestCount == 1, "The injected handler must receive the poetry request.");
-
-    using var localHandler = new RecordingHandler();
-    var local = await InvokePoetryAsync(method, service, "http://127.0.0.1:8080/", localHandler);
-    Assert(!local.IsFallback, "Local HTTP endpoints must remain available for development.");
-    Assert(localHandler.RequestCount == 1, "The local request must use the injected handler.");
-
-    using var insecureHandler = new RecordingHandler();
-    var insecure = await InvokePoetryAsync(method, service, "http://example.com/", insecureHandler);
-    Assert(insecure.IsFallback, "A non-local HTTP endpoint must be rejected without a request.");
-    Assert(insecureHandler.RequestCount == 0, "Rejected HTTP endpoints must not reach the network handler.");
-}
-
-static async Task<PoetryStatusSnapshot> InvokePoetryAsync(
-    MethodInfo method,
-    PoetryStatusService service,
-    string endpoint,
-    HttpMessageHandler handler)
-{
-    var task = method.Invoke(service, [endpoint, 0, handler, CancellationToken.None])
-        as Task<PoetryStatusSnapshot>;
-    return await (task ?? throw new InvalidOperationException("Poetry request must return the expected task type."));
-}
-
-static void Assert(bool condition, string message)
-{
-    if (!condition)
-    {
-        throw new InvalidOperationException(message);
+        // Malformed JSON must not crash the loader or rewrite a user's file.
+        const string malformed = """{"SettingsVersion":10,"PushChannels":[""";
+        File.WriteAllText(settingsPath, malformed);
+        var fallback = new SettingsService().Load();
+        Assert(fallback.SettingsVersion == SettingsService.CurrentSettingsVersion, "Malformed JSON must fall back to defaults.");
+        Assert(fallback.PushChannels is null or { Count: 0 }, "Malformed JSON must not invent channels.");
+        Assert(File.ReadAllText(settingsPath) == malformed, "Malformed JSON must be left untouched for recovery.");
     }
-}
 
-sealed class RecordingHandler : HttpMessageHandler
-{
-    public int RequestCount { get; private set; }
-
-    protected override Task<HttpResponseMessage> SendAsync(
-        HttpRequestMessage request,
-        CancellationToken cancellationToken)
+    static async Task RunPoetryAsync()
     {
-        RequestCount++;
-        var response = new HttpResponseMessage(HttpStatusCode.OK)
+        var method = typeof(PoetryStatusService).GetMethod(
+            "GetRandomAsync",
+            BindingFlags.Public | BindingFlags.Instance,
+            binder: null,
+            [typeof(string), typeof(int), typeof(HttpMessageHandler), typeof(CancellationToken)],
+            modifiers: null)
+            ?? throw new InvalidOperationException(
+                "PoetryStatusService.GetRandomAsync must accept an HttpMessageHandler.");
+        var service = new PoetryStatusService();
+
+        using var httpsHandler = new RecordingHandler();
+        var live = await InvokePoetryAsync(method, service, "https://poetry.example/", httpsHandler);
+        Assert(!live.IsFallback, "A valid HTTPS response must use the injected handler result.");
+        Assert(httpsHandler.RequestCount == 1, "The injected handler must receive the poetry request.");
+
+        using var localHandler = new RecordingHandler();
+        var local = await InvokePoetryAsync(method, service, "http://127.0.0.1:8080/", localHandler);
+        Assert(!local.IsFallback, "Local HTTP endpoints must remain available for development.");
+        Assert(localHandler.RequestCount == 1, "The local request must use the injected handler.");
+
+        using var insecureHandler = new RecordingHandler();
+        var insecure = await InvokePoetryAsync(method, service, "http://example.com/", insecureHandler);
+        Assert(insecure.IsFallback, "A non-local HTTP endpoint must be rejected without a request.");
+        Assert(insecureHandler.RequestCount == 0, "Rejected HTTP endpoints must not reach the network handler.");
+    }
+
+    static async Task<PoetryStatusSnapshot> InvokePoetryAsync(
+        MethodInfo method,
+        PoetryStatusService service,
+        string endpoint,
+        HttpMessageHandler handler)
+    {
+        var task = method.Invoke(service, [endpoint, 0, handler, CancellationToken.None])
+            as Task<PoetryStatusSnapshot>;
+        return await (task ?? throw new InvalidOperationException("Poetry request must return the expected task type."));
+    }
+
+    static void Assert(bool condition, string message)
+    {
+        if (!condition)
         {
-            Content = new StringContent(
-                """
+            throw new InvalidOperationException(message);
+        }
+    }
+
+    sealed class RecordingHandler : HttpMessageHandler
+    {
+        public int RequestCount { get; private set; }
+
+        protected override Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken)
+        {
+            RequestCount++;
+            var response = new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(
+                    """
                 {"data":{"title":"Test","content":["Line"],"author":{"name":"Author"},"dynasty":{"name":"Era"}}}
                 """,
-                Encoding.UTF8,
-                "application/json"),
-        };
-        return Task.FromResult(response);
+                    Encoding.UTF8,
+                    "application/json"),
+            };
+            return Task.FromResult(response);
+        }
     }
-}
 }

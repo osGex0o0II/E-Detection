@@ -77,7 +77,7 @@ Desktop
 | `DetectionSource.cs` | 设备位置与日期提取。 |
 | `DetectionReportRows.cs` | 将内部配置和传感器状态转换为报告行。 |
 | `ReportComposer.Statistics.cs` | 按设备身份分组，汇总问题类型和首末时间。工作台与报告共用本次统计结果。 |
-| `ReportComposer.cs`、`ReportDocument.cs` | 用完整明细生成六张按需读取的数据表。受影响字段与严重等级使用业务标记，Excel 写入器负责映射到样式。 |
+| `ReportComposer.cs`、`ReportDocument.cs` | 用完整明细生成六张基础表和可选的高压回路趋势表。受影响字段与严重等级使用业务标记，Excel 写入器负责映射到样式。 |
 | `ExcelReportWriter.cs` | 按表计算列宽，将工作表 XML 分块写入 ZIP，逐项校验后原子发布。 |
 | `DetectionModels.cs` | 内部配置、列组、位置、行/文件分析与传感器状态记录（含跳过行）。 |
 
@@ -254,8 +254,8 @@ MainWindow / RunSetupView
 3. 枚举 `*.csv`（递归、忽略不可访问目录、跳过 reparse point、按 `OrdinalIgnoreCase` 排序）。
 4. 发出 `run_started`。
 5. 逐文件分析，每个文件发出 `file_result` 与 `file_progress`。
-6. 存在异常、传感器状态行或跳过行时构建 `report_summary`（高风险设备 Top 10、问题类型 Top 8、明细预览前 100 条）。
-7. `WriteReport=true` 且 `report_summary` 存在时生成六表工作簿，发出 `report_written`；全部文件被跳过时仍生成概览/配置与跳过行，零 CSV 时不写报告。
+6. 存在异常、传感器状态行或跳过行时构建 `report_summary`（高风险设备、问题类型 Top 8、明细预览前 100 条）。
+7. `WriteReport=true` 且 `report_summary` 存在时生成工作簿（六张基础表和按需生成的高压回路趋势表），发出 `report_written`；全部文件被跳过时仍生成概览/配置与跳过行，零 CSV 时不写报告。
 8. 发出 `run_completed`（总数、正常/异常文件、异常记录、跳过文件、报告路径、耗时）。
 
 ### 事件契约

@@ -3,6 +3,15 @@ namespace EDetection.Tests;
 public sealed class WorkbenchInformationArchitectureTests
 {
     [Fact]
+    public void HighRiskListAlwaysShowsTheFullReport()
+    {
+        var xaml = ReadSource("desktop/EDetection.Desktop/Views/DetectionWorkbenchView.xaml");
+        Assert.Contains("ItemsSource=\"{Binding WorkbenchHighRiskDevices}\"", xaml);
+        Assert.DoesNotContain("RiskToggle", xaml);
+        Assert.DoesNotContain("ToggleRiskDevicesCommand", xaml);
+    }
+
+    [Fact]
     public void CompletionAndReportCardsOnlyKeepTheTwoPrimaryActions()
     {
         var xaml = ReadSource("desktop/EDetection.Desktop/Views/DetectionWorkbenchView.xaml");
