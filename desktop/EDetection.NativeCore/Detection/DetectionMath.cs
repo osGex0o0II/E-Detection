@@ -28,8 +28,12 @@ internal static class DetectionMath
 
     internal static bool IsCurrentActive(
         IReadOnlyDictionary<string, double> currentValues,
-        DetectionRuleOptions options) =>
-        currentValues.Values.Any(value => value >= options.CurrentActiveMinThreshold);
+        DetectionRuleOptions options)
+    {
+        foreach (var value in currentValues.Values)
+            if (value >= options.CurrentActiveMinThreshold) return true;
+        return false;
+    }
 
     internal static double Median(IEnumerable<double> values)
     {

@@ -17,7 +17,7 @@ public sealed class DetectionRowRulePipeline
         new TemperatureAnomalyRule(),
     ];
 
-    private readonly IReadOnlyList<IDetectionRowRule> _rules;
+    private readonly IDetectionRowRule[] _rules;
 
     public DetectionRowRulePipeline(IEnumerable<IDetectionRowRule>? rules = null)
     {
@@ -57,15 +57,24 @@ public sealed class VoltageAnomalyRule : IDetectionRowRule
         // comparison yields False for NaN, so only rows where every discovered
         // voltage column has a numeric value may suppress voltage anomalies.
         var allOff = context.VoltageColumnCount >= 2
-            && values.Count == context.VoltageColumnCount
-            && values.Values.All(static value => value < 1.0);
-        var mean = values.Values.Average();
+            && values.Count == context.VoltageColumnCount;
+        Span<double> phases = stackalloc double[3];
+        var sum = 0d;
+        var index = 0;
+        foreach (var value in values.Values)
+        {
+            allOff &= value < 1.0;
+            sum += value;
+            if (values.Count == 3) phases[index++] = value;
+        }
+        var mean = sum / values.Count;
         var active = mean > 30.0;
         var hasPtAnomaly = false;
 
         if (values.Count == 3 && active && !allOff)
         {
-            var median = DetectionMath.Median(values.Values);
+            phases.Sort();
+            var median = phases[1];
             if (median != 0)
             {
                 foreach (var (name, value) in values)
@@ -138,10 +147,10 @@ public sealed class VoltageAnomalyRule : IDetectionRowRule
             }
             else
             {
-                foreach (var value in values.Values.Where(value =>
-                             value < options.VoltageMinThreshold || value > options.VoltageMaxThreshold))
+                foreach (var value in values.Values)
                 {
-                    issueTypes.Add("电压异常");
+                    if (value < options.VoltageMinThreshold || value > options.VoltageMaxThreshold)
+                        issueTypes.Add("电压异常");
                 }
             }
         }
@@ -161,34 +170,14 @@ public sealed class CurrentAnomalyRule : IDetectionRowRule
             return;
         }
 
-        var active = values.Values.Any(value => value >= options.CurrentActiveMinThreshold);
-        if (!active)
+        if (!DetectionMath.IsCurrentActive(values, options)) return;
+        if (options.CurrentOverloadEnabled)
         {
-            return;
-        }
-
-        if (options.CurrentOverloadEnabled
-            && values.Values.Any(value => value > options.CurrentMaxThreshold))
-        {
-            if (options.DetailOutputEnabled)
+            // Preserve one label per overloaded phase in both output modes.
+            foreach (var (name, value) in values)
             {
-                foreach (var phase in values
-                             .Where(pair => pair.Value > options.CurrentMaxThreshold)
-                             .Select(pair => $"{DetectionMath.PhaseForCurrentColumn(pair.Key)}电流过大"))
-                {
-                    issueTypes.Add(phase);
-                }
-            }
-            else
-            {
-                // The overload rule appends its generic label once for every
-                // overloaded phase even when detail_output is off. Preserve that
-                // row-level multiplicity for the later structured-detail and
-                // file-summary stages.
-                foreach (var _ in values.Where(pair => pair.Value > options.CurrentMaxThreshold))
-                {
-                    issueTypes.Add("电流过大");
-                }
+                if (value > options.CurrentMaxThreshold)
+                    issueTypes.Add(options.DetailOutputEnabled ? $"{DetectionMath.PhaseForCurrentColumn(name)}电流过大" : "电流过大");
             }
         }
 
@@ -267,32 +256,12 @@ public sealed class TemperatureAnomalyRule : IDetectionRowRule
             return;
         }
 
-        if (!temperatureValues.Values.Any(value =>
-                value < options.TemperatureMinThreshold || value > options.TemperatureMaxThreshold))
+        foreach (var (name, value) in temperatureValues)
         {
-            return;
-        }
-
-        if (!options.DetailOutputEnabled)
-        {
-            // TemperatureRule likewise appends the generic label for each
-            // out-of-range phase before the pipeline compacts it.
-            foreach (var _ in temperatureValues.Where(pair =>
-                         pair.Value < options.TemperatureMinThreshold
-                         || pair.Value > options.TemperatureMaxThreshold))
-            {
-                issueTypes.Add("温度异常");
-            }
-
-            return;
-        }
-
-        foreach (var pair in temperatureValues.Where(pair =>
-                     pair.Value < options.TemperatureMinThreshold
-                     || pair.Value > options.TemperatureMaxThreshold))
-        {
-            issueTypes.Add(
-                $"{pair.Key}{(pair.Value < options.TemperatureMinThreshold ? "过低" : "过高")}");
+            if (value < options.TemperatureMinThreshold || value > options.TemperatureMaxThreshold)
+                issueTypes.Add(options.DetailOutputEnabled
+                    ? $"{name}{(value < options.TemperatureMinThreshold ? "过低" : "过高")}"
+                    : "温度异常");
         }
     }
 }

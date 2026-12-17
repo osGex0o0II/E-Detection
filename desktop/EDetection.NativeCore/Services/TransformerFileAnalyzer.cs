@@ -99,7 +99,7 @@ internal static class TransformerFileAnalyzer
         // file is complete so a mixed row (for example voltage + frozen data)
         // retains the same composite summary as the established detection contract.
         var anomalyTypeDetails = new List<string>();
-        var rowAnalyses = new List<NativeRowAnalysis>();
+        var rowAnalyses = new List<NativeRowAnalysis>(Math.Min(lines.Count - 1, 4096));
         var trace = parityTraceKey is null ? null : new ParityTraceBuilder(parityTraceKey);
         var detailPreview = new List<ReportDetailPreview>();
         var keyColumns = voltageColumns
@@ -128,14 +128,19 @@ internal static class TransformerFileAnalyzer
             rowPowerFactorValues, rowTemperatureValues, voltageColumns.Count);
         var allLineVoltages = lineColumns.Count == voltageColumns.Count;
         var dataRows = 0;
-        foreach (var cells in Records(lines, timeIndex, matchedTimeHeader, cancellationToken))
+        var cells = new TelemetryRow(headers.Count);
+        for (var i = 1; i < lines.Count; i++)
         {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (string.IsNullOrWhiteSpace(lines[i])) continue;
+            cells.Parse(lines[i]);
+            var rowTime = timeIndex < cells.Count ? cells[timeIndex].ToString() : "";
+            if (matchedTimeHeader && IsStatisticsTailRow(rowTime)) continue;
             if (cells.Count != headers.Count)
             {
                 return NativeFileAnalysis.Skipped($"跳过：数据列数 {cells.Count} 与表头 {headers.Count} 不一致。");
             }
 
-            var rowTime = timeIndex < cells.Count ? cells[timeIndex] : "";
             dataRows++;
             MeasurementReader.ReadMeasurements(rowVoltageValues, cells, voltageColumns, offlineInvalidCounts, sensorStates);
             MeasurementReader.ReadMeasurements(rowCurrentValues, cells, currentColumns, offlineInvalidCounts, sensorStates);

@@ -8,7 +8,7 @@ internal static class MeasurementReader
     // Each numeric cell is parsed once, with the same quality decision for every consumer.
     internal static void ReadMeasurements(
         Dictionary<string, double> values,
-        IReadOnlyList<string> cells,
+        TelemetryRow cells,
         List<MeasurementColumn> groups,
         Dictionary<string, int> invalidCounts,
         Dictionary<string, NativeSensorColumnState> sensorStates)

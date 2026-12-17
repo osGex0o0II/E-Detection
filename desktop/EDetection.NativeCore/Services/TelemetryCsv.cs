@@ -19,7 +19,7 @@ internal static class TelemetryCsv
         GbFirst = [StrictGb18030, StrictGbk, StrictUtf8];
     }
 
-    internal static (MeasurementQuality Quality, double Value) Measurement(string column, string cell)
+    internal static (MeasurementQuality Quality, double Value) Measurement(string column, ReadOnlySpan<char> cell)
     {
         var parsed = TryParseDouble(cell, out var value);
         return (MeasurementQualityPolicy.Classify(column, parsed, value), value);
@@ -235,7 +235,7 @@ internal static class TelemetryCsv
         return cells;
     }
 
-    internal static bool TryParseDouble(string value, out double result)
+    internal static bool TryParseDouble(ReadOnlySpan<char> value, out double result)
     {
         // Double.TryParse accepts trailing NULs. A damaged telemetry value is not a reading.
         if (value.Contains('\0'))
