@@ -9,7 +9,7 @@
 - [ ] `dotnet format .\desktop\EDetection.Desktop.slnx --verify-no-changes --no-restore`
 - [ ] `dotnet test .\desktop\EDetection.Tests\EDetection.Tests.csproj -c Debug --no-build`
 - [ ] `pwsh -File .\eng\Test-DesktopArchitecture.ps1 -NoBuild`
-- [ ] `pwsh -File .\eng\Test-DesktopNativeBackendSmoke.ps1 -NoBuild`
+- [ ] `dotnet desktop/EDetection.SmokeTests/bin/Debug/net11.0/EDetection.SmokeTests.dll --verify`
 - [ ] 文档链接已检查（如适用）
 
 实际执行的命令与结果：

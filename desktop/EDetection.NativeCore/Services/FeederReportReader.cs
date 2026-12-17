@@ -1,5 +1,6 @@
 using static EDetection.NativeCore.Services.TelemetryCsv;
 using EDetection.Domain;
+using EDetection.NativeCore.Models;
 using EDetection.NativeCore.Detection;
 
 namespace EDetection.NativeCore.Services;
@@ -27,10 +28,15 @@ public static class FeederReportReader
         }
     }
 
-    internal static void Inspect(string path, string date, string fileKey,
+    internal static NativeFileAnalysis Inspect(DetectionSourceInfo info, string fileKey,
         IReadOnlyDictionary<string, DeviceProfile> profiles, DailyEvidence evidence, CancellationToken token)
     {
-        var source = Path.GetFileName(path);
+        var (path, source, _, _, date) = info;
+        NativeFileAnalysis Skip(string reason)
+        {
+            evidence.AddNote(reason);
+            return NativeFileAnalysis.Skipped(reason);
+        }
         IReadOnlyList<string> lines;
         try
         {
@@ -38,22 +44,27 @@ public static class FeederReportReader
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException)
         {
-            evidence.AddNote($"{source} 高压日报读取失败，未参与核对。");
-            return;
+            return Skip($"{source} 高压日报读取失败，未参与核对。");
         }
 
         if (lines.Count < 2)
         {
-            evidence.AddNote($"{source} 高压日报没有数据行，未参与核对。");
-            return;
+            return Skip($"{source} 高压日报没有数据行，未参与核对。");
         }
         var header = SplitCsvLine(lines[0]);
         if (header.Count == 0 || FindTimeColumnIndex(header, out var matched) != 0 || !matched)
         {
-            evidence.AddNote($"{source} 高压日报未识别首列时间，未参与核对。");
-            return;
+            return Skip($"{source} 高压日报未识别首列时间，未参与核对。");
         }
         var rows = Records(lines, 0, true, token).ToList();
+        var details = new List<ReportDetailPreview>();
+        var checkedCircuits = 0;
+        var duplicates = Enumerable.Range(0, (header.Count - 1) / 8)
+            .Select(index => CircuitAt(header, 1 + index * 8))
+            .OfType<string>().GroupBy(id => id, StringComparer.OrdinalIgnoreCase)
+            .Where(group => group.Count() > 1).Select(group => group.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (var duplicate in duplicates)
+            evidence.AddNote($"{source} 回路 {duplicate} 重名，未参与检测。");
         var allZero = new List<string>();
         var circuits = new List<(string Name, decimal? Kv, Dictionary<int, double> Voltages)>();
         var width = header.Count - (header[^1].Length == 0 ? 1 : 0);
@@ -69,7 +80,12 @@ public static class FeederReportReader
                 evidence.AddNote($"{source} 第 {i + 1} 列起的回路表头不匹配，未参与核对。");
                 continue;
             }
-            var kv = profiles.GetValueOrDefault(DeviceProfiles.FeederKey(fileKey, id))?.RatedVoltageKv;
+            if (duplicates.Contains(id)) continue;
+            var profile = profiles.GetValueOrDefault(DeviceProfiles.FeederKey(fileKey, id));
+            var kv = profile?.RatedVoltageKv;
+            var limits = profile?.Limits;
+            var scale = limits?.InputInVolts == true ? 1000d : 1d;
+            var start = details.Count;
             var hours = new HourlySeries();
             var voltages = new Dictionary<int, double>();
             var power = new Dictionary<int, double>();
@@ -80,6 +96,8 @@ public static class FeederReportReader
                 token.ThrowIfCancellationRequested();
                 if (row.Count != header.Count || !hours.Add(row[0], out var hour))
                 {
+                    details.RemoveRange(start, details.Count - start);
+                    evidence.AddNote($"{source} {id} 时间重复、非整点或列数不匹配，未进行阈值判断。");
                     zeroHours = 0;
                     power.Clear();
                     voltages.Clear();
@@ -92,9 +110,13 @@ public static class FeederReportReader
                 }
                 var p = Read(6);
                 if (p.HasValue) power.Add(hour, p.Value);
-                var a = Read(0);
-                var b = Read(1);
-                var c = Read(2);
+                var a = Read(0) / scale;
+                var b = Read(1) / scale;
+                var c = Read(2) / scale;
+                var ia = Read(3);
+                var ib = Read(4);
+                var ic = Read(5);
+                FeederRules.Evaluate(info, id, row[0], limits, a, b, c, ia, ib, ic, details);
                 if (a > 0 && b > 0 && c > 0)
                 {
                     voltages.Add(hour, (a.Value + b.Value + c.Value) / 3);
@@ -102,9 +124,11 @@ public static class FeederReportReader
                 if (a == 0 && b == 0 && c == 0)
                 {
                     zeroHours++;
-                    if (p == 0 && (Read(3) > 0 || Read(4) > 0 || Read(5) > 0)) inconsistent++;
+                    if (p == 0 && (ia > 0 || ib > 0 || ic > 0)) inconsistent++;
                 }
             }
+            if (hours.Count > 0 && !hours.HasInvalidTime && power.Count + voltages.Count > 0)
+                checkedCircuits++;
             if (hours.Complete && zeroHours == 24) allZero.Add(id);
             evidence.ObserveFeeder(date, id, power, inconsistent);
             circuits.Add((id, kv, voltages));
@@ -114,8 +138,7 @@ public static class FeederReportReader
         {
             evidence.AddNote($"{source} 有 {allZero.Count} 个回路在 24 个整点三组电压均为零，未参与电压比较（{string.Join("、", allZero)}）。");
         }
-        var unique = circuits.GroupBy(c => c.Name, StringComparer.OrdinalIgnoreCase)
-            .Where(g => g.Count() == 1).Select(g => g.First()).Where(c => c.Voltages.Count > 0).ToList();
+        var unique = circuits.Where(c => c.Voltages.Count > 0).ToList();
         evidence.RecordUnratedFeeders(unique.Count(c => c.Kv is null));
         foreach (var group in unique.Where(c => c.Kv > 0).GroupBy(c => c.Kv))
         {
@@ -139,5 +162,12 @@ public static class FeederReportReader
                 }
             }
         }
+
+        if (details.Count > 0)
+            return NativeFileAnalysis.Anomaly(source, details.Count,
+                string.Join("、", details.Select(x => x.IssueType).Distinct()), detailPreview: details);
+        return checkedCircuits == 0
+            ? Skip($"{source} 无可检测的高压回路。")
+            : new NativeFileAnalysis("normal", $"{source} 已核对 {checkedCircuits} 个高压回路，未配置的阈值不参与判定。");
     }
 }

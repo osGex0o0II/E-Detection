@@ -32,15 +32,39 @@ public sealed partial class SettingsView
                 return;
             }
 
-            var field = Choice("修改字段", ["额定电压（kV）", "接入光伏", "允许反送", "已确认的上游回路"]);
+            var kind = Choice("设备类型", keys.Select(k => k.Contains('|') ? "高压回路" : "变压器").Distinct().ToArray());
+            var options = new (ProfileField Field, string Label)[]
+            {
+                (ProfileField.Photovoltaic, "接入光伏"),
+                (ProfileField.ExportAllowed, "允许反送"),
+                (ProfileField.Upstream, "已确认的上游回路"),
+                (ProfileField.Unit, "日报电压单位"),
+                (ProfileField.Voltage, "额定电压（kV）"),
+                (ProfileField.MinimumKv, "线电压下限（kV）"),
+                (ProfileField.MaximumKv, "线电压上限（kV）"),
+                (ProfileField.MaximumA, "每相电流上限（A）"),
+                (ProfileField.VoltageDeviation, "电压不平衡率上限（%）"),
+                (ProfileField.CurrentDeviation, "电流不平衡率上限（%）"),
+            };
+            var field = Choice("修改参数", []);
             var value = new TextBox { Header = "新值" };
             var flag = Choice("新值", ["请选择", "是", "否"]);
             var clear = new CheckBox { Content = "清空所选设备的此字段" };
+            var search = new TextBox { PlaceholderText = "按目录、设备或回路筛选" };
+            var selectAll = new Button { Content = "选择全部筛选结果" };
             var devices = new ListView { SelectionMode = ListViewSelectionMode.Multiple, Height = 190 };
             AutomationProperties.SetName(devices, "目标设备");
             var status = new TextBlock { TextWrapping = TextWrapping.Wrap };
-            ProfileField Selected() => (ProfileField)field.SelectedIndex;
-            bool IsFlag() => Selected() is ProfileField.Photovoltaic or ProfileField.ExportAllowed;
+            ProfileField Selected() => options.FirstOrDefault(o => o.Label == field.SelectedItem as string).Field;
+            void SwitchKind()
+            {
+                var feeder = kind.SelectedItem as string == "高压回路";
+                field.ItemsSource = options.Where(o => new ProfileChange(o.Field, "").IsFeeder == feeder)
+                    .Select(o => o.Label).ToArray();
+                field.SelectedIndex = 0;
+                SwitchField();
+            }
+            bool IsFlag() => Selected() is ProfileField.Photovoltaic or ProfileField.ExportAllowed or ProfileField.Unit;
             void Refresh()
             {
                 var count = devices.SelectedItems.Count;
@@ -51,21 +75,32 @@ public sealed partial class SettingsView
                 status.Text = $"已选 {count} 项。仅{(remove ? "清空" : "更新")}「{field.SelectedItem}」，其他字段保持不变。";
                 dialog.PrimaryButtonText = remove ? $"清空 {count} 项" : $"应用到 {count} 项";
             }
-            void SwitchField()
+            void Filter()
             {
-                clear.IsChecked = false;
-                value.Text = "";
-                value.PlaceholderText = Selected() == ProfileField.Voltage ? "填写已确认的等级，例如 12" : "填写完整回路名";
-                value.Visibility = IsFlag() ? Visibility.Collapsed : Visibility.Visible;
-                flag.Visibility = IsFlag() ? Visibility.Visible : Visibility.Collapsed;
-                flag.ItemsSource = Selected() == ProfileField.ExportAllowed
-                    ? new[] { "请选择", "允许", "禁止" } : new[] { "请选择", "是", "否" };
-                flag.SelectedIndex = 0;
                 devices.SelectedItems.Clear();
-                devices.ItemsSource = keys.Where(k => k.Contains('|') == (Selected() == ProfileField.Voltage)).ToArray();
+                var feeder = new ProfileChange(Selected(), "").IsFeeder;
+                devices.ItemsSource = keys.Where(k => k.Contains('|') == feeder &&
+                    k.Contains(search.Text.Trim(), StringComparison.OrdinalIgnoreCase)).ToArray();
                 Refresh();
             }
-            SwitchField();
+            void SwitchField()
+            {
+                if (field.SelectedIndex < 0) return;
+                clear.Visibility = Selected() == ProfileField.Unit ? Visibility.Collapsed : Visibility.Visible;
+                clear.IsChecked = false;
+                value.Text = "";
+                value.PlaceholderText = Selected() == ProfileField.Upstream ? "填写完整回路名" : "填写大于零的数字";
+                value.Visibility = IsFlag() ? Visibility.Collapsed : Visibility.Visible;
+                flag.Visibility = IsFlag() ? Visibility.Visible : Visibility.Collapsed;
+                flag.ItemsSource = Selected() == ProfileField.Unit ? new[] { "请选择", "kV", "V" } : Selected() == ProfileField.ExportAllowed
+                    ? new[] { "请选择", "允许", "禁止" } : new[] { "请选择", "是", "否" };
+                flag.SelectedIndex = 0;
+                Filter();
+            }
+            search.TextChanged += (_, _) => Filter();
+            selectAll.Click += (_, _) => devices.SelectAll();
+            SwitchKind();
+            kind.SelectionChanged += (_, _) => SwitchKind();
             field.SelectionChanged += (_, _) => SwitchField();
             devices.SelectionChanged += (_, _) => Refresh();
             flag.SelectionChanged += (_, _) => Refresh();
@@ -73,7 +108,7 @@ public sealed partial class SettingsView
             clear.Click += (_, _) => Refresh();
             dialog.Content = new ScrollViewer
             {
-                Content = new StackPanel { Spacing = 8, Children = { field, value, flag, clear, devices, status } },
+                Content = new StackPanel { Spacing = 8, Children = { kind, field, value, flag, clear, search, selectAll, devices, status } },
             };
             dialog.PrimaryButtonClick += (_, e) =>
             {

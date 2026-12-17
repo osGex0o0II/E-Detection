@@ -27,6 +27,11 @@ public static partial class DeviceIdentity
         string? transformer)
     {
         var raw = Normalize(transformer);
+        if (sourceFile?.Contains("高压", StringComparison.Ordinal) == true && raw.Length > 0)
+        {
+            var report = Normalize(ReportDateText.StripDateTokens(Path.GetFileNameWithoutExtension(sourceFile)));
+            return $"{NormalizeDirectory(relativePath)}{FieldSeparator}{report}{FieldSeparator}{raw}";
+        }
         if (IsNumberedTransformer(raw))
         {
             // The aggregation key keeps every relative directory level, while

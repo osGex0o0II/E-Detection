@@ -57,7 +57,8 @@ Desktop
 | `DetectionSettingsReader.cs` | 配置读取与校验，直接生成共享的规则配置。 |
 | `TelemetryCsv.cs` | 共用编码识别、CSV 分词、统计行过滤和数值解析，调用领域层质量策略。 |
 | `MeasurementColumns.cs` | 变压器列名、单位和测量字段识别。 |
-| `FeederReportReader.cs` | 高压八列回路识别、设备档案匹配和同表同等级比较。 |
+| `FeederReportReader.cs` | 高压八列回路识别、设备档案匹配、单位归一化和同表同等级比较。 |
+| `FeederRules.cs` | 按回路独立检查线电压、相电流、三相偏差和零电压带电流等异常。 |
 | DailyPowerHistory.cs | 领域层按设备及日期保存本次运行的整点功率方向，按自然日窗口计算历史中位数和重合时段。 |
 | ProfileChange.cs、DeviceProfileStore.cs | 桌面服务按指定字段修改选中档案，统一校验后单次替换文件。 |
 | `HourlySeries.cs` | 高低压共用的整点解析、重复时点检查与全天覆盖判断。 |

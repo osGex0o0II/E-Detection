@@ -174,8 +174,8 @@ jobs:
         run: ./eng/Test-DesktopArchitecture.ps1 -NoBuild
 
       - name: Native backend console smoke
-        shell: pwsh
-        run: ./eng/Test-DesktopNativeBackendSmoke.ps1 -NoBuild
+        timeout-minutes: 4
+        run: dotnet desktop/EDetection.SmokeTests/bin/Debug/net11.0/EDetection.SmokeTests.dll --verify
 
       - name: Settings migration and optional network smoke
         shell: pwsh

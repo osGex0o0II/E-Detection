@@ -265,7 +265,8 @@ internal static partial class ReportComposer
             cancellationToken.ThrowIfCancellationRequested();
             var first = group.First();
             var label = $"{DetailBusinessLocation(first)} / {first.Transformer ?? first.SourceFile}";
-            rows.Add(new object?[] { "变压器", label, group.Count() });
+            var category = first.SourceFile?.Contains("高压", StringComparison.Ordinal) == true ? "高压回路" : "变压器";
+            rows.Add(new object?[] { category, label, group.Count() });
         }
 
         return rows;

@@ -310,6 +310,100 @@ public sealed class FieldDataRegressionTests
         Assert.Empty(summary.FullDetails!);
     }
 
+    private const string FeederHeader = "time,F-Uab,F-Ubc,F-Uca,F-Ia,F-Ib,F-Ic,F-有功功率,F-无功功率\n";
+
+    [Theory]
+    [InlineData("9,10,11,5,6,7", false, "")]
+    [InlineData("9000,10000,11000,5,6,7", true, "")]
+    [InlineData("8999,10000,11000,5,6,7", true, "高压欠压")]
+    [InlineData("10,10,11.1,5,6,7", false, "高压过压")]
+    [InlineData("10,10,10,5,7.01,7", false, "高压过流")]
+    [InlineData("0,0,0,1,1,1", false, "高压数据异常")]
+    [InlineData("0,0,0,0,0,0", false, "")]
+    [InlineData("10,,10,5,6,7", false, "高压数据异常")]
+    public async Task FeederLimitsUseIndependentUnitsAndStrictBoundaries(string row, bool volts, string expected)
+    {
+        var profiles = System.Text.Json.JsonSerializer.Serialize(new Dictionary<string, EDetection.Domain.DeviceProfile>
+        {
+            ["高压|F"] = new(Limits: new(9, 11, 7, InputInVolts: volts)),
+        });
+        var events = await Detect("time,Uab\n0,380", FeederHeader + $"0,{row},0,0\n", profiles);
+        var file = events.Single(e => e.EventName == "file_result" && e.SourceFile!.Contains("高压"));
+        Assert.Equal(expected.Length == 0 ? "normal" : "anomaly", file.Status);
+        var details = events.Single(e => e.EventName == "report_summary").FullDetails!;
+        if (expected.Length == 0) Assert.Empty(details);
+        else
+        {
+            var detail = Assert.Single(details);
+            Assert.Equal("F", detail.Transformer);
+            Assert.Equal(expected, detail.IssueType);
+            if (volts) Assert.Equal(8999, detail.ReportValues["Uab"], 6);
+        }
+    }
+
+    [Fact]
+    public async Task FeederDeviationAndDuplicateTimeAreHandledIndependently()
+    {
+        const string profile = """{"高压|F":{"Limits":{"VoltageDeviationPercent":5,"CurrentDeviationPercent":10}}}""";
+        const string row = "1,10,10,12,5,5,10,1,0\n";
+        var events = await Detect("time,Uab\n0,380", FeederHeader + row, profile);
+        var details = events.Single(e => e.EventName == "report_summary").FullDetails!;
+        Assert.Contains(details, x => x.IssueType == "高压电压不平衡");
+        Assert.Contains(details, x => x.IssueType == "高压电流不平衡");
+        var repeated = await Detect("time,Uab\n0,380", FeederHeader + row + row, profile);
+        Assert.Empty(repeated.Single(e => e.EventName == "report_summary").FullDetails!);
+    }
+
+    [Fact]
+    public async Task FeederReportsKeepCircuitsSeparateAndRejectAmbiguousNames()
+    {
+        var header = FeederHeader.TrimEnd() + "," + FeederHeader[5..].Replace("F-", "G-");
+        const string row = "1,10,10,10,8,1,1,0,0,10,10,10,9,1,1,0,0\n";
+        const string profiles = """{"高压|F":{"Limits":{"MaximumA":7}},"高压|G":{"Limits":{"MaximumA":8}}}""";
+        var events = await Detect("time,Uab\n0,380", header + row, profiles);
+        var summary = events.Single(e => e.EventName == "report_summary");
+        Assert.Equal(2, summary.DeviceCount);
+        Assert.Equal(["F", "G"], summary.FullDetails!.Select(d => d.Transformer).ToArray());
+        var duplicate = await Detect("time,Uab\n0,380", header.Replace("G-", "F-") + row, profiles);
+        Assert.Empty(duplicate.Single(e => e.EventName == "report_summary").FullDetails!);
+    }
+
+    [Fact]
+    public async Task FeederWorkbookShowsCircuitAndConvertsKilovoltsToVolts()
+    {
+        using var directory = new TemporaryDirectory();
+        var root = directory.Path;
+        var path = Path.Combine(root, "devices.json");
+        File.WriteAllText(path, """{"高压|F":{"Limits":{"MaximumKv":11}}}""");
+        File.WriteAllText(Path.Combine(root, "高压_20261212.csv"), FeederHeader + "0,12,10,10,1,1,1,0,0\n");
+        var events = new Events();
+        var result = await new NativeDetectionBackendService().RunDetectionAsync(new DetectionRequest
+        {
+            InputDirectory = root,
+            OutputDirectory = root,
+            DeviceProfilePath = path,
+            WriteReport = true,
+        }, events, TestContext.Current.CancellationToken);
+        Assert.Equal(0, result);
+        using var archive = System.IO.Compression.ZipFile.OpenRead(Assert.Single(Directory.GetFiles(root, "*.xlsx")));
+        using var stream = archive.GetEntry("xl/worksheets/sheet2.xml")!.Open();
+        var sheet = System.Xml.Linq.XDocument.Load(stream);
+        var cells = sheet.Descendants().Where(e => e.Name.LocalName == "c")
+            .ToDictionary(e => e.Attribute("r")!.Value, e => e.Value);
+        Assert.Equal("F", cells["C2"]);
+        Assert.Equal("高压过压", cells["H2"]);
+        Assert.Equal("12000", cells["K2"]);
+        Assert.Contains("11 kV", cells["I2"]);
+    }
+
+    [Fact]
+    public async Task RejectInvertedFeederLimits()
+    {
+        var events = await Detect("time,Uab\n0,380",
+            profiles: """{"高压|F":{"Limits":{"MinimumKv":11,"MaximumKv":9}}}""", expectedCode: 1);
+        Assert.Equal("error", Assert.Single(events).EventName);
+    }
+
     [Fact]
     public async Task RejectNonPositiveRatedVoltage()
     {

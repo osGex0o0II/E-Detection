@@ -29,7 +29,7 @@ dotnet run --project .\desktop\EDetection.Desktop\EDetection.Desktop.csproj -c D
 dotnet format .\desktop\EDetection.Desktop.slnx --verify-no-changes --no-restore
 dotnet test .\desktop\EDetection.Tests\EDetection.Tests.csproj -c Debug --no-build
 pwsh -File .\eng\Test-DesktopArchitecture.ps1 -NoBuild
-pwsh -File .\eng\Test-DesktopNativeBackendSmoke.ps1 -NoBuild
+dotnet desktop/EDetection.SmokeTests/bin/Debug/net11.0/EDetection.SmokeTests.dll --verify
 pwsh -File .\desktop\scripts\Test-DesktopSettingsSmoke.ps1 -PackagePath .\artifacts\desktop\win-x64\publish -Width 920 -Height 580
 pwsh -File .\desktop\scripts\Test-DesktopSettingsTextScaleSmoke.ps1 -PackagePath .\artifacts\desktop\win-x64\publish -Width 920 -Height 580 -TextScalePercent 200
 ```

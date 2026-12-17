@@ -4,7 +4,6 @@ param(
     [string]$PublishScriptPath = "",
     [string]$BuildInstallerScriptPath = "",
     [string]$InstallerSmokeScriptPath = "",
-    [string]$NativeBackendSmokeScriptPath = "",
     [string]$PackageHealthFixtureScriptPath = "",
     [string]$PathSafetyScriptPath = "",
     [string]$ScriptSafetySmokeScriptPath = "",
@@ -30,7 +29,6 @@ if ([string]::IsNullOrWhiteSpace($WorkflowPath)) { $WorkflowPath = Join-Path $re
 if ([string]::IsNullOrWhiteSpace($PublishScriptPath)) { $PublishScriptPath = Join-Path $scriptDir "Publish-Desktop.ps1" }
 if ([string]::IsNullOrWhiteSpace($BuildInstallerScriptPath)) { $BuildInstallerScriptPath = Join-Path $scriptDir "Build-DesktopInstaller.ps1" }
 if ([string]::IsNullOrWhiteSpace($InstallerSmokeScriptPath)) { $InstallerSmokeScriptPath = Join-Path $scriptDir "Test-DesktopInstallerSmoke.ps1" }
-if ([string]::IsNullOrWhiteSpace($NativeBackendSmokeScriptPath)) { $NativeBackendSmokeScriptPath = Join-Path $scriptDir "Test-DesktopNativeBackendSmoke.ps1" }
 if ([string]::IsNullOrWhiteSpace($PackageHealthFixtureScriptPath)) { $PackageHealthFixtureScriptPath = Join-Path $scriptDir "Test-DesktopPackageHealthFixture.ps1" }
 if ([string]::IsNullOrWhiteSpace($PathSafetyScriptPath)) { $PathSafetyScriptPath = Join-Path $deliveryScriptDir "DesktopPathSafety.ps1" }
 if ([string]::IsNullOrWhiteSpace($ScriptSafetySmokeScriptPath)) { $ScriptSafetySmokeScriptPath = Join-Path $deliveryScriptDir "Test-DesktopScriptSafetySmoke.ps1" }
@@ -137,7 +135,6 @@ $workflow = Get-Text $WorkflowPath
 $publish = Get-Text $PublishScriptPath
 $buildInstaller = Get-Text $BuildInstallerScriptPath
 $installerSmoke = Get-Text $InstallerSmokeScriptPath
-$nativeBackendSmoke = Get-Text $NativeBackendSmokeScriptPath
 $packageHealthFixture = Get-Text $PackageHealthFixtureScriptPath
 $pathSafety = Get-Text $PathSafetyScriptPath
 $scriptSafetySmoke = Get-Text $ScriptSafetySmokeScriptPath
@@ -206,8 +203,7 @@ foreach ($scriptText in @($buildInstaller, $installerSmoke)) {
     Assert-NotContains $scriptText "InstallerProfileSuffix" "installer build and smoke scripts must have no profile suffix."
 }
 Assert-Contains $installerSmoke '"python-runtime\python.exe"' "installer smoke must cover cleanup of a legacy runtime on upgrade."
-Assert-Contains $nativeBackendSmoke 'desktop\EDetection.SmokeTests\EDetection.SmokeTests.csproj' "native backend smoke must run the native smoke test project."
-Assert-NotContains $nativeBackendSmoke 'Get-Command python' "native backend smoke must not require Python."
+Assert-Contains $workflow 'dotnet desktop/EDetection.SmokeTests/bin/Debug/net11.0/EDetection.SmokeTests.dll --verify' "native smoke and regression tests must run from the compiled assembly."
 Assert-Contains $packageHealthFixture 'DetectionBackend=native' "package-health fixture must cover native release metadata."
 Assert-Contains $pathSafety 'function Test-PathInsideDirectory' "shared path safety must enforce canonical containment."
 Assert-Contains $pathSafety 'function Get-RegisteredExecutablePath' "shared path safety must parse registered commands."

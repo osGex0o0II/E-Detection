@@ -59,6 +59,8 @@ public static class DeviceProfileStore
         foreach (var key in keys.Distinct(StringComparer.OrdinalIgnoreCase))
         {
             var profile = update(devices.GetValueOrDefault(key) ?? new DeviceProfile());
+            if (profile.Limits is { IsValid: false } || profile.RatedVoltageKv is <= 0)
+                throw new ArgumentException("请核对高压阈值。下限应小于上限，各项须大于零，不平衡率不能超过 200%。");
             if (profile == new DeviceProfile()) devices.Remove(key);
             else devices[key] = profile;
         }

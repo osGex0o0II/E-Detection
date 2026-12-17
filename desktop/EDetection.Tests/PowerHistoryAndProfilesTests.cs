@@ -59,6 +59,25 @@ public sealed class PowerHistoryAndProfilesTests
         Assert.Throws<ArgumentException>(() => ProfileChange.ParseVoltage(text));
 
     [Fact]
+    public void BatchLimitsPreserveOtherFieldsAndRejectPartialUpdates()
+    {
+        using var directory = new TemporaryDirectory();
+        var path = Path.Combine(directory.Path, "profiles.json");
+        string[] keys = ["高压|A", "高压|B"];
+        var profile = new DeviceProfile(RatedVoltageKv: 10, Limits: new(9, 11, 20));
+        DeviceProfileStore.Write(path, keys, _ => profile, true);
+        DeviceProfileStore.Write(path, [keys[1]], new ProfileChange(ProfileField.MinimumKv, "10").Apply, true);
+        var before = File.ReadAllText(path);
+        Assert.Throws<ArgumentException>(() =>
+            DeviceProfileStore.Write(path, keys, new ProfileChange(ProfileField.MaximumKv, "9.5").Apply, true));
+        Assert.Equal(before, File.ReadAllText(path));
+        var updated = new ProfileChange(ProfileField.Unit, "V").Apply(profile);
+        Assert.Equal(new FeederLimits(9, 11, 20, InputInVolts: true), updated.Limits);
+        Assert.Equal(10m, updated.RatedVoltageKv);
+        Assert.Null(new ProfileChange(ProfileField.MaximumA, "").Apply(updated).Limits!.MaximumA);
+    }
+
+    [Fact]
     public void MixedBatchFailsBeforeWrite() =>
         Assert.Throws<ArgumentException>(() => DeviceProfileStore.ApplyBatch(Path.GetTempPath(),
             ["A", "高压|F"], new ProfileChange(ProfileField.Voltage, "12")));

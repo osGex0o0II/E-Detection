@@ -35,14 +35,11 @@ internal static class DetectionBatch
             var isHighVoltage = fileName.Contains("高压", StringComparison.OrdinalIgnoreCase);
             var key = DeviceProfiles.Key(relativePath);
             profiles.TryGetValue(key, out var profile);
-            if (isHighVoltage)
-            {
-                FeederReportReader.Inspect(path, reportDate, key, profiles, evidence, cancellationToken);
-            }
+            var source = new DetectionSourceInfo(path, fileName, relativePath, location, reportDate);
             var analysis = isHighVoltage
-                ? NativeFileAnalysis.Skipped($"高压日报不适用变压器规则: {fileName}")
+                ? FeederReportReader.Inspect(source, key, profiles, evidence, cancellationToken)
                 : TransformerFileAnalyzer.AnalyzeFile(
-                    new DetectionSourceInfo(path, fileName, relativePath, location, reportDate),
+                    source,
                     config,
                     evidence,
                     profile,

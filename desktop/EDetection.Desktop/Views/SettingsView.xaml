@@ -171,12 +171,12 @@
                             <StackPanel x:Name="ThresholdsSection" Spacing="8">
                                 <TextBlock Text="设备档案" Style="{StaticResource SectionTitleTextStyle}" TextWrapping="Wrap" />
                                 <StackPanel Spacing="4">
-                                    <controls:SettingsCard Header="单台设备" Description="查看或修改当前目录的光伏接入、反送许可、上游回路和电压等级。">
+                                    <controls:SettingsCard Header="单台设备" Description="搜索变压器或高压回路，设置反送许可、上游关系和高压检测阈值。">
                                         <Button x:Name="DeviceProfilesButton" Content="编辑设备档案"
                                                 Click="EditDeviceProfile_Click" IsEnabled="{Binding CanEditRunConfiguration}"
                                                 AutomationProperties.AutomationId="DeviceProfilesButton" />
                                     </controls:SettingsCard>
-                                    <controls:SettingsCard Header="多台设备" Description="一次只修改一个字段，保留其他设置。">
+                                    <controls:SettingsCard Header="多台设备" Description="筛选同类设备，统一设置一个参数，保留其余档案。">
                                         <Button x:Name="BatchProfilesButton" Content="批量编辑"
                                                 Click="EditProfilesBatch_Click" IsEnabled="{Binding CanEditRunConfiguration}"
                                                 AutomationProperties.AutomationId="BatchProfilesButton" />

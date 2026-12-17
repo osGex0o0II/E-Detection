@@ -39,9 +39,9 @@ public static class DeviceProfiles
         {
             if (string.IsNullOrWhiteSpace(item.Name) || item.Value.ValueKind != JsonValueKind.Object ||
                 item.Value.Deserialize<DeviceProfile>() is not { } profile ||
-                profile.RatedVoltageKv is <= 0 || !result.TryAdd(item.Name, profile))
+                profile.RatedVoltageKv is <= 0 || profile.Limits is { IsValid: false } || !result.TryAdd(item.Name, profile))
             {
-                throw new JsonException("设备档案键为空、重复或额定电压无效。");
+                throw new JsonException("设备档案键为空、重复或高压参数无效。");
             }
         }
         return result;

@@ -161,7 +161,7 @@ internal sealed partial class DailyEvidence
         }
         if (_circuits > 0)
         {
-            _notes.Add($"高压日报另行解析 {_circuits} 组回路，仅做数据核对，不计入变压器异常。");
+            _notes.Add($"高压日报另行解析 {_circuits} 组回路，按回路档案独立判定，未配置的阈值不参与判定。");
         }
         if (_unratedFeeders > 0)
         {

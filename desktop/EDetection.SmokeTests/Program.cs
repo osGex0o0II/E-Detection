@@ -13,7 +13,8 @@ if (args is ["--regression", var regressionName])
     return;
 }
 
-if (args.Length is 1 or 2)
+var verify = args is ["--verify"];
+if (!verify && args.Length is 1 or 2)
 {
     var inputDirectory = Path.GetFullPath(args[0]);
     var configPath = args.Length == 2 ? Path.GetFullPath(args[1]) : null;
@@ -61,6 +62,12 @@ try
 finally
 {
     try { Directory.Delete(root, recursive: true); } catch { }
+}
+
+if (verify)
+{
+    await RegressionSuite.RunAsync("all");
+    AssertNoUiRuntimeLoaded();
 }
 
 static void Assert(bool condition, string message)
