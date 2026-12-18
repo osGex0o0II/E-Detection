@@ -320,7 +320,9 @@ public sealed class FieldDataRegressionTests
         var events = new Events();
         var code = await new NativeDetectionBackendService().RunDetectionAsync(new DetectionRequest
         {
-            InputDirectory = directory.Path, OutputDirectory = directory.Path, WriteReport = true
+            InputDirectory = directory.Path,
+            OutputDirectory = directory.Path,
+            WriteReport = true
         }, events, TestContext.Current.CancellationToken);
         Assert.Equal(0, code);
         var summary = Assert.Single(events, e => e.EventName == "report_summary");
@@ -328,7 +330,8 @@ public sealed class FieldDataRegressionTests
         Assert.Single(Directory.GetFiles(directory.Path, "*.xlsx"));
         var text = new EDetection.Desktop.Services.ReportSummaryComposer().BuildClipboardText(new()
         {
-            TotalFiles = 1, EvidenceNotes = summary.EvidenceNotes
+            TotalFiles = 1,
+            EvidenceNotes = summary.EvidenceNotes
         });
         Assert.Contains("未设阈值", text);
         Assert.Contains("采样不完整", text);

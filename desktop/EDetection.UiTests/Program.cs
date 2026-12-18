@@ -118,8 +118,11 @@ object Archive()
     File.WriteAllText(Path.Combine(room.FullName, "高压_20261217.csv"), header);
     File.WriteAllText(settingsFile, JsonSerializer.Serialize(new
     {
-        SettingsVersion = 10, InputDirectory = input.FullName, CloseToTrayOnClose = false,
-        StartMinimizedToTray = false, EnableDesktopNotifications = false
+        SettingsVersion = 10,
+        InputDirectory = input.FullName,
+        CloseToTrayOnClose = false,
+        StartMinimizedToTray = false,
+        EnableDesktopNotifications = false
     }));
     using var w = new Window(app, settings, width, height);
     Invoke(w.Get("SettingsTitleBarButton"));

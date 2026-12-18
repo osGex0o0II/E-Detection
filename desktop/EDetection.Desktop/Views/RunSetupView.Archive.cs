@@ -88,7 +88,10 @@ public sealed partial class RunSetupView
 
     private ContentDialog ArchiveDialog(string title, string message) => new()
     {
-        Title = title, XamlRoot = XamlRoot, RequestedTheme = ActualTheme, CloseButtonText = "关闭",
+        Title = title,
+        XamlRoot = XamlRoot,
+        RequestedTheme = ActualTheme,
+        CloseButtonText = "关闭",
         Content = new ScrollViewer
         {
             MaxHeight = 320,

@@ -69,8 +69,12 @@ public sealed partial class SettingsView
                 (ProfileField.CurrentDeviation, new() { Header = "电流不平衡率上限（%）" }),
             };
             var ratings = Pair(unit, voltage);
-            var high = new StackPanel { Spacing = 10, Children = { ratings, Pair(fields[0].Box, fields[1].Box),
-                fields[2].Box, Pair(fields[3].Box, fields[4].Box) } };
+            var high = new StackPanel
+            {
+                Spacing = 10,
+                Children = { ratings, Pair(fields[0].Box, fields[1].Box),
+                fields[2].Box, Pair(fields[3].Box, fields[4].Box) }
+            };
             var low = new StackPanel { Spacing = 10, Children = { Pair(source, export), upstream } };
             var info = new TextBlock { TextWrapping = TextWrapping.Wrap };
             var templates = Choice("阈值模板", []);
@@ -212,7 +216,9 @@ public sealed partial class SettingsView
             ProfileEditor.Children.Add(info);
             ProfileEditor.Children.Add(new StackPanel
             {
-                Orientation = Orientation.Horizontal, Spacing = 8, Children = { commit, reset }
+                Orientation = Orientation.Horizontal,
+                Spacing = 8,
+                Children = { commit, reset }
             });
             commit.Click += (_, e) =>
             {

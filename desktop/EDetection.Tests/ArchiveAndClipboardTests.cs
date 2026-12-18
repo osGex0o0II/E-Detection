@@ -79,7 +79,10 @@ public sealed class ArchiveAndClipboardTests
     {
         var text = new ReportSummaryComposer().BuildClipboardText(new ReportSummaryContext
         {
-            TotalFiles = total, SkippedFiles = skipped, InputDirectory = "private", ReportPath = "private.xlsx"
+            TotalFiles = total,
+            SkippedFiles = skipped,
+            InputDirectory = "private",
+            ReportPath = "private.xlsx"
         });
         Assert.Contains(expected, text);
         Assert.DoesNotContain("private", text);
@@ -94,7 +97,9 @@ public sealed class ArchiveAndClipboardTests
     {
         var text = new ReportSummaryComposer().BuildClipboardText(new()
         {
-            TotalFiles = 1, AnomalyFiles = 1, AnomalyRecords = 1,
+            TotalFiles = 1,
+            AnomalyFiles = 1,
+            AnomalyRecords = 1,
             DetailPreview = [new() { IssueType = "反向有功功率" }],
             EvidenceNotes = [$"设备 负有功 2 个采样点，已登记光伏，{policy}。"]
         });
@@ -113,7 +118,9 @@ public sealed class ArchiveAndClipboardTests
     {
         var text = new ReportSummaryComposer().BuildClipboardText(new()
         {
-            TotalFiles = 43, AnomalyFiles = 9, AnomalyRecords = 225,
+            TotalFiles = 43,
+            AnomalyFiles = 9,
+            AnomalyRecords = 225,
             DetailPreview = [new() { IssueType = issue, RecommendedAction = "设备离线" }],
             EvidenceNotes = ["路径不应出现在剪贴板中", "某设备未确认全天覆盖"]
         });
