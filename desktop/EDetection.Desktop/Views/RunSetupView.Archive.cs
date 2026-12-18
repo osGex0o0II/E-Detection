@@ -34,6 +34,8 @@ public sealed partial class RunSetupView
     {
         if (_archiving || ViewModel is not { CanEditRunConfiguration: true } vm) return;
         _archiving = true;
+        var button = (Button)sender;
+        button.Content = "正在核对…";
         try
         {
             CommitPendingTextEdits();
@@ -45,21 +47,38 @@ public sealed partial class RunSetupView
             }
             if (string.IsNullOrWhiteSpace(ArchivePath.Text) && !await ChooseArchiveAsync()) return;
             var root = ArchivePath.Text.Trim();
+            if (!Directory.Exists(root))
+            {
+                await ArchiveDialog("归档目录不可用", "请选择已存在且可访问的文件夹。首次归档可以选择空文件夹。").ShowAsync();
+                return;
+            }
             var plan = await Task.Run(() => ReportArchive.Preview(input, root));
             var count = plan.Files.Count(f => f.Destination != null);
-            var message = plan.Files.Count == 0 ? "没有待归档的 CSV。输入和归档目录相同时只整理根目录散放的文件。" :
-                $"待移动 {count} 份，保留 {plan.Files.Count - count} 份。仅按已有日报匹配，原文件移动后将离开输入位置。";
+            var folders = plan.Files.Where(f => f.Destination != null)
+                .Select(f => Path.GetDirectoryName(f.Destination!)).Distinct(StringComparer.OrdinalIgnoreCase).Count();
+            var message = plan.Files.Count == 0 ? "没有待归档的 CSV。同一目录只整理根目录散放的文件。" :
+                count == 0 ? plan.Initialize
+                    ? "未找到带日期的运行日报，未创建文件夹。请核对文件名，例如「设备运行日报_20261218.csv」。"
+                    : "没有可安全移动的文件。请核对同名文件，或在对应子目录放入一份同设备的历史日报后重试。" :
+                (plan.Initialize ? $"首次归档，将按日报名称新建 {folders} 个文件夹。" : "按已有日报匹配目录。") +
+                $"移动 {count} 份，保留 {plan.Files.Count - count} 份。原位置不留副本，不覆盖文件。";
             var lines = plan.Files.Select(f => Path.GetRelativePath(plan.Input, f.Source) + " → " +
                 (f.Destination == null ? "保留 · " + f.Reason : Path.GetRelativePath(plan.Root, f.Destination)));
             var preview = ArchiveDialog("归档预览", $"{message}\n\n来源  {plan.Input}\n归档  {plan.Root}\n\n" +
                 string.Join("\n", lines));
-            if (count > 0) preview.PrimaryButtonText = "确认移动";
+            if (count > 0)
+            {
+                preview.CloseButtonText = "取消";
+                preview.DefaultButton = ContentDialogButton.Close;
+                preview.PrimaryButtonText = plan.Initialize ? "新建目录并移动" : "确认移动";
+            }
             if (await preview.ShowAsync() != ContentDialogResult.Primary) return;
             if (!vm.CanEditRunConfiguration || vm.InputDirectory != input || root != ArchivePath.Text.Trim())
             {
                 await ArchiveDialog("未移动文件", "目录或检测状态已变化，请重新预览。").ShowAsync();
                 return;
             }
+            button.Content = "正在归档…";
             var progress = ArchiveDialog("正在归档", "正在重新核对文件和目标目录…");
             progress.CloseButtonText = "";
             var running = true;
@@ -83,7 +102,11 @@ public sealed partial class RunSetupView
         {
             PickerFailureFeedback.Report(ViewModel, "归档未完成，请核对目录、权限和文件状态", ex);
         }
-        finally { _archiving = false; }
+        finally
+        {
+            _archiving = false;
+            button.Content = "归档数据";
+        }
     }
 
     private ContentDialog ArchiveDialog(string title, string message) => new()
@@ -95,7 +118,7 @@ public sealed partial class RunSetupView
         Content = new ScrollViewer
         {
             MaxHeight = 320,
-            Content = new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true }
+            Content = new TextBlock { Margin = new Thickness(0, 0, 18, 0), Text = message, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true }
         }
     };
 }

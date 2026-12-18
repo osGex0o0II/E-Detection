@@ -11,11 +11,11 @@ public sealed partial class SettingsView
 
     private string? _profileInput;
     private int _profileRequest;
+    private bool _profileDirty;
 
     private async void BatchProfiles_Click(object sender, RoutedEventArgs args)
     {
-        await EditProfilesBatchAsync();
-        await LoadProfilesAsync();
+        if (await EditProfilesBatchAsync()) await LoadProfilesAsync();
     }
 
     private async void ProfileEditor_Loaded(object sender, RoutedEventArgs args)
@@ -29,6 +29,7 @@ public sealed partial class SettingsView
         if (ViewModel is not { } vm) return;
         var request = ++_profileRequest;
         var input = vm.InputDirectory;
+        _profileDirty = false;
         _profileInput = input;
         ProfileEditor.Children.Clear();
         DeviceProfilesButton.IsEnabled = false;
@@ -37,19 +38,33 @@ public sealed partial class SettingsView
         {
             var keys = Directory.Exists(input) ? await Task.Run(() => DeviceProfileStore.Discover(input)) : [];
             if (request != _profileRequest || input != vm.InputDirectory) return;
-            if (keys.Length == 0)
+            var profiles = string.IsNullOrWhiteSpace(input) ? new Dictionary<string, DeviceProfile>() :
+                DeviceProfiles.Load(DeviceProfileStore.PathFor(input));
+            if (keys.Length == 0 && profiles.Count == 0)
             {
                 ProfileStatus.Text = "在工作台选择日报目录后，可直接设置变压器和高压回路。";
                 return;
             }
             var count = keys.Count(k => k.Contains('|'));
             ProfileStatus.Text = $"变压器 {keys.Length - count} 台 · 高压回路 {count} 条";
-            DeviceProfilesButton.IsEnabled = true;
+            DeviceProfilesButton.IsEnabled = keys.Length > 0;
             var commit = new Button { Content = "保存档案" };
             var reset = new Button { Content = "还原" };
-            var profiles = DeviceProfiles.Load(DeviceProfileStore.PathFor(input));
+
             var types = keys.Select(k => k.Contains('|') ? "高压回路" : "变压器").Distinct().ToArray();
-            var kind = Choice("管理范围", types.Contains("高压回路") ? ["高压默认阈值", .. types] : types);
+            const string savedScope = "已保存档案";
+            var kind = Choice("管理范围", types.Contains("高压回路")
+                ? ["高压默认阈值", .. types, savedScope] : [.. types, savedScope]);
+            var saved = new Button();
+            var previous = kind.SelectedItem as string;
+            void UpdateCount()
+            {
+                saved.Content = kind.SelectedItem as string == savedScope ? "返回设备" : $"已保存（{profiles.Count}）";
+                if (keys.Length == 0) ProfileStatus.Text = $"已保存 {profiles.Count} 份档案 · 当前目录未发现日报";
+            }
+            UpdateCount();
+            var directory = new TextBlock { Text = input, TextTrimming = TextTrimming.CharacterEllipsis, Opacity = 0.75 };
+            ToolTipService.SetToolTip(directory, input);
             var search = new TextBox { Header = "查找设备", PlaceholderText = "搜索设备、回路或所在目录" };
             var device = Choice("选择设备", []);
             var visible = Array.Empty<string>();
@@ -77,17 +92,6 @@ public sealed partial class SettingsView
             };
             var low = new StackPanel { Spacing = 10, Children = { Pair(source, export), upstream } };
             var info = new TextBlock { TextWrapping = TextWrapping.Wrap };
-            var templates = Choice("阈值模板", []);
-            var name = new TextBox { PlaceholderText = "新模板名称", MaxLength = 48 };
-            var save = new Button { Content = "另存模板" };
-            var apply = new Button { Content = "填入阈值" };
-            var library = new Expander
-            {
-                Header = "复用阈值模板",
-                HorizontalAlignment = HorizontalAlignment.Stretch,
-                Content = new StackPanel { Spacing = 8, Children = { templates, apply, name, save } }
-            };
-            high.Children.Add(library);
             DeviceProfile ReadLimits()
             {
                 var result = new DeviceProfile();
@@ -106,61 +110,21 @@ public sealed partial class SettingsView
                     else fields[i].Box.Text = text;
                 }
             }
-            void RefreshTemplates()
-            {
-                try
-                {
-                    var items = DeviceProfiles.Load(DeviceProfileStore.TemplatesPath);
-                    templates.ItemsSource = items.Keys.Order().ToArray();
-                    templates.SelectedIndex = items.Count > 0 ? 0 : -1;
-                    apply.IsEnabled = items.Count > 0;
-                }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
-                {
-                    library.Header = "无法读取模板，请检查文件";
-                    library.IsEnabled = false;
-                }
-            }
-            RefreshTemplates();
-            save.Click += (_, _) =>
-            {
-                try
-                {
-                    DeviceProfileStore.SaveTemplate(DeviceProfileStore.TemplatesPath, name.Text, ReadLimits().Limits);
-                    RefreshTemplates();
-                    templates.SelectedItem = name.Text.Trim();
-                    name.Text = "";
-                    info.Text = "模板已保存。设备更改仍需点击保存。";
-                }
-                catch (ArgumentException ex) { info.Text = ex.Message; }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
-                { info.Text = "模板保存失败。"; }
-            };
-            apply.Click += (_, _) =>
-            {
-                try
-                {
-                    if (templates.SelectedItem is string selected &&
-                        DeviceProfiles.Load(DeviceProfileStore.TemplatesPath).TryGetValue(selected, out var item))
-                    {
-                        Fill(item.Limits);
-                        info.Text = "已填入模板中的五项阈值，请检查后保存。";
-                    }
-                }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
-                { info.Text = "模板读取失败。"; }
-            };
             var filling = false;
             void LoadSelection()
             {
                 filling = true;
-                kind.IsEnabled = device.IsEnabled = search.IsEnabled = DeviceProfilesButton.IsEnabled = true;
+                _profileDirty = false;
+                kind.IsEnabled = device.IsEnabled = search.IsEnabled = saved.IsEnabled = true;
+                DeviceProfilesButton.IsEnabled = keys.Length > 0;
                 reset.IsEnabled = false;
                 if (SelectedKey() is not string key)
                 {
                     commit.IsEnabled = false;
                     high.Visibility = low.Visibility = Visibility.Collapsed;
-                    info.Text = "没有匹配的设备。";
+                    info.Text = kind.SelectedItem as string == savedScope && profiles.Count == 0
+                        ? "此目录尚无档案。选择设备并保存后，可在这里查看。" : "没有匹配的设备。";
+                    filling = false;
                     return;
                 }
                 commit.IsEnabled = true;
@@ -182,24 +146,48 @@ public sealed partial class SettingsView
                 upstream.Text = profile?.VerifiedUpstream ?? "";
                 filling = false;
             }
-            void Filter()
+            void Filter(string? preferred = null)
             {
-                var defaults = kind.SelectedItem as string == "高压默认阈值";
+                var scope = kind.SelectedItem as string;
+                if (scope != savedScope) previous = scope;
+                UpdateCount();
+                var defaults = scope == "高压默认阈值";
+                device.Header = scope == savedScope ? "选择档案" : "选择设备";
                 search.Visibility = device.Visibility = defaults ? Visibility.Collapsed : Visibility.Visible;
-                visible = defaults ? [DeviceProfiles.Defaults] : keys.Where(k => k.Contains('|') == (kind.SelectedItem as string == "高压回路")
-                    && k.Contains(search.Text.Trim(), StringComparison.OrdinalIgnoreCase)).ToArray();
-                device.ItemsSource = visible.Select(k => k.Replace("|", "  ›  ") + (profiles.ContainsKey(k) ? " · 已设置" : "")).ToArray();
-                device.SelectedIndex = visible.Length == 0 ? -1 : 0;
+                IEnumerable<string> candidates = scope == savedScope
+                    ? profiles.Keys.Order(StringComparer.OrdinalIgnoreCase)
+                    : keys.Where(k => k.Contains('|') == (scope == "高压回路"));
+                var query = search.Text.Trim();
+                visible = defaults ? [DeviceProfiles.Defaults] : candidates.Where(k =>
+                    k.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                    DeviceProfileStore.DisplayName(k).Contains(query, StringComparison.OrdinalIgnoreCase)).ToArray();
+                var labels = DeviceProfileStore.Labels(visible);
+                device.ItemsSource = labels.Select((label, i) => label +
+                    (scope == savedScope && visible[i] != DeviceProfiles.Defaults && !keys.Contains(visible[i], StringComparer.OrdinalIgnoreCase)
+                        ? " · 未在当前日报中找到" : scope != savedScope && profiles.ContainsKey(visible[i]) ? " · 已保存" : "")).ToArray();
+                device.SelectedIndex = visible.Length == 0 ? -1 : Math.Max(0, Array.IndexOf(visible, preferred));
                 LoadSelection();
             }
+            saved.Click += (_, _) =>
+            {
+                var key = SelectedKey();
+                search.Text = "";
+                kind.SelectedItem = kind.SelectedItem as string == savedScope && previous != null ? previous : savedScope;
+                Filter(key);
+            };
             device.SelectionChanged += (_, _) => LoadSelection();
-            kind.SelectionChanged += (_, _) => Filter();
-            search.TextChanged += (_, _) => Filter();
+            kind.SelectionChanged += (_, _) =>
+            {
+                search.Text = "";
+                Filter();
+            };
+            search.TextChanging += (_, _) => Filter();
             Filter();
             void Changed()
             {
                 if (filling) return;
-                kind.IsEnabled = device.IsEnabled = search.IsEnabled = DeviceProfilesButton.IsEnabled = false;
+                _profileDirty = true;
+                kind.IsEnabled = device.IsEnabled = search.IsEnabled = saved.IsEnabled = DeviceProfilesButton.IsEnabled = false;
                 reset.IsEnabled = true;
                 info.Text = "更改尚未保存。保存或还原后可切换设备。";
             }
@@ -208,7 +196,9 @@ public sealed partial class SettingsView
             upstream.TextChanging += (_, _) => Changed();
             foreach (var item in new[] { unit, source, export }) item.SelectionChanged += (_, _) => Changed();
             reset.Click += (_, _) => LoadSelection();
-            ProfileEditor.Children.Add(kind);
+            ProfileEditor.Children.Add(directory);
+            saved.VerticalAlignment = VerticalAlignment.Bottom;
+            if (keys.Length > 0) ProfileEditor.Children.Add(Pair(kind, saved));
             ProfileEditor.Children.Add(search);
             ProfileEditor.Children.Add(device);
             ProfileEditor.Children.Add(low);
@@ -244,9 +234,10 @@ public sealed partial class SettingsView
                             string.IsNullOrWhiteSpace(upstream.Text) ? null : upstream.Text.Trim());
                     }
                     DeviceProfileStore.Save(input, key, profile);
-                    profiles[key] = profile;
-                    LoadSelection();
-                    info.Text = "设备档案已保存。";
+                    profiles = DeviceProfiles.Load(DeviceProfileStore.PathFor(input));
+                    UpdateCount();
+                    Filter(key);
+                    info.Text = profiles.ContainsKey(key) ? "设备档案已保存。" : "已清除当前档案。";
                 }
                 catch (ArgumentException ex)
                 {

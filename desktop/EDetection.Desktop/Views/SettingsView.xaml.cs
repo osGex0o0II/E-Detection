@@ -71,7 +71,7 @@ public sealed partial class SettingsView : UserControl
         // top, which lost the user's place.  Keep the last category unless a
         // caller explicitly asks for a section.
         DismissSettingsFeedback();
-        if (_profileInput != ViewModel?.InputDirectory && ProfileEditor.IsLoaded)
+        if ((_profileInput != ViewModel?.InputDirectory || !_profileDirty) && ProfileEditor.IsLoaded)
             _ = LoadProfilesAsync();
         var targetSection = string.IsNullOrWhiteSpace(initialSectionName)
             ? _lastCategorySectionName

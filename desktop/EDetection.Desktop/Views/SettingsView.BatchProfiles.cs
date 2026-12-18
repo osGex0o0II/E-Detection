@@ -7,9 +7,14 @@ namespace EDetection.Desktop.Views;
 
 public sealed partial class SettingsView
 {
-    private async Task EditProfilesBatchAsync()
+    private sealed record DeviceOption(string Key, string Label)
     {
-        if (_editingDevice || ViewModel is not { CanEditRunConfiguration: true } vm) return;
+        public override string ToString() => Label;
+    }
+
+    private async Task<bool> EditProfilesBatchAsync()
+    {
+        if (_editingDevice || ViewModel is not { CanEditRunConfiguration: true } vm) return false;
         _editingDevice = true;
         var input = vm.InputDirectory;
         var dialog = new ContentDialog
@@ -29,7 +34,7 @@ public sealed partial class SettingsView
                 dialog.Content = "请先在工作台选择包含变压器或高压日报的输入目录。";
                 dialog.PrimaryButtonText = "";
                 await dialog.ShowAsync();
-                return;
+                return false;
             }
 
             var kind = Choice("设备类型", keys.Select(k => k.Contains('|') ? "高压回路" : "变压器").Distinct().ToArray());
@@ -79,8 +84,10 @@ public sealed partial class SettingsView
             {
                 devices.SelectedItems.Clear();
                 var feeder = new ProfileChange(Selected(), "").IsFeeder;
-                devices.ItemsSource = keys.Where(k => k.Contains('|') == feeder &&
-                    k.Contains(search.Text.Trim(), StringComparison.OrdinalIgnoreCase)).ToArray();
+                var shown = keys.Where(k => k.Contains('|') == feeder &&
+                    (k.Contains(search.Text.Trim(), StringComparison.OrdinalIgnoreCase) ||
+                    DeviceProfileStore.DisplayName(k).Contains(search.Text.Trim(), StringComparison.OrdinalIgnoreCase))).ToArray();
+                devices.ItemsSource = DeviceProfileStore.Labels(shown).Select((label, i) => new DeviceOption(shown[i], label)).ToArray();
                 Refresh();
             }
             void SwitchField()
@@ -122,7 +129,7 @@ public sealed partial class SettingsView
                 {
                     var next = clear.IsChecked == true ? "" : IsFlag() ? flag.SelectedItem as string : value.Text.Trim();
                     if (clear.IsChecked != true && string.IsNullOrWhiteSpace(next)) return;
-                    DeviceProfileStore.ApplyBatch(input, devices.SelectedItems.Cast<string>().ToArray(),
+                    DeviceProfileStore.ApplyBatch(input, devices.SelectedItems.Cast<DeviceOption>().Select(item => item.Key).ToArray(),
                         new ProfileChange(Selected(), next ?? ""));
                     e.Cancel = false;
                 }
@@ -132,13 +139,14 @@ public sealed partial class SettingsView
                     status.Text = "保存失败，未应用更改。请检查档案和目录权限。";
                 }
             };
-            await dialog.ShowAsync();
+            return await dialog.ShowAsync() == ContentDialogResult.Primary;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
         {
             dialog.Content = "无法读取输入目录，请检查路径和权限。";
             dialog.PrimaryButtonText = "";
             await dialog.ShowAsync();
+            return false;
         }
         finally { _editingDevice = false; }
     }

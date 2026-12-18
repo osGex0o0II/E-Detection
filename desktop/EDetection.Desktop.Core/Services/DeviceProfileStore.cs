@@ -9,17 +9,26 @@ namespace EDetection.Desktop.Services;
 
 public static class DeviceProfileStore
 {
-    public static string TemplatesPath => Path.Combine(SettingsService.SettingsDirectory, "feeder-templates.json");
-
-    public static void SaveTemplate(string path, string name, FeederLimits? limits)
+    public static string DisplayName(string key)
     {
-        if (string.IsNullOrWhiteSpace(name) || name.Length > 48 || name.Contains('|') || name.Trim() == DeviceProfiles.Defaults)
-            throw new ArgumentException("请填写有效的模板名称。");
-        if (limits is null || limits with { InputInVolts = false } == new FeederLimits())
-            throw new ArgumentException("请至少填写一项阈值。");
-        Write(path, [name.Trim()], previous => previous.Limits is null
-            ? new DeviceProfile(Limits: limits with { InputInVolts = false })
-            : throw new ArgumentException("模板已存在，请更换名称。"));
+        if (key == DeviceProfiles.Defaults) return "高压默认阈值";
+        var split = key.IndexOf('|');
+        var path = split < 0 ? key : key[..split];
+        var leaf = path[(path.LastIndexOf('/') + 1)..];
+        if (leaf.Length > "运行日报".Length && leaf.EndsWith("运行日报", StringComparison.Ordinal))
+        {
+            var name = leaf[..^"运行日报".Length].TrimEnd('_', ' ', '-');
+            if (name.Length > 0) path = path[..^leaf.Length] + name;
+        }
+        return split < 0 ? path : $"{path}  ›  {key[(split + 1)..]}";
+    }
+
+    public static string[] Labels(string[] keys)
+    {
+        var labels = keys.Select(DisplayName).ToArray();
+        var collisions = labels.GroupBy(x => x, StringComparer.OrdinalIgnoreCase)
+            .Where(g => g.Count() > 1).Select(g => g.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return labels.Select((label, i) => collisions.Contains(label) ? keys[i].Replace("运行日报", "（日报）").Replace("|", "  ›  ") : label).ToArray();
     }
 
     public static string PathFor(string input)

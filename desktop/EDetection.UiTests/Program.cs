@@ -10,10 +10,10 @@ if (args is ["tray", var package])
     return 0;
 }
 
-if (args.Length != 5 || args[0] is not ("archive" or "report" or "settings-200" or "settings" or "visual" or "layout-200" or "contrast" or "motion" or "instance" or "session" or "edits" or "close" or "preflight") ||
+if (args.Length != 5 || args[0] is not ("saved-profile" or "empty-archive" or "archive" or "report" or "settings-200" or "settings" or "visual" or "layout-200" or "contrast" or "motion" or "instance" or "session" or "edits" or "close" or "preflight") ||
     !int.TryParse(args[3], out var width) || !int.TryParse(args[4], out var height) || width <= 0 || height <= 0)
 {
-    Console.Error.WriteLine("EDetection.UiTests archive|report|settings-200|settings|visual|layout-200|contrast|motion|instance|session|edits|close|preflight <exe> <output> <width> <height>");
+    Console.Error.WriteLine("EDetection.UiTests saved-profile|empty-archive|archive|report|settings-200|settings|visual|layout-200|contrast|motion|instance|session|edits|close|preflight <exe> <output> <width> <height>");
     Console.Error.WriteLine("EDetection.UiTests tray <package>");
     return 2;
 }
@@ -27,7 +27,8 @@ try
 {
     var evidence = args[0] switch
     {
-        "archive" => Archive(),
+        "archive" or "empty-archive" => Archive(),
+        "saved-profile" => SavedProfile(),
         "report" => Report(),
         "instance" => Lifecycle.Instance(app, settingsFile),
         "settings-200" or "layout-200" or "contrast" or "motion" =>
@@ -111,11 +112,12 @@ object Archive()
 {
     var input = run.CreateSubdirectory("input");
     var archive = run.CreateSubdirectory("archive");
-    var room = archive.CreateSubdirectory("room");
+    var fresh = args[0] == "empty-archive";
+    var room = fresh ? new DirectoryInfo(Path.Combine(archive.FullName, "高压设备运行日报")) : archive.CreateSubdirectory("room");
     const string header = "time,F-Uab,F-Ubc,F-Uca,F-Ia,F-Ib,F-Ic,F-有功功率,F-无功功率\n0,10,10,10,4,4,4,0,0";
-    const string file = "高压_20261218.csv";
+    const string file = "高压设备运行日报_20261218.csv";
     File.WriteAllText(Path.Combine(input.FullName, file), header);
-    File.WriteAllText(Path.Combine(room.FullName, "高压_20261217.csv"), header);
+    if (!fresh) File.WriteAllText(Path.Combine(room.FullName, "高压设备运行日报_20261217.csv"), header);
     File.WriteAllText(settingsFile, JsonSerializer.Serialize(new
     {
         SettingsVersion = 10,
@@ -135,6 +137,14 @@ object Archive()
     w.Reach(save);
     Invoke(save);
     w.Named("设备档案已保存。");
+    var saved = w.Named("已保存（1）");
+    w.Reach(saved);
+    Invoke(saved);
+    w.Named("选择档案");
+    w.Named("返回设备");
+    Require(w.Find("复用阈值模板", true) == null, "obsolete template");
+    Require(((ValuePattern)w.Editor("线电压下限（kV）").GetCurrentPattern(ValuePattern.Pattern)).Current.Value == "9", "saved threshold");
+    w.Capture(Path.Combine(run.FullName, "saved.png"));
     Invoke(w.Get("SettingsBackButton"));
     var path = w.Editor("归档目录");
     ((ValuePattern)path.GetCurrentPattern(ValuePattern.Pattern)).SetValue(archive.FullName);
@@ -142,11 +152,64 @@ object Archive()
     w.Reach(move);
     w.Capture(Path.Combine(run.FullName, "setup.png"));
     Invoke(move);
-    var confirm = w.Named("确认移动");
+    var action = fresh ? "新建目录并移动" : "确认移动";
+    w.Named(action);
+    w.Capture(Path.Combine(run.FullName, "preview.png"));
+    Invoke(w.Named("取消"));
+    Until(() => w.Find(action, true) == null, "preview closed");
+    Require(!fresh || !Directory.Exists(room.FullName), "cancel created directory");
+    var retry = w.Named("归档数据");
+    w.Reach(retry);
+    Invoke(retry);
+    var confirm = w.Named(action);
     Require(File.Exists(Path.Combine(input.FullName, file)), "preview moved file");
     Invoke(confirm);
     Until(() => File.Exists(Path.Combine(room.FullName, file)), "archive move");
     Require(!File.Exists(Path.Combine(input.FullName, file)), "source still present");
     w.Named("归档结果");
+    return new { w.ProcessId, w.Scale };
+}
+
+object SavedProfile()
+{
+    var input = run.CreateSubdirectory("input");
+    var file = Path.Combine(input.FullName, "宿舍楼3TM1变压器运行日报_20261218.csv");
+    File.WriteAllText(file, "time,Uab\n0,380");
+    File.WriteAllText(settingsFile, JsonSerializer.Serialize(new
+    {
+        SettingsVersion = 10,
+        InputDirectory = input.FullName,
+        CloseToTrayOnClose = false,
+        StartMinimizedToTray = false,
+        EnableDesktopNotifications = false
+    }));
+    using var w = new Window(app, settings, width, height);
+    Invoke(w.Get("SettingsTitleBarButton"));
+    w.Category("Detection");
+    const string label = "已确认的上游回路（可选）";
+    var batch = w.Get("BatchProfilesButton");
+    w.Reach(batch);
+    Invoke(batch);
+    w.Named("宿舍楼3TM1变压器");
+    Invoke(w.Named("取消"));
+    Until(() => w.Find("批量编辑设备档案", true) == null, "batch closed");
+    var field = w.Editor(label);
+    w.Reach(field);
+    w.Capture(Path.Combine(run.FullName, "device.png"));
+    ((ValuePattern)field.GetCurrentPattern(ValuePattern.Pattern)).SetValue("F1");
+    var save = w.Named("保存档案");
+    w.Reach(save);
+    Invoke(save);
+    w.Named("设备档案已保存。");
+    Invoke(w.Get("SettingsBackButton"));
+    w.Named("归档数据");
+    File.Move(file, Path.Combine(run.FullName, "moved.csv"));
+    Invoke(w.Get("SettingsTitleBarButton"));
+    w.Category("Detection");
+    w.Named("已保存 1 份档案 · 当前目录未发现日报");
+    var restored = w.Editor(label);
+    Require(((ValuePattern)restored.GetCurrentPattern(ValuePattern.Pattern)).Current.Value == "F1", "missing saved device");
+    w.Reach(restored);
+    w.Capture(Path.Combine(run.FullName, "retained.png"));
     return new { w.ProcessId, w.Scale };
 }

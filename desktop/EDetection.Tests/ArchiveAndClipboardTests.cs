@@ -5,6 +5,68 @@ namespace EDetection.Tests;
 
 public sealed class ArchiveAndClipboardTests
 {
+    [Fact]
+    public void ArchivePreservesDistinctDeviceSeparators()
+    {
+        var root = Directory.CreateTempSubdirectory();
+        try
+        {
+            var input = root.CreateSubdirectory("in");
+            var archive = root.CreateSubdirectory("out");
+            File.WriteAllText(Path.Combine(archive.CreateSubdirectory("room").FullName, "A-B_20261217.csv"), "history");
+            File.WriteAllText(Path.Combine(input.FullName, "A_B_20261218.csv"), "other");
+            Assert.Null(Assert.Single(ReportArchive.Preview(input.FullName, archive.FullName).Files).Destination);
+        }
+        finally { root.Delete(true); }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void FirstArchiveCreatesOnlyConfirmedFolders(bool same)
+    {
+        var root = Directory.CreateTempSubdirectory();
+        try
+        {
+            var archive = root.CreateSubdirectory("archive");
+            var input = same ? archive : root.CreateSubdirectory("input");
+            string[] reports = ["A运行日报_20261217.csv", "A运行日报_20261218.csv", "高压运行日报_20261218.csv"];
+            foreach (var file in reports) File.WriteAllText(Path.Combine(input.FullName, file), "test");
+            File.WriteAllText(Path.Combine(input.FullName, "notes_20261218.csv"), "unrelated");
+            var plan = ReportArchive.Preview(input.FullName, archive.FullName);
+            Assert.True(plan.Initialize);
+            Assert.Empty(archive.GetDirectories());
+            Assert.Equal(3, plan.Files.Count(f => f.Destination != null));
+            var moved = ReportArchive.Move(plan);
+            Assert.Equal(3, moved.Count(f => f.Reason == ""));
+            Assert.Equal(2, archive.GetDirectories().Length);
+            Assert.Equal(2, Directory.GetFiles(Path.Combine(archive.FullName, "A运行日报")).Length);
+            Assert.True(File.Exists(Path.Combine(input.FullName, "notes_20261218.csv")));
+            Assert.DoesNotContain(ReportArchive.Preview(input.FullName, archive.FullName).Files, e => e.Destination != null);
+        }
+        finally { root.Delete(true); }
+    }
+
+    [Fact]
+    public void ArchiveTreeChangedAfterPreviewDoesNotCreateDirectories()
+    {
+        var root = Directory.CreateTempSubdirectory();
+        try
+        {
+            var input = root.CreateSubdirectory("input");
+            var archive = root.CreateSubdirectory("archive");
+            var source = Path.Combine(input.FullName, "设备运行日报_20261218.csv");
+            File.WriteAllText(source, "keep");
+            var plan = ReportArchive.Preview(input.FullName, archive.FullName);
+            archive.CreateSubdirectory("已有分类");
+            Assert.NotEmpty(Assert.Single(ReportArchive.Move(plan)).Reason);
+            Assert.Equal("keep", File.ReadAllText(source));
+            Assert.Single(archive.GetDirectories());
+            Assert.Throws<ArgumentException>(() => ReportArchive.Preview(input.FullName, root.FullName));
+        }
+        finally { root.Delete(true); }
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
@@ -39,6 +101,7 @@ public sealed class ArchiveAndClipboardTests
     [InlineData("unknown")]
     [InlineData("existing")]
     [InlineData("changed")]
+    [InlineData("same-size")]
     [InlineData("late")]
     [InlineData("duplicate")]
     public void AmbiguousOrChangedFilesStayInPlace(string mode)
@@ -61,6 +124,11 @@ public sealed class ArchiveAndClipboardTests
             var plan = ReportArchive.Preview(input.FullName, archive.FullName);
             if (mode == "late") File.WriteAllText(dest, "protected");
             if (mode == "changed") File.AppendAllText(source, "more");
+            if (mode == "same-size")
+            {
+                File.WriteAllText(source, "xyz");
+                File.SetLastWriteTimeUtc(source, plan.Files[0].Modified);
+            }
             var result = ReportArchive.Move(plan);
             Assert.NotEmpty(result);
             Assert.All(result, item => Assert.NotEmpty(item.Reason));

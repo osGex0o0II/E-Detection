@@ -70,7 +70,9 @@ public static partial class ReportDateText
     /// Removes date tokens from a file stem so one device keeps one identity
     /// across daily exports ("20260712_高压柜" and "20260713_高压柜").
     /// </summary>
-    public static string StripDateTokens(string? value)
+    public static string StripDateTokens(string? value) => StripDateTokens(value, true);
+
+    public static string StripDateTokens(string? value, bool normalizeSeparators)
     {
         var text = (value ?? "").Trim();
         if (text.Length == 0)
@@ -81,7 +83,7 @@ public static partial class ReportDateText
         text = DateTokenPattern().Replace(
             text,
             match => TryParse(match.Value, out _) ? " " : match.Value);
-        text = SeparatorRunPattern().Replace(text, "_");
+        if (normalizeSeparators) text = SeparatorRunPattern().Replace(text, "_");
         return text.Trim(' ', '_', '.', '-', '—', '·');
     }
 

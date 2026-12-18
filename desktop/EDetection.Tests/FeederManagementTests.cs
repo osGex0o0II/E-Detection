@@ -28,13 +28,12 @@ public sealed class FeederManagementTests
     }
 
     [Fact]
-    public void TemplatesDoNotCopyUnitsOrOverwriteExistingValues()
+    public void DeviceLabelsKeepFoldersAndCircuitsAndDisambiguateCollisions()
     {
-        using var directory = new TempDirectory();
-        var path = Path.Combine(directory.FullName, "templates.json");
-        DeviceProfileStore.SaveTemplate(path, " A ", new(9, 11, InputInVolts: true));
-        Assert.Throws<ArgumentException>(() => DeviceProfileStore.SaveTemplate(path, "a", new(10, 12)));
-        Assert.Equal(new FeederLimits(9, 11), DeviceProfiles.Load(path)["A"].Limits);
+        Assert.Equal("宿舍楼3TM1变压器", DeviceProfileStore.DisplayName("宿舍楼3TM1变压器运行日报"));
+        Assert.Equal("楼/高压设备  ›  F", DeviceProfileStore.DisplayName("楼/高压设备运行日报|F"));
+        Assert.Equal("高压默认阈值", DeviceProfileStore.DisplayName(DeviceProfiles.Defaults));
+        Assert.Equal(2, DeviceProfileStore.Labels(["A", "A运行日报"]).Distinct().Count());
     }
 
     [Fact]
