@@ -1,14 +1,14 @@
 {
-  "tag_name": "v2.5.0",
-  "published_at": "2026-12-18T11:31:39+08:00",
+  "tag_name": "v2.5.1",
+  "published_at": "2026-12-18T18:29:50+08:00",
   "immutable": true,
-  "body": "## 版本亮点\r\n\r\n- 在「设置 → 检测」直接查看和编辑设备档案，支持批量修改与高压阈值模板。\n- 工作台新增「归档数据」，按历史日报匹配目录，确认后移动。重名或去向不明确的文件保留在原处。\n- 复制摘要精简为检测结果、重点设备和复核建议，区分反送功率、缺测和无法判定等情况。",
+  "body": "## 版本亮点\r\n\r\n- 设备名称省略「运行日报」。在「已保存」中可查看当前目录的档案，移走日报后仍能查阅。\n- 移除阈值模板入口，保留目录默认值和批量编辑。取消批量编辑时保留当前选择。\n- 空目录首次归档支持预览并确认建目录。移动前重新核对文件内容，避免误移同名或已变化的日报。",
   "assets": [
     {
       "name": "E-Detection-Setup.exe",
-      "size": 71032268,
-      "digest": "sha256:43af2548e5927e4f167e94b8da139c7839be8981386be388b6a5ee398733eebb",
-      "browser_download_url": "https://github.com/osGex0o0II/E-Detection/releases/download/v2.5.0/E-Detection-Setup.exe"
+      "size": 71058716,
+      "digest": "sha256:afbab73a4584a93dc77796c18bfde4fdefb36fe754211984345ccba7b94922c4",
+      "browser_download_url": "https://github.com/osGex0o0II/E-Detection/releases/download/v2.5.1/E-Detection-Setup.exe"
     }
   ]
 }
