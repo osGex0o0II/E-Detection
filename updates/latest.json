@@ -1,14 +1,14 @@
 {
-  "tag_name": "v2.3.0",
-  "published_at": "2026-12-17T12:56:18.0000000+00:00",
+  "tag_name": "v2.4.0",
+  "published_at": "2026-12-18T09:55:14+08:00",
   "immutable": true,
-  "body": "## 版本亮点\r\n\r\n- 工作台和 Excel 概览完整列出高风险设备，取消展开和收起操作。旧报告保留原有记录。\n- 批量检测支持并行读取与分析变压器日报，结果仍按文件顺序汇总。\n- 安装包移除 PowerShell 脚本。安装、升级和卸载改用原生安装程序与 C# 处理启动项。",
+  "body": "## 版本亮点\r\n\r\n- 修正高低压偏差在阈值边界的误判，排除负电压、负电流和损坏的整点时间，保留反送功率记录。\n- 同日重名的高压回路不再用于上下游比对，避免关联到错误设备。\n- 大型 CSV 改为逐行读取，降低内存占用。修复部分中文日报被跳过的问题，优化高压检测和 Excel 导出。",
   "assets": [
     {
       "name": "E-Detection-Setup.exe",
-      "size": 71053058,
-      "digest": "sha256:11caf64401a1e319a7beddd505f551a64653fd87f30f4f096493972a6a8cfdeb",
-      "browser_download_url": "https://github.com/osGex0o0II/E-Detection/releases/download/v2.3.0/E-Detection-Setup.exe"
+      "size": 71015076,
+      "digest": "sha256:3a44c8cb942b617749fd8fd486c3a6314f9b25d21caf54cd37974d07fa8faf5b",
+      "browser_download_url": "https://github.com/osGex0o0II/E-Detection/releases/download/v2.4.0/E-Detection-Setup.exe"
     }
   ]
 }
