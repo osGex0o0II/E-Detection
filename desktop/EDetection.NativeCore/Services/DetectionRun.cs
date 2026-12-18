@@ -119,6 +119,7 @@ internal static class DetectionRun
 
         var anomalyRecords = detailPreview.Count;
         if (anomalyRecords > 0
+            || evidence.FeederDays.Count > 0
             || sensorStatusRows.Count > 0
             || skippedFiles > 0)
         {

@@ -155,6 +155,11 @@ internal sealed partial class DailyEvidence
 
     public IReadOnlyList<string> Complete()
     {
+        if (FeederDays.Any(d => d.Hours < 24))
+            _notes.Add("部分高压回路未确认全天覆盖，仅按有效时段统计。");
+        if (FeederDays.Any(d => d.Limits is null or
+            { MinimumKv: null, MaximumKv: null, MaximumA: null, VoltageDeviationPercent: null, CurrentDeviationPercent: null }))
+            _notes.Add("存在未设置阈值的高压回路，未进行越限判断。");
         if (_files > 0)
         {
             var expected = _files * 24;

@@ -170,13 +170,22 @@
                                 <StackPanel x:Name="DetectionCategoryPanel" Spacing="16">
                             <StackPanel x:Name="ThresholdsSection" Spacing="8">
                                 <TextBlock Text="设备档案" Style="{StaticResource SectionTitleTextStyle}" TextWrapping="Wrap" />
-                                <StackPanel Spacing="4">
-                                    <controls:SettingsCard Header="设备管理" Description="设置当前目录的高压默认阈值、套用模板或单独调整回路。可批量修改同类设备。">
-                                        <Button x:Name="DeviceProfilesButton" Content="管理设备"
-                                                Click="EditDeviceProfile_Click" IsEnabled="{Binding CanEditRunConfiguration}"
-                                                AutomationProperties.AutomationId="DeviceProfilesButton" />
-                                    </controls:SettingsCard>
-                                </StackPanel>
+                                <Border Style="{StaticResource SettingsGroupStyle}">
+                                    <ContentControl Margin="18,12" HorizontalContentAlignment="Stretch" IsEnabled="{Binding CanEditRunConfiguration}">
+                                    <StackPanel Spacing="10">
+                                        <Grid ColumnSpacing="10">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock x:Name="ProfileStatus" VerticalAlignment="Center" TextWrapping="Wrap" />
+                                            <Button x:Name="DeviceProfilesButton" Grid.Column="1" Content="批量编辑"
+                                                    Click="BatchProfiles_Click" AutomationProperties.AutomationId="BatchProfilesButton" />
+                                        </Grid>
+                                        <StackPanel x:Name="ProfileEditor" Spacing="10" Loaded="ProfileEditor_Loaded" />
+                                    </StackPanel>
+                                    </ContentControl>
+                                </Border>
                                 <TextBlock Margin="0,8,0,0" Text="检测设置" Style="{StaticResource SectionTitleTextStyle}" TextWrapping="Wrap" />
                                 <!--
                                     The threshold editors are a dense two-column grid,

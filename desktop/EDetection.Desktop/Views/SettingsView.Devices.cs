@@ -9,38 +9,48 @@ public sealed partial class SettingsView
 {
     private bool _editingDevice;
 
-    private async void EditDeviceProfile_Click(object sender, RoutedEventArgs args)
+    private string? _profileInput;
+    private int _profileRequest;
+
+    private async void BatchProfiles_Click(object sender, RoutedEventArgs args)
     {
-        if (_editingDevice || ViewModel is not { CanEditRunConfiguration: true } vm)
-        {
-            return;
-        }
+        await EditProfilesBatchAsync();
+        await LoadProfilesAsync();
+    }
+
+    private async void ProfileEditor_Loaded(object sender, RoutedEventArgs args)
+    {
+        if (_profileInput != ViewModel?.InputDirectory || ProfileEditor.Children.Count == 0)
+            await LoadProfilesAsync();
+    }
+
+    private async Task LoadProfilesAsync()
+    {
+        if (ViewModel is not { } vm) return;
+        var request = ++_profileRequest;
         var input = vm.InputDirectory;
-        var dialog = new ContentDialog
-        {
-            Title = "设备档案",
-            XamlRoot = XamlRoot,
-            RequestedTheme = ActualTheme,
-            CloseButtonText = "关闭",
-        };
-        _editingDevice = true;
+        _profileInput = input;
+        ProfileEditor.Children.Clear();
+        DeviceProfilesButton.IsEnabled = false;
+        ProfileStatus.Text = "正在识别设备…";
         try
         {
             var keys = Directory.Exists(input) ? await Task.Run(() => DeviceProfileStore.Discover(input)) : [];
+            if (request != _profileRequest || input != vm.InputDirectory) return;
             if (keys.Length == 0)
             {
-                dialog.Content = "请先在工作台选择包含变压器或高压日报的输入目录。";
-                await dialog.ShowAsync();
+                ProfileStatus.Text = "在工作台选择日报目录后，可直接设置变压器和高压回路。";
                 return;
             }
+            var count = keys.Count(k => k.Contains('|'));
+            ProfileStatus.Text = $"变压器 {keys.Length - count} 台 · 高压回路 {count} 条";
+            DeviceProfilesButton.IsEnabled = true;
+            var commit = new Button { Content = "保存档案" };
+            var reset = new Button { Content = "还原" };
             var profiles = DeviceProfiles.Load(DeviceProfileStore.PathFor(input));
             var types = keys.Select(k => k.Contains('|') ? "高压回路" : "变压器").Distinct().ToArray();
             var kind = Choice("管理范围", types.Contains("高压回路") ? ["高压默认阈值", .. types] : types);
-            var batch = new Button { Content = "批量编辑…" };
-            Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(batch, "BatchProfilesButton");
-            var openBatch = false;
-            batch.Click += (_, _) => { openBatch = true; dialog.Hide(); };
-            var search = new TextBox { PlaceholderText = "搜索设备、回路或所在目录" };
+            var search = new TextBox { Header = "查找设备", PlaceholderText = "搜索设备、回路或所在目录" };
             var device = Choice("选择设备", []);
             var visible = Array.Empty<string>();
             string? SelectedKey() => device.SelectedIndex >= 0 && device.SelectedIndex < visible.Length
@@ -58,14 +68,10 @@ public sealed partial class SettingsView
                 (ProfileField.VoltageDeviation, new() { Header = "电压不平衡率上限（%）" }),
                 (ProfileField.CurrentDeviation, new() { Header = "电流不平衡率上限（%）" }),
             };
-            var high = new StackPanel
-            {
-                Spacing = 8,
-                Children = { unit, voltage,
-                new TextBlock { Text = "回路留空时使用当前目录默认值，默认值留空则不检测该项。电压阈值始终按 kV 填写。不平衡率按三相最大偏差除以均值计算。", TextWrapping = TextWrapping.Wrap } }
-            };
-            foreach (var field in fields) high.Children.Add(field.Box);
-            var low = new StackPanel { Spacing = 12, Children = { source, export, upstream } };
+            var ratings = Pair(unit, voltage);
+            var high = new StackPanel { Spacing = 10, Children = { ratings, Pair(fields[0].Box, fields[1].Box),
+                fields[2].Box, Pair(fields[3].Box, fields[4].Box) } };
+            var low = new StackPanel { Spacing = 10, Children = { Pair(source, export), upstream } };
             var info = new TextBlock { TextWrapping = TextWrapping.Wrap };
             var templates = Choice("阈值模板", []);
             var name = new TextBox { PlaceholderText = "新模板名称", MaxLength = 48 };
@@ -77,7 +83,7 @@ public sealed partial class SettingsView
                 HorizontalAlignment = HorizontalAlignment.Stretch,
                 Content = new StackPanel { Spacing = 8, Children = { templates, apply, name, save } }
             };
-            high.Children.Insert(0, library);
+            high.Children.Add(library);
             DeviceProfile ReadLimits()
             {
                 var result = new DeviceProfile();
@@ -140,22 +146,26 @@ public sealed partial class SettingsView
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
                 { info.Text = "模板读取失败。"; }
             };
+            var filling = false;
             void LoadSelection()
             {
+                filling = true;
+                kind.IsEnabled = device.IsEnabled = search.IsEnabled = DeviceProfilesButton.IsEnabled = true;
+                reset.IsEnabled = false;
                 if (SelectedKey() is not string key)
                 {
-                    dialog.IsPrimaryButtonEnabled = false;
+                    commit.IsEnabled = false;
                     high.Visibility = low.Visibility = Visibility.Collapsed;
                     info.Text = "没有匹配的设备。";
                     return;
                 }
-                dialog.IsPrimaryButtonEnabled = true;
-                info.Text = "只保存当前设备。请先保存再切换设备。";
+                commit.IsEnabled = true;
+                info.Text = key.Contains('|') ? "留空继承目录阈值，电压限值统一使用 kV。" : "按已确认的接入情况填写，未知项可留空。";
                 profiles.TryGetValue(key, out var profile);
                 var defaults = key == DeviceProfiles.Defaults;
                 var feeder = defaults || key.Contains('|');
-                unit.Visibility = voltage.Visibility = defaults ? Visibility.Collapsed : Visibility.Visible;
-                if (defaults) info.Text = "作用于当前目录所有高压回路，已单独填写的参数优先。";
+                ratings.Visibility = defaults ? Visibility.Collapsed : Visibility.Visible;
+                if (defaults) info.Text = "当前目录通用阈值，留空不检测。单独设置的回路优先。";
                 low.Visibility = feeder ? Visibility.Collapsed : Visibility.Visible;
                 high.Visibility = feeder ? Visibility.Visible : Visibility.Collapsed;
                 voltage.Text = profile?.RatedVoltageKv?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "";
@@ -166,6 +176,7 @@ public sealed partial class SettingsView
                 source.SelectedIndex = Index(profile?.Photovoltaic);
                 export.SelectedIndex = Index(profile?.ExportAllowed);
                 upstream.Text = profile?.VerifiedUpstream ?? "";
+                filling = false;
             }
             void Filter()
             {
@@ -181,17 +192,34 @@ public sealed partial class SettingsView
             kind.SelectionChanged += (_, _) => Filter();
             search.TextChanged += (_, _) => Filter();
             Filter();
-            dialog.Content = new ScrollViewer
+            void Changed()
             {
-                Content = new StackPanel { Spacing = 12, Children = { kind, batch, search, device, low, high, info } },
-            };
-            dialog.PrimaryButtonText = "保存";
-            dialog.PrimaryButtonClick += (_, e) =>
+                if (filling) return;
+                kind.IsEnabled = device.IsEnabled = search.IsEnabled = DeviceProfilesButton.IsEnabled = false;
+                reset.IsEnabled = true;
+                info.Text = "更改尚未保存。保存或还原后可切换设备。";
+            }
+            foreach (var item in fields) item.Box.TextChanging += (_, _) => Changed();
+            voltage.TextChanging += (_, _) => Changed();
+            upstream.TextChanging += (_, _) => Changed();
+            foreach (var item in new[] { unit, source, export }) item.SelectionChanged += (_, _) => Changed();
+            reset.Click += (_, _) => LoadSelection();
+            ProfileEditor.Children.Add(kind);
+            ProfileEditor.Children.Add(search);
+            ProfileEditor.Children.Add(device);
+            ProfileEditor.Children.Add(low);
+            ProfileEditor.Children.Add(high);
+            ProfileEditor.Children.Add(info);
+            ProfileEditor.Children.Add(new StackPanel
+            {
+                Orientation = Orientation.Horizontal, Spacing = 8, Children = { commit, reset }
+            });
+            commit.Click += (_, e) =>
             {
                 if (!vm.CanEditRunConfiguration || vm.InputDirectory != input || SelectedKey() is not string key)
                 {
-                    e.Cancel = true;
-                    info.Text = "检测状态或输入目录已改变，请关闭后重新打开。";
+
+                    info.Text = "检测状态或输入目录已改变，请重新进入检测设置。";
                     return;
                 }
                 try
@@ -210,35 +238,50 @@ public sealed partial class SettingsView
                             string.IsNullOrWhiteSpace(upstream.Text) ? null : upstream.Text.Trim());
                     }
                     DeviceProfileStore.Save(input, key, profile);
+                    profiles[key] = profile;
+                    LoadSelection();
+                    info.Text = "设备档案已保存。";
                 }
                 catch (ArgumentException ex)
                 {
-                    e.Cancel = true;
+
                     info.Text = ex.Message;
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
                 {
-                    e.Cancel = true;
+
                     info.Text = "设备档案保存失败，请核对文件格式及写入权限。";
                 }
             };
-            await dialog.ShowAsync();
-            if (openBatch)
-            {
-                _editingDevice = false;
-                await EditProfilesBatchAsync();
-            }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException or ArgumentException)
         {
-            dialog.Content = "无法读取输入目录或设备档案，请检查路径、权限和文件格式。";
-            dialog.PrimaryButtonText = "";
-            await dialog.ShowAsync();
+            if (request != _profileRequest) return;
+            DeviceProfilesButton.IsEnabled = false;
+            ProfileStatus.Text = "无法读取设备档案，请检查目录和文件格式。";
         }
-        finally
+    }
+
+    private static Grid Pair(FrameworkElement first, FrameworkElement second)
+    {
+        var grid = new Grid { ColumnSpacing = 12 };
+        grid.ColumnDefinitions.Add(new ColumnDefinition());
+        grid.ColumnDefinitions.Add(new ColumnDefinition());
+        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        grid.Children.Add(first);
+        grid.Children.Add(second);
+        Grid.SetColumn(second, 1);
+        grid.SizeChanged += (_, e) =>
         {
-            _editingDevice = false;
-        }
+            var narrow = e.NewSize.Width < 410;
+            grid.RowSpacing = narrow ? 8 : 0;
+            Grid.SetColumnSpan(first, narrow ? 2 : 1);
+            Grid.SetColumnSpan(second, narrow ? 2 : 1);
+            Grid.SetColumn(second, narrow ? 0 : 1);
+            Grid.SetRow(second, narrow ? 1 : 0);
+        };
+        return grid;
     }
 
     private static ComboBox Choice(string label, string[] choices) =>

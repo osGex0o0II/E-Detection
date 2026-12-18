@@ -10,7 +10,7 @@ namespace EDetection.Desktop.Services;
 /// clipboard.  The composer is stateless; each call works on a snapshot so it
 /// can be used from tests without a WinUI message loop.
 /// </summary>
-public sealed class ReportSummaryComposer
+public sealed partial class ReportSummaryComposer
 {
     public string BuildCompletionSummaryText(ReportSummaryContext context) =>
         new Computation(context).BuildCompletionSummaryText();

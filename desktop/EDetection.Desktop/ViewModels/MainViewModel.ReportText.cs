@@ -11,7 +11,7 @@ public partial class MainViewModel
     private string? _completedSummary;
 
     private string BuildCompletionSummaryText() =>
-        _reportSummaryComposer.BuildCompletionSummaryText(new ReportSummaryContext
+        _reportSummaryComposer.BuildClipboardText(new ReportSummaryContext
         {
             InputDirectory = InputDirectory,
             DetailPreview = _summaryEvidence?.FullDetails ?? DetailPreview.ToList(),

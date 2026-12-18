@@ -1,0 +1,126 @@
+using EDetection.Desktop.Models;
+using EDetection.Desktop.Services;
+
+namespace EDetection.Tests;
+
+public sealed class ArchiveAndClipboardTests
+{
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ArchiveUsesHistoricalNameNotFolderOrTransformerNumber(bool same)
+    {
+        var root = Directory.CreateTempSubdirectory();
+        try
+        {
+            var archive = root.CreateSubdirectory("归档");
+            var input = same ? archive : root.CreateSubdirectory("待整理");
+            var room = archive.CreateSubdirectory("4栋配电房/低压");
+            var other = archive.CreateSubdirectory("1栋配电房");
+            const string file = "宿舍楼3TM1变压器运行日报_2026_12_18.csv";
+            File.WriteAllText(Path.Combine(room.FullName, "宿舍楼3TM1变压器运行日报_20261217.csv"), "old");
+            File.WriteAllText(Path.Combine(other.FullName, "综合楼3TM1变压器运行日报_20261217.csv"), "other");
+            var source = Path.Combine(input.FullName, file);
+            File.WriteAllText(source, "new");
+            File.WriteAllText(Path.Combine(input.FullName, "memo.txt"), "ignore");
+            var plan = ReportArchive.Preview(input.FullName, archive.FullName);
+            Assert.True(File.Exists(source));
+            var entry = Assert.Single(ReportArchive.Move(plan));
+            Assert.Empty(entry.Reason);
+            Assert.Equal("new", File.ReadAllText(Path.Combine(room.FullName, file)));
+            Assert.False(File.Exists(source));
+            Assert.Empty(ReportArchive.Preview(input.FullName, archive.FullName).Files);
+        }
+        finally { root.Delete(true); }
+    }
+
+    [Theory]
+    [InlineData("ambiguous")]
+    [InlineData("unknown")]
+    [InlineData("existing")]
+    [InlineData("changed")]
+    [InlineData("late")]
+    [InlineData("duplicate")]
+    public void AmbiguousOrChangedFilesStayInPlace(string mode)
+    {
+        var root = Directory.CreateTempSubdirectory();
+        try
+        {
+            var input = root.CreateSubdirectory("input");
+            var archive = root.CreateSubdirectory("archive");
+            var room = archive.CreateSubdirectory("a");
+            const string filename = "高压_20261218.csv";
+            const string old = "高压_20261217.csv";
+            var source = Path.Combine(input.FullName, filename);
+            var dest = Path.Combine(room.FullName, filename);
+            File.WriteAllText(source, "new");
+            if (mode != "unknown") File.WriteAllText(Path.Combine(room.FullName, old), "old");
+            if (mode == "ambiguous") File.WriteAllText(Path.Combine(archive.CreateSubdirectory("b").FullName, old), "b");
+            if (mode == "duplicate") File.WriteAllText(Path.Combine(input.CreateSubdirectory("b").FullName, filename), "b");
+            if (mode == "existing") File.WriteAllText(dest, "protected");
+            var plan = ReportArchive.Preview(input.FullName, archive.FullName);
+            if (mode == "late") File.WriteAllText(dest, "protected");
+            if (mode == "changed") File.AppendAllText(source, "more");
+            var result = ReportArchive.Move(plan);
+            Assert.NotEmpty(result);
+            Assert.All(result, item => Assert.NotEmpty(item.Reason));
+            Assert.True(File.Exists(source));
+            if (File.Exists(dest)) Assert.Equal("protected", File.ReadAllText(dest));
+        }
+        finally { root.Delete(true); }
+    }
+
+    [Theory]
+    [InlineData(0, 0, "未找到")]
+    [InlineData(3, 3, "无法判定")]
+    [InlineData(3, 1, "已检测 2/3 份，跳过 1 份")]
+    [InlineData(3, 0, "未触发异常规则")]
+    public void ClipboardLimitsConclusionToCoverage(int total, int skipped, string expected)
+    {
+        var text = new ReportSummaryComposer().BuildClipboardText(new ReportSummaryContext
+        {
+            TotalFiles = total, SkippedFiles = skipped, InputDirectory = "private", ReportPath = "private.xlsx"
+        });
+        Assert.Contains(expected, text);
+        Assert.DoesNotContain("private", text);
+        Assert.DoesNotContain("设备正常", text);
+    }
+
+    [Theory]
+    [InlineData("允许反送", "保留方向记录")]
+    [InlineData("禁止反送", "核对并网记录")]
+    [InlineData("反送约定未知", "核对反送约定")]
+    public void ReversePowerFollowsDocumentedPolicy(string policy, string expected)
+    {
+        var text = new ReportSummaryComposer().BuildClipboardText(new()
+        {
+            TotalFiles = 1, AnomalyFiles = 1, AnomalyRecords = 1,
+            DetailPreview = [new() { IssueType = "反向有功功率" }],
+            EvidenceNotes = [$"设备 负有功 2 个采样点，已登记光伏，{policy}。"]
+        });
+        Assert.Contains(expected, text);
+        Assert.DoesNotContain("接线错误", text);
+    }
+
+    [Theory]
+    [InlineData("高压过流", "回路负荷")]
+    [InlineData("高压欠压", "下限")]
+    [InlineData("传感器故障", "传感器读数")]
+    [InlineData("电流不平衡", "各相负荷")]
+    [InlineData("反向有功功率", "计量方向")]
+    [InlineData("未分类", "异常明细")]
+    public void ClipboardUsesEvidenceWithoutGuessing(string issue, string expected)
+    {
+        var text = new ReportSummaryComposer().BuildClipboardText(new()
+        {
+            TotalFiles = 43, AnomalyFiles = 9, AnomalyRecords = 225,
+            DetailPreview = [new() { IssueType = issue, RecommendedAction = "设备离线" }],
+            EvidenceNotes = ["路径不应出现在剪贴板中", "某设备未确认全天覆盖"]
+        });
+        Assert.Contains(expected, text);
+        Assert.Contains("采样不完整", text);
+        Assert.DoesNotContain("路径", text);
+        Assert.DoesNotContain("设备离线", text);
+        Assert.True(text.Split('\n').Length <= 6);
+    }
+}

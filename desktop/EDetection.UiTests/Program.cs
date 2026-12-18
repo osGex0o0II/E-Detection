@@ -10,10 +10,10 @@ if (args is ["tray", var package])
     return 0;
 }
 
-if (args.Length != 5 || args[0] is not ("report" or "settings-200" or "settings" or "visual" or "layout-200" or "contrast" or "motion" or "instance" or "session" or "edits" or "close" or "preflight") ||
+if (args.Length != 5 || args[0] is not ("archive" or "report" or "settings-200" or "settings" or "visual" or "layout-200" or "contrast" or "motion" or "instance" or "session" or "edits" or "close" or "preflight") ||
     !int.TryParse(args[3], out var width) || !int.TryParse(args[4], out var height) || width <= 0 || height <= 0)
 {
-    Console.Error.WriteLine("EDetection.UiTests report|settings-200|settings|visual|layout-200|contrast|motion|instance|session|edits|close|preflight <exe> <output> <width> <height>");
+    Console.Error.WriteLine("EDetection.UiTests archive|report|settings-200|settings|visual|layout-200|contrast|motion|instance|session|edits|close|preflight <exe> <output> <width> <height>");
     Console.Error.WriteLine("EDetection.UiTests tray <package>");
     return 2;
 }
@@ -27,6 +27,7 @@ try
 {
     var evidence = args[0] switch
     {
+        "archive" => Archive(),
         "report" => Report(),
         "instance" => Lifecycle.Instance(app, settingsFile),
         "settings-200" or "layout-200" or "contrast" or "motion" =>
@@ -104,4 +105,45 @@ object Report()
             history[0].GetProperty("Path").GetString() == file && !string.IsNullOrWhiteSpace(history[0].GetProperty("CompletedAt").GetString());
     }, "persisted report history");
     return new { w.ProcessId, w.Scale, CompletionTitle = status.Current.Name, ReportPath = file, ReportLength = new FileInfo(file!).Length, HighRiskDevices = devices };
+}
+
+object Archive()
+{
+    var input = run.CreateSubdirectory("input");
+    var archive = run.CreateSubdirectory("archive");
+    var room = archive.CreateSubdirectory("room");
+    const string header = "time,F-Uab,F-Ubc,F-Uca,F-Ia,F-Ib,F-Ic,F-有功功率,F-无功功率\n0,10,10,10,4,4,4,0,0";
+    const string file = "高压_20261218.csv";
+    File.WriteAllText(Path.Combine(input.FullName, file), header);
+    File.WriteAllText(Path.Combine(room.FullName, "高压_20261217.csv"), header);
+    File.WriteAllText(settingsFile, JsonSerializer.Serialize(new
+    {
+        SettingsVersion = 10, InputDirectory = input.FullName, CloseToTrayOnClose = false,
+        StartMinimizedToTray = false, EnableDesktopNotifications = false
+    }));
+    using var w = new Window(app, settings, width, height);
+    Invoke(w.Get("SettingsTitleBarButton"));
+    w.Category("Detection");
+    var field = w.Editor("线电压下限（kV）");
+    w.Reach(field);
+    w.Capture(Path.Combine(run.FullName, "profiles.png"));
+    ((ValuePattern)field.GetCurrentPattern(ValuePattern.Pattern)).SetValue("9");
+    var save = w.Named("保存档案");
+    w.Reach(save);
+    Invoke(save);
+    w.Named("设备档案已保存。");
+    Invoke(w.Get("SettingsBackButton"));
+    var path = w.Editor("归档目录");
+    ((ValuePattern)path.GetCurrentPattern(ValuePattern.Pattern)).SetValue(archive.FullName);
+    var move = w.Named("归档数据");
+    w.Reach(move);
+    w.Capture(Path.Combine(run.FullName, "setup.png"));
+    Invoke(move);
+    var confirm = w.Named("确认移动");
+    Require(File.Exists(Path.Combine(input.FullName, file)), "preview moved file");
+    Invoke(confirm);
+    Until(() => File.Exists(Path.Combine(room.FullName, file)), "archive move");
+    Require(!File.Exists(Path.Combine(input.FullName, file)), "source still present");
+    w.Named("归档结果");
+    return new { w.ProcessId, w.Scale };
 }

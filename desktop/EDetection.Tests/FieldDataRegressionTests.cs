@@ -312,6 +312,28 @@ public sealed class FieldDataRegressionTests
 
     private const string FeederHeader = "time,F-Uab,F-Ubc,F-Uca,F-Ia,F-Ib,F-Ic,F-有功功率,F-无功功率\n";
 
+    [Fact]
+    public async Task QuietFeederOnlyRunReportsMissingLimitsAndPartialCoverage()
+    {
+        using var directory = new TemporaryDirectory();
+        File.WriteAllText(Path.Combine(directory.Path, "高压_20261212.csv"), FeederHeader + "0,10,10,10,5,6,7,3,0\n");
+        var events = new Events();
+        var code = await new NativeDetectionBackendService().RunDetectionAsync(new DetectionRequest
+        {
+            InputDirectory = directory.Path, OutputDirectory = directory.Path, WriteReport = true
+        }, events, TestContext.Current.CancellationToken);
+        Assert.Equal(0, code);
+        var summary = Assert.Single(events, e => e.EventName == "report_summary");
+        Assert.Equal(0, summary.AnomalyRecords);
+        Assert.Single(Directory.GetFiles(directory.Path, "*.xlsx"));
+        var text = new EDetection.Desktop.Services.ReportSummaryComposer().BuildClipboardText(new()
+        {
+            TotalFiles = 1, EvidenceNotes = summary.EvidenceNotes
+        });
+        Assert.Contains("未设阈值", text);
+        Assert.Contains("采样不完整", text);
+    }
+
     [Theory]
     [InlineData("387.702", false)]
     [InlineData("387.70201", true)]
