@@ -57,7 +57,8 @@ dotnet run --project .\desktop\EDetection.Desktop\EDetection.Desktop.csproj -c D
 - 中文文档保持简洁、专业，使用全角标点，不使用 emoji。
 - Markdown 使用相对链接，新增或移动文件后检查链接。
 - 不添加营销文案、合成截图或未经验证的性能与兼容性声明。
-- 项目使用 [MIT 许可证](../LICENSE)；再分发时请保留版权与许可声明。
+- 请确认有权按 [MITNC-1.0](../LICENSE) 提交自有贡献。引用第三方材料时请注明来源并保留原许可。
+- 再分发须保留版权声明、许可声明和第 2 条排除条款。衍生作品及再许可也须遵守第 2 条。
 
 ## 社区
 
