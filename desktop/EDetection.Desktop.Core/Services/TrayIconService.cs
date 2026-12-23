@@ -8,23 +8,14 @@ public sealed class TrayIconService : IDisposable
 {
     private const uint IconId = 1;
     private const uint CallbackMessage = 0x8001;
-    private const uint WmNull = 0x0000;
-    private const uint WmLButtonDoubleClick = 0x0203;
+    private const uint WmLButtonUp = 0x0202;
     private const uint WmRButtonUp = 0x0205;
-    private const uint WmAppCommandShow = 1001;
-    private const uint WmAppCommandExit = 1002;
-    private const uint WmAppCommandStart = 1004;
-    private const uint WmAppCommandCancel = 1005;
-    private const uint WmAppCommandOpenReport = 1006;
 
     // Explorer broadcasts this registered message after it restarts. Tray icons
     // registered with the old shell are lost at that point, so the icon has to
     // be added again or the app becomes a window with no tray entry.
     private static readonly uint TaskbarCreatedMessage = RegisterWindowMessage("TaskbarCreated");
 
-    private static readonly nint MessageOnlyWindow = new(-3);
-
-    private readonly nint _ownerWindowHandle;
     private readonly WindowProc _wndProc;
     private readonly string _windowClassName = $"EDetectionDesktopTrayWindow-{Guid.NewGuid():N}";
     private readonly nint _instanceHandle;
@@ -33,17 +24,12 @@ public sealed class TrayIconService : IDisposable
     private nint _runningIconHandle;
     private bool _showingRunningIcon;
     private ShellStatusSnapshot _status = ShellStatusSnapshot.Idle;
-    private bool _canStart;
-    private bool _canCancel;
-    private bool _canOpenReport;
-    private bool _reportIsSnapshot;
     private bool _classRegistered;
     private bool _iconAdded;
     private bool _disposed;
 
-    public TrayIconService(nint ownerWindowHandle, string iconPath, string? runningIconPath = null)
+    public TrayIconService(string iconPath, string? runningIconPath = null)
     {
-        _ownerWindowHandle = ownerWindowHandle;
         _wndProc = WndProc;
         _instanceHandle = GetModuleHandle(null);
 
@@ -62,12 +48,6 @@ public sealed class TrayIconService : IDisposable
     public event EventHandler? ShowRequested;
 
     public event EventHandler? ExitRequested;
-
-    public event EventHandler? StartRequested;
-
-    public event EventHandler? CancelRequested;
-
-    public event EventHandler? OpenReportRequested;
 
     public bool IsAvailable => _iconAdded;
 
@@ -95,18 +75,6 @@ public sealed class TrayIconService : IDisposable
         }
 
         ShellNotifyIcon(NotifyIconMessage.Modify, ref data);
-    }
-
-    public void UpdateCommands(
-        bool canStart,
-        bool canCancel,
-        bool canOpenReport,
-        bool reportIsSnapshot = false)
-    {
-        _canStart = canStart;
-        _canCancel = canCancel;
-        _canOpenReport = canOpenReport;
-        _reportIsSnapshot = reportIsSnapshot;
     }
 
     public void Dispose()
@@ -172,7 +140,7 @@ public sealed class TrayIconService : IDisposable
             0,
             0,
             0,
-            MessageOnlyWindow,
+            0, // Hidden top-level window receives Explorer's TaskbarCreated broadcast.
             0,
             _instanceHandle,
             0);
@@ -253,7 +221,7 @@ public sealed class TrayIconService : IDisposable
         if (msg == CallbackMessage && wParam == IconId)
         {
             var command = unchecked((uint)lParam.ToInt64());
-            if (command == WmLButtonDoubleClick)
+            if (command == WmLButtonUp)
             {
                 ShowRequested?.Invoke(this, EventArgs.Empty);
                 return 0;
@@ -261,79 +229,12 @@ public sealed class TrayIconService : IDisposable
 
             if (command == WmRButtonUp)
             {
-                ShowContextMenu();
+                ExitRequested?.Invoke(this, EventArgs.Empty);
                 return 0;
             }
         }
 
         return DefWindowProc(hwnd, msg, wParam, lParam);
-    }
-
-    private void ShowContextMenu()
-    {
-        if (!GetCursorPos(out var point))
-        {
-            return;
-        }
-
-        var menu = CreatePopupMenu();
-        if (menu == 0)
-        {
-            return;
-        }
-
-        try
-        {
-            AppendMenu(menu, MenuFlags.String | MenuFlags.Grayed, 0, Trim(_status.TrayMenuStatusText, 80));
-            AppendMenu(menu, MenuFlags.Separator, 0, null);
-            AppendMenu(menu, MenuFlags.String, WmAppCommandShow, "显示工作台");
-            AppendMenu(menu, MenuFlags.Separator, 0, null);
-            AppendCommand(menu, WmAppCommandStart, "开始检测", _canStart);
-            AppendCommand(menu, WmAppCommandCancel, "取消检测", _canCancel);
-            AppendMenu(menu, MenuFlags.Separator, 0, null);
-            // A history snapshot changes which report these commands target, so
-            // the labels must not keep claiming "latest".
-            AppendCommand(menu, WmAppCommandOpenReport, _reportIsSnapshot ? "打开选中报告" : "打开最新报告", _canOpenReport);
-            AppendMenu(menu, MenuFlags.Separator, 0, null);
-            AppendMenu(menu, MenuFlags.String, WmAppCommandExit, "退出");
-
-            var owner = _ownerWindowHandle != 0 ? _ownerWindowHandle : _callbackWindowHandle;
-            SetForegroundWindow(owner);
-            var command = TrackPopupMenu(
-                menu,
-                TrackPopupMenuFlags.ReturnCommand | TrackPopupMenuFlags.RightButton,
-                point.X,
-                point.Y,
-                0,
-                owner,
-                0);
-            PostMessage(owner, WmNull, 0, 0);
-
-            if (command == WmAppCommandShow)
-            {
-                ShowRequested?.Invoke(this, EventArgs.Empty);
-            }
-            else if (command == WmAppCommandStart)
-            {
-                StartRequested?.Invoke(this, EventArgs.Empty);
-            }
-            else if (command == WmAppCommandCancel)
-            {
-                CancelRequested?.Invoke(this, EventArgs.Empty);
-            }
-            else if (command == WmAppCommandOpenReport)
-            {
-                OpenReportRequested?.Invoke(this, EventArgs.Empty);
-            }
-            else if (command == WmAppCommandExit)
-            {
-                ExitRequested?.Invoke(this, EventArgs.Empty);
-            }
-        }
-        finally
-        {
-            DestroyMenu(menu);
-        }
     }
 
     private static nint LoadIcon(string iconPath)
@@ -350,14 +251,6 @@ public sealed class TrayIconService : IDisposable
             0,
             0,
             LoadImageFlags.LoadFromFile | LoadImageFlags.DefaultSize);
-    }
-
-    private static void AppendCommand(nint menu, uint id, string text, bool enabled)
-    {
-        var flags = enabled
-            ? MenuFlags.String
-            : MenuFlags.String | MenuFlags.Grayed;
-        AppendMenu(menu, flags, id, text);
     }
 
     private static string Trim(string value, int maxLength) =>
@@ -395,7 +288,7 @@ public sealed class TrayIconService : IDisposable
     [DllImport("user32.dll", SetLastError = true)]
     private static extern bool DestroyWindow(nint hwnd);
 
-    [DllImport("user32.dll")]
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     private static extern nint DefWindowProc(nint hwnd, uint msg, nint wParam, nint lParam);
 
     [DllImport("shell32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
@@ -415,38 +308,6 @@ public sealed class TrayIconService : IDisposable
 
     [DllImport("user32.dll", SetLastError = true)]
     private static extern bool DestroyIcon(nint icon);
-
-    [DllImport("user32.dll", SetLastError = true)]
-    private static extern nint CreatePopupMenu();
-
-    [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
-    private static extern bool AppendMenu(
-        nint menu,
-        MenuFlags flags,
-        uint newItemId,
-        string? newItem);
-
-    [DllImport("user32.dll", SetLastError = true)]
-    private static extern bool DestroyMenu(nint menu);
-
-    [DllImport("user32.dll", SetLastError = true)]
-    private static extern uint TrackPopupMenu(
-        nint menu,
-        TrackPopupMenuFlags flags,
-        int x,
-        int y,
-        int reserved,
-        nint hwnd,
-        nint rect);
-
-    [DllImport("user32.dll", SetLastError = true)]
-    private static extern bool GetCursorPos(out Point point);
-
-    [DllImport("user32.dll")]
-    private static extern bool SetForegroundWindow(nint hwnd);
-
-    [DllImport("user32.dll", SetLastError = true)]
-    private static extern bool PostMessage(nint hwnd, uint msg, nint wParam, nint lParam);
 
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
     private struct WindowClassEx
@@ -490,13 +351,6 @@ public sealed class TrayIconService : IDisposable
         public nint BalloonIcon;
     }
 
-    [StructLayout(LayoutKind.Sequential)]
-    private struct Point
-    {
-        public int X;
-        public int Y;
-    }
-
     [Flags]
     private enum NotifyIconFlags : uint
     {
@@ -522,20 +376,5 @@ public sealed class TrayIconService : IDisposable
     {
         DefaultSize = 0x40,
         LoadFromFile = 0x10,
-    }
-
-    [Flags]
-    private enum MenuFlags : uint
-    {
-        String = 0,
-        Grayed = 0x1,
-        Separator = 0x800,
-    }
-
-    [Flags]
-    private enum TrackPopupMenuFlags : uint
-    {
-        RightButton = 0x2,
-        ReturnCommand = 0x100,
     }
 }

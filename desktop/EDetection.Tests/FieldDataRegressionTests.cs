@@ -6,6 +6,60 @@ namespace EDetection.Tests;
 
 public sealed class FieldDataRegressionTests
 {
+    [Theory]
+    [InlineData("正常_20261212.csv", "time,Uab,Ubc,Uca,Ia,Ib,Ic\n0,380,381,382,10,11,12\n1,381,382,383,11,12,13", "正常")]
+    [InlineData("缺失.csv", "time,Uab,Ubc,Uca,Ia,Ib,Ic\n0,380,,382,10,11,12\n1,381,382,383,11,12,13", "数据不足")]
+    [InlineData("无效.csv", "nothing,other\n0,1", "未检测")]
+    [InlineData("配电_20261212.csv", FeederHeader + "0,10,10,10,1,1,1,0,0\n", "未检测")]
+    public async Task InventoryPreservesEveryInput(string name, string data, string expected)
+    {
+        using var directory = new TemporaryDirectory();
+        File.WriteAllText(Path.Combine(directory.Path, name), data);
+        var events = new Events();
+        var result = await new NativeDetectionBackendService().RunDetectionAsync(new DetectionRequest
+        {
+            InputDirectory = directory.Path,
+            OutputDirectory = directory.Path,
+            WriteReport = true
+        }, events, TestContext.Current.CancellationToken);
+        Assert.Equal(0, result);
+        using var archive = System.IO.Compression.ZipFile.OpenRead(Assert.Single(Directory.GetFiles(directory.Path, "*.xlsx")));
+        using var workbook = archive.GetEntry("xl/workbook.xml")!.Open();
+        var sheets = System.Xml.Linq.XDocument.Load(workbook).Descendants().Where(x => x.Name.LocalName == "sheet").ToList();
+        foreach (var title in new[] { "文件清单", "设备状态" })
+        {
+            var number = sheets.FindIndex(x => x.Attribute("name")!.Value == title) + 1;
+            using var stream = archive.GetEntry($"xl/worksheets/sheet{number}.xml")!.Open();
+            var cells = System.Xml.Linq.XDocument.Load(stream).Descendants().Where(x => x.Name.LocalName == "c")
+                .ToDictionary(x => x.Attribute("r")!.Value, x => x.Value);
+            Assert.Equal(expected, cells["B2"]);
+            if (title == "文件清单") Assert.Equal(name, cells["A2"]);
+            if (title == "设备状态" && name.StartsWith("配电", StringComparison.Ordinal)) Assert.EndsWith("|F", cells["A2"]);
+        }
+    }
+
+    [Fact]
+    public async Task TwoDailyFilesWithDifferentDatePositionsProduceOneDevice()
+    {
+        using var root = new TemporaryDirectory();
+        foreach (var name in new[] { "20261212_1TM1.csv", "1TM1_20261213.csv" })
+            File.WriteAllText(Path.Combine(root.Path, name), "time,Uab,Ubc,Uca,Ia,Ib,Ic\n0,380,381,382,10,11,12");
+        var result = await new NativeDetectionBackendService().RunDetectionAsync(new DetectionRequest
+        {
+            InputDirectory = root.Path,
+            OutputDirectory = root.Path,
+            WriteReport = true
+        }, new Events(), TestContext.Current.CancellationToken);
+        Assert.Equal(0, result);
+        using var archive = System.IO.Compression.ZipFile.OpenRead(Assert.Single(Directory.GetFiles(root.Path, "*.xlsx")));
+        using var stream = archive.GetEntry("xl/worksheets/sheet8.xml")!.Open();
+        var cells = System.Xml.Linq.XDocument.Load(stream).Descendants().Where(x => x.Name.LocalName == "c")
+            .ToDictionary(x => x.Attribute("r")!.Value, x => x.Value);
+        Assert.Equal("1TM1", cells["A2"]);
+        Assert.Equal("2", cells["C2"]);
+        Assert.False(cells.ContainsKey("A3"));
+    }
+
     private sealed class Events : List<DetectionBackendEvent>, IProgress<DetectionBackendEvent>
     {
         public void Report(DetectionBackendEvent value) => Add(value);

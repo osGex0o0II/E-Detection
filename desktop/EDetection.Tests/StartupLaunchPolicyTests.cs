@@ -4,27 +4,11 @@ namespace EDetection.Tests;
 
 public sealed class StartupLaunchPolicyTests
 {
-    [Fact]
-    public void ExplicitMinimizeArgument_HidesEvenWhenPreferenceIsOff()
-    {
-        Assert.True(StartupLaunchPolicy.ShouldStartHidden(
-            startupMinimizedArgument: true,
-            startMinimizedToTray: false));
-    }
-
-    [Fact]
-    public void TrayPreference_HidesWithoutAMinimizeArgument()
-    {
-        Assert.True(StartupLaunchPolicy.ShouldStartHidden(
-            startupMinimizedArgument: false,
-            startMinimizedToTray: true));
-    }
-
-    [Fact]
-    public void NoArgumentAndPreferenceOff_ShowsTheWindow()
-    {
-        Assert.False(StartupLaunchPolicy.ShouldStartHidden(
-            startupMinimizedArgument: false,
-            startMinimizedToTray: false));
-    }
+    [Theory]
+    [InlineData(false, false, false)]
+    [InlineData(false, true, false)]
+    [InlineData(true, false, false)]
+    [InlineData(true, true, true)]
+    public void OnlyLoginMayHide(bool login, bool hide, bool expected) =>
+        Assert.Equal(expected, StartupLaunchPolicy.ShouldStartHidden(login, hide));
 }

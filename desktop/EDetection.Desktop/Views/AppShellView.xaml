@@ -215,5 +215,29 @@
                             Grid.Row="1"
                             Grid.RowSpan="2"
                             Visibility="Collapsed" />
+        <Grid x:Name="LaunchCover" Grid.RowSpan="3" Visibility="Collapsed"
+              Background="{ThemeResource AppPageBackgroundBrush}"
+              AutomationProperties.Name="正在启动 E-Detection">
+            <Grid.Resources>
+                <Storyboard x:Name="LaunchTransition">
+                    <DoubleAnimation Storyboard.TargetName="LaunchMark" Storyboard.TargetProperty="Opacity"
+                                     From="0.35" To="1" Duration="0:0:0.18" />
+                    <DoubleAnimation Storyboard.TargetName="LaunchScale" Storyboard.TargetProperty="ScaleX"
+                                     From="0.96" To="1" Duration="0:0:0.18" />
+                    <DoubleAnimation Storyboard.TargetName="LaunchScale" Storyboard.TargetProperty="ScaleY"
+                                     From="0.96" To="1" Duration="0:0:0.18" />
+                    <DoubleAnimation Storyboard.TargetName="LaunchCover" Storyboard.TargetProperty="Opacity"
+                                     From="1" To="0" BeginTime="0:0:0.18" Duration="0:0:0.2" />
+                </Storyboard>
+            </Grid.Resources>
+            <StackPanel x:Name="LaunchMark" HorizontalAlignment="Center" VerticalAlignment="Center"
+                        RenderTransformOrigin="0.5,0.5">
+                <StackPanel.RenderTransform>
+                    <ScaleTransform x:Name="LaunchScale" />
+                </StackPanel.RenderTransform>
+                <controls:BrandMark Size="96" ShowDot="True" />
+                <TextBlock Text="E-Detection" FontSize="20" FontWeight="SemiBold" HorizontalAlignment="Center" />
+            </StackPanel>
+        </Grid>
     </Grid>
 </UserControl>

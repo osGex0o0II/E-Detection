@@ -19,16 +19,14 @@ public partial class MainViewModel
     : ObservableObject
 {
     private bool CanStart() =>
-        !IsRunning
+        IsIdle
         && IsLocalInputReady()
         && !string.IsNullOrWhiteSpace(_activeDetectionConfigPath);
 
     [RelayCommand(CanExecute = nameof(CanStart))]
     private async Task StartAsync()
     {
-        // The Start button can be clicked (or the tray command invoked) while
-        // the input-directory field still has keyboard focus, so LostFocus has
-        // not pushed the typed path into the view model yet.
+        // Flush the path even when the editor still owns keyboard focus.
         CommitPendingEditsRequested?.Invoke(this, EventArgs.Empty);
         if (!FlushDetectionConfig())
         {

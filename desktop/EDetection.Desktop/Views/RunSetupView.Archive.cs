@@ -20,7 +20,8 @@ public sealed partial class RunSetupView
     {
         var folder = await PickFolderAsync();
         if (folder == null) return false;
-        ArchivePath.Text = folder.Path;
+        if (ViewModel is not { } vm) return false;
+        vm.ArchiveDirectory = folder.Path;
         return true;
     }
 
@@ -47,20 +48,31 @@ public sealed partial class RunSetupView
             }
             if (string.IsNullOrWhiteSpace(ArchivePath.Text) && !await ChooseArchiveAsync()) return;
             var root = ArchivePath.Text.Trim();
+            vm.ArchiveDirectory = root;
             if (!Directory.Exists(root))
             {
-                await ArchiveDialog("归档目录不可用", "请选择已存在且可访问的文件夹。首次归档可以选择空文件夹。").ShowAsync();
-                return;
+                if (!Path.IsPathFullyQualified(root) || File.Exists(root) ||
+                    Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(root)) is not { } parent || !Directory.Exists(parent))
+                {
+                    await ArchiveDialog("归档目录不可用", "请填写完整路径，并确认上级目录可访问。").ShowAsync();
+                    return;
+                }
+                var create = ArchiveDialog("创建归档目录？", root + "\n此步仅创建空目录，移动文件前还会显示预览。");
+                create.PrimaryButtonText = "创建目录";
+                create.CloseButtonText = "取消";
+                create.DefaultButton = ContentDialogButton.Close;
+                if (await create.ShowAsync() != ContentDialogResult.Primary || input != vm.InputDirectory ||
+                    !vm.CanEditRunConfiguration || root != ArchivePath.Text.Trim()) return;
+                ReportArchive.CreateRoot(root);
             }
             var plan = await Task.Run(() => ReportArchive.Preview(input, root));
+            if (!vm.CanEditRunConfiguration || input != vm.InputDirectory || root != ArchivePath.Text.Trim()) return;
             var count = plan.Files.Count(f => f.Destination != null);
             var folders = plan.Files.Where(f => f.Destination != null)
                 .Select(f => Path.GetDirectoryName(f.Destination!)).Distinct(StringComparer.OrdinalIgnoreCase).Count();
             var message = plan.Files.Count == 0 ? "没有待归档的 CSV。同一目录只整理根目录散放的文件。" :
-                count == 0 ? plan.Initialize
-                    ? "未找到带日期的运行日报，未创建文件夹。请核对文件名，例如「设备运行日报_20261218.csv」。"
-                    : "没有可安全移动的文件。请核对同名文件，或在对应子目录放入一份同设备的历史日报后重试。" :
-                (plan.Initialize ? $"首次归档，将按日报名称新建 {folders} 个文件夹。" : "按已有日报匹配目录。") +
+                count == 0 ? ReportArchive.NoMoveMessage(plan) :
+                (plan.Initialize ? $"首次归档，将按日报名称新建 {folders} 个文件夹。" : "仅按已有日报匹配目录，其他内容保持原样。") +
                 $"移动 {count} 份，保留 {plan.Files.Count - count} 份。原位置不留副本，不覆盖文件。";
             var lines = plan.Files.Select(f => Path.GetRelativePath(plan.Input, f.Source) + " → " +
                 (f.Destination == null ? "保留 · " + f.Reason : Path.GetRelativePath(plan.Root, f.Destination)));
@@ -88,6 +100,7 @@ public sealed partial class RunSetupView
             try { results = await Task.Run(() => ReportArchive.Move(plan)); }
             finally
             {
+                vm.RefreshInput();
                 running = false;
                 progress.Hide();
                 await shown;

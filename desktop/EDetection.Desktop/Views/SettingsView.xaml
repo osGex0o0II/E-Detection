@@ -120,6 +120,12 @@
                         <FontIcon Glyph="&#xE9D9;" FontSize="16" AutomationProperties.AccessibilityView="Raw" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
+                <NavigationViewItem Tag="DeviceSection" Content="设备档案" AutomationProperties.AutomationId="SettingsNav_Devices">
+                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE772;" FontSize="16" /></NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem Tag="ArchiveSection" Content="数据归档" AutomationProperties.AutomationId="SettingsNav_Archive">
+                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE8B7;" FontSize="16" /></NavigationViewItem.Icon>
+                </NavigationViewItem>
                 <NavigationViewItem Tag="NotificationsSection" Content="通知" AutomationProperties.AutomationId="SettingsNav_Notifications" AutomationProperties.Name="通知">
                     <NavigationViewItem.Icon>
                         <FontIcon Glyph="&#xE7E7;" FontSize="16" AutomationProperties.AccessibilityView="Raw" />
@@ -167,8 +173,27 @@
                             </ContentControl>
                             <!-- Panels leave this cache for the host on first show. -->
                             <Grid x:Name="SettingsCategoryPanelCache" Visibility="Collapsed">
-                                <StackPanel x:Name="DetectionCategoryPanel" Spacing="16">
-                            <StackPanel x:Name="ThresholdsSection" Spacing="8">
+                                <StackPanel x:Name="ArchiveSection" Spacing="12">
+                                    <TextBlock Text="数据归档" Style="{StaticResource SectionTitleTextStyle}" />
+                                    <Border Style="{StaticResource SettingsGroupStyle}">
+                                        <StackPanel Margin="18,14" Spacing="10">
+                                            <TextBlock Text="来源 · 工作台输入目录" />
+                                            <TextBlock Text="{Binding InputDirectory}" TextWrapping="Wrap" Opacity="0.75"/>
+                                            <TextBox IsEnabled="{Binding CanEditRunConfiguration}" Header="归档目录" Text="{Binding ArchiveDirectory, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" PlaceholderText="选择文件夹或填写完整路径" />
+                                            <Button Content="选择目录" Click="BrowseArchive_Click" />
+                                            <TextBlock Text="在工作台点击「归档数据」预览分类结果。确认后移动日报，保留未匹配及同名文件。" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                    </Border>
+                                    <TextBlock Text="档案迁移" Style="{StaticResource SectionTitleTextStyle}" />
+                                    <Border Style="{StaticResource SettingsGroupStyle}">
+                                        <StackPanel Margin="18,14" Spacing="10">
+                                            <TextBlock Text="将输入目录的设备设置复制到归档目录。保留原档案，跳过冲突，不移动日报。" TextWrapping="Wrap" />
+                                            <Button Content="预览档案迁移" Click="MigrateProfiles_Click" />
+                                            <TextBlock x:Name="MigrationStatus" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                    </Border>
+                                </StackPanel>
+                            <StackPanel x:Name="DeviceSection" Spacing="8">
                                 <TextBlock Text="设备档案" Style="{StaticResource SectionTitleTextStyle}" TextWrapping="Wrap" />
                                 <Border Style="{StaticResource SettingsGroupStyle}">
                                     <ContentControl Margin="18,12" HorizontalContentAlignment="Stretch" IsEnabled="{Binding CanEditRunConfiguration}">
@@ -186,6 +211,9 @@
                                     </StackPanel>
                                     </ContentControl>
                                 </Border>
+                            </StackPanel>
+                            <StackPanel x:Name="DetectionCategoryPanel" Spacing="16">
+                            <StackPanel x:Name="ThresholdsSection" Spacing="8">
                                 <TextBlock Margin="0,8,0,0" Text="检测设置" Style="{StaticResource SectionTitleTextStyle}" TextWrapping="Wrap" />
                                 <!--
                                     The threshold editors are a dense two-column grid,
@@ -458,11 +486,11 @@
                                     <controls:SettingsCard x:Name="CloseToTrayCard" Header="关闭窗口时隐藏到托盘" Description="关闭窗口后继续在托盘运行。">
                                         <ToggleSwitch IsOn="{Binding CloseToTrayOnClose, Mode=TwoWay}" AutomationProperties.Name="关闭窗口时隐藏到托盘" />
                                     </controls:SettingsCard>
-                                    <controls:SettingsCard x:Name="StartMinimizedCard" Header="启动时隐藏到托盘">
-                                        <ToggleSwitch IsOn="{Binding StartMinimizedToTray, Mode=TwoWay}" AutomationProperties.Name="启动时隐藏到托盘" />
-                                    </controls:SettingsCard>
                                     <controls:SettingsCard x:Name="StartupIntegrationCard" Header="登录后自动启动" Description="登录 Windows 后自动启动。">
                                         <ToggleSwitch IsOn="{Binding AutoStartOnSignIn, Mode=TwoWay}" AutomationProperties.Name="登录后自动启动" AutomationProperties.AutomationId="AutoStartOnSignInToggle" />
+                                    </controls:SettingsCard>
+                                    <controls:SettingsCard x:Name="StartMinimizedCard" IsEnabled="{Binding AutoStartOnSignIn}" Header="自动启动时隐藏到托盘">
+                                        <ToggleSwitch IsOn="{Binding StartMinimizedToTray, Mode=TwoWay}" AutomationProperties.Name="自动启动时隐藏到托盘" />
                                     </controls:SettingsCard>
                                     <controls:SettingsCard x:Name="AutomaticUpdateCheckCard"
                                                            Header="自动检查更新"

@@ -48,9 +48,9 @@ internal static partial class RegressionSuite
                 .ToArray();
             TestSupport.True(
                 worksheetEntries.SequenceEqual(
-                    Enumerable.Range(1, 6).Select(index => $"xl/worksheets/sheet{index}.xml"),
+                    Enumerable.Range(1, 8).Select(index => $"xl/worksheets/sheet{index}.xml"),
                     StringComparer.Ordinal),
-                "The workbook must contain exactly the six published worksheet parts.");
+                "The workbook must contain exactly the eight published worksheet parts.");
 
             XNamespace spreadsheet = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
             var workbook = LoadArchiveXml(archive, "xl/workbook.xml");
@@ -60,9 +60,9 @@ internal static partial class RegressionSuite
                 .ToArray();
             TestSupport.True(
                 sheetNames.SequenceEqual(
-                    ["检测概览", "异常明细", "设备汇总", "异常分类统计", "传感器状态", "检测配置"],
+                    ["检测概览", "异常明细", "设备汇总", "异常分类统计", "传感器状态", "检测配置", "文件清单", "设备状态"],
                     StringComparer.Ordinal),
-                "The six sheet names and their order must match the published contract.");
+                "The eight sheet names and their order must match the published contract.");
 
             var styles = LoadArchiveXml(archive, "xl/styles.xml");
             TestSupport.Equal(
@@ -213,7 +213,7 @@ internal static partial class RegressionSuite
                 !config.Descendants(spreadsheet + "autoFilter").Any(),
                 "The configuration sheet must not auto-filter its spacer row and section heading.");
 
-            foreach (var entryName in Enumerable.Range(1, 6).Select(index => $"sheet{index}.xml"))
+            foreach (var entryName in Enumerable.Range(1, 8).Select(index => $"sheet{index}.xml"))
             {
                 var worksheet = LoadArchiveXml(archive, $"xl/worksheets/{entryName}");
                 TestSupport.Equal("1", CellStyle(worksheet, "A1"), "The header cell must use style 1.");

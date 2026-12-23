@@ -22,6 +22,16 @@ public static class FeederReportReader
         return id;
     }
 
+    public static bool IsFeeder(string path)
+    {
+        if (Path.GetFileName(path).Contains("高压", StringComparison.Ordinal)) return true;
+        try { return Discover(path).Any(); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException)
+        {
+            return false;
+        }
+    }
+
     public static IEnumerable<string> Discover(string path)
     {
         var first = ReadCsv(path, CancellationToken.None, lines => lines.MoveNext() ? lines.Current.ToString() : null, headerOnly: true);
@@ -97,10 +107,12 @@ public static class FeederReportReader
         }
         var details = new List<ReportDetailPreview>();
         var checkedCircuits = 0;
+        var incomplete = false;
         var ids = Enumerable.Range(0, (header.Count - 1) / 8)
             .Select(index => CircuitAt(header, 1 + index * 8)).ToArray();
         var duplicates = ids.OfType<string>().GroupBy(id => id, StringComparer.OrdinalIgnoreCase)
             .Where(group => group.Count() > 1).Select(group => group.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        incomplete = duplicates.Count > 0;
         foreach (var duplicate in duplicates)
         {
             evidence.AddNote($"{source} 回路 {duplicate} 重名，未参与检测。");
@@ -111,6 +123,7 @@ public static class FeederReportReader
         var width = header.Count - (header[^1].Length == 0 ? 1 : 0);
         if (width <= 1 || (width - 1) % 8 != 0)
         {
+            incomplete = true;
             evidence.AddNote($"{source} 高压列组不完整，请核对八列回路模板。");
         }
         for (var i = 1; i + 7 < header.Count; i += 8)
@@ -118,6 +131,7 @@ public static class FeederReportReader
             token.ThrowIfCancellationRequested();
             if (ids[(i - 1) / 8] is not { } id)
             {
+                incomplete = true;
                 evidence.AddNote($"{source} 第 {i + 1} 列起的回路表头不匹配，未参与核对。");
                 continue;
             }
@@ -139,6 +153,7 @@ public static class FeederReportReader
             var zeroHours = 0;
             var abnormalHours = 0;
             var sampled = 0;
+            var complete = true;
             var inconsistent = 0;
             foreach (var (row, time, hour) in day.Rows)
             {
@@ -157,6 +172,7 @@ public static class FeederReportReader
                 var ia = Read(3);
                 var ib = Read(4);
                 var ic = Read(5);
+                complete &= a > 0 && b > 0 && c > 0 && ia.HasValue && ib.HasValue && ic.HasValue;
                 var before = details.Count;
                 FeederRules.Evaluate(info, id, time, limits, a, b, c, ia, ib, ic, details);
                 sampled++;
@@ -173,8 +189,9 @@ public static class FeederReportReader
             }
             if (power.Count + voltages.Count > 0)
                 checkedCircuits++;
-            if (sampled > 0 && (power.Count + voltages.Count > 0 || details.Count > start))
-                evidence.FeederDays.Add(new(fileKey, id, date, sampled, abnormalHours, details.Count - start, limits, info.RelativePath));
+            if (sampled == 0 || power.Count + voltages.Count == 0) incomplete = true;
+            if (sampled > 0)
+                evidence.FeederDays.Add(new(fileKey, id, date, sampled, abnormalHours, details.Count - start, limits, info.RelativePath, complete));
             if (zeroHours == 24) allZero.Add(id);
             evidence.ObserveFeeder(date, id, power, inconsistent);
             circuits.Add((id, kv, voltages));
@@ -214,6 +231,6 @@ public static class FeederReportReader
                 string.Join("、", details.Select(x => x.IssueType).Distinct()), detailPreview: details);
         return checkedCircuits == 0
             ? Skip($"{source} 无可检测的高压回路。")
-            : new NativeFileAnalysis("normal", $"{source} 已核对 {checkedCircuits} 个高压回路，未配置的阈值不参与判定。");
+            : new NativeFileAnalysis("normal", $"{source} 已核对 {checkedCircuits} 个高压回路，未配置的阈值不参与判定。", Incomplete: incomplete);
     }
 }

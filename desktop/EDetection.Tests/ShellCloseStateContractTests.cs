@@ -93,7 +93,7 @@ public sealed class ShellCloseStateContractTests
         var window = ReadSource("desktop/EDetection.Desktop/MainWindow.xaml.cs");
         var exitFromTray = MethodBody(window, "ExitFromTray");
 
-        var hiddenCheck = exitFromTray.IndexOf("if (_isHiddenToTray)", StringComparison.Ordinal);
+        var hiddenCheck = exitFromTray.IndexOf("if (_isHiddenToTray && (ViewModel.IsRunning || ViewModel.IsDetectionConfigDirty || Shell.HasPendingProfile))", StringComparison.Ordinal);
         var show = exitFromTray.IndexOf("ShowFromTray();", StringComparison.Ordinal);
         var arm = exitFromTray.IndexOf("_isExitRequested = true;", StringComparison.Ordinal);
         var close = exitFromTray.IndexOf("Close();", StringComparison.Ordinal);

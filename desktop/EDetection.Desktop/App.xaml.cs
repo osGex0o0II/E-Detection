@@ -9,7 +9,6 @@ namespace EDetection.Desktop;
 
 public partial class App : Application
 {
-    public const string StartupMinimizedArgument = "--startup-minimized";
     public const string BackgroundStartupArgument = "--background-startup";
 
     private const string SingleInstanceKey = "EDetection.Desktop.MainInstance";
@@ -38,9 +37,6 @@ public partial class App : Application
                 Exit();
                 return;
             }
-            var commandLineStartupMinimized = commandLineArgs.Contains(
-                StartupMinimizedArgument,
-                StringComparer.OrdinalIgnoreCase);
             var commandLineBackgroundStartup = commandLineArgs.Contains(
                 BackgroundStartupArgument,
                 StringComparer.OrdinalIgnoreCase);
@@ -56,7 +52,7 @@ public partial class App : Application
             host.Services.GetRequiredService<LegacyCredentialMigrator>().MigrateIfNeeded();
             var savedSettings = host.Services.GetRequiredService<SettingsService>().Load();
             var startMinimized = StartupLaunchPolicy.ShouldStartHidden(
-                commandLineStartupMinimized,
+                commandLineBackgroundStartup,
                 savedSettings.StartMinimizedToTray);
             CurrentWindow = host.Services.GetRequiredService<MainWindow>();
             CurrentWindow.Closed += (_, _) =>
@@ -68,6 +64,7 @@ public partial class App : Application
             var preparedForStartupHide = startMinimized
                 && CurrentWindow.PrepareForStartupHidden();
 
+            if (!preparedForStartupHide) CurrentWindow.PrepareLaunchCover();
             CurrentWindow.Activate();
 
             if (preparedForStartupHide)

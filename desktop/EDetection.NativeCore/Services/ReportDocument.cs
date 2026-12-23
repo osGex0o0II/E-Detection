@@ -9,4 +9,5 @@ internal sealed record ReportTable(
 
 internal sealed record ReportDocument(
     ReportTable Overview, ReportTable Details, ReportTable Devices,
-    ReportTable Statistics, ReportTable Sensors, ReportTable Configuration, ReportTable? Feeders = null);
+    ReportTable Statistics, ReportTable Sensors, ReportTable Configuration, ReportTable? Feeders = null,
+    ReportTable? Files = null, ReportTable? Status = null);

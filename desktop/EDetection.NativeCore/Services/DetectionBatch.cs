@@ -9,7 +9,7 @@ internal static class DetectionBatch
     internal sealed record Result(
         int NormalFiles, int SkippedFiles, int AnomalyFiles,
         List<NativeSensorStatusRow> SensorStatusRows, List<NativeSensorStatusRow> SkippedStatusRows,
-        List<ReportDetailPreview> Details);
+        List<ReportDetailPreview> Details, List<FileVerdict> Verdicts);
 
     internal static Result Analyze(
         IReadOnlyList<string> files, string inputRoot, DetectionRuleOptions config,
@@ -23,6 +23,7 @@ internal static class DetectionBatch
         var skippedStatusRows = new List<NativeSensorStatusRow>();
         var detailPreview = new List<ReportDetailPreview>();
 
+        var verdicts = new List<FileVerdict>(files.Count);
         var index = 0;
         foreach (var (source, result) in AnalyzeInOrder(files, inputRoot, config, profiles, evidence, parityTraceKey, cancellationToken))
         {
@@ -37,6 +38,7 @@ internal static class DetectionBatch
                 };
             }
 
+            verdicts.Add(FileVerdict.From(relativePath, analysis));
             if (analysis.Status == "skipped")
             {
                 skippedFiles++;
@@ -82,7 +84,7 @@ internal static class DetectionBatch
             index++;
         }
 
-        return new(normalFiles, skippedFiles, anomalyFiles, sensorStatusRows, skippedStatusRows, detailPreview);
+        return new(normalFiles, skippedFiles, anomalyFiles, sensorStatusRows, skippedStatusRows, detailPreview, verdicts);
     }
 
     // Only independent transformer work runs concurrently. Commit history, feeder comparisons
@@ -108,7 +110,7 @@ internal static class DetectionBatch
                 var source = new DetectionSourceInfo(path, file, relative, DetectionSource.ExtractLocation(path, inputRoot),
                     DetectionSource.ExtractReportDate(file, Path.GetDirectoryName(path) ?? inputRoot));
                 Action<DailyEvidence>? observe = null;
-                var analysis = file.Contains("高压", StringComparison.OrdinalIgnoreCase) ? null :
+                var analysis = FeederReportReader.IsFeeder(path) ? null :
                     TransformerFileAnalyzer.AnalyzeFile(source, config, out observe, profiles.GetValueOrDefault(key), traceKey, token);
                 pending[slot] = (source, key, analysis, observe);
             }

@@ -72,6 +72,7 @@ public partial class MainViewModel
             {
                 InputDirectory = InputDirectory,
                 OutputDirectory = OutputDirectory,
+                ArchiveDirectory = ArchiveDirectory,
                 ConfigPath = ConfigPath,
                 WriteReport = WriteReport,
                 ReportFileNameTemplate = _lastValidReportFileNameTemplate,
@@ -126,6 +127,7 @@ public partial class MainViewModel
     {
         InputDirectory = defaults.InputDirectory;
         OutputDirectory = defaults.OutputDirectory;
+        ArchiveDirectory = defaults.ArchiveDirectory;
         ConfigPath = _detectionConfig.EnsureUserConfig(defaults.ConfigPath);
         WriteReport = defaults.WriteReport;
         ReportFileNameTemplate = EDetection.NativeCore.Services.ReportFileNamePolicy.NormalizeOrDefault(

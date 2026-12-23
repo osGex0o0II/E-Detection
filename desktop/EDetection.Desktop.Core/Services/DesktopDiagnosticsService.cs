@@ -35,7 +35,7 @@ public sealed class DesktopDiagnosticsService
     public IReadOnlyList<string> ValidateRunInputs(DesktopDiagnosticsRequest request, bool prepareOutputDirectory)
     {
         var issues = new List<string>();
-        var inputIssue = ValidateInputDirectory(request.InputDirectory);
+        var inputIssue = ValidateInputDirectory(request.InputDirectory, checkWriters: true);
         if (inputIssue is not null) issues.Add(inputIssue);
         var configIssue = DetectionConfigService.ValidateConfigFile(DetectionConfigService.ResolveEffectiveConfigPath(request.ConfigPath));
         if (configIssue is not null) issues.Add(configIssue);
@@ -45,7 +45,9 @@ public sealed class DesktopDiagnosticsService
     }
 
     public static string BuildBlockStartAction(IReadOnlyList<string> issues) =>
-        issues.Any(issue => issue.Contains("CSV", StringComparison.OrdinalIgnoreCase) || issue.Contains("输入", StringComparison.OrdinalIgnoreCase))
+        issues.Any(issue => issue.Contains("正在写入", StringComparison.Ordinal))
+            ? "请等待文件写入完成，或检查读取权限后重试。"
+            : issues.Any(issue => issue.Contains("CSV", StringComparison.OrdinalIgnoreCase) || issue.Contains("输入", StringComparison.OrdinalIgnoreCase))
             ? "请选择包含 CSV 文件的输入目录。"
             : issues.Any(issue => issue.Contains("检测设置", StringComparison.OrdinalIgnoreCase)
                                   || issue.Contains("配置文件", StringComparison.OrdinalIgnoreCase))
@@ -54,20 +56,34 @@ public sealed class DesktopDiagnosticsService
 
     public static bool IsInputReady(string inputDirectory) => ValidateInputDirectory(inputDirectory) is null;
 
-    private static string? ValidateInputDirectory(string inputDirectory)
+    private static string? ValidateInputDirectory(string inputDirectory, bool checkWriters = false)
     {
         if (string.IsNullOrWhiteSpace(inputDirectory)) return "未选择输入目录";
         if (!Directory.Exists(inputDirectory)) return $"输入目录不存在: {GetLeaf(inputDirectory)}";
         try
         {
-            return Directory.EnumerateFiles(inputDirectory, "*.csv", new EnumerationOptions
+            var files = Directory.EnumerateFiles(inputDirectory, "*.csv", new EnumerationOptions
             {
                 RecurseSubdirectories = true,
                 IgnoreInaccessible = true,
                 MatchCasing = MatchCasing.CaseInsensitive,
                 AttributesToSkip = FileAttributes.ReparsePoint,
-            }).Any()
-                ? null : $"输入目录中未找到 CSV 文件: {GetLeaf(inputDirectory)}";
+            });
+            var found = false;
+            foreach (var path in files)
+            {
+                if (!checkWriters) return null;
+                found = true;
+                try
+                {
+                    using var probe = File.Open(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    return $"输入目录中的 {Path.GetFileName(path)} 正在写入或无法读取，请稍后重试";
+                }
+            }
+            return found ? null : $"输入目录中未找到 CSV 文件: {GetLeaf(inputDirectory)}";
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {

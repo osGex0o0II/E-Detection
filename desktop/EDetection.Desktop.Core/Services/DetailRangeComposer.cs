@@ -341,11 +341,7 @@ public sealed partial class DetailRangeComposer
             string.Join("；", group.Details.Select(static detail => detail.IssueDetail)));
 
     private static string ResolveDeviceKey(ReportDetailPreview detail) =>
-        DeviceIdentity.Resolve(
-            detail.SourceFile,
-            detail.RelativePath,
-            detail.Building,
-            detail.Transformer);
+        DeviceIdentity.Resolve(detail);
 
     private static bool IsUsableValue(string? value) =>
         !string.IsNullOrWhiteSpace(value) && value != "-";

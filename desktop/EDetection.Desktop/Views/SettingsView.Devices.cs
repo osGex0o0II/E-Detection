@@ -12,6 +12,16 @@ public sealed partial class SettingsView
     private string? _profileInput;
     private int _profileRequest;
     private bool _profileDirty;
+    private bool _profileStale;
+    internal bool HasPendingProfile => _profileDirty;
+
+    internal void InvalidateProfiles(bool visible)
+    {
+        _profileStale = true;
+        if (!visible || !ProfileEditor.IsLoaded || _profileDirty || _editingDevice) return;
+        if (ProfileEditor.Children.Count == 0 || _profileInput != ViewModel?.InputDirectory)
+            _ = LoadProfilesAsync();
+    }
 
     private async void BatchProfiles_Click(object sender, RoutedEventArgs args)
     {
@@ -20,7 +30,7 @@ public sealed partial class SettingsView
 
     private async void ProfileEditor_Loaded(object sender, RoutedEventArgs args)
     {
-        if (_profileInput != ViewModel?.InputDirectory || ProfileEditor.Children.Count == 0)
+        if (!_profileDirty && (_profileStale || _profileInput != ViewModel?.InputDirectory || ProfileEditor.Children.Count == 0))
             await LoadProfilesAsync();
     }
 
@@ -30,13 +40,14 @@ public sealed partial class SettingsView
         var request = ++_profileRequest;
         var input = vm.InputDirectory;
         _profileDirty = false;
+        _profileStale = false;
         _profileInput = input;
         ProfileEditor.Children.Clear();
         DeviceProfilesButton.IsEnabled = false;
         ProfileStatus.Text = "正在识别设备…";
         try
         {
-            var keys = Directory.Exists(input) ? await Task.Run(() => DeviceProfileStore.Discover(input)) : [];
+            var keys = await Task.Run(() => Directory.Exists(input) ? DeviceProfileStore.Discover(input) : Array.Empty<string>());
             if (request != _profileRequest || input != vm.InputDirectory) return;
             var profiles = string.IsNullOrWhiteSpace(input) ? new Dictionary<string, DeviceProfile>() :
                 DeviceProfiles.Load(DeviceProfileStore.PathFor(input));
@@ -53,13 +64,15 @@ public sealed partial class SettingsView
 
             var types = keys.Select(k => k.Contains('|') ? "高压回路" : "变压器").Distinct().ToArray();
             const string savedScope = "已保存档案";
-            var kind = Choice("管理范围", types.Contains("高压回路")
-                ? ["高压默认阈值", .. types, savedScope] : [.. types, savedScope]);
+            var scopes = new List<string>();
+            if (types.Contains("变压器")) scopes.AddRange((string[])["变压器", "光伏与特殊设备"]);
+            if (types.Contains("高压回路")) scopes.AddRange((string[])["高压回路", "高压默认阈值"]);
+            var showSaved = keys.Length == 0;
+            var kind = new RadioButtons { ItemsSource = scopes, MaxColumns = 2, SelectedIndex = showSaved ? -1 : 0 };
             var saved = new Button();
-            var previous = kind.SelectedItem as string;
             void UpdateCount()
             {
-                saved.Content = kind.SelectedItem as string == savedScope ? "返回设备" : $"已保存（{profiles.Count}）";
+                saved.Content = showSaved ? "返回设备" : $"已保存（{profiles.Count}）";
                 if (keys.Length == 0) ProfileStatus.Text = $"已保存 {profiles.Count} 份档案 · 当前目录未发现日报";
             }
             UpdateCount();
@@ -122,7 +135,7 @@ public sealed partial class SettingsView
                 {
                     commit.IsEnabled = false;
                     high.Visibility = low.Visibility = Visibility.Collapsed;
-                    info.Text = kind.SelectedItem as string == savedScope && profiles.Count == 0
+                    info.Text = showSaved && profiles.Count == 0
                         ? "此目录尚无档案。选择设备并保存后，可在这里查看。" : "没有匹配的设备。";
                     filling = false;
                     return;
@@ -148,14 +161,16 @@ public sealed partial class SettingsView
             }
             void Filter(string? preferred = null)
             {
-                var scope = kind.SelectedItem as string;
-                if (scope != savedScope) previous = scope;
+                var scope = showSaved ? savedScope : kind.SelectedItem as string ?? scopes[0];
                 UpdateCount();
                 var defaults = scope == "高压默认阈值";
                 device.Header = scope == savedScope ? "选择档案" : "选择设备";
                 search.Visibility = device.Visibility = defaults ? Visibility.Collapsed : Visibility.Visible;
                 IEnumerable<string> candidates = scope == savedScope
                     ? profiles.Keys.Order(StringComparer.OrdinalIgnoreCase)
+                    : scope == "光伏与特殊设备" ? keys.Where(k => !k.Contains('|') &&
+                        profiles.TryGetValue(k, out var profile) && (profile.Photovoltaic == true ||
+                            profile.ExportAllowed != null || !string.IsNullOrWhiteSpace(profile.VerifiedUpstream)))
                     : keys.Where(k => k.Contains('|') == (scope == "高压回路"));
                 var query = search.Text.Trim();
                 visible = defaults ? [DeviceProfiles.Defaults] : candidates.Where(k =>
@@ -165,15 +180,21 @@ public sealed partial class SettingsView
                 device.ItemsSource = labels.Select((label, i) => label +
                     (scope == savedScope && visible[i] != DeviceProfiles.Defaults && !keys.Contains(visible[i], StringComparer.OrdinalIgnoreCase)
                         ? " · 未在当前日报中找到" : scope != savedScope && profiles.ContainsKey(visible[i]) ? " · 已保存" : "")).ToArray();
-                device.SelectedIndex = visible.Length == 0 ? -1 : Math.Max(0, Array.IndexOf(visible, preferred));
+                device.SelectedIndex = defaults || preferred == null ? (visible.Length == 0 ? -1 : 0) :
+                    Array.FindIndex(visible, k => StringComparer.OrdinalIgnoreCase.Equals(k, preferred));
                 LoadSelection();
+                if (scope == "光伏与特殊设备" && visible.Length == 0 && query.Length == 0)
+                    info.Text = "请先在变压器中设置光伏接入、反送或上游回路并保存。";
             }
             saved.Click += (_, _) =>
             {
                 var key = SelectedKey();
                 search.Text = "";
-                kind.SelectedItem = kind.SelectedItem as string == savedScope && previous != null ? previous : savedScope;
+                showSaved = !showSaved;
+                kind.Visibility = showSaved ? Visibility.Collapsed : Visibility.Visible;
                 Filter(key);
+                if (SelectedKey() == null && visible.Length > 0)
+                    info.Text = "此范围不含原设备，请重新选择。";
             };
             device.SelectionChanged += (_, _) => LoadSelection();
             kind.SelectionChanged += (_, _) =>
@@ -198,7 +219,11 @@ public sealed partial class SettingsView
             reset.Click += (_, _) => LoadSelection();
             ProfileEditor.Children.Add(directory);
             saved.VerticalAlignment = VerticalAlignment.Bottom;
-            if (keys.Length > 0) ProfileEditor.Children.Add(Pair(kind, saved));
+            if (keys.Length > 0)
+            {
+                ProfileEditor.Children.Add(kind);
+                ProfileEditor.Children.Add(saved);
+            }
             ProfileEditor.Children.Add(search);
             ProfileEditor.Children.Add(device);
             ProfileEditor.Children.Add(low);
@@ -215,7 +240,7 @@ public sealed partial class SettingsView
                 if (!vm.CanEditRunConfiguration || vm.InputDirectory != input || SelectedKey() is not string key)
                 {
 
-                    info.Text = "检测状态或输入目录已改变，请重新进入检测设置。";
+                    info.Text = "检测状态或输入目录已改变，请重新进入设备档案。";
                     return;
                 }
                 try
@@ -237,7 +262,9 @@ public sealed partial class SettingsView
                     profiles = DeviceProfiles.Load(DeviceProfileStore.PathFor(input));
                     UpdateCount();
                     Filter(key);
-                    info.Text = profiles.ContainsKey(key) ? "设备档案已保存。" : "已清除当前档案。";
+                    info.Text = profiles.ContainsKey(key) ? "设备档案已保存。" :
+                        visible.Length == 0 ? "已清除档案，当前列表为空。" :
+                        SelectedKey() == null ? "已清除档案，请重新选择。" : "已清除当前档案。";
                 }
                 catch (ArgumentException ex)
                 {

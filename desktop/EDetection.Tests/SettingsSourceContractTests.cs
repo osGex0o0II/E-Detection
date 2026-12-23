@@ -12,6 +12,8 @@ public sealed class SettingsSourceContractTests
         var expected = new Dictionary<string, string>(StringComparer.Ordinal)
         {
             ["DefaultsSection"] = "检测",
+            ["DeviceSection"] = "设备档案",
+            ["ArchiveSection"] = "数据归档",
             ["ThresholdsSection"] = "检测",
             ["DetectionRulesSection"] = "检测",
             ["ReportsSection"] = "报告与数据",
@@ -238,7 +240,7 @@ public sealed class SettingsSourceContractTests
         var app = ReadSource("desktop/EDetection.Desktop/App.xaml.cs");
 
         Assert.Contains("StartupLaunchPolicy.ShouldStartHidden(", app);
-        Assert.Contains("commandLineStartupMinimized,", app);
+        Assert.Contains("commandLineBackgroundStartup,", app);
         Assert.DoesNotContain("commandLineBackgroundStartup\n                ||", app);
     }
 
@@ -267,11 +269,13 @@ public sealed class SettingsSourceContractTests
             @"<NavigationView.MenuItems>[\s\S]*?</NavigationView.MenuItems>").Value;
 
         Assert.NotEmpty(menu);
-        Assert.Equal(4, Regex.Matches(menu, "<NavigationViewItem ").Count);
+        Assert.Equal(6, Regex.Matches(menu, "<NavigationViewItem ").Count);
         var expectedOrder = new[]
         {
             "WindowSection",
             "DefaultsSection",
+            "DeviceSection",
+            "ArchiveSection",
             "NotificationsSection",
             "ReportsSection",
         };
@@ -1004,7 +1008,7 @@ public sealed class SettingsSourceContractTests
         foreach (var title in new[]
                  {
                      "关闭窗口时隐藏到托盘",
-                     "启动时隐藏到托盘",
+                     "自动启动时隐藏到托盘",
                      "登录后自动启动",
                      "自动检查更新",
                      "检查频率",
@@ -1028,7 +1032,7 @@ public sealed class SettingsSourceContractTests
         foreach (var header in new[]
                  {
                      "关闭窗口时隐藏到托盘",
-                     "启动时隐藏到托盘",
+                     "自动启动时隐藏到托盘",
                      "桌面通知",
                  })
         {

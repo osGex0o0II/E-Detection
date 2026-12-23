@@ -20,14 +20,21 @@ public static partial class DeviceIdentity
     private const string RootLocation = "根目录";
     private const char FieldSeparator = '\u001e';
 
+    public static bool IsFeeder(EDetection.NativeCore.Models.ReportDetailPreview detail) =>
+        detail.IssueType?.StartsWith("高压", StringComparison.Ordinal) == true ||
+        detail.SourceFile?.Contains("高压", StringComparison.Ordinal) == true;
+
+    public static string Resolve(EDetection.NativeCore.Models.ReportDetailPreview detail) =>
+        Resolve(detail.SourceFile, detail.RelativePath, detail.Building, detail.Transformer, IsFeeder(detail));
+
     public static string Resolve(
         string? sourceFile,
         string? relativePath,
         string? building,
-        string? transformer)
+        string? transformer, bool feeder = false)
     {
         var raw = Normalize(transformer);
-        if (sourceFile?.Contains("高压", StringComparison.Ordinal) == true && raw.Length > 0)
+        if ((feeder || sourceFile?.Contains("高压", StringComparison.Ordinal) == true) && raw.Length > 0)
         {
             var report = Normalize(ReportDateText.StripDateTokens(Path.GetFileNameWithoutExtension(sourceFile)));
             return $"{NormalizeDirectory(relativePath)}{FieldSeparator}{report}{FieldSeparator}{raw}";

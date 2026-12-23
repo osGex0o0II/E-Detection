@@ -302,6 +302,8 @@ public sealed partial class SettingsView
     private StackPanel GetCategoryPanel(string categorySectionName) =>
         categorySectionName switch
         {
+            "DeviceSection" => DeviceSection,
+            "ArchiveSection" => ArchiveSection,
             "ReportsSection" => ReportsCategoryPanel,
             "WindowSection" => GeneralCategoryPanel,
             "NotificationsSection" => NotificationsCategoryPanel,
