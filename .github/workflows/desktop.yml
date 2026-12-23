@@ -395,6 +395,30 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+      - name: Release candidate desktop checks
+        if: >-
+          github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository &&
+          startsWith(github.head_ref, 'release/')
+        shell: pwsh
+        timeout-minutes: 8
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $ui = 'desktop/EDetection.UiTests/bin/Debug/net11.0-windows/EDetection.UiTests.dll'
+          $app = './artifacts/desktop/win-x64/publish/E-Detection.exe'
+          $modes = @('settings-200', 'layout-200', 'contrast', 'motion', 'archive', 'empty-archive', 'saved-profile')
+          $session = (Get-Process -Id $PID).SessionId
+          if (Get-Process explorer -ErrorAction SilentlyContinue | Where-Object SessionId -eq $session) {
+              $modes += 'instance'
+          } else {
+              Write-Host '::warning::Explorer is absent. Tray activation still needs an interactive Windows session.'
+          }
+          $failures = @()
+          foreach ($mode in $modes) {
+              dotnet $ui $mode $app ./artifacts/desktop/candidate-ui 920 580
+              if ($LASTEXITCODE) { $failures += $mode }
+          }
+          if ($failures.Count) { throw "Failed desktop checks: $($failures -join ', ')" }
+
       - name: Explain build-only run
         if: ${{ !(startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '')) }}
         shell: pwsh
@@ -408,6 +432,19 @@ jobs:
               '- pushed tags matching `v*`'
               '- manual workflow runs with `release_tag` set'
           ) | Add-Content -Path $env:GITHUB_STEP_SUMMARY
+
+  verify-upgrade:
+    needs: winui-build
+    if: >-
+      (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository &&
+       startsWith(github.head_ref, 'release/')) ||
+      (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    permissions:
+      actions: read
+      contents: read
+    uses: ./.github/workflows/upgrade.yml
+    with:
+      installer_sha: ${{ needs.winui-build.outputs.installer_sha }}
 
   release:
     name: publish GitHub release
