@@ -10,10 +10,10 @@ if (args is ["tray", var package])
     return 0;
 }
 
-if (args.Length != 5 || args[0] is not ("saved-profile" or "empty-archive" or "archive" or "report" or "settings-200" or "settings" or "visual" or "layout-200" or "contrast" or "motion" or "instance" or "session" or "edits" or "close" or "preflight") ||
+if (args.Length != 5 || args[0] is not ("watch" or "saved-profile" or "empty-archive" or "archive" or "report" or "settings-200" or "settings" or "visual" or "layout-200" or "contrast" or "motion" or "instance" or "session" or "edits" or "close" or "preflight") ||
     !int.TryParse(args[3], out var width) || !int.TryParse(args[4], out var height) || width <= 0 || height <= 0)
 {
-    Console.Error.WriteLine("EDetection.UiTests saved-profile|empty-archive|archive|report|settings-200|settings|visual|layout-200|contrast|motion|instance|session|edits|close|preflight <exe> <output> <width> <height>");
+    Console.Error.WriteLine("EDetection.UiTests watch|saved-profile|empty-archive|archive|report|settings-200|settings|visual|layout-200|contrast|motion|instance|session|edits|close|preflight <exe> <output> <width> <height>");
     Console.Error.WriteLine("EDetection.UiTests tray <package>");
     return 2;
 }
@@ -30,6 +30,7 @@ try
         "archive" or "empty-archive" => Archive(),
         "saved-profile" => SavedProfile(),
         "report" => Report(),
+        "watch" => Watch(),
         "instance" => Lifecycle.Instance(app, settingsFile),
         "settings-200" or "layout-200" or "contrast" or "motion" =>
             EDetection.UiTests.Accessibility.Check(args[0], () => SettingsScale.Check(app, settingsFile, width, height, run.FullName)),
@@ -43,6 +44,59 @@ try
 finally
 {
     Directory.Delete(settings, true);
+}
+
+object Watch()
+{
+    var input = run.CreateSubdirectory("watch");
+    var archive = run.CreateSubdirectory("archive");
+    File.WriteAllText(settingsFile, JsonSerializer.Serialize(new
+    {
+        SettingsVersion = 10,
+        InputDirectory = input.FullName,
+        CloseToTrayOnClose = false,
+        EnableDesktopNotifications = false,
+        WriteReport = false
+    }));
+    using (var w = new Window(app, settings, width, height))
+    {
+        bool Enabled() => w.Named("开始检测").Current.IsEnabled;
+        Require(!Enabled(), "Empty folder enabled");
+        var nested = input.CreateSubdirectory("nested");
+        var path = Path.Combine(nested.FullName, "sample.CSV");
+        var temp = path + ".tmp";
+        File.WriteAllText(temp, "time,Uab\n0,230\n");
+        File.Move(temp, path);
+        Until(Enabled, "CSV rename into folder");
+        File.Delete(path);
+        Until(() => !Enabled(), "Deleting final CSV");
+        File.WriteAllText(path, "time,Uab\n0,230\n");
+        Until(Enabled, "CSV recreation");
+        var next = run.CreateSubdirectory("second");
+        var inputEditor = w.Editor("输入目录");
+        inputEditor.SetFocus();
+        ((ValuePattern)inputEditor.GetCurrentPattern(ValuePattern.Pattern)).SetValue(next.FullName);
+        w.Editor("归档目录").SetFocus();
+        Until(() => !Enabled(), "Switch to empty input");
+        File.WriteAllText(Path.Combine(input.FullName, "old.csv"), "time,Uab");
+        Thread.Sleep(700);
+        Require(!Enabled(), "Stale watcher changed current directory");
+        for (var i = 0; i < 300; i++)
+            File.WriteAllText(Path.Combine(next.FullName, $"{i}.csv"), "time,Uab");
+        Until(Enabled, "Batch import");
+        Directory.Move(next.FullName, Path.Combine(run.FullName, "moved"));
+        Until(() => !Enabled(), "Input directory moved", 20);
+        Directory.CreateDirectory(next.FullName);
+        File.WriteAllText(Path.Combine(next.FullName, "recovered.csv"), "time,Uab");
+        Until(Enabled, "Input directory recovered", 25);
+        var editor = (ValuePattern)w.Editor("归档目录").GetCurrentPattern(ValuePattern.Pattern);
+        editor.SetValue(archive.FullName);
+        Require(editor.Current.Value == archive.FullName, "Archive entry");
+    }
+    using var reopened = new Window(app, settings, width, height);
+    var restored = (ValuePattern)reopened.Editor("归档目录").GetCurrentPattern(ValuePattern.Pattern);
+    Require(restored.Current.Value == archive.FullName, "Archive path did not persist");
+    return new { Watch = true, ArchiveRestored = true };
 }
 
 object Report()
@@ -78,6 +132,7 @@ object Report()
         RecentReports = Array.Empty<object>()
     }));
     using var w = new Window(app, settings, width, height);
+    Until(() => w.Named("开始检测").Current.IsEnabled, "Input scan");
     Invoke(w.Named("开始检测"));
     var status = w.Get("StatusBandStatusText");
     Until(() => Regex.IsMatch(status.Current.Name, @"^检测完成，检测时间 \d{4}-\d{2}-\d{2} \d{2}:\d{2}$"), "report completion", 30);
@@ -128,7 +183,7 @@ object Archive()
     }));
     using var w = new Window(app, settings, width, height);
     Invoke(w.Get("SettingsTitleBarButton"));
-    w.Category("Detection");
+    w.Category("Devices");
     var field = w.Editor("线电压下限（kV）");
     w.Reach(field);
     w.Capture(Path.Combine(run.FullName, "profiles.png"));
@@ -167,6 +222,15 @@ object Archive()
     Until(() => File.Exists(Path.Combine(room.FullName, file)), "archive move");
     Require(!File.Exists(Path.Combine(input.FullName, file)), "source still present");
     w.Named("归档结果");
+    Invoke(w.Named("关闭"));
+    Invoke(w.Get("SettingsTitleBarButton"));
+    w.Category("Archive");
+    var migrate = w.Named("预览档案迁移");
+    w.Reach(migrate);
+    Invoke(migrate);
+    Invoke(w.Named("复制档案"));
+    w.Named("已复制 1 份档案。将工作台输入目录切换到归档目录即可查看。");
+    w.Capture(Path.Combine(run.FullName, "migration.png"));
     return new { w.ProcessId, w.Scale };
 }
 
@@ -185,7 +249,7 @@ object SavedProfile()
     }));
     using var w = new Window(app, settings, width, height);
     Invoke(w.Get("SettingsTitleBarButton"));
-    w.Category("Detection");
+    w.Category("Devices");
     const string label = "已确认的上游回路（可选）";
     var batch = w.Get("BatchProfilesButton");
     w.Reach(batch);
@@ -205,7 +269,7 @@ object SavedProfile()
     w.Named("归档数据");
     File.Move(file, Path.Combine(run.FullName, "moved.csv"));
     Invoke(w.Get("SettingsTitleBarButton"));
-    w.Category("Detection");
+    w.Category("Devices");
     w.Named("已保存 1 份档案 · 当前目录未发现日报");
     var restored = w.Editor(label);
     Require(((ValuePattern)restored.GetCurrentPattern(ValuePattern.Pattern)).Current.Value == "F1", "missing saved device");

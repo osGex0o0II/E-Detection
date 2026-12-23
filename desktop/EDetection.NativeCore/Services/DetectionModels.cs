@@ -38,7 +38,8 @@ internal sealed record NativeFileAnalysis(
     string AnomalyTypes = "",
     NativeSensorStatusRow? SensorStatus = null,
     IReadOnlyList<ReportDetailPreview>? DetailPreview = null,
-    NativeParityTrace? ParityTrace = null)
+    NativeParityTrace? ParityTrace = null,
+    bool Incomplete = false)
 {
     public NativeSensorStatusRow SensorStatus { get; } = SensorStatus ?? NativeSensorStatusRow.Empty;
 

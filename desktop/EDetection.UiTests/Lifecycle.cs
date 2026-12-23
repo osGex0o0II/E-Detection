@@ -11,6 +11,25 @@ internal static class Lifecycle
     [DllImport("user32.dll")]
     private static extern bool IsWindowVisible(nint window);
 
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern nint FindWindowEx(nint parent, nint after, string? className, string title);
+
+    [DllImport("user32.dll")]
+    private static extern uint GetWindowThreadProcessId(nint window, out uint process);
+
+    private static void TrayClick(Process process, int message)
+    {
+        nint handle = 0;
+        while ((handle = FindWindowEx(0, handle, null, "E-Detection Tray")) != 0)
+        {
+            GetWindowThreadProcessId(handle, out var owner);
+            if (owner != process.Id) continue;
+            Require(SendMessageTimeout(handle, 0x8001, 1, message, 2, 5000, out _) != 0, "Tray callback");
+            return;
+        }
+        throw new InvalidOperationException("Tray window missing");
+    }
+
     public static object Instance(string app, string file)
     {
         Process Launch(string? arg)
@@ -26,38 +45,60 @@ internal static class Lifecycle
             Require(!p.HasExited, "Primary process exited");
             return p.MainWindowHandle != 0 && IsWindowVisible(p.MainWindowHandle) && p.MainWindowTitle.Contains("E-Detection", StringComparison.Ordinal);
         }
-        foreach (var hidden in new[] { true, false })
+        foreach (var background in new[] { false, true })
         {
-            File.WriteAllText(file, JsonSerializer.Serialize(new { SettingsVersion = 10, StartMinimizedToTray = hidden, CloseToTrayOnClose = false }));
-            using var primary = Launch("--background-startup");
-            try
+            foreach (var preference in new[] { true, false })
             {
-                if (hidden)
+                var hidden = background && preference;
+                File.WriteAllText(file, JsonSerializer.Serialize(new { SettingsVersion = 10, StartMinimizedToTray = preference, CloseToTrayOnClose = false }));
+                using var primary = Launch(background ? "--background-startup" : null);
+                try
                 {
-                    Thread.Sleep(3500);
-                    Require(!VisibleWindow(primary), "Startup should be hidden");
-                    foreach (var flag in new[] { "--background-startup", null, "--startup-minimized" })
+                    if (hidden)
                     {
-                        using var duplicate = Launch(flag);
-                        if (!duplicate.WaitForExit(15000))
+                        Thread.Sleep(3500);
+                        Require(!VisibleWindow(primary), "Startup should be hidden");
+                        foreach (var flag in new[] { "--background-startup", null, "--startup-minimized" })
                         {
-                            duplicate.Kill();
-                            throw new InvalidOperationException("Duplicate did not exit");
+                            using var duplicate = Launch(flag);
+                            if (!duplicate.WaitForExit(15000))
+                            {
+                                duplicate.Kill();
+                                throw new InvalidOperationException("Duplicate did not exit");
+                            }
+                            if (flag == "--background-startup") Require(!VisibleWindow(primary), "Duplicate restored hidden window");
+                            else Until(() => VisibleWindow(primary), "Restore primary");
                         }
-                        if (flag == "--background-startup") Require(!VisibleWindow(primary), "Duplicate restored hidden window");
-                        else Until(() => VisibleWindow(primary), "Restore primary");
                     }
+                    Until(() => VisibleWindow(primary), "Visible startup", 20);
+                    Require(Native.GetWindowRect(primary.MainWindowHandle, out var rect) && rect.Right > 0 && rect.Bottom > 0, "Restored bounds");
                 }
-                Until(() => VisibleWindow(primary), "Visible startup", 20);
-                Require(Native.GetWindowRect(primary.MainWindowHandle, out var rect) && rect.Right > 0 && rect.Bottom > 0, "Restored bounds");
-            }
-            finally
-            {
-                if (!primary.HasExited && (!primary.CloseMainWindow() || !primary.WaitForExit(4000))) primary.Kill();
-                primary.WaitForExit(5000);
+                finally
+                {
+                    if (!primary.HasExited && (!primary.CloseMainWindow() || !primary.WaitForExit(4000))) primary.Kill();
+                    primary.WaitForExit(5000);
+                }
             }
         }
-        return new { Background = true, Restore = true };
+        File.WriteAllText(file, JsonSerializer.Serialize(new { SettingsVersion = 10, CloseToTrayOnClose = true }));
+        using var tray = Launch(null);
+        try
+        {
+            Until(() => VisibleWindow(tray), "Manual tray launch", 20);
+            Require(tray.CloseMainWindow(), "Hide to tray");
+            Until(() => !VisibleWindow(tray), "Hidden in tray");
+            TrayClick(tray, 0x0202);
+            Until(() => VisibleWindow(tray), "Left click restores");
+            Require(tray.CloseMainWindow(), "Hide after restore");
+            Until(() => !VisibleWindow(tray), "Hidden after restore");
+            TrayClick(tray, 0x0205);
+            Require(tray.WaitForExit(5000) && tray.ExitCode == 0, "Right click exits");
+        }
+        finally
+        {
+            if (!tray.HasExited) tray.Kill();
+        }
+        return new { Background = true, Restore = true, TrayClicks = true };
     }
 
     public static void Workbench(Window w, string output)

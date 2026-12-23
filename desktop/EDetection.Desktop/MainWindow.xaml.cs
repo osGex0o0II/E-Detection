@@ -79,7 +79,6 @@ public sealed partial class MainWindow : Window, IDisposable
         _idleIconPath = Path.Combine(AppContext.BaseDirectory, "Assets", "Icons", "app.ico");
         _runningIconPath = Path.Combine(AppContext.BaseDirectory, "Assets", "Icons", "running.ico");
         _trayIcon = new TrayIconService(
-            _windowHandle,
             _idleIconPath,
             _runningIconPath);
         _windowMessageMonitor = new WindowMessageMonitor(this);
@@ -90,16 +89,6 @@ public sealed partial class MainWindow : Window, IDisposable
             Shell.ShowWorkbench();
         };
         _trayIcon.ExitRequested += (_, _) => ExitFromTray();
-        _trayIcon.StartRequested += (_, _) =>
-        {
-            // The tray can start a run while Settings is open.  Commit visible
-            // text and NumberBox text before the start command flushes the
-            // view model.
-            CommitPendingEdits();
-            ExecuteTrayCommand(ViewModel.StartCommand);
-        };
-        _trayIcon.CancelRequested += (_, _) => ExecuteTrayCommand(ViewModel.CancelCommand);
-        _trayIcon.OpenReportRequested += (_, _) => ExecuteTrayCommand(ViewModel.OpenCurrentReportCommand);
         _desktopNotifications.Activated += DesktopNotifications_Activated;
         _desktopNotifications.Register();
         Activated += MainWindow_Activated;
@@ -133,7 +122,17 @@ public sealed partial class MainWindow : Window, IDisposable
         };
         ApplyAppearance();
         UpdateShellStatus();
-        UpdateTrayCommands();
+        ViewModel.InputFilesChanged += Shell.InvalidateProfiles;
+        ViewModel.StartInputMonitoring(DispatcherQueue);
+        Activated += RefreshOnActivation;
+    }
+
+    internal void PrepareLaunchCover() => Shell.PrepareLaunchCover();
+
+    private void RefreshOnActivation(object sender, WindowActivatedEventArgs args)
+    {
+        if (!_isClosed && !_isHiddenToTray && args.WindowActivationState != WindowActivationState.Deactivated)
+            ViewModel.RefreshInput();
     }
 
     private async void MainWindow_Activated(object sender, WindowActivatedEventArgs args)
@@ -234,7 +233,7 @@ public sealed partial class MainWindow : Window, IDisposable
             closeConfirmed: _closeConfirmed,
             exitRequested: _isExitRequested,
             isRunning: ViewModel.IsRunning,
-            isDetectionConfigDirty: ViewModel.IsDetectionConfigDirty,
+            isDetectionConfigDirty: ViewModel.IsDetectionConfigDirty || Shell.HasPendingProfile,
             closeToTrayOnClose: ViewModel.CloseToTrayOnClose);
         if (action == ShellCloseAction.PromptForUnsavedWork)
         {
@@ -271,7 +270,7 @@ public sealed partial class MainWindow : Window, IDisposable
         try
         {
             var running = ViewModel.IsRunning;
-            var dirty = ViewModel.IsDetectionConfigDirty;
+            var dirty = ViewModel.IsDetectionConfigDirty || Shell.HasPendingProfile;
             var title = running && dirty
                 ? "检测正在运行，阈值尚未保存"
                 : running
@@ -282,6 +281,11 @@ public sealed partial class MainWindow : Window, IDisposable
                 : running
                     ? "关闭窗口会终止当前检测，且不会生成未完成的报告。"
                     : "检测阈值有未保存的修改，关闭后这些修改会丢失。";
+            if (Shell.HasPendingProfile)
+            {
+                title = running ? "检测正在运行，修改尚未保存" : "修改尚未保存";
+                content = (running ? "退出会终止检测。" : "") + "退出将丢失未保存的设备档案或阈值修改。";
+            }
             var dialog = new ContentDialog
             {
                 XamlRoot = Shell.XamlRoot,
@@ -605,15 +609,6 @@ public sealed partial class MainWindow : Window, IDisposable
         if (e.PropertyName is nameof(MainViewModel.ShellStatus))
         {
             UpdateShellStatus();
-            UpdateTrayCommands();
-        }
-
-        if (e.PropertyName is nameof(MainViewModel.ReportPath)
-            or nameof(MainViewModel.SelectedReport)
-            or nameof(MainViewModel.IsDetectionConfigDirty)
-            or nameof(MainViewModel.IsRunning))
-        {
-            UpdateTrayCommands();
         }
     }
 
@@ -640,21 +635,6 @@ public sealed partial class MainWindow : Window, IDisposable
             AppWindow.SetIcon(iconPath);
             _windowShowsRunningIcon = isRunning;
             _windowIconInitialized = true;
-        }
-    }
-
-    private void UpdateTrayCommands() =>
-        _trayIcon.UpdateCommands(
-            ViewModel.StartCommand.CanExecute(null),
-            ViewModel.CancelCommand.CanExecute(null),
-            ViewModel.OpenCurrentReportCommand.CanExecute(null),
-            ViewModel.SelectedReport is not null);
-
-    private static void ExecuteTrayCommand(System.Windows.Input.ICommand command)
-    {
-        if (command.CanExecute(null))
-        {
-            command.Execute(null);
         }
     }
 
@@ -724,7 +704,7 @@ public sealed partial class MainWindow : Window, IDisposable
 
     private void ShowFromTray()
     {
-        // Notification clicks, second-instance activation and tray double
+        // Notification clicks, second-instance activation and tray single
         // clicks all land here while the workbench may already be visible.
         // Only a genuinely hidden/minimized window may receive the pending
         // poem; otherwise the visible strip must not change.
@@ -761,20 +741,14 @@ public sealed partial class MainWindow : Window, IDisposable
 
     private void ExitFromTray()
     {
-        // A hidden window cannot lay out the confirmation ContentDialog, and
-        // the dialog must be visible and interactive before it can block the
-        // exit.  Show the workbench first, then arm the exit.
-        if (_isHiddenToTray)
-        {
-            ShowFromTray();
-        }
-
         // Closing prompts when a run is active or thresholds are unsaved, so
         // those states must not be torn down here before the user confirms.
         // The shutdown path that follows a confirmed close prepares the shell.
         CancelUpdateOperations();
         StopAutomaticUpdateChecks();
         CommitPendingEdits();
+        if (_isHiddenToTray && (ViewModel.IsRunning || ViewModel.IsDetectionConfigDirty || Shell.HasPendingProfile))
+            ShowFromTray();
         _isExitRequested = true;
         if (_closeConfirmed)
         {
@@ -792,6 +766,9 @@ public sealed partial class MainWindow : Window, IDisposable
         }
 
         _shellResourcesCleanedUp = true;
+        Activated -= RefreshOnActivation;
+        ViewModel.InputFilesChanged -= Shell.InvalidateProfiles;
+        ViewModel.StopInputMonitoring();
         PrepareShellShutdown();
         StopAutomaticUpdateChecks();
         ViewModel.UpdateCheckScheduleRequested -= HandleUpdateCheckScheduleRequested;

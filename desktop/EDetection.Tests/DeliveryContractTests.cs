@@ -20,6 +20,16 @@ public sealed class DeliveryContractTests
     }
 
     [Fact]
+    public void RequiredBuildIncludesMetadataOnlyChanges()
+    {
+        var triggers = Read(".github/workflows/desktop.yml").Split("concurrency:")[0];
+        Assert.Contains("pull_request:", triggers);
+        Assert.Contains("push:", triggers);
+        Assert.DoesNotContain("paths:", triggers);
+        Assert.DoesNotContain("paths-ignore:", triggers);
+    }
+
+    [Fact]
     public void DeliveryUsesOnlyVerifiedInstaller()
     {
         var workflow = Read(".github/workflows/desktop.yml");

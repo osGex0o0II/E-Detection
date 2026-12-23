@@ -103,7 +103,7 @@ internal static class DetectionRun
             GeneratedAt = generatedAt,
         });
 
-        var (normalFiles, skippedFiles, anomalyFiles, sensorStatusRows, skippedStatusRows, detailPreview) =
+        var (normalFiles, skippedFiles, anomalyFiles, sensorStatusRows, skippedStatusRows, detailPreview, verdicts) =
             DetectionBatch.Analyze(files, inputRoot, config, profiles, evidence, parityTraceKey, progress, cancellationToken);
 
         IReadOnlyList<DeviceDay> historyDays = [];
@@ -118,10 +118,7 @@ internal static class DetectionRun
         }
 
         var anomalyRecords = detailPreview.Count;
-        if (anomalyRecords > 0
-            || evidence.FeederDays.Count > 0
-            || sensorStatusRows.Count > 0
-            || skippedFiles > 0)
+        if (files.Count > 0)
         {
             var sortedDetailPreview = detailPreview
                 .OrderBy(detail =>
@@ -174,6 +171,7 @@ internal static class DetectionRun
                     () => DetectionReportRows.BuildConfigRows(config, reportSummary, generatedAt), cancellationToken, statistics);
                 if (evidence.FeederDays.Count > 0)
                     document = document with { Feeders = new(() => FeederDay.Rows(evidence.FeederDays, cancellationToken)) };
+                document = FileVerdict.Attach(document, verdicts, evidence.FeederDays);
                 reportPath = ExcelReportWriter.Write(outputRoot, reportFileNameTemplate,
                     DateTimeOffset.UtcNow - startedAt, document, cancellationToken);
             }

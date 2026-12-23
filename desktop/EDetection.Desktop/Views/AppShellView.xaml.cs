@@ -536,6 +536,35 @@ public sealed partial class AppShellView : UserControl
         ShellSettings.CancelPoetryCrossFade();
     }
 
+    internal bool HasPendingProfile => ShellSettings.HasPendingProfile;
+
+    internal void InvalidateProfiles() => ShellSettings.InvalidateProfiles(_isSettingsPageVisible);
+
+    internal void PrepareLaunchCover()
+    {
+        if (!_motionSettings.AnimationsEnabled) return;
+        LaunchCover.Visibility = Visibility.Visible;
+        LaunchCover.Loaded += PlayLaunchTransition;
+    }
+
+    private async void PlayLaunchTransition(object sender, RoutedEventArgs args)
+    {
+        LaunchCover.Loaded -= PlayLaunchTransition;
+        try
+        {
+            if (!_motionSettings.AnimationsEnabled) return;
+            var done = new TaskCompletionSource<bool>();
+            LaunchTransition.Completed += (_, _) => done.TrySetResult(true);
+            LaunchTransition.Begin();
+            await Task.WhenAny(done.Task, Task.Delay(750));
+        }
+        catch (Exception ex) { System.Diagnostics.Debug.WriteLine(ex); }
+        finally
+        {
+            LaunchCover.Visibility = Visibility.Collapsed;
+        }
+    }
+
     private void AppShellView_Loaded(object sender, RoutedEventArgs e)
     {
         ApplyWindowTitle();

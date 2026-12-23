@@ -3,18 +3,20 @@ namespace EDetection.Tests;
 public sealed class WorkbenchInformationArchitectureTests
 {
     [Fact]
-    public void TrayCommandsAreWiredToTheMainWindow()
+    public void TrayOnlyShowsOrExits()
     {
         var tray = ReadSource("desktop/EDetection.Desktop.Core/Services/TrayIconService.cs");
         var window = ReadSource("desktop/EDetection.Desktop/MainWindow.xaml.cs");
-        foreach (var label in new[] { "开始检测", "取消检测", "打开最新报告", "打开选中报告", "ResolveCurrentIconHandle" })
+        foreach (var label in new[] { "WmLButtonUp", "WmRButtonUp", "ResolveCurrentIconHandle" })
             Assert.Contains(label, tray);
-        foreach (var action in new[] { "StartRequested", "CancelRequested", "OpenReportRequested" })
+        foreach (var action in new[] { "ShowRequested", "ExitRequested" })
         {
             Assert.Contains(action, tray);
             Assert.Contains($"_trayIcon.{action} +=", window);
         }
-        foreach (var token in new[] { "ViewModel.StartCommand", "ViewModel.CancelCommand", "ViewModel.OpenCurrentReportCommand", "running.ico", "UpdateWindowIcon", "UpdateTrayCommands" })
+        Assert.DoesNotContain("TrackPopupMenu", tray);
+        Assert.DoesNotContain("DoubleClick", tray);
+        foreach (var token in new[] { "running.ico", "UpdateWindowIcon" })
             Assert.Contains(token, window);
     }
 

@@ -307,7 +307,10 @@ internal static class TransformerFileAnalyzer
                 sensorStatus,
                 detailPreview,
                 parityTrace)
-            : NativeFileAnalysis.Normal(fileName, sensorMissing, sensorStatus, parityTrace);
+            : NativeFileAnalysis.Normal(fileName, sensorMissing, sensorStatus, parityTrace) with
+            {
+                Incomplete = offlineInvalidCounts.Values.Any(count => count > 0)
+            };
     }
 
     private static void CopyValues(Dictionary<string, double> source, Dictionary<string, double> target)

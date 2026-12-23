@@ -12,10 +12,15 @@ internal static class ExcelReportWriter
     internal static string Write(string outputRoot, string? reportFileNameTemplate, TimeSpan elapsed,
         ReportDocument document, CancellationToken cancellationToken)
     {
-        ReportTable[] sheets = [document.Overview, document.Details, document.Devices,
-            document.Statistics, document.Sensors, document.Configuration];
-        var includeFeeders = document.Feeders != null;
-        if (document.Feeders is { } feeders) sheets = [.. sheets, feeders];
+        List<(string Name, ReportTable Table)> sheets =
+        [
+            ("检测概览", document.Overview), ("异常明细", document.Details), ("设备汇总", document.Devices),
+            ("异常分类统计", document.Statistics), ("传感器状态", document.Sensors), ("检测配置", document.Configuration)
+        ];
+        if (document.Feeders is { } feeders) sheets.Add(("高压回路趋势", feeders));
+        if (document.Files is { } files) sheets.Add(("文件清单", files));
+        if (document.Status is { } status) sheets.Add(("设备状态", status));
+        var names = sheets.Select(x => x.Name).ToArray();
         cancellationToken.ThrowIfCancellationRequested();
         Directory.CreateDirectory(outputRoot);
         if (!ReportFileNamePolicy.TryResolveTemplate(
@@ -55,12 +60,7 @@ internal static class ExcelReportWriter
               <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
               <Default Extension="xml" ContentType="application/xml"/>
               <Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>
-              <Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
-              <Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
-              <Override PartName="/xl/worksheets/sheet3.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
-              <Override PartName="/xl/worksheets/sheet4.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
-              <Override PartName="/xl/worksheets/sheet5.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
-              <Override PartName="/xl/worksheets/sheet6.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>{(includeFeeders ? "<Override PartName=\"/xl/worksheets/sheet7.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\"/>" : "")}
+              {string.Concat(names.Select((_, i) => $"<Override PartName=\"/xl/worksheets/sheet{i + 1}.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\"/>"))}
               <Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>
             </Types>
             """);
@@ -73,15 +73,15 @@ internal static class ExcelReportWriter
               <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>
             </Relationships>
             """);
-                AddZipEntry(archive, "xl/workbook.xml", BuildWorkbookXml(includeFeeders));
-                AddZipEntry(archive, "xl/_rels/workbook.xml.rels", BuildWorkbookRelationshipsXml(includeFeeders));
+                AddZipEntry(archive, "xl/workbook.xml", BuildWorkbookXml(names));
+                AddZipEntry(archive, "xl/_rels/workbook.xml.rels", BuildWorkbookRelationshipsXml(names));
                 AddZipEntry(archive, "xl/styles.xml", BuildStylesXml());
 
                 cancellationToken.ThrowIfCancellationRequested();
-                for (var index = 0; index < sheets.Length; index++)
+                for (var index = 0; index < sheets.Count; index++)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
-                    var table = sheets[index];
+                    var table = sheets[index].Table;
                     var rows = table.Rows();
                     var entry = archive.CreateEntry($"xl/worksheets/sheet{index + 1}.xml");
                     using var writer = new StreamWriter(entry.Open(), new UTF8Encoding(false), 16 * 1024);
@@ -98,7 +98,7 @@ internal static class ExcelReportWriter
                 cancellationToken.ThrowIfCancellationRequested();
             }
 
-            ValidateWorkbookArchive(temporaryPath, cancellationToken, includeFeeders);
+            ValidateWorkbookArchive(temporaryPath, cancellationToken, names);
             cancellationToken.ThrowIfCancellationRequested();
             reportPath = PublishReportFile(
                 temporaryPath,
@@ -163,7 +163,7 @@ internal static class ExcelReportWriter
         throw new IOException("报告文件重名冲突过多，无法写入。");
     }
 
-    private static void ValidateWorkbookArchive(string path, CancellationToken cancellationToken, bool includeFeeders)
+    private static void ValidateWorkbookArchive(string path, CancellationToken cancellationToken, string[] names)
     {
         string[] requiredEntries =
         [
@@ -172,15 +172,9 @@ internal static class ExcelReportWriter
             "xl/workbook.xml",
             "xl/_rels/workbook.xml.rels",
             "xl/styles.xml",
-            "xl/worksheets/sheet1.xml",
-            "xl/worksheets/sheet2.xml",
-            "xl/worksheets/sheet3.xml",
-            "xl/worksheets/sheet4.xml",
-            "xl/worksheets/sheet5.xml",
-            "xl/worksheets/sheet6.xml",
+            .. names.Select((_, i) => $"xl/worksheets/sheet{i + 1}.xml"),
         ];
         using var archive = ZipFile.OpenRead(path);
-        if (includeFeeders) requiredEntries = [.. requiredEntries, "xl/worksheets/sheet7.xml"];
         foreach (var entryName in requiredEntries)
         {
             var entry = archive.GetEntry(entryName);
@@ -215,17 +209,7 @@ internal static class ExcelReportWriter
             .Descendants(spreadsheet + "sheet")
             .Select(static sheet => (string?)sheet.Attribute("name"))
             .ToArray();
-        string[] expectedSheetNames =
-        [
-            "检测概览",
-            "异常明细",
-            "设备汇总",
-            "异常分类统计",
-            "传感器状态",
-            "检测配置",
-        ];
-        if (includeFeeders) expectedSheetNames = [.. expectedSheetNames, "高压回路趋势"];
-        if (!sheetNames.SequenceEqual(expectedSheetNames, StringComparer.Ordinal))
+        if (!sheetNames.SequenceEqual(names, StringComparer.Ordinal))
         {
             throw new InvalidDataException("报告工作簿工作表名称或顺序不符合报告契约。");
         }
@@ -252,32 +236,22 @@ internal static class ExcelReportWriter
         writer.Write(content);
     }
 
-    private static string BuildWorkbookXml(bool includeFeeders) =>
+    private static string BuildWorkbookXml(string[] names) =>
         $"""
         <?xml version="1.0" encoding="UTF-8"?>
         <workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
           <sheets>
-            <sheet name="检测概览" sheetId="1" r:id="rId1"/>
-            <sheet name="异常明细" sheetId="2" r:id="rId2"/>
-            <sheet name="设备汇总" sheetId="3" r:id="rId3"/>
-            <sheet name="异常分类统计" sheetId="4" r:id="rId4"/>
-            <sheet name="传感器状态" sheetId="5" r:id="rId5"/>
-            <sheet name="检测配置" sheetId="6" r:id="rId6"/>{(includeFeeders ? "<sheet name=\"高压回路趋势\" sheetId=\"7\" r:id=\"rId8\"/>" : "")}
+            {string.Concat(names.Select((name, i) => $"<sheet name=\"{name}\" sheetId=\"{i + 1}\" r:id=\"rId{i + 1}\"/>"))}
           </sheets>
         </workbook>
         """;
 
-    private static string BuildWorkbookRelationshipsXml(bool includeFeeders) =>
+    private static string BuildWorkbookRelationshipsXml(string[] names) =>
         $"""
         <?xml version="1.0" encoding="UTF-8"?>
         <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
-          <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>
-          <Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/>
-          <Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet3.xml"/>
-          <Relationship Id="rId4" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet4.xml"/>
-          <Relationship Id="rId5" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet5.xml"/>
-          <Relationship Id="rId6" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet6.xml"/>{(includeFeeders ? "<Relationship Id=\"rId8\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet7.xml\"/>" : "")}
-          <Relationship Id="rId7" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>
+          {string.Concat(names.Select((_, i) => $"<Relationship Id=\"rId{i + 1}\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet{i + 1}.xml\"/>"))}
+          <Relationship Id="styles" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>
         </Relationships>
         """;
 

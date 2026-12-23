@@ -106,6 +106,7 @@ public partial class MainViewModel
         var saved = _settings.Load();
         InputDirectory = saved.InputDirectory;
         OutputDirectory = saved.OutputDirectory;
+        ArchiveDirectory = saved.ArchiveDirectory;
         InitializeDetectionConfig(saved.ConfigPath);
         WriteReport = saved.WriteReport;
         ReportFileNameTemplate = EDetection.NativeCore.Services.ReportFileNamePolicy.NormalizeOrDefault(
@@ -177,9 +178,9 @@ public partial class MainViewModel
 
     public bool HasSelectedReport => SelectedReport is not null;
 
-    public bool IsIdle => !IsRunning;
+    public bool IsIdle => !IsRunning && !IsCheckingInput;
 
-    public bool CanEditRunConfiguration => !IsRunning;
+    public bool CanEditRunConfiguration => IsIdle;
 
     // Settings stay reachable during a run, but several controls silently
     // grey out.  A banner explains why instead of leaving dead controls.
@@ -393,7 +394,7 @@ public partial class MainViewModel
 
             if (!IsLocalInputReady())
             {
-                return "请选择输入目录后开始检测。";
+                return string.IsNullOrWhiteSpace(InputDirectory) ? "请选择输入目录后开始检测。" : Diagnostics.InputText;
             }
 
             if (!IsConfigReady())

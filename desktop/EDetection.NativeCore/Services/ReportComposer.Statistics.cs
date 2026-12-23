@@ -22,11 +22,7 @@ internal static partial class ReportComposer
         CancellationToken cancellationToken)
     {
         return details
-            .GroupBy(static detail => DeviceIdentity.Resolve(
-                detail.SourceFile,
-                detail.RelativePath,
-                detail.Building,
-                detail.Transformer))
+            .GroupBy(static detail => DeviceIdentity.Resolve(detail))
             .Select(group =>
             {
                 cancellationToken.ThrowIfCancellationRequested();

@@ -325,11 +325,7 @@ public sealed partial class ReportSummaryComposer
             var devices = details
                 .Select(static detail => new
                 {
-                    Key = DeviceIdentity.Resolve(
-                        detail.SourceFile,
-                        detail.RelativePath,
-                        detail.Building,
-                        detail.Transformer),
+                    Key = DeviceIdentity.Resolve(detail),
                     Location = NormalizeScopeLocation(LocationDisplayFormatter.FormatBusinessLocation(
                         detail.SourceFile,
                         detail.RelativePath,

@@ -1,6 +1,11 @@
 name: Desktop upgrade verification
 
 on:
+  workflow_call:
+    inputs:
+      installer_sha:
+        required: true
+        type: string
   workflow_dispatch:
     inputs:
       build_run:
@@ -14,7 +19,10 @@ permissions:
 
 jobs:
   upgrade:
-    if: github.ref == 'refs/heads/main'
+    if: >-
+      github.ref == 'refs/heads/main' ||
+      (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository &&
+       startsWith(github.head_ref, 'release/'))
     runs-on: windows-latest
     timeout-minutes: 12
     steps:
@@ -23,18 +31,27 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           BUILD_RUN: ${{ inputs.build_run }}
+          EXPECTED_SHA: ${{ inputs.installer_sha }}
         run: |
           $ErrorActionPreference = 'Stop'
-          if ($env:BUILD_RUN -notmatch '^[0-9]+$') { throw 'Invalid run ID' }
-          $run = gh api "repos/$env:GITHUB_REPOSITORY/actions/runs/$env:BUILD_RUN" | ConvertFrom-Json
-          if ($run.path -ne '.github/workflows/desktop.yml' -or $run.event -ne 'push' -or
-              $run.head_branch -ne 'main' -or $run.head_repository.full_name -ne $env:GITHUB_REPOSITORY -or
-              $run.conclusion -ne 'success') { throw 'Expected a successful main desktop build' }
-          Write-Host "Testing commit $($run.head_sha)"
+          if ($env:GITHUB_EVENT_NAME -eq 'workflow_dispatch') {
+              if ($env:BUILD_RUN -notmatch '^[0-9]+$') { throw 'Invalid run ID' }
+              $run = gh api "repos/$env:GITHUB_REPOSITORY/actions/runs/$env:BUILD_RUN" | ConvertFrom-Json
+              if ($run.path -ne '.github/workflows/desktop.yml' -or $run.event -ne 'push' -or
+                  $run.head_branch -ne 'main' -or $run.head_repository.full_name -ne $env:GITHUB_REPOSITORY -or
+                  $run.conclusion -ne 'success') { throw 'Expected a successful main desktop build' }
+              Write-Host "Testing commit $($run.head_sha)"
+          } else {
+              if ($env:EXPECTED_SHA -notmatch '^[a-f0-9]{64}$') { throw 'Missing installer hash' }
+              $env:BUILD_RUN = $env:GITHUB_RUN_ID
+          }
           gh run download $env:BUILD_RUN --repo $env:GITHUB_REPOSITORY --name E-Detection-Setup --dir candidate
           if ($LASTEXITCODE) { throw 'Candidate download failed' }
           $files = @(Get-ChildItem ./candidate -Recurse -File)
           if ($files.Count -ne 1 -or $files[0].Name -cne 'E-Detection-Setup.exe') { throw 'Unexpected installer assets' }
+          if ($env:EXPECTED_SHA -and (Get-FileHash $files[0].FullName -Algorithm SHA256).Hash -ne $env:EXPECTED_SHA) {
+              throw 'Candidate installer hash mismatch'
+          }
           $release = gh api "repos/$env:GITHUB_REPOSITORY/releases/latest" | ConvertFrom-Json
           if ($LASTEXITCODE -or $release.immutable -ne $true -or $release.tag_name -notmatch '^v[0-9]+[.][0-9]+[.][0-9]+$') {
               throw 'Expected an immutable stable release'

@@ -110,7 +110,8 @@
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <TextBox x:Name="ArchivePath" PlaceholderText="选择已有分类的文件夹" IsEnabled="{Binding CanEditRunConfiguration}"
+                            <TextBox x:Name="ArchivePath" Text="{Binding ArchiveDirectory, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                                     PlaceholderText="选择空目录或已有分类的目录" IsEnabled="{Binding CanEditRunConfiguration}"
                                      AutomationProperties.Name="归档目录" CornerRadius="4,0,0,4" />
                             <Button Grid.Column="1" Click="ChooseArchive_Click" AutomationProperties.Name="选择归档目录" IsEnabled="{Binding CanEditRunConfiguration}"
                                     Style="{StaticResource PathTrailingButtonStyle}" ToolTipService.ToolTip="选择归档目录">

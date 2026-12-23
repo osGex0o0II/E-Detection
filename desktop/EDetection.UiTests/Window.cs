@@ -132,8 +132,18 @@ internal sealed class Window : IDisposable
 
     public void Reach(AutomationElement item)
     {
-        Scroll(item);
-        Until(() => Visible(item), item.Current.Name + " in viewport", 3);
+        // Validation text can resize the form after the first ScrollIntoView.
+        // Re-read bounds after layout and retry only while the target is clipped.
+        var name = item.Current.Name;
+        Until(() =>
+        {
+            if (Visible(item)) return true;
+            Scroll(item);
+            if (Visible(item)) return true;
+            if (item.Current.IsEnabled && item.Current.IsKeyboardFocusable && !item.Current.HasKeyboardFocus)
+                item.SetFocus();
+            return Visible(item);
+        }, name + " in viewport", 6);
     }
 
     public void Capture(string path)

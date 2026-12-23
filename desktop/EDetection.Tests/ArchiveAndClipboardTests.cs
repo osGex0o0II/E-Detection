@@ -6,6 +6,90 @@ namespace EDetection.Tests;
 public sealed class ArchiveAndClipboardTests
 {
     [Fact]
+    public void VerifiedTransferPreservesSourceWhenDigestChanges()
+    {
+        using var root = new TemporaryDirectory();
+        var source = Path.Combine(root.Path, "source.csv");
+        var target = Path.Combine(root.Path, "target.csv");
+        File.WriteAllText(source, "test");
+        var digest = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(source)));
+        var entry = new ReportArchive.Entry(source, target, "", 4, File.GetLastWriteTimeUtc(source), digest);
+        Assert.Throws<IOException>(() => ReportArchive.CopyVerified(entry with { Digest = "changed" }));
+        Assert.False(File.Exists(target));
+        Assert.True(File.Exists(source));
+        ReportArchive.CopyVerified(entry);
+        Assert.False(File.Exists(source));
+        Assert.Equal("test", File.ReadAllText(target));
+    }
+
+    [Fact]
+    public void MigrationMapsUniqueLeafAndRejectsStalePlan()
+    {
+        using var root = new TemporaryDirectory();
+        var input = Directory.CreateDirectory(Path.Combine(root.Path, "source")).FullName;
+        var target = Path.Combine(root.Path, "target");
+        ReportArchive.CreateRoot(target);
+        var room = Directory.CreateDirectory(Path.Combine(target, "room"));
+        File.WriteAllText(Path.Combine(room.FullName, "A运行日报_20261218.csv"), "time,Uab\n0,380");
+        var sourceFile = DeviceProfileStore.PathFor(input);
+        var targetFile = DeviceProfileStore.PathFor(target);
+        try
+        {
+            DeviceProfileStore.Write(sourceFile, ["A运行日报"], _ => new(Photovoltaic: true));
+            var plan = ProfileMigration.Preview(input, target);
+            Assert.Equal("room/A运行日报", Assert.Single(plan.Changes).Target);
+            DeviceProfileStore.Write(sourceFile, ["A运行日报"], _ => new(ExportAllowed: true));
+            Assert.Throws<IOException>(() => ProfileMigration.Apply(plan));
+            Assert.False(File.Exists(targetFile));
+            Assert.Equal(1, ProfileMigration.Apply(ProfileMigration.Preview(input, target)));
+            Assert.True(File.Exists(sourceFile));
+            Assert.Equal(0, ProfileMigration.Apply(ProfileMigration.Preview(input, target)));
+        }
+        finally
+        {
+            if (File.Exists(sourceFile)) File.Delete(sourceFile);
+            if (File.Exists(targetFile)) File.Delete(targetFile);
+        }
+    }
+
+    [Theory]
+    [InlineData("new", "同名内容不同")]
+    [InlineData("old", "内容相同")]
+    public void ExistingReportIsNeverOverwritten(string data, string expected)
+    {
+        using var root = new TemporaryDirectory();
+        var input = Directory.CreateDirectory(Path.Combine(root.Path, "input"));
+        var target = Directory.CreateDirectory(Path.Combine(root.Path, "archive"));
+        var room = target.CreateSubdirectory("room");
+        const string name = "A运行日报_20261218.csv";
+        File.WriteAllText(Path.Combine(room.FullName, name), "old");
+        File.WriteAllText(Path.Combine(input.FullName, name), data);
+        var plan = ReportArchive.Preview(input.FullName, target.FullName);
+        Assert.Contains(expected, Assert.Single(ReportArchive.Move(plan)).Reason);
+        Assert.Equal("old", File.ReadAllText(Path.Combine(room.FullName, name)));
+        Assert.Equal(data, File.ReadAllText(Path.Combine(input.FullName, name)));
+    }
+
+    [Fact]
+    public void FirstArchiveExplainsDuplicateReportsWithoutMovingThem()
+    {
+        var root = Directory.CreateTempSubdirectory();
+        try
+        {
+            var input = root.CreateSubdirectory("in");
+            var archive = root.CreateSubdirectory("out");
+            foreach (var folder in new[] { "a", "b" })
+                File.WriteAllText(Path.Combine(input.CreateSubdirectory(folder).FullName, "A运行日报_20261218.csv"), folder);
+            var plan = ReportArchive.Preview(input.FullName, archive.FullName);
+            Assert.True(plan.Initialize);
+            Assert.All(plan.Files, file => Assert.Null(file.Destination));
+            Assert.Contains("来源重名 2 份", ReportArchive.NoMoveMessage(plan));
+            Assert.Empty(archive.GetFileSystemInfos());
+        }
+        finally { root.Delete(true); }
+    }
+
+    [Fact]
     public void ArchivePreservesDistinctDeviceSeparators()
     {
         var root = Directory.CreateTempSubdirectory();

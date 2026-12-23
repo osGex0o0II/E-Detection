@@ -9,7 +9,7 @@ public static class ReportArchive
 
     private static readonly StringComparer Paths = StringComparer.OrdinalIgnoreCase;
 
-    private static string DirectoryPath(string path)
+    internal static string DirectoryPath(string path)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         if (!Path.IsPathFullyQualified(path)) throw new ArgumentException("请选择完整的文件夹路径。");
@@ -18,6 +18,15 @@ public static class ReportArchive
             if (!dir.Exists || dir.Attributes.HasFlag(FileAttributes.ReparsePoint))
                 throw new IOException("请选择可访问的普通文件夹。");
         return full;
+    }
+
+    public static void CreateRoot(string path)
+    {
+        if (!Path.IsPathFullyQualified(path)) throw new ArgumentException("请选择完整路径。");
+        var full = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
+        DirectoryPath(Path.GetDirectoryName(full) ?? "");
+        Directory.CreateDirectory(full);
+        DirectoryPath(full);
     }
 
     private static bool Inside(string directory, string root)
@@ -70,7 +79,7 @@ public static class ReportArchive
             var key = Key(path);
             var folders = history[key].Distinct(Paths).Take(2).ToArray();
             var firstReport = initialize && key.EndsWith("运行日报", StringComparison.Ordinal) &&
-                key.Length > "运行日报".Length && !key.Contains('.') && key.IndexOfAny(Path.GetInvalidFileNameChars()) < 0;
+                key.Length > "运行日报".Length && key[0] != '.' && key.IndexOfAny(Path.GetInvalidFileNameChars()) < 0;
             var dest = firstReport ? Path.Combine(root, key, file.Name) :
                 folders.Length == 1 ? Path.Combine(folders[0], file.Name) : null;
             var reason = key.Length == 0 ? "未识别设备或日期" :
@@ -78,6 +87,19 @@ public static class ReportArchive
                 !initialize && folders.Length == 0 ? "无历史匹配" :
                 folders.Length > 1 ? "匹配多个目录" :
                 File.Exists(dest) || Directory.Exists(dest) ? "目标已存在" : "";
+            if (captureDigest && reason == "目标已存在" && File.Exists(dest))
+            {
+                try
+                {
+                    if (!File.GetAttributes(dest).HasFlag(FileAttributes.ReparsePoint))
+                        reason = file.Length == new FileInfo(dest).Length && Digest(path) == Digest(dest)
+                            ? "内容相同，保留来源" : "同名内容不同，不覆盖";
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    reason = "同名文件无法核对，保留来源";
+                }
+            }
             string? digest = null;
             if (captureDigest && reason.Length == 0)
             {
@@ -96,10 +118,54 @@ public static class ReportArchive
             ? f with { Destination = null, Reason = "来源重名" } : f).ToArray(), initialize);
     }
 
+    public static string NoMoveMessage(Plan plan)
+    {
+        if (plan.Initialize && plan.Files.Count > 0 &&
+            plan.Files.All(f => f.Reason is "未识别设备或日期" or "首次归档仅识别带日期的运行日报"))
+            return "未找到带日期的运行日报，未创建文件夹。请核对文件名，例如「设备运行日报_20261218.csv」。";
+
+        var reasons = plan.Files.GroupBy(f => f.Reason).Select(g => $"{g.Key} {g.Count()} 份");
+        return "没有可安全移动的文件。" + string.Join("，", reasons) +
+            (plan.Files.Any(f => f.Reason == "无历史匹配") ? "。请在对应子目录放入同设备的历史日报后重试。" : "");
+    }
+
+    internal static void CopyVerified(Entry file)
+    {
+        var target = file.Destination ?? throw new ArgumentException("缺少归档路径。");
+        var temp = target + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        using var source = new FileStream(file.Source, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
+        var created = false;
+        try
+        {
+            using (var output = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            {
+                created = true;
+                source.CopyTo(output);
+                output.Flush(true);
+            }
+            if (Digest(temp) != file.Digest) throw new IOException("复制校验失败。");
+            File.Move(temp, target, overwrite: false);
+            created = false;
+            using var verified = File.OpenRead(target);
+            if (Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(verified)) != file.Digest ||
+                Digest(file.Source) != file.Digest) throw new IOException("文件已变化。");
+            File.Delete(file.Source);
+        }
+        finally
+        {
+            if (created) File.Delete(temp);
+        }
+    }
+
     public static IReadOnlyList<Entry> Move(Plan plan)
     {
         var refreshed = Scan(plan.Input, plan.Root, false);
         var current = refreshed.Files.ToHashSet();
+        var volume = Path.GetPathRoot(plan.Root);
+        if (volume != null && !Paths.Equals(volume, Path.GetPathRoot(plan.Input)) &&
+            !volume.StartsWith(@"\\", StringComparison.Ordinal) &&
+            new DriveInfo(volume).AvailableFreeSpace < plan.Files.Where(f => f.Destination != null).Sum(f => f.Size))
+            throw new IOException("归档磁盘空间不足。");
         var created = new HashSet<string>(Paths);
         var results = new List<Entry>();
         foreach (var file in plan.Files)
@@ -130,7 +196,15 @@ public static class ReportArchive
                     created.Add(target);
                 }
                 DirectoryPath(target);
-                File.Move(file.Source, file.Destination, overwrite: false);
+                if (Paths.Equals(Path.GetPathRoot(file.Source), Path.GetPathRoot(file.Destination)))
+                    File.Move(file.Source, file.Destination, overwrite: false);
+                else
+                    CopyVerified(file);
+                if (File.Exists(file.Source))
+                {
+                    results.Add(file with { Reason = "目标已复制，来源仍保留" });
+                    continue;
+                }
                 results.Add(file);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

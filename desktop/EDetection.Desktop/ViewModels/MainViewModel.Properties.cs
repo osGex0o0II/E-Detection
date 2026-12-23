@@ -38,6 +38,11 @@ public partial class MainViewModel
     public partial string OutputDirectory { get; set; } = "";
 
     [ObservableProperty]
+    public partial string ArchiveDirectory { get; set; } = "";
+
+    partial void OnArchiveDirectoryChanged(string value) => SavePreferenceSettings();
+
+    [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(StartCommand))]
     [NotifyPropertyChangedFor(nameof(RunSetupReadinessText))]
     [NotifyPropertyChangedFor(nameof(RunSetupReadinessDetailText))]
@@ -558,7 +563,7 @@ public partial class MainViewModel
 
     partial void OnInputDirectoryChanged(string value)
     {
-        RefreshLocalDiagnostics();
+        RestartInputMonitor();
         SavePreferenceSettings();
     }
 

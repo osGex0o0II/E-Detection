@@ -58,19 +58,32 @@ public partial class MainViewModel
         CopyFilteredLogsCommand.NotifyCanExecuteChanged();
     }
 
-    private Task<bool> EnsureReadyToStartAsync()
+    private async Task<bool> EnsureReadyToStartAsync()
     {
+        var request = BuildDiagnosticsRequest();
+        var epoch = _inputEpoch;
+        IReadOnlyList<string> issues;
+        IsCheckingInput = true;
+        try
+        {
+            issues = await Task.Run(() => _diagnostics.ValidateRunInputs(request, prepareOutputDirectory: true));
+        }
+        finally { IsCheckingInput = false; }
+        if (_inputStopped || epoch != _inputEpoch || !request.Equals(BuildDiagnosticsRequest()))
+        {
+            if (!_inputStopped) BlockStart("目录或设置已变化", "请重新开始检测。");
+            return false;
+        }
         RefreshLocalDiagnostics();
-        var issues = _diagnostics.ValidateRunInputs(BuildDiagnosticsRequest(), prepareOutputDirectory: true);
         if (issues.Count > 0)
         {
             BlockStart(issues);
-            return Task.FromResult(false);
+            return false;
         }
 
         LastFailureText = "暂无失败";
         AddLog("状态检查", "检测功能已就绪。");
-        return Task.FromResult(true);
+        return true;
     }
 
     [RelayCommand]
@@ -80,12 +93,96 @@ public partial class MainViewModel
         AddLog("状态检查", "检测功能已就绪。");
     }
 
-    private void RefreshLocalDiagnostics()
+    private InputDirectoryMonitor? _inputMonitor;
+    private Microsoft.UI.Dispatching.DispatcherQueue? _inputQueue;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanEditRunConfiguration))]
+    [NotifyPropertyChangedFor(nameof(IsIdle))]
+    public partial bool IsCheckingInput { get; set; }
+
+    private bool _inputReady;
+    private bool _inputStopped;
+    private int _inputEpoch;
+    private int _scanRevision;
+    private bool _scanning;
+    internal event Action? InputFilesChanged;
+
+    internal void StartInputMonitoring(Microsoft.UI.Dispatching.DispatcherQueue queue)
     {
-        var snapshot = _diagnostics.BuildLocalSnapshot(BuildDiagnosticsRequest());
-        Diagnostics.ApplyLocalSnapshot(snapshot);
-        OnPropertyChanged(nameof(RunSetupReadinessText));
-        OnPropertyChanged(nameof(RunSetupReadinessDetailText));
+        _inputQueue = queue;
+        RestartInputMonitor();
+    }
+
+    internal void StopInputMonitoring()
+    {
+        _inputStopped = true;
+        _inputEpoch++;
+        _inputMonitor?.Dispose();
+        _inputMonitor = null;
+    }
+
+    private void RestartInputMonitor()
+    {
+        var epoch = ++_inputEpoch;
+        _inputMonitor?.Dispose();
+        _inputMonitor = null;
+        _inputReady = false;
+        _scanRevision++;
+        if (_inputStopped || _inputQueue is not { } queue) return;
+        StartCommand.NotifyCanExecuteChanged();
+        if (string.IsNullOrWhiteSpace(InputDirectory))
+        {
+            RefreshInput();
+            return;
+        }
+        _inputMonitor = new InputDirectoryMonitor(InputDirectory, () => queue.TryEnqueue(() =>
+        {
+            if (epoch != _inputEpoch) return;
+            RefreshInput();
+            InputFilesChanged?.Invoke();
+        }));
+    }
+
+    internal void RefreshInput()
+    {
+        RefreshLocalDiagnostics();
+    }
+
+    // Serialize slow share scans. A newer request supersedes any result still in flight.
+    private async void RefreshLocalDiagnostics()
+    {
+        if (_inputStopped || _inputQueue == null) return;
+        _scanRevision++;
+        if (_scanning) return;
+        _scanning = true;
+        try
+        {
+            while (!_inputStopped)
+            {
+                var revision = _scanRevision;
+                var request = BuildDiagnosticsRequest();
+                DesktopDiagnosticsSnapshot? snapshot = null;
+                try
+                {
+                    snapshot = await Task.Run(() => _diagnostics.BuildLocalSnapshot(request));
+                }
+                catch (Exception ex) when (ex is IOException or ArgumentException or UnauthorizedAccessException or NotSupportedException)
+                {
+                    Debug.WriteLine(ex);
+                }
+                if (_inputStopped) return;
+                if (revision != _scanRevision || !request.Equals(BuildDiagnosticsRequest())) continue;
+                _inputReady = snapshot?.IsInputReady == true;
+                if (snapshot != null) Diagnostics.ApplyLocalSnapshot(snapshot);
+                else Diagnostics.InputText = "暂时无法读取目录，请检查路径和权限。";
+                OnPropertyChanged(nameof(RunSetupReadinessText));
+                OnPropertyChanged(nameof(RunSetupReadinessDetailText));
+                OnPropertyChanged(nameof(RunSetupReadinessVisibility));
+                StartCommand.NotifyCanExecuteChanged();
+                if (revision == _scanRevision) return;
+            }
+        }
+        finally { _scanning = false; }
     }
 
     private DesktopDiagnosticsRequest BuildDiagnosticsRequest() =>
@@ -112,7 +209,7 @@ public partial class MainViewModel
     }
 
     private bool IsLocalInputReady() =>
-        DesktopDiagnosticsService.IsInputReady(InputDirectory);
+        _inputReady;
 
     private bool IsConfigReady()
         => DetectionConfigService.ValidateConfigFile(

@@ -46,7 +46,7 @@ public static class DeviceProfileStore
         foreach (var path in DeviceProfiles.EnumerateCsvFiles(root, CancellationToken.None))
         {
             var key = DeviceProfiles.Key(Path.GetRelativePath(root, path));
-            if (!Path.GetFileName(path).Contains("高压", StringComparison.Ordinal))
+            if (!FeederReportReader.IsFeeder(path))
             {
                 devices.Add(key);
                 continue;
@@ -86,6 +86,11 @@ public static class DeviceProfileStore
             if (profile == new DeviceProfile()) devices.Remove(key);
             else devices[key] = profile;
         }
+        Persist(path, devices);
+    }
+
+    internal static void Persist(string path, Dictionary<string, DeviceProfile> devices)
+    {
         if (DeviceProfiles.Conflict(devices) is { } conflict)
             throw new ArgumentException($"回路 {conflict} 与默认范围冲突，请核对电压上下限。");
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);

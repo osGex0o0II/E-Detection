@@ -8,6 +8,8 @@ public sealed class AppSettings
 
     public string InputDirectory { get; set; } = "";
 
+    public string ArchiveDirectory { get; set; } = "";
+
     public string OutputDirectory { get; set; } = "";
 
     public string ConfigPath { get; set; } = "";

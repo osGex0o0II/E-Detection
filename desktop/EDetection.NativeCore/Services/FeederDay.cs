@@ -3,7 +3,7 @@ using EDetection.Domain;
 namespace EDetection.NativeCore.Services;
 
 internal sealed record FeederDay(string Group, string Circuit, string Date, int Hours, int Abnormal,
-    int Issues, FeederLimits? Limits, string Source)
+    int Issues, FeederLimits? Limits, string Source, bool Complete = true)
 {
     internal static IReadOnlyList<IReadOnlyList<object?>> Rows(List<FeederDay> days, CancellationToken token)
     {
