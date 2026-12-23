@@ -44,4 +44,6 @@ Windows 10（1809+）/ 11 · x64 · 本地运行。
 
 签名状态见 [Releases](https://github.com/osGex0o0II/E-Detection/releases/latest)；未签名安装包可能触发安全提示。SHA-256 仅验证文件完整性，不能验证发布者身份。
 
-本项目使用 [MIT 许可证](LICENSE)，版权归 E-Detection contributors 所有。v2.0.3 及更早版本的二进制发布包在 MIT 许可证引入仓库之前构建，未随包附带 `LICENSE`；从 2.0.4 起，安装器附带 `LICENSE` 和 `THIRD-PARTY-NOTICES.md`。安全漏洞请按 [安全策略](.github/SECURITY.md) 私下报告，不要公开 Issue。参与与支持见 [贡献指南](.github/CONTRIBUTING.md)、[行为准则](.github/CODE_OF_CONDUCT.md) 与 [支持](.github/SUPPORT.md)。
+本修订中的项目自有代码和文档采用 [MIT + NO CLAUDE (MITNC-1.0)](LICENSE)。该许可证允许商业使用，排除 Anthropic 及第 2 条定义的其他主体。独立用户可为自身与 Anthropic 无关的目的选择工具。再分发须遵守第 1、2 条。
+
+已按 MIT 发布的版本沿用原许可。[第三方组件](docs/THIRD-PARTY-NOTICES.md) 保留各自许可。v2.0.3 及更早版本的二进制发布包在 MIT 许可证引入仓库之前构建，未随包附带 `LICENSE`；从 2.0.4 起，安装器附带 `LICENSE` 和 `THIRD-PARTY-NOTICES.md`。安全漏洞请按 [安全策略](.github/SECURITY.md) 私下报告，不要公开 Issue。参与与支持见 [贡献指南](.github/CONTRIBUTING.md)、[行为准则](.github/CODE_OF_CONDUCT.md) 与 [支持](.github/SUPPORT.md)。

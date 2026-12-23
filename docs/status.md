@@ -9,7 +9,7 @@
 | 桌面端 | C#、.NET 11、WinUI 3 |
 | 检测后端 | 进程内 `EDetection.NativeCore` |
 | 发布产物 | 仅提供 Windows x64 安装包 `E-Detection-Setup.exe` |
-| 许可证 | [MIT](../LICENSE) |
+| 许可证 | [MITNC-1.0](../LICENSE)（项目自有部分） |
 | 代码签名 | 以对应 Release 说明为准 |
 
 ## 验证
