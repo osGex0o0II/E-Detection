@@ -1,14 +1,14 @@
 {
-  "tag_name": "v2.5.1",
-  "published_at": "2026-12-18T18:29:50+08:00",
+  "tag_name": "v2.7.0",
+  "published_at": "2026-12-23T13:37:10Z",
   "immutable": true,
-  "body": "## 版本亮点\r\n\r\n- 设备名称省略「运行日报」。在「已保存」中可查看当前目录的档案，移走日报后仍能查阅。\n- 移除阈值模板入口，保留目录默认值和批量编辑。取消批量编辑时保留当前选择。\n- 空目录首次归档支持预览并确认建目录。移动前重新核对文件内容，避免误移同名或已变化的日报。",
+  "body": "## 版本亮点\r\n\r\n- 报告增加文件清单和设备状态。正常日报也可导出，未检测项目单独标明。\n- 设备档案和数据归档独立展示，支持跨目录预览和复制档案。\n- 归档区分同名文件内容，跨盘移动校验副本。高压日报支持按完整回路表头识别。\n- 桌面端仅引用所需的 WinUI 组件，保留离线运行时。\n\n- 项目自有代码和文档改用 [MITNC-1.0](../LICENSE)。此前按 MIT 发布的版本及第三方组件的许可保持不变。",
   "assets": [
     {
       "name": "E-Detection-Setup.exe",
-      "size": 71058716,
-      "digest": "sha256:afbab73a4584a93dc77796c18bfde4fdefb36fe754211984345ccba7b94922c4",
-      "browser_download_url": "https://github.com/osGex0o0II/E-Detection/releases/download/v2.5.1/E-Detection-Setup.exe"
+      "size": 52149570,
+      "digest": "sha256:bce7536f6897ed15d109808474eb4817195c3ae698ac3d08fbca48845653d358",
+      "browser_download_url": "https://github.com/osGex0o0II/E-Detection/releases/download/v2.7.0/E-Detection-Setup.exe"
     }
   ]
 }
