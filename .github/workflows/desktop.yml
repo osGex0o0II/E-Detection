@@ -666,7 +666,40 @@ jobs:
         run: |
           dotnet run --project desktop/EDetection.Build -- manifest $env:GITHUB_REF_NAME $env:INSTALLER_SHA
           if ($LASTEXITCODE) { throw "OTA validation failed" }
-          "Commit updates/latest.json on main after release using the manifest command." >> $env:GITHUB_STEP_SUMMARY
-          '```json' >> $env:GITHUB_STEP_SUMMARY
-          Get-Content updates/latest.json >> $env:GITHUB_STEP_SUMMARY
-          '```' >> $env:GITHUB_STEP_SUMMARY
+          $path = 'updates/latest.json'
+          $endpoint = "repos/$env:GITHUB_REPOSITORY/contents/$path"
+          $current = gh api "${endpoint}?ref=main" | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0 -or !$current.sha) { throw "Cannot read the current OTA manifest" }
+          $old = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($current.content)) | ConvertFrom-Json
+          $tag = $env:GITHUB_REF_NAME
+          if ($old.tag_name -notmatch '^v[0-9]+\.[0-9]+\.[0-9]+$' -or
+              [version]$old.tag_name.Substring(1) -gt [version]$tag.Substring(1)) {
+              throw "Refusing to replace a newer or invalid OTA manifest"
+          }
+          $expected = [IO.File]::ReadAllText((Resolve-Path $path)).Trim()
+          $encoded = [Convert]::ToBase64String([IO.File]::ReadAllBytes((Resolve-Path $path)))
+          if ($encoded -cne ($current.content -replace '\s', '')) {
+              gh api --method PUT $endpoint -f branch=main -f "sha=$($current.sha)" -f "content=$encoded" -f "message=Sync OTA manifest for $tag" --silent
+              if ($LASTEXITCODE -ne 0) { throw "OTA sync failed. Keep the previous release." }
+          }
+
+          # Wait for the exact URL used by installed clients, including CDN caching.
+          $url = "https://raw.githubusercontent.com/$env:GITHUB_REPOSITORY/main/$path"
+          $verified = $false
+          for ($i = 0; $i -lt 25; $i++) {
+              try {
+                  $live = (Invoke-WebRequest -Uri $url -TimeoutSec 12 -MaximumRedirection 0).Content
+                  if ($live -is [byte[]]) { $live = [Text.Encoding]::UTF8.GetString($live) }
+                  if ($live.Trim() -ceq $expected) {
+                      $verified = $true
+                      break
+                  }
+              } catch { Write-Warning "OTA readback failed on attempt $($i + 1)" }
+              Start-Sleep -Seconds 15
+          }
+          if (!$verified) { throw "Public OTA manifest is stale. Keep the previous release." }
+          [IO.File]::WriteAllText((Resolve-Path $path), $live)
+          $env:OTA_EXPECTED_TAG = $tag
+          dotnet run --project desktop/EDetection.Tests/EDetection.Tests.csproj -c Debug -- -class EDetection.Tests.UpdateCheckServiceTests
+          if ($LASTEXITCODE -ne 0) { throw "OTA fallback regression failed. Keep the previous release." }
+          "OTA verified for $tag (public manifest, HTTP 403 and 429). Check the installed upgrade before removing the previous release." >> $env:GITHUB_STEP_SUMMARY

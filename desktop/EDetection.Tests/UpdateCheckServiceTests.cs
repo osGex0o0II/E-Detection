@@ -17,6 +17,44 @@ public sealed class UpdateCheckServiceTests
     private const string InstallerUrl =
         "https://github.com/osGex0o0II/E-Detection/releases/download/v2.0.5/E-Detection-Setup.exe";
 
+    [Theory]
+    [InlineData(HttpStatusCode.Forbidden)]
+    [InlineData(HttpStatusCode.TooManyRequests)]
+    public async Task PublishedManifestSupportsRateLimitedClients(HttpStatusCode status)
+    {
+        var path = Path.Combine(AppContext.BaseDirectory, "../../../../../updates/latest.json");
+        var json = File.ReadAllText(path);
+        using var manifest = JsonDocument.Parse(json);
+        var tag = Environment.GetEnvironmentVariable("OTA_EXPECTED_TAG")
+            ?? manifest.RootElement.GetProperty("tag_name").GetString()!;
+        var asset = manifest.RootElement.GetProperty("assets").EnumerateArray().Single();
+        using var directory = new TemporaryDirectory();
+        foreach (var current in new[] { "2.5.1", tag[1..] })
+        {
+            var handler = new StubHttpMessageHandler(request =>
+            {
+                if (request.RequestUri!.AbsoluteUri == ApiUrl)
+                {
+                    return TestResponses.Status(status);
+                }
+
+                Assert.Equal(ManifestUrl, request.RequestUri.AbsoluteUri);
+                return TestResponses.Json(json);
+            });
+            var result = await CreateService(directory).CheckLatestAsync(
+                current, handler, TestContext.Current.CancellationToken);
+
+            Assert.Equal("github-manifest", result.SourceId);
+            Assert.Equal(tag, result.ReleaseTag);
+            Assert.Equal(current == "2.5.1", result.IsUpdateAvailable);
+            Assert.True(UpdateTrustPolicy.IsVerifiedRelease(result));
+            Assert.Equal(asset.GetProperty("size").GetInt64(), result.InstallerSize);
+            Assert.Equal(asset.GetProperty("digest").GetString(), result.InstallerDigest);
+            Assert.Equal(asset.GetProperty("browser_download_url").GetString(), result.InstallerDownloadUrl);
+            Assert.Equal(2, handler.Requests.Count);
+        }
+    }
+
     [Fact]
     public async Task CheckLatest_ReadsOfficialMetadataAndCachesEtag()
     {
